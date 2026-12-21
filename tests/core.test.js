@@ -36,7 +36,7 @@ t('B20 1,5 mm²-en hiba', () => {
 
 t('Dugalj FI nélkül hiba', () => {
   const p = ET.newProject(S, ET.TEMPLATES[0]);
-  const c = ET.circuits(p).find(c => c.dev.circuit.ctype === 'dugalj').dev; c.circuit.rcd = 'none';
+  const c = ET.circuits(p).find(c => c.dev.circuit.ctype === 'dugalj').dev; ET.setFeed(p, c.id, 'main');
   assert(ET.analyze(p, S).issues.some(i => i.level === 'error' && i.id === c.id));
 });
 
@@ -233,6 +233,8 @@ t('1000 véletlenszerű művelet eleve túltöltött és szekrényen kívüli so
 
 // ---- Kapcsolatok: honnan kap betápot ----
 const byName = (p, name) => ET.circuits(p).find(c => c.dev.circuit.name === name).dev;
+// Tárolt kötések nélküli terv: a betáp a régi szabályból (circuit.rcd, helyzet) adódik
+const unwired = p => { ET.allDevices(p).forEach(d => { delete d.feed; }); return p; };
 // Független körkeresés: a feedOf lépésein végigmenve minden készüléktől véget kell érnie az útnak
 function assertNoLoop(p, msg) {
   const all = ET.allDevices(p);
@@ -243,7 +245,7 @@ function assertNoLoop(p, msg) {
 }
 
 t('Minden készüléknek van betápja: másik készülék, főbetáp vagy nincs bekötve', () => {
-  const p = lakas(), [fi1, fi2] = ET.rcds(p), d = byName(p, 'Bojler');
+  const p = unwired(lakas()), [fi1, fi2] = ET.rcds(p), d = byName(p, 'Bojler');
   ET.allDevices(p).forEach(x => assert(ET.feedOf(p, x) === 'main' || ET.find(p, ET.feedOf(p, x)), x.type));
   assert.strictEqual(ET.feedOf(p, d), fi2.id); // kötés nélkül a régi szabály: a balra eső FI
   assert(ET.setFeed(p, d.id, fi1.id).ok);
@@ -283,7 +285,7 @@ t('Kombi után kötött kört a kombi védi', () => {
 });
 
 t('Önmagába visszatérő és értelmetlen kötés nem hozható létre', () => {
-  const p = lakas(), fi1 = ET.rcds(p)[0], k = ET.newDevice('magneskapcsolo', S, '1F'), v = ET.newDevice('vakfedel', S, '1F');
+  const p = unwired(lakas()), fi1 = ET.rcds(p)[0], k = ET.newDevice('magneskapcsolo', S, '1F'), v = ET.newDevice('vakfedel', S, '1F');
   p.rows[1].push(k, v);
   const d = byName(p, 'Konyha dugalj'); // sorrend szerint az FI 1 alatt van
   assert(ET.setFeed(p, k.id, d.id).ok);
@@ -296,7 +298,7 @@ t('Önmagába visszatérő és értelmetlen kötés nem hozható létre', () => 
 });
 
 t('Mozgatás sem hozhat létre önmagába visszatérő kötést', () => {
-  const p = lakas(), fi1 = ET.rcds(p)[0], d = ET.newDevice('mcb', S, '1F');
+  const p = unwired(lakas()), fi1 = ET.rcds(p)[0], d = ET.newDevice('mcb', S, '1F');
   p.rows[1].unshift(d); // nincs tőle balra FI: főbetáp
   assert(ET.setFeed(p, fi1.id, d.id).ok); // kismegszakító az FI előtt
   assert(ET.moveDevice(p, d.id, 0, null).ok); // az FI 1 mellé, tőle jobbra
@@ -305,8 +307,8 @@ t('Mozgatás sem hozhat létre önmagába visszatérő kötést', () => {
 });
 
 t('Véletlenszerű kötés, mozgatás, másolás és törlés után sincs önmagába visszatérő kötés', () => {
-  ET.TEMPLATES.forEach((tpl, ti) => [1, 2, 3, 4, 5].forEach(seed => {
-    const p = ET.newProject(S, tpl), rand = rng(seed * 10 + ti), int = k => Math.floor(rand() * k);
+  [p => p, unwired].forEach(prep => ET.TEMPLATES.forEach((tpl, ti) => [1, 2, 3, 4, 5].forEach(seed => {
+    const p = prep(ET.newProject(S, tpl)), rand = rng(seed * 10 + ti), int = k => Math.floor(rand() * k);
     let ok = 0, no = 0;
     for (let i = 0; i < 1000; i++) {
       const all = ET.allDevices(p), id = all[int(all.length)].id, x = rand();
@@ -319,7 +321,7 @@ t('Véletlenszerű kötés, mozgatás, másolás és törlés után sincs önmag
     assert(ok > 50 && no > 20, ok + '/' + no);
     const feeds = q => ET.allDevices(q).map(d => ET.feedOf(q, d));
     assert.deepStrictEqual(feeds(ET.normalize(JSON.parse(JSON.stringify(p)), S)), feeds(p));
-  }));
+  })));
 });
 
 t('Az FI terhelése a kapcsolatokat követi, közbeiktatott készüléken és másik FI-n át is', () => {
@@ -360,8 +362,96 @@ t('Mentett kötések megnyitáskor megmaradnak, a hibás kötés bontott lesz', 
   q = reopen(); assertNoLoop(q);
   assert.strictEqual(ET.find(q, c.id).dev.feed, null);
   // a visszatérés rejtett is lehet: a forrásnak nincs tárolt kötése, de a helye szerint épp ez az FI védi
-  const p2 = lakas(), f2 = ET.rcds(p2)[1]; f2.feed = byName(p2, 'Bojler').id;
+  const p2 = unwired(lakas()), f2 = ET.rcds(p2)[1]; f2.feed = byName(p2, 'Bojler').id;
   assertNoLoop(ET.normalize(p2, S));
+});
+
+// ---- Régi tervek átalakítása ----
+// A várt értékek kézzel, a régi szabály szerint rögzítettek: kör neve -> hányadik FI védi (null: egyik sem)
+const reopen = p => ET.normalize(JSON.parse(JSON.stringify(p)), S);
+const rcdMap = p => {
+  const m = {}, fis = ET.rcds(p);
+  ET.circuits(p).forEach(c => { const f = ET.rcdOf(p, c.dev); m[c.dev.circuit.name] = !f ? null : f === c.dev ? 'saját' : fis.indexOf(f) + 1; });
+  return m;
+};
+const TEMPLATE_RCDS = {
+  lakas1f: {
+    'Világítás nappali, konyha': 1, 'Világítás szobák, fürdő': 1, 'Konyha dugalj': 1, 'Nappali, szobák dugalj': 1, 'Fürdő dugalj': 1,
+    'Bojler': 2, 'Klíma': 2, 'Mosógép': 2
+  },
+  haz3f: {
+    'Világítás földszint': 1, 'Világítás emelet': 1, 'Kültéri világítás': 1, 'Konyha dugalj 1': 1,
+    'Konyha dugalj 2': 2, 'Nappali dugalj': 2, 'Szobák dugalj': 2, 'Fürdő dugalj': 2, 'Kerti dugalj': 2, 'Tűzhely': 2,
+    'Bojler': 3, 'Klíma': 3, 'Mosógép, szárító': 3, 'EV-töltő': 4
+  }
+};
+// Régi formátumú terv, ahogy az első változat mentette (nincs benne feed)
+const oldPlan = () => {
+  const kor = (id, name, rcd, type) => ({ id, type: type || 'mcb', params: { char: 'B', In: 16 }, circuit: { name, ctype: 'dugalj', phase: 'L1', cable: 'NYM-J', cs: 2.5, length: 10, power: 1, rcd, ev6: false } });
+  const noRcd = kor('k9', 'mező nélkül'); delete noRcd.circuit.rcd;
+  return {
+    v: 1, id: 'regi', created: 1, updated: 2, meta: { customer: 'Régi', supply: '1F', mainFuse: 32, simultaneity: 0.5 },
+    cabinet: { rows: 3, modules: 18, mount: 'Falon kívüli', ip: 'IP40' }, labor: [],
+    rows: [
+      [{ id: 'fk', type: 'fokapcsolo', params: {} }, kor('k1', 'auto, FI előtt', 'auto'), { id: 'f1', type: 'fi', params: {} }, kor('k2', 'auto, FI 1 után', 'auto'),
+        kor('k3', 'kézzel FI 3', 'f3'), kor('k4', 'nincs FI', 'none'), kor('k5', 'törölt FI', 'torolt')],
+      [{ id: 'f2', type: 'fi', params: {} }, kor('k6', 'auto, FI 2 után', 'auto'), { id: 'v', type: 'vakfedel', params: {} }, { id: 'f3', type: 'fi', params: {} },
+        kor('k7', 'auto, FI 3 után', 'auto'), kor('k8', 'kézzel FI 1', 'f1'), noRcd, kor('k10', 'kombi', 'auto', 'kombi')],
+      [kor('k11', 'auto, FI nélküli sor', 'auto'), kor('k12', 'nem FI-re mutat', 'k1')]
+    ]
+  };
+};
+const OLD_RCDS = {
+  'auto, FI előtt': null, 'auto, FI 1 után': 1, 'kézzel FI 3': 3, 'nincs FI': null, 'törölt FI': null, 'auto, FI 2 után': 2, 'auto, FI 3 után': 3,
+  'kézzel FI 1': 1, 'mező nélkül': 3, 'kombi': 'saját', 'auto, FI nélküli sor': null, 'nem FI-re mutat': null
+};
+const allStored = p => ET.allDevices(p).forEach(d => assert(d.feed === null || d.feed === 'main' || ET.find(p, d.feed), d.type + ': nincs tárolt kötés'));
+
+t('Átalakítás: a sablonok minden köre a régi FI-jéhez tartozik, kétszer megnyitva is', () => {
+  ET.TEMPLATES.forEach(tpl => {
+    const p = ET.newProject(S, tpl), old = unwired(ET.newProject(S, tpl)); // old: az első változattal sablonból mentett terv
+    [p, reopen(p), reopen(old)].forEach(q => {
+      allStored(q);
+      assert.deepStrictEqual(rcdMap(q), TEMPLATE_RCDS[tpl.id]);
+      assert.strictEqual(JSON.stringify(reopen(q)), JSON.stringify(q));
+    });
+  });
+});
+
+t('Átalakítás: régi formátumú fájl minden köre a régi FI-jéhez tartozik, kétszer megnyitva is', () => {
+  const p = ET.normalize(oldPlan(), S);
+  allStored(p);
+  assert.deepStrictEqual(rcdMap(p), OLD_RCDS);
+  const feed = id => ET.find(p, id).dev.feed;
+  assert.deepStrictEqual(['k2', 'k3', 'k4', 'k5', 'k10', 'f1', 'v'].map(feed), ['f1', 'f3', 'main', null, 'main', 'main', null]);
+  const q = reopen(p);
+  assert.strictEqual(JSON.stringify(q), JSON.stringify(p));
+  assert.deepStrictEqual(rcdMap(q), OLD_RCDS);
+});
+
+t('Átalakítás után hozzáadott készülék az új helye szerint kap betápot, a többi kötés nem változik', () => {
+  const p = ET.normalize(oldPlan(), S), add = (type, after) => { const r = ET.addDevice(p, ET.newDevice(type, S, '1F'), after); assert(r.ok); return r.dev; };
+  assert.strictEqual(add('mcb', 'k6').feed, 'f2');
+  assert.strictEqual(add('mcb', 'k11').feed, 'main');
+  const fi = add('fi', 'f1'); // közvetlenül a meglévő körök elé
+  assert.strictEqual(fi.feed, 'main');
+  assert.strictEqual(ET.find(p, 'k2').dev.feed, 'f1');
+  const uj = add('mcb', fi.id);
+  assert.strictEqual(uj.feed, fi.id);
+  assert.strictEqual(JSON.stringify(reopen(p)), JSON.stringify(p));
+});
+
+t('Hozzáadás: a kijelölt mögé, különben az első sorba, ahol elfér; tele szekrénybe nem', () => {
+  const p = lakas(), a = ids(p), mk = type => ET.newDevice(type, S, '1F');
+  const m = mk('mcb'), f = mk('fi'); // az 1. sorban 1, a 2. sorban 5 szabad modul van
+  assert(ET.addDevice(p, f, a[0][3]).ok); // 2 modul: az 1. sorban nem fér el
+  assert(ET.addDevice(p, m, a[1][0]).ok);
+  assert.deepStrictEqual(ids(p), [a[0], [a[1][0], m.id].concat(a[1].slice(1), f.id)]);
+  while (ET.addDevice(p, mk('mcb'), null).ok);
+  p.rows.forEach(r => assert.strictEqual(ET.rowUsed(r), 12));
+  const s = JSON.stringify(p);
+  assert.strictEqual(ET.addDevice(p, mk('mcb'), a[0][3]).ok, false);
+  assert.strictEqual(JSON.stringify(p), s);
 });
 
 console.log(n + ' teszt rendben.');

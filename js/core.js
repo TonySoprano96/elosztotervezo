@@ -86,6 +86,7 @@
       p.cabinet = clone(tpl.cabinet);
       p.rows = withIds(tpl.rows);
       while (p.rows.length < p.cabinet.rows) p.rows.push([]);
+      storeFeeds(p);
     }
     return p;
   };
@@ -106,7 +107,7 @@
       });
     });
     while (p.rows.length < p.cabinet.rows) p.rows.push([]);
-    repairFeeds(p);
+    storeFeeds(p);
     return p;
   };
 
@@ -124,6 +125,20 @@
   // Elfér-e még a készülék a sorban? A szekrényen kívüli sorba semmi nem fér.
   ET.fits = function (p, r, dev) {
     return r >= 0 && r < p.cabinet.rows && ET.rowUsed(p.rows[r] || []) + ET.modulesOf(dev) <= p.cabinet.modules;
+  };
+
+  // Új készülék az afterId készülék mögé, vagy ha ott nem fér el (vagy nincs ilyen): az első sor végére, ahol elfér.
+  // A betápja az új helye szerint adódik (kör: a balra eső FI), és rögtön el is tárolódik.
+  ET.addDevice = function (p, dev, afterId) {
+    var f = afterId ? ET.find(p, afterId) : null, r = 0;
+    if (f && ET.fits(p, f.r, dev)) p.rows[f.r].splice(f.i + 1, 0, dev);
+    else {
+      while (r < p.cabinet.rows && !ET.fits(p, r, dev)) r++;
+      if (r >= p.cabinet.rows) return FAIL;
+      (p.rows[r] = p.rows[r] || []).push(dev);
+    }
+    dev.feed = ET.feedOf(p, dev);
+    return { ok: true, dev: dev };
   };
 
   // Áthelyezés az r. sorba, a beforeId készülék elé (ha nincs ilyen a sorban: a sor végére)
@@ -177,8 +192,9 @@
 
   // ---- Kapcsolatok: honnan kap betápot a készülék ----
   // dev.feed: egy másik készülék azonosítója, 'main' = főbetáp, null = nincs bekötve.
-  // Ha nincs feed mező (régi terv, sablon, új készülék), a betáp a régi szabályból adódik:
-  // kör adatainál választott FI, vagy „auto” = a sorban balra eső legközelebbi FI. Ha van, csak a feed számít.
+  // Ha nincs feed mező (régi terv, sablon, még el nem helyezett készülék), a betáp a régi szabályból adódik:
+  // kör adatainál választott FI, vagy „auto” = a sorban balra eső legközelebbi FI. Megnyitáskor és hozzáadáskor
+  // ez el is tárolódik (storeFeeds, addDevice); onnantól csak a feed számít, a circuit.rcd nem.
   function derivedFeed(p, dev) {
     if (dev.type === 'vakfedel') return null;
     if (!dev.circuit || dev.type === 'kombi' || dev.circuit.rcd === 'none') return 'main';
@@ -228,16 +244,16 @@
     return { ok: true, dev: f.dev };
   };
 
-  // Betöltéskor: érvénytelen vagy önmagába visszatérő kötés helyett „nincs bekötve”
-  function repairFeeds(p) {
-    var wired = ET.allDevices(p).filter(function (d) { return d.feed !== undefined; });
-    wired.forEach(function (d) {
+  // Megnyitáskor és sablonból induláskor minden készülék kötését eltárolja: a régi tervekét a régi szabály szerint,
+  // a meglévőket változatlanul; érvénytelen vagy önmagába visszatérő kötés helyett „nincs bekötve”.
+  function storeFeeds(p) {
+    var devs = ET.allDevices(p);
+    devs.forEach(function (d) {
       var s = ET.feedOf(p, d);
       if (d.type === 'vakfedel' || (s && s !== 'main' && ET.find(p, s).dev.type === 'vakfedel')) s = null;
       d.feed = s;
     });
-    wired.forEach(function (d) { fixFeeds(p, d); });
-    wired.forEach(function (d) {
+    devs.forEach(function (d) {
       var up = [d].concat(ET.upstream(p, d)), last = up[up.length - 1];
       if (up.some(function (x) { return x.id === last.feed; })) last.feed = null;
     });
@@ -368,7 +384,7 @@
     ET.rcds(p).forEach(function (f, idx) {
       var under = ET.circuitsUnder(p, f), own = under.filter(function (c) { return ET.rcdOf(p, c.dev) === f; }); // own: ezeket ez az FI kapcsolja le
       var name = 'FI ' + (idx + 1);
-      if (!under.length) { add('tip', name + ' alatt nincs kör', 'Ehhez az FI-relához nem tartozik kör. A körök az FI-től jobbra, ugyanabban a sorban kerülnek alá automatikusan, vagy a kör adatainál kiválasztható.', f.id); return; }
+      if (!under.length) { add('tip', name + ' alatt nincs kör', 'Ehhez az FI-relához nem tartozik kör. Az FI-től jobbra, ugyanabba a sorba felvett új kör automatikusan alá kerül, a meglévő köröknél pedig a kör adatainál választható ki.', f.id); return; }
       if (own.length > R.maxPerFi) { fiOk = false; add('tip', name + ' alatt ' + own.length + ' kör van', 'Egy hiba az összes kört lekapcsolja. Érdemes több FI-re bontani (saját határ: ' + R.maxPerFi + ' kör).', f.id); }
       var ph = ET.loadsUnder(p, f);
       var maxI = Math.max(ph.L1, ph.L2, ph.L3);

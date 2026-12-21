@@ -508,10 +508,8 @@
       body = '<section class="card"><div class="h2">' + esc(t.name) + '</div><div class="grid2">' + flds + '</div><div class="small muted">' + esc(t.bom(d.params) || '') + ' · ' + ET.modulesOf(d) + ' modul</div></section>';
       if (d.circuit) {
         var ci = d.circuit, rcd = ET.rcdOf(P, d), I = ET.currentOf(d), vd = ET.vdrop(d);
-        // „Automatikus” csak addig, amíg a körnek nincs tárolt kötése
-        var auto = d.feed === undefined && (!ci.rcd || ci.rcd === 'auto'), feed = ET.feedOf(P, d), src = feed && feed !== 'main' && ET.find(P, feed).dev;
-        var fiOpts = (auto ? [{ v: 'auto', t: 'Automatikus (' + (rcd ? ET.rcdName(P, rcd, d) : 'balra eső FI') + ')' }] : [])
-          .concat(ET.rcds(P).map(function (x, i) { return { v: x.id, t: 'FI ' + (i + 1) + ' – ' + x.params.idn + ' mA ' + x.params.rtype }; }))
+        var feed = ET.feedOf(P, d), src = feed && feed !== 'main' && ET.find(P, feed).dev;
+        var fiOpts = ET.rcds(P).map(function (x, i) { return { v: x.id, t: 'FI ' + (i + 1) + ' – ' + x.params.idn + ' mA ' + x.params.rtype }; })
           .concat(src && src.type !== 'fi' ? [{ v: src.id, t: ET.typeOf(src).name + ' után (' + (rcd ? ET.rcdName(P, rcd, d) : 'nincs FI') + ')' }] : [])
           .concat([{ v: 'main', t: 'Nincs FI' }]).concat(feed ? [] : [{ v: '', t: 'Nincs bekötve' }]);
         var phases = ET.is3P(d) ? '' : P.meta.supply === '3F' ? selectF('Fázis', 'dev:circuit.phase', ci.phase, ['L1', 'L2', 'L3']) : '';
@@ -520,7 +518,7 @@
           '<div class="grid2">' + selectF('Kábel típusa', 'dev:circuit.cable', ci.cable, ET.CABLES) + selectF('Keresztmetszet', 'dev:circuit.cs', ci.cs, ET.CS.map(function (c) { return { v: c, t: fmt(c) }; }), { unit: 'mm²', attrs: ' data-num="1"' }) +
           inputF('Kábelhossz', 'dev:circuit.length', num(ci.length) ? String(ci.length).replace('.', ',') : '', { mode: 'decimal', unit: 'm', ph: '0', attrs: ' data-num="1"' }) +
           inputF('Teljesítmény', 'dev:circuit.power', num(ci.power) ? String(ci.power).replace('.', ',') : '', { mode: 'decimal', unit: 'kW', ph: '0', attrs: ' data-num="1"' }) + '</div>' +
-          (d.type === 'kombi' ? '' : selectF('Melyik FI védi', 'dev:feed', auto ? 'auto' : feed || '', fiOpts)) +
+          (d.type === 'kombi' ? '' : selectF('Melyik FI védi', 'dev:feed', feed || '', fiOpts)) +
           (ci.ctype === 'ev' ? '<label class="check"><input type="checkbox" data-key="dev:circuit.ev6"' + (ci.ev6 ? ' checked' : '') + '> A töltőben van 6 mA-es DC-hibaáram-érzékelés (ekkor A típusú FI is elég)</label>' : '') +
           '<div class="calc"><div class="stat"><span>Számított áram</span><b>' + (I ? fmt(I) + ' A' : '–') + '</b></div><div class="stat"><span>Feszültségesés</span><b>' + (vd !== null ? fmt(vd) + ' %' : '–') + '</b></div></div>' +
           '<p class="note" style="margin:0">A kör típusának váltásakor a kismegszakító és a kábel a <a href="#/beallitasok">saját alapértékeid</a> szerint töltődik ki.</p></section>';
@@ -547,12 +545,8 @@
 
   // ---------- Műveletek a szekrényben ----------
   function addDevice(type) {
-    var dev = ET.newDevice(type, settings, P.meta.supply), f = sel && ET.find(P, sel);
-    var res = commitOp(function (p) {
-      if (f && ET.fits(p, f.r, dev)) { p.rows[f.r].splice(f.i + 1, 0, dev); return { ok: true }; }
-      for (var r = 0; r < p.cabinet.rows; r++) if (ET.fits(p, r, dev)) { (p.rows[r] = p.rows[r] || []).push(dev); return { ok: true }; }
-      return { ok: false };
-    });
+    var dev = ET.newDevice(type, settings, P.meta.supply);
+    var res = commitOp(function (p) { return ET.addDevice(p, dev, sel); });
     if (!res.ok) { toast('Nincs elég hely. Növeld a sorok vagy modulok számát az Adatok fülön.'); return; }
     sel = dev.id;
     if (ET.isCircuit(dev)) openSheet({ kind: 'device', id: dev.id }); else closeSheet();
@@ -729,7 +723,6 @@
     if (key.indexOf('dev:') === 0) {
       var dpath = key.slice(4), did = sheet && sheet.id; if (!did) return;
       if (dpath === 'feed') {
-        if (v === 'auto') return;
         var fr = commitOp(function (p) { return ET.setFeed(p, did, v || null); });
         if (!fr.ok) { toast(fr.reason); scheduleRender(); }
         return;

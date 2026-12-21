@@ -5,3 +5,7 @@
   - A 3. feladatnak: a „Dugalj FI nélkül hiba” teszt közvetlenül a `circuit.rcd`-t írja egy sablonból készült terven.
   - A 9. feladatnak: közbeiktatott készülék a képernyőn még nem választható forrásnak.
   - Szakmai döntésre vár: (a) a bekötetlen kör beleszámítson-e a főbiztosító terhelésébe (most igen, mint eddig); (b) a más köröket is tápláló kismegszakítót vagy kombit ellenőrizzük-e a továbbvitt terhelésre (most nem).
+- 2026-12-21, 3. feladat kész: megnyitáskor (böngésző, fájl, biztonsági mentés) és sablonból induláskor minden készülék tárolt `feed` kötést kap a régi szabály szerint (`storeFeeds`); új készüléknél az `ET.addDevice` tárolja el. 33 teszt rendben. A `circuit.rcd` a fájlokban maradt, de már nem számít.
+  - Változott viselkedés: a meglévő körök elé tett vagy mozgatott FI nem veszi át magától a köröket, azokat át kell kötni.
+  - A „Dugalj FI nélkül hiba” teszt előkészítő sora `ET.setFeed(..., 'main')` lett, az állítás változatlan.
+  - A 4. feladatból hátravan: FI törlése után a körök „nincs bekötve” állapota és ennek jelzése az ellenőrzésben.

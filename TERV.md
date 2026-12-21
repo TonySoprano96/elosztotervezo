@@ -25,7 +25,7 @@ Teszt: `for f in tests/*.test.js; do node "$f" || exit 1; done`
   - Kész, ha: a mostani 12 teszt mellett 1000 véletlenszerű mozgatás, másolás és törlés után sem vész el vagy duplázódik készülék, nincs azonos azonosító, és egy művelet sem tölt túl egy sort
 - [x] 2. Kapcsolatok az adatmodellben: minden készüléknek legyen „honnan kap betápot” adata (egy másik készülék, a főbetáp, vagy nincs bekötve)
   - Kész, ha: egy kör FI-je a kapcsolatokon felfelé haladva található meg, közbeiktatott készüléken át is; önmagába visszatérő kötés nem hozható létre; az FI-ellenőrzések és a terhelésszámítás ezt használják
-- [ ] 3. Régi tervek átalakítása az új kapcsolatokra
+- [x] 3. Régi tervek átalakítása az új kapcsolatokra
   - Kész, ha: mindkét sablonnál és egy régi formátumú fájlnál minden kör ugyanahhoz az FI-hez tartozik, mint az átalakítás előtt, és a kétszeri megnyitás sem változtat rajta
 - [ ] 4. Mozgatáskor és törléskor ne változzon meg észrevétlenül a bekötés (hiba: most másik sorba téve a kör az ottani FI alá kerül, törölt FI-nél pedig érvénytelen hivatkozás marad)
   - Kész, ha: a kör áthelyezés után is az eredeti FI-hez tartozik; FI törlésekor a körei „nincs bekötve” állapotba kerülnek, és az ellenőrzés mindegyiket jelzi; visszavonásra a kötések is visszaállnak
