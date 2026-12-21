@@ -1,0 +1,57 @@
+# Terv
+
+Cél: az elosztószekrényben minden készülék rákattintással szerkeszthető, ujjal mozgatható, és a felhasználó maga köti össze, hogy mi honnan kap betápot, pontos és tesztelt számításokkal.
+Teszt: `for f in tests/*.test.js; do node "$f" || exit 1; done`
+
+## Alapelvek
+
+- 2D-s rajz marad, 3D nincs.
+- Elsősorban telefonon használják: minden művelet menjen érintéssel is.
+- Nincs külső függőség és fordítási lépés. A számítás a `js/core.js`-ben van, a képernyő a `js/app.js`-ben.
+- A korábban mentett terveknek és fájloknak továbbra is meg kell nyílniuk.
+- Minden módosítás visszavonható.
+- Szabványértéket, táblázatot, határértéket csak a felhasználó jóváhagyásával szabad beírni vagy átírni.
+
+## Ami már megvan (nem kell újraírni)
+
+- Szerkesztő ablak a készülék és a kör adataival (most a ceruza gombbal nyílik)
+- Mozgatás gombokkal, gépen egérrel
+- FI kiválasztása a kör adatainál, listából
+- Ellenőrzések, anyagjegyzék, nyomtatás, visszavonás
+
+## Feladatok
+
+- [ ] 1. Mozgatás, törlés és másolás átemelése a `js/core.js`-be, tesztekkel
+  - Kész, ha: a mostani 12 teszt mellett 1000 véletlenszerű mozgatás, másolás és törlés után sem vész el vagy duplázódik készülék, nincs azonos azonosító, és egy művelet sem tölt túl egy sort
+- [ ] 2. Kapcsolatok az adatmodellben: minden készüléknek legyen „honnan kap betápot” adata (egy másik készülék, a főbetáp, vagy nincs bekötve)
+  - Kész, ha: egy kör FI-je a kapcsolatokon felfelé haladva található meg, közbeiktatott készüléken át is; önmagába visszatérő kötés nem hozható létre; az FI-ellenőrzések és a terhelésszámítás ezt használják
+- [ ] 3. Régi tervek átalakítása az új kapcsolatokra
+  - Kész, ha: mindkét sablonnál és egy régi formátumú fájlnál minden kör ugyanahhoz az FI-hez tartozik, mint az átalakítás előtt, és a kétszeri megnyitás sem változtat rajta
+- [ ] 4. Mozgatáskor és törléskor ne változzon meg észrevétlenül a bekötés (hiba: most másik sorba téve a kör az ottani FI alá kerül, törölt FI-nél pedig érvénytelen hivatkozás marad)
+  - Kész, ha: a kör áthelyezés után is az eredeti FI-hez tartozik; FI törlésekor a körei „nincs bekötve” állapotba kerülnek, és az ellenőrzés mindegyiket jelzi; visszavonásra a kötések is visszaállnak
+- [ ] 5. Koppintásra azonnal nyíljon meg a szerkesztő ablak
+  - Kész, ha: a rajzon bármelyik készülékre egyszer koppintva megnyílik az ablak, az átírt adat rögtön látszik a rajzon, és az ablakból a másolás, a törlés és a gombos mozgatás is elérhető
+- [ ] 6. Minden készülékhez saját felirat, gyártó, típus/cikkszám és megjegyzés
+  - Kész, ha: ezek mentés és újranyitás után is megvannak, a felirat a rajzon, a gyártó és a cikkszám az anyagjegyzékben is megjelenik, és az eltérő gyártójú azonos készülékek külön sorba kerülnek
+- [ ] 7. Mozgatás ujjal: hosszan nyomva megfogható, húzva áttehető
+  - Kész, ha: soron belül és sorok között is működik, látszik, hová kerül a készülék, tele sorba nem engedi, a rövid koppintás továbbra is a szerkesztőt nyitja, és az oldal görgetése megmarad
+- [ ] 8. Vezetékek kirajzolása a szekrényrajzon
+  - Kész, ha: minden kapcsolat vonalként látszik, FI-nként külön színnel és számozással, mozgatás után követi a készüléket, ki-be kapcsolható, és a bekötetlen készülék jelölve van
+- [ ] 9. Kötés mód: koppintás a forrásra (például FI 1), majd sorban a körökre, amelyeket ellát
+  - Kész, ha: így egy FI alá több kör egymás után beköthető, a kötés átköthető és bontható, a tiltott kötésnél magyar üzenet mondja meg az okot, és a szerkesztő ablakban is ugyanaz a kötés látszik
+- [ ] 10. Kötési lista a nyomtatott dokumentációban
+  - Kész, ha: a dokumentáció FI-nként felsorolja a hozzá tartozó köröket, külön a bekötetleneket, és egyezik a rajzzal
+- [ ] 11. Pontosság: a felhasználó által jóváhagyott, kézzel kiszámolt példák tesztként
+  - Kész, ha: áram, feszültségesés, fázisterhelés, FI-terhelés és anyagösszesítő mindegyikére van legalább egy 1F-es és egy 3F-es jóváhagyott példa, és a program mindet adja
+- [ ] 12. Kiadás előtti végső ellenőrzés
+  - Kész, ha: az összes teszt sikeres, a teljes folyamat (új terv, hozzáadás, szerkesztés, mozgatás, bekötés, mentés, újranyitás, nyomtatás) telefon méretű képernyőn hiba nélkül végigmegy, az `sw.js` VERSION értéke és a README frissült
+
+## Szakmai döntések a 11. feladat előtt
+
+A felhasználó válaszol, addig ezek nem módosíthatók:
+
+1. A kábelterhelhetőségi táblázat (`ET.IZ` a `js/data.js`-ben) most ezt tartalmazza, amperben, 2 / 3 terhelt érre:
+   1,5 mm²: 16,5 / 15; 2,5 mm²: 23 / 20; 4 mm²: 30 / 27; 6 mm²: 38 / 34; 10 mm²: 52 / 46; 16 mm²: 69 / 62; 25 mm²: 90 / 80.
+   Melyik szerelési módra érvényes? Hőszigetelt vagy gipszkarton falhoz kell-e külön, alacsonyabb értéksor?
+2. Rendben van-e a feszültségesés határa: világítás 3 %, egyéb 5 %?
+3. Rendben van-e a réz számításhoz használt fajlagos ellenállása: 0,0225 Ω·mm²/m?
