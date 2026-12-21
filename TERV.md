@@ -49,7 +49,7 @@ Teszt: `for f in tests/*.test.js; do node "$f" || exit 1; done`
   - Kész, ha: a dokumentáció FI-nként felsorolja a hozzá tartozó köröket, külön a bekötetleneket, és egyezik a rajzzal
 - [x] 11. Pontosság: a felhasználó által jóváhagyott, kézzel kiszámolt példák tesztként
   - Kész, ha: áram, feszültségesés, fázisterhelés, FI-terhelés és anyagösszesítő mindegyikére van legalább egy 1F-es és egy 3F-es jóváhagyott példa, és a program mindet adja
-- [ ] 12. Kiadás előtti végső ellenőrzés
+- [x] 12. Kiadás előtti végső ellenőrzés
   - Kész, ha: az összes teszt sikeres, a teljes folyamat (új terv, hozzáadás, szerkesztés, mozgatás, bekötés, mentés, újranyitás, nyomtatás) telefon méretű képernyőn hiba nélkül végigmegy, az `sw.js` VERSION értéke és a README frissült
 
 ## Szakmai döntések a 11. feladat előtt

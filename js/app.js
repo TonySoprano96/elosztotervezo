@@ -525,7 +525,7 @@
       var d = c.dev, ci = d.circuit, ct = ET.CIRCUIT_TYPES[ci.ctype] || {}, prot = ET.protectionText(P, d), vd = ET.vdrop(d);
       var phase = ET.is3P(d) ? '3F' : P.meta.supply === '1F' ? 'L1' : ci.phase;
       var cable = ci.cable + ' ' + (ET.is3P(d) ? '5' : '3') + '×' + fmt(num(ci.cs)) + ' mm²';
-      var st = marks[d.id] ? '<span class="dot ' + marks[d.id] + '" title="' + (marks[d.id] === 'error' ? 'Hiba' : 'Figyelmeztetés') + '"></span>' : '<span class="dot ok" title="Rendben"></span>';
+      var st = marks[d.id] ? '<span class="dot ' + marks[d.id] + '" title="' + { error: 'Hiba', warn: 'Figyelmeztetés', tip: 'Javaslat' }[marks[d.id]] + '"></span>' : '<span class="dot ok" title="Rendben"></span>';
       return '<tr class="row" data-act="edit" data-id="' + d.id + '" tabindex="0"><td class="no">' + c.no + '</td><td class="nm">' + esc(ci.name || 'Névtelen kör') + '</td>' +
         '<td>' + esc(ct.name || '') + '</td><td>' + esc(d.params.char + d.params.In) + (d.type === 'kombi' ? ' FI' : '') + '</td><td>' + esc(phase) + '</td><td>' + esc(cable) + '</td><td>' + (num(ci.length) ? fmt(num(ci.length), 0) + ' m' : '–') + '</td>' +
         '<td>' + (num(ci.power) ? fmt(num(ci.power)) + ' kW' : '–') + '</td><td>' + esc(prot) + '</td><td>' + (vd !== null ? fmt(vd) + ' %' : '–') + '</td><td class="st">' + st + '</td>' +
@@ -642,7 +642,7 @@
       '<div class="menu-list"><button class="btn" data-act="backup">' + ic('save', 'sm') + ' Minden terv és beállítás mentése fájlba</button>' +
       '<button class="btn" data-act="openfile">' + ic('open', 'sm') + ' Biztonsági mentés vagy terv visszatöltése</button>' +
       (nPrices ? '<button class="btn danger" data-act="clearprices">' + ic('trash', 'sm') + ' Árlista törlése</button>' : '') + '</div></section>' +
-      '<p class="note" style="text-align:center">Elosztószekrény-tervező · 1. változat</p></div></div>';
+      '<p class="note" style="text-align:center">Elosztószekrény-tervező · 2. változat</p></div></div>';
   }
 
   // ---------- Nyomtatható dokumentáció ----------
@@ -783,7 +783,7 @@
     if (!isDocked() || !dlg.open) return;
     var el = app.querySelector('.dev.sel'); if (!el) return;
     revealX(el);
-    var row = el.closest('.cab-row').getBoundingClientRect(), top = app.querySelector('.topbar').getBoundingClientRect().bottom, bottom = dlg.getBoundingClientRect().top;
+    var row = el.closest('.cab-row').getBoundingClientRect(), band = visibleBand(), box = dlg.getBoundingClientRect(), top = band.top, bottom = box.top > top ? box.top : band.bottom; // fektetett telefonon az ablak a rajz mellett van
     if (row.height > bottom - top - 8) row = el.getBoundingClientRect(); // a vezetékekkel magasabb sor nem fér ki: a készülék látszódjon
     if (row.top < top + 4 || row.bottom > bottom - 4) window.scrollBy(0, (row.top + row.bottom - top - bottom) / 2);
   }

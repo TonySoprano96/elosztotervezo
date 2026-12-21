@@ -4,12 +4,17 @@ Magyar nyelvű, telefonon és számítógépen is használható program elosztó
 megtervezéséhez, ellenőrzéséhez és dokumentálásához. Telepíthető webalkalmazás (PWA):
 a telefon kezdőképernyőjére tehető, és első megnyitás után térerő nélkül is működik.
 
-## Mit tud (1. változat)
+## Mit tud (2. változat)
+
+Újdonság az 1. változathoz képest: szerkesztés koppintásra, mozgatás ujjal, vezetékek a rajzon, kötés mód, főelosztó kapocs,
+saját felirat, gyártó és cikkszám készülékenként, kötési lista a dokumentációban. A korábban mentett tervek és biztonsági mentések
+változatlanul megnyílnak, a körök ugyanahhoz az FI-hez tartoznak, mint eddig.
 
 - Projektadatok: megrendelő, cím, dátum, betáp (1F/3F), főbiztosító, egyidejűségi tényező
 - Szekrény: sorok × modulok, falon kívüli / süllyesztett, IP védettség
 - Szekrényrajz DIN-sínnel, valós modulszélességgel; egy készülékre koppintva megnyílik
-  a szerkesztő ablak (adatok, mozgatás, másolás, törlés), a változás rögtön látszik a rajzon; mozgatás hosszan nyomva és ujjal húzva (telefon), egérrel húzva (gép) vagy gombokkal
+  a szerkesztő ablak (adatok, mozgatás, másolás, törlés), a változás rögtön látszik a rajzon; mozgatás hosszan nyomva és ujjal húzva (telefon), egérrel húzva (gép) vagy gombokkal.
+  Fektetett telefonon a szerkesztő a rajz mellett, jobb oldalt nyílik. A készülék sarkában pont jelzi az ellenőrzés eredményét: piros = hiba, narancs = figyelmeztetés, kék = javaslat
 - Vezetékek a rajzon: minden kapcsolat vonalként látszik, FI-nként külön színnel és számmal, B = főbetápról, E = főelosztó kapocsról (a szín csak azonosító, nem érszín),
   a bekötetlen készüléken ✕ jel; a „Vezetékek” kapcsolóval elrejthető, a nyomtatott rajz is ezt követi
 - Kötés mód: koppintás a forrásra (főbetáp, FI vagy más készülék), majd sorban arra, amit ellát; újabb koppintás bont.
@@ -28,7 +33,7 @@ a telefon kezdőképernyőjére tehető, és első megnyitás után térerő né
 - Anyagjegyzék tartozékokkal, saját árlista (ár, gyártó/cikkszám), munkadíj, ÁFA, Excel (CSV) export
 - Kötési lista a dokumentációban, a rajzéval azonos jelekkel: FI-nként a körök, külön a kombik, az FI nélküli és a bekötetlen körök,
   és minden készüléknél, honnan kap betápot; kikapcsolt vezetékeknél is megjelenik
-- Nyomtatható / PDF dokumentáció és valós méretű feliratcsík (17,5 mm/modul)
+- Nyomtatható / PDF dokumentáció (a szekrényrajz a jelmagyarázattal egy oldalra kerül, nagy szekrénynél sorok között törik) és valós méretű feliratcsík (17,5 mm/modul)
 - Sablonok („Lakás 1F”, „Családi ház 3F”), automatikus mentés a böngészőbe, mentés és megnyitás fájlból,
   visszavonás, teljes biztonsági mentés
 
@@ -44,8 +49,9 @@ Nincs külső függőség és nincs fordítási lépés, sima HTML/CSS/JavaScrip
 | `js/core.js` | adatmodell, ellenőrzések, anyagjegyzék – képernyőtől független, más rendszerbe átvehető |
 | `js/app.js` | képernyők és kezelés |
 | `sw.js`, `manifest.webmanifest`, `icons/` | telepíthetőség és offline működés |
-| `tests/core.test.js` | a számítások tesztjei (`node tests/core.test.js`) |
-| `tests/screen.test.js` | a képernyő tesztjei; csak akkor fut, ha a gépen van Playwright, különben kihagyja magát; név szerint szűrhető, pl. `node tests/screen.test.js ujjal` |
+| `tests/core.test.js` | a számítások tesztjei, köztük a kézzel kiszámolt, jóváhagyott számpéldák |
+| `tests/screen.test.js` | a képernyő tesztjei igazi böngészőben, telefon- és gépméretben, köztük az egész munkamenet üres tervtől a dokumentációig |
+| `TERV.md`, `NAPLO.md` | feladatlista, szakmai döntések, munkanapló |
 
 A tervek fájlformátuma JSON (`*.elosztoterv.json`).
 
@@ -56,10 +62,22 @@ python3 -m http.server 8000
 ```
 majd böngészőben: http://localhost:8000
 
+## Tesztek
+
+```
+node tests/core.test.js
+node tests/screen.test.js
+```
+
+A képernyőtesztekhez Playwright és Chromium kell; ha nincs a gépen, a teszt üzenettel kihagyja magát.
+Név szerint szűrhető, és részekre bontva egyszerre is futtatható, például `node tests/screen.test.js "teljes folyamat"` vagy `node tests/screen.test.js ujjal`.
+
 ## Közzététel (GitHub Pages)
 
 A repó Settings → Pages oldalán: Source = „Deploy from a branch”, Branch = `main`, mappa = `/ (root)`.
 Pár perc múlva elérhető: `https://<felhasználónév>.github.io/elosztotervezo/`.
 
 Új változat kiadásakor az `sw.js` elején a `VERSION` értékét növelni kell, hogy a telepített
-alkalmazások is frissüljenek.
+alkalmazások is frissüljenek (most `v4`). Ha új fájl kerül a programba, a `FILES` listába is fel kell venni, különben hálózat
+nélkül hiányozni fog. A telepített alkalmazás az első megnyitáskor még a régi változatot mutatja, közben letölti az újat;
+a következő megnyitáskor már az új indul.
