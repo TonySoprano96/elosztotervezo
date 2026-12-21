@@ -231,4 +231,137 @@ t('1000 véletlenszerű művelet eleve túltöltött és szekrényen kívüli so
   randomOps(p, 6, 1000);
 });
 
+// ---- Kapcsolatok: honnan kap betápot ----
+const byName = (p, name) => ET.circuits(p).find(c => c.dev.circuit.name === name).dev;
+// Független körkeresés: a feedOf lépésein végigmenve minden készüléktől véget kell érnie az útnak
+function assertNoLoop(p, msg) {
+  const all = ET.allDevices(p);
+  all.forEach(d => {
+    let x = d, steps = 0;
+    while (x) { assert(steps++ <= all.length, 'önmagába visszatérő kötés ' + (msg || '')); const f = ET.feedOf(p, x); x = f && f !== 'main' ? ET.find(p, f).dev : null; }
+  });
+}
+
+t('Minden készüléknek van betápja: másik készülék, főbetáp vagy nincs bekötve', () => {
+  const p = lakas(), [fi1, fi2] = ET.rcds(p), d = byName(p, 'Bojler');
+  ET.allDevices(p).forEach(x => assert(ET.feedOf(p, x) === 'main' || ET.find(p, ET.feedOf(p, x)), x.type));
+  assert.strictEqual(ET.feedOf(p, d), fi2.id); // kötés nélkül a régi szabály: a balra eső FI
+  assert(ET.setFeed(p, d.id, fi1.id).ok);
+  assert.strictEqual(ET.feedOf(p, d), fi1.id);
+  assert.strictEqual(ET.rcdOf(p, d), fi1);
+  assert(ET.setFeed(p, d.id, 'main').ok);
+  assert.strictEqual(ET.feedOf(p, d), 'main');
+  assert.strictEqual(ET.rcdOf(p, d), null);
+  assert(ET.setFeed(p, d.id, null).ok);
+  assert.strictEqual(ET.feedOf(p, d), null);
+  assert.strictEqual(ET.rcdOf(p, d), null);
+});
+
+t('Az FI közbeiktatott készülékeken át is megtalálható', () => {
+  const p = lakas(), fi1 = ET.rcds(p)[0], d = byName(p, 'Mosógép');
+  const k = ET.newDevice('magneskapcsolo', S, '1F'), m = ET.newDevice('almero', S, '1F');
+  p.rows[1].push(k, m);
+  assert(ET.setFeed(p, d.id, k.id).ok);
+  assert.strictEqual(ET.rcdOf(p, d), null); // a mágneskapcsoló még a főbetápról megy
+  assert(ET.analyze(p, S).issues.some(i => i.id === d.id && /30 mA/.test(i.title)));
+  assert(ET.setFeed(p, k.id, m.id).ok);
+  assert(ET.setFeed(p, m.id, fi1.id).ok);
+  assert.strictEqual(ET.rcdOf(p, d), fi1);
+  assert.deepStrictEqual(ET.upstream(p, d).map(x => x.id), [k.id, m.id, fi1.id]);
+  assert(!ET.analyze(p, S).issues.some(i => i.id === d.id && /30 mA/.test(i.title)));
+  assert(ET.setFeed(p, m.id, null).ok); // a lánc közepén bontva a kör sincs FI alatt
+  assert.strictEqual(ET.rcdOf(p, d), null);
+});
+
+t('Kombi után kötött kört a kombi védi', () => {
+  const p = lakas(), d = byName(p, 'Mosógép'), kombi = ET.newDevice('kombi', S, '1F');
+  p.rows[1].push(kombi);
+  assert(ET.setFeed(p, d.id, kombi.id).ok);
+  assert.strictEqual(ET.rcdOf(p, d), kombi);
+  assert.strictEqual(ET.rcdName(p, kombi, kombi), 'saját (kombi)');
+  assert.notStrictEqual(ET.rcdName(p, kombi, d), 'saját (kombi)');
+});
+
+t('Önmagába visszatérő és értelmetlen kötés nem hozható létre', () => {
+  const p = lakas(), fi1 = ET.rcds(p)[0], k = ET.newDevice('magneskapcsolo', S, '1F'), v = ET.newDevice('vakfedel', S, '1F');
+  p.rows[1].push(k, v);
+  const d = byName(p, 'Konyha dugalj'); // sorrend szerint az FI 1 alatt van
+  assert(ET.setFeed(p, k.id, d.id).ok);
+  const s = JSON.stringify(p);
+  [[d.id, d.id], [d.id, k.id], [fi1.id, k.id], [fi1.id, d.id], [d.id, 'nincs'], ['nincs', 'main'], [d.id, undefined], [d.id, v.id], [v.id, 'main']].forEach(([a, b], i) => {
+    const r = ET.setFeed(p, a, b);
+    assert.strictEqual(r.ok, false, i + '. eset'); assert(r.reason, i + '. eset');
+    assert.strictEqual(JSON.stringify(p), s, i + '. eset');
+  });
+});
+
+t('Mozgatás sem hozhat létre önmagába visszatérő kötést', () => {
+  const p = lakas(), fi1 = ET.rcds(p)[0], d = ET.newDevice('mcb', S, '1F');
+  p.rows[1].unshift(d); // nincs tőle balra FI: főbetáp
+  assert(ET.setFeed(p, fi1.id, d.id).ok); // kismegszakító az FI előtt
+  assert(ET.moveDevice(p, d.id, 0, null).ok); // az FI 1 mellé, tőle jobbra
+  assertNoLoop(p);
+  assert.strictEqual(ET.feedOf(p, d), 'main');
+});
+
+t('Véletlenszerű kötés, mozgatás, másolás és törlés után sincs önmagába visszatérő kötés', () => {
+  ET.TEMPLATES.forEach((tpl, ti) => [1, 2, 3, 4, 5].forEach(seed => {
+    const p = ET.newProject(S, tpl), rand = rng(seed * 10 + ti), int = k => Math.floor(rand() * k);
+    let ok = 0, no = 0;
+    for (let i = 0; i < 1000; i++) {
+      const all = ET.allDevices(p), id = all[int(all.length)].id, x = rand();
+      if (x < 0.5) { const b = int(all.length + 2); ET.setFeed(p, id, b < all.length ? all[b].id : b === all.length ? 'main' : null).ok ? ok++ : no++; }
+      else if (x < 0.8) ET.moveDevice(p, id, int(p.rows.length), all[int(all.length)].id);
+      else if (x < 0.9 || all.length < 8) ET.duplicateDevice(p, id);
+      else ET.removeDevice(p, id);
+      assertNoLoop(p, 'mag: ' + seed + ', ' + i + '. művelet');
+    }
+    assert(ok > 50 && no > 20, ok + '/' + no);
+    const feeds = q => ET.allDevices(q).map(d => ET.feedOf(q, d));
+    assert.deepStrictEqual(feeds(ET.normalize(JSON.parse(JSON.stringify(p)), S)), feeds(p));
+  }));
+});
+
+t('Az FI terhelése a kapcsolatokat követi, közbeiktatott készüléken és másik FI-n át is', () => {
+  const p = lakas(), [fi1, fi2] = ET.rcds(p), k = ET.newDevice('magneskapcsolo', S, '1F');
+  p.rows[1].push(k); p.meta.simultaneity = 1;
+  ET.circuits(p).forEach(c => { c.dev.circuit.power = 0; ET.setFeed(p, c.dev.id, 'main'); });
+  const d = byName(p, 'Bojler'); d.circuit.power = 6.9; // 30 A
+  const over = f => ET.analyze(p, S).issues.some(i => i.id === f.id && /túlterhelt/.test(i.title));
+  fi1.params.In = 25; fi2.params.In = 25;
+  assert(!over(fi1) && !over(fi2));
+  ET.setFeed(p, d.id, k.id); ET.setFeed(p, k.id, fi1.id);
+  assert(over(fi1) && !over(fi2));
+  assert.deepStrictEqual(ET.loadsUnder(p, fi1), { L1: 30, L2: 0, L3: 0 });
+  ET.setFeed(p, fi1.id, fi2.id); // FI az FI után: az elöl lévőn is átfolyik
+  assert(over(fi1) && over(fi2));
+  assert.strictEqual(ET.rcdOf(p, d), fi1);
+});
+
+t('30 mA-es védelem akkor is megvan, ha a két egymás utáni FI közül az elöl lévő 30 mA-es', () => {
+  const p = lakas(), [fi1, fi2] = ET.rcds(p), d = byName(p, 'Mosógép');
+  const missing = () => ET.analyze(p, S).issues.some(i => i.id === d.id && /30 mA/.test(i.title));
+  fi2.params.idn = 300;
+  assert(missing());
+  ET.setFeed(p, fi2.id, fi1.id);
+  assert(!missing());
+});
+
+t('Mentett kötések megnyitáskor megmaradnak, a hibás kötés bontott lesz', () => {
+  const p = lakas(), [fi1, fi2] = ET.rcds(p), a = byName(p, 'Bojler'), b = byName(p, 'Klíma'), c = byName(p, 'Mosógép');
+  ET.setFeed(p, a.id, fi1.id); ET.setFeed(p, b.id, null); ET.setFeed(p, c.id, 'main');
+  const reopen = () => ET.normalize(JSON.parse(JSON.stringify(p)), S);
+  let q = reopen();
+  assert.deepStrictEqual([a, b, c].map(d => ET.feedOf(q, ET.find(q, d.id).dev)), [fi1.id, null, 'main']);
+  assert.strictEqual(JSON.stringify(ET.normalize(JSON.parse(JSON.stringify(q)), S)), JSON.stringify(q));
+  // kézzel elrontott fájl: kör a kötésben, nem létező forrás
+  fi1.feed = a.id; c.feed = 'nincs';
+  ET.analyze(p, S); // javítás nélkül sem akad el
+  q = reopen(); assertNoLoop(q);
+  assert.strictEqual(ET.find(q, c.id).dev.feed, null);
+  // a visszatérés rejtett is lehet: a forrásnak nincs tárolt kötése, de a helye szerint épp ez az FI védi
+  const p2 = lakas(), f2 = ET.rcds(p2)[1]; f2.feed = byName(p2, 'Bojler').id;
+  assertNoLoop(ET.normalize(p2, S));
+});
+
 console.log(n + ' teszt rendben.');

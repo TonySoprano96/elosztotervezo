@@ -106,6 +106,7 @@
       });
     });
     while (p.rows.length < p.cabinet.rows) p.rows.push([]);
+    repairFeeds(p);
     return p;
   };
 
@@ -174,20 +175,87 @@
 
   ET.rcds = function (p) { return ET.allDevices(p).filter(function (d) { return d.type === 'fi'; }); };
 
-  // Melyik FI védi a kört: kombi önmaga; „auto” = a sorban balra eső legközelebbi FI
-  ET.rcdOf = function (p, dev) {
-    if (dev.type === 'kombi') return dev;
-    var c = dev.circuit || {};
-    if (c.rcd === 'none') return null;
-    if (c.rcd && c.rcd !== 'auto') { var f = ET.find(p, c.rcd); return f && f.dev.type === 'fi' ? f.dev : null; }
-    var pos = ET.find(p, dev.id); if (!pos) return null;
-    for (var i = pos.i - 1; i >= 0; i--) if (p.rows[pos.r][i].type === 'fi') return p.rows[pos.r][i];
-    return null;
+  // ---- Kapcsolatok: honnan kap betápot a készülék ----
+  // dev.feed: egy másik készülék azonosítója, 'main' = főbetáp, null = nincs bekötve.
+  // Ha nincs feed mező (régi terv, sablon, új készülék), a betáp a régi szabályból adódik:
+  // kör adatainál választott FI, vagy „auto” = a sorban balra eső legközelebbi FI. Ha van, csak a feed számít.
+  function derivedFeed(p, dev) {
+    if (dev.type === 'vakfedel') return null;
+    if (!dev.circuit || dev.type === 'kombi' || dev.circuit.rcd === 'none') return 'main';
+    var id = dev.circuit.rcd, f;
+    if (id && id !== 'auto') { f = ET.find(p, id); return f && f.dev.type === 'fi' ? id : null; }
+    f = ET.find(p, dev.id);
+    for (var i = f ? f.i - 1 : -1; i >= 0; i--) if (p.rows[f.r][i].type === 'fi') return p.rows[f.r][i].id;
+    return 'main';
+  }
+
+  // Eredmény: készülék azonosítója, 'main' vagy null (a már nem létező forrás is null)
+  ET.feedOf = function (p, dev) {
+    var f = dev.feed === undefined ? derivedFeed(p, dev) : dev.feed;
+    return f === 'main' || (f && ET.find(p, f)) ? f : null;
   };
 
-  ET.rcdName = function (p, rcd) {
+  // A készülék előtt lévő készülékek, a közvetlen forrástól a betáp felé haladva
+  ET.upstream = function (p, dev) {
+    var list = [], f = ET.feedOf(p, dev);
+    while (f && f !== 'main') {
+      var d = ET.find(p, f).dev;
+      if (d === dev || list.indexOf(d) >= 0) break; // csak hibás fájlban fordulhat elő
+      list.push(d); f = ET.feedOf(p, d);
+    }
+    return list;
+  };
+
+  // A forrás és az előtte lévők betápját is eltárolja. Így akitől más készülék betápot kap, annak a kötése
+  // nem függ a helyétől, ezért későbbi mozgatás sem hozhat létre önmagába visszatérő kötést.
+  function fixFeeds(p, dev) { [dev].concat(ET.upstream(p, dev)).forEach(function (d) { d.feed = ET.feedOf(p, d); }); }
+
+  // Bekötés; source: készülék azonosítója, 'main' vagy null. Eredmény: { ok: true, dev } vagy { ok: false, reason }
+  ET.setFeed = function (p, id, source) {
+    function no(reason) { return { ok: false, reason: reason }; }
+    var f = ET.find(p, id), s = null;
+    if (!f) return no('A készülék nem található.');
+    if (source !== null && f.dev.type === 'vakfedel') return no('A vakfedelet nem kell bekötni.');
+    if (source !== null && source !== 'main') {
+      s = ET.find(p, source);
+      if (!s) return no('A betápot adó készülék nem található.');
+      if (s.dev.type === 'vakfedel') return no('Vakfedélről nem lehet betápot adni.');
+      if (s.dev === f.dev) return no('Egy készülék nem kaphat betápot önmagától.');
+      if (ET.upstream(p, s.dev).indexOf(f.dev) >= 0) return no('Ez a kötés önmagába térne vissza: a kiválasztott forrás ettől a készüléktől kap betápot.');
+      fixFeeds(p, s.dev);
+    }
+    f.dev.feed = source;
+    return { ok: true, dev: f.dev };
+  };
+
+  // Betöltéskor: érvénytelen vagy önmagába visszatérő kötés helyett „nincs bekötve”
+  function repairFeeds(p) {
+    var wired = ET.allDevices(p).filter(function (d) { return d.feed !== undefined; });
+    wired.forEach(function (d) {
+      var s = ET.feedOf(p, d);
+      if (d.type === 'vakfedel' || (s && s !== 'main' && ET.find(p, s).dev.type === 'vakfedel')) s = null;
+      d.feed = s;
+    });
+    wired.forEach(function (d) { fixFeeds(p, d); });
+    wired.forEach(function (d) {
+      var up = [d].concat(ET.upstream(p, d)), last = up[up.length - 1];
+      if (up.some(function (x) { return x.id === last.feed; })) last.feed = null;
+    });
+  }
+
+  // A kört védő összes FI (kombi önmagát is védi), a körhöz legközelebbi az első
+  ET.rcdsOf = function (p, dev) {
+    return [dev].concat(ET.upstream(p, dev)).filter(function (d) { return (d !== dev || d.type === 'kombi') && ET.typeOf(d).rcd; });
+  };
+  ET.rcdOf = function (p, dev) { return ET.rcdsOf(p, dev)[0] || null; };
+
+  // dev: a kör, amelyhez az FI nevét kiírjuk
+  ET.rcdName = function (p, rcd, dev) {
     if (!rcd) return '–';
-    if (rcd.type === 'kombi') return 'saját (kombi)';
+    if (rcd.type === 'kombi') {
+      if (!dev || dev === rcd) return 'saját (kombi)';
+      return ET.circuits(p).filter(function (c) { return c.dev === rcd; })[0].no + '. kör (kombi)';
+    }
     var list = ET.rcds(p), idx = list.indexOf(rcd);
     return 'FI ' + (idx + 1);
   };
@@ -209,17 +277,24 @@
   function fmt(v, d) { return String(round(v, d === undefined ? 1 : d)).replace('.', ','); }
   ET.fmt = fmt;
 
-  // Fázisterhelés (A, egyidejűséggel)
-  ET.phaseLoads = function (p) {
+  // A megadott körök összes árama fázisonként (A, egyidejűséggel)
+  function sumPhases(p, circs) {
     var k = num(p.meta.simultaneity, 1) || 1, L = { L1: 0, L2: 0, L3: 0 };
-    ET.circuits(p).forEach(function (c) {
+    circs.forEach(function (c) {
       var I = ET.currentOf(c.dev) * k;
       if (ET.is3P(c.dev)) { L.L1 += I; L.L2 += I; L.L3 += I; }
       else if (p.meta.supply === '1F') L.L1 += I;
       else L[c.dev.circuit.phase in L ? c.dev.circuit.phase : 'L1'] += I;
     });
     return L;
-  };
+  }
+
+  // Az egész szekrény fázisterhelése; a bekötetlen körök is beleszámítanak, hogy a főbiztosító ne tűnjön kevésbé terheltnek
+  ET.phaseLoads = function (p) { return sumPhases(p, ET.circuits(p)); };
+
+  // Körök, amelyek a készüléken keresztül kapnak betápot (közvetlenül vagy más készüléken át), és ezek terhelése
+  ET.circuitsUnder = function (p, dev) { return ET.circuits(p).filter(function (c) { return ET.upstream(p, c.dev).indexOf(dev) >= 0; }); };
+  ET.loadsUnder = function (p, dev) { return sumPhases(p, ET.circuitsUnder(p, dev)); };
 
   // ---- Ellenőrzés ----
   // Eredmény: issues = [{level: 'error'|'warn'|'tip', title, text, id}], passed = [szöveg]
@@ -276,9 +351,9 @@
       var vd = ET.vdrop(d), lim = ct.light ? R.vdropLight : R.vdropOther;
       if (vd !== null && vd > lim) { vdOk = false; add('warn', cname(c) + ': nagy feszültségesés', 'Feszültségesés ' + fmt(vd) + ' % (' + fmt(num(ci.length), 0) + ' m, ' + fmt(cs) + ' mm², ' + fmt(num(ci.power)) + ' kW). A határ ' + lim + ' %. Vastagabb kábel javasolt.', d.id); }
       // FI
-      var rcd = ET.rcdOf(p, d);
-      if (ct.rcd30 && (!rcd || num(rcd.params.idn) > 30)) { rcdOk = false; add('error', cname(c) + ': hiányzó 30 mA-es FI', ct.name + ' körnél kötelező a legfeljebb 30 mA-es áram-védőkapcsoló.', d.id); }
-      else if (ct.light && (!rcd || num(rcd.params.idn) > 30)) { rcdOk = false; add('warn', cname(c) + ': világítás FI nélkül', 'Lakásban a világítási köröket is 30 mA-es FI-vel kell védeni (MSZ HD 60364-4-41).', d.id); }
+      var rcds = ET.rcdsOf(p, d), rcd = rcds[0], has30 = rcds.some(function (f) { return num(f.params.idn) <= 30; });
+      if (ct.rcd30 && !has30) { rcdOk = false; add('error', cname(c) + ': hiányzó 30 mA-es FI', ct.name + ' körnél kötelező a legfeljebb 30 mA-es áram-védőkapcsoló.', d.id); }
+      else if (ct.light && !has30) { rcdOk = false; add('warn', cname(c) + ': világítás FI nélkül', 'Lakásban a világítási köröket is 30 mA-es FI-vel kell védeni (MSZ HD 60364-4-41).', d.id); }
       if (ct.ev && rcd && !(rcd.params.rtype === 'B' || ((rcd.params.rtype === 'A' || rcd.params.rtype === 'F') && ci.ev6))) { rcdOk = false; add('error', cname(c) + ': EV-töltő FI típusa', 'EV-töltőhöz B típusú FI kell, vagy A típus + 6 mA DC-hibaáram-érzékelés (ezt a kör adatainál jelöld, ha a töltőben megvan).', d.id); }
       if (rcd && rcd.params.rtype === 'AC') add('tip', cname(c) + ': AC típusú FI', 'Mai készülékeknél (inverteres, elektronikus) A típusú FI ajánlott.', rcd.id);
     });
@@ -289,17 +364,13 @@
     }
 
     // FI-k terhelése, körök száma, fázisok
-    var k = num(p.meta.simultaneity, 1) || 1, fiOk = true;
+    var fiOk = true;
     ET.rcds(p).forEach(function (f, idx) {
-      var under = circs.filter(function (c) { return ET.rcdOf(p, c.dev) === f; });
+      var under = ET.circuitsUnder(p, f), own = under.filter(function (c) { return ET.rcdOf(p, c.dev) === f; }); // own: ezeket ez az FI kapcsolja le
       var name = 'FI ' + (idx + 1);
       if (!under.length) { add('tip', name + ' alatt nincs kör', 'Ehhez az FI-relához nem tartozik kör. A körök az FI-től jobbra, ugyanabban a sorban kerülnek alá automatikusan, vagy a kör adatainál kiválasztható.', f.id); return; }
-      if (under.length > R.maxPerFi) { fiOk = false; add('tip', name + ' alatt ' + under.length + ' kör van', 'Egy hiba az összes kört lekapcsolja. Érdemes több FI-re bontani (saját határ: ' + R.maxPerFi + ' kör).', f.id); }
-      var ph = { L1: 0, L2: 0, L3: 0 };
-      under.forEach(function (c) {
-        var I = ET.currentOf(c.dev) * k;
-        if (ET.is3P(c.dev)) { ph.L1 += I; ph.L2 += I; ph.L3 += I; } else ph[supply === '1F' ? 'L1' : (c.dev.circuit.phase in ph ? c.dev.circuit.phase : 'L1')] += I;
-      });
+      if (own.length > R.maxPerFi) { fiOk = false; add('tip', name + ' alatt ' + own.length + ' kör van', 'Egy hiba az összes kört lekapcsolja. Érdemes több FI-re bontani (saját határ: ' + R.maxPerFi + ' kör).', f.id); }
+      var ph = ET.loadsUnder(p, f);
       var maxI = Math.max(ph.L1, ph.L2, ph.L3);
       if (maxI > num(f.params.In)) { fiOk = false; add('warn', name + ' túlterhelt', 'Becsült terhelés egyidejűséggel ' + fmt(maxI) + ' A, az FI ' + f.params.In + ' A-es.', f.id); }
       if (f.params.poles === '2P' && supply === '3F') {

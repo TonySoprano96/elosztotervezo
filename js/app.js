@@ -318,8 +318,8 @@
       var st = marks[d.id] ? '<span class="dot ' + marks[d.id] + '" title="' + (marks[d.id] === 'error' ? 'Hiba' : 'Figyelmeztetés') + '"></span>' : '<span class="dot ok" title="Rendben"></span>';
       return '<tr class="row" data-act="edit" data-id="' + d.id + '" tabindex="0"><td class="no">' + c.no + '</td><td class="nm">' + esc(ci.name || 'Névtelen kör') + '</td>' +
         '<td>' + esc(ct.name || '') + '</td><td>' + esc(d.params.char + d.params.In) + (d.type === 'kombi' ? ' FI' : '') + '</td><td>' + esc(phase) + '</td><td>' + esc(cable) + '</td><td>' + (num(ci.length) ? fmt(num(ci.length), 0) + ' m' : '–') + '</td>' +
-        '<td>' + (num(ci.power) ? fmt(num(ci.power)) + ' kW' : '–') + '</td><td>' + esc(ET.rcdName(P, rcd)) + '</td><td>' + (vd !== null ? fmt(vd) + ' %' : '–') + '</td><td class="st">' + st + '</td>' +
-        '<td class="m1">' + esc(d.params.char + d.params.In) + ' · ' + esc(ct.name || '') + ' · ' + esc(phase) + ' · ' + esc(ET.rcdName(P, rcd)) + '</td>' +
+        '<td>' + (num(ci.power) ? fmt(num(ci.power)) + ' kW' : '–') + '</td><td>' + esc(ET.rcdName(P, rcd, d)) + '</td><td>' + (vd !== null ? fmt(vd) + ' %' : '–') + '</td><td class="st">' + st + '</td>' +
+        '<td class="m1">' + esc(d.params.char + d.params.In) + ' · ' + esc(ct.name || '') + ' · ' + esc(phase) + ' · ' + esc(ET.rcdName(P, rcd, d)) + '</td>' +
         '<td class="m2">' + esc(cable) + (num(ci.length) ? ' · ' + fmt(num(ci.length), 0) + ' m' : '') + (num(ci.power) ? ' · ' + fmt(num(ci.power)) + ' kW' : '') + (vd !== null ? ' · ΔU ' + fmt(vd) + ' %' : '') + '</td></tr>';
     }).join('');
     var L = res.stats.phases;
@@ -439,7 +439,7 @@
       var d = cc.dev, ci = d.circuit, vd = ET.vdrop(d);
       return '<tr><td>' + cc.no + '</td><td>' + esc(ci.name) + '</td><td>' + esc((ET.CIRCUIT_TYPES[ci.ctype] || {}).name) + '</td><td>' + esc(d.params.char + d.params.In) + '</td><td>' + (ET.is3P(d) ? '3F' : m.supply === '1F' ? 'L1' : esc(ci.phase)) + '</td>' +
         '<td>' + esc(ci.cable + ' ' + (ET.is3P(d) ? '5' : '3') + '×' + fmt(num(ci.cs))) + '</td><td class="r">' + (num(ci.length) ? fmt(num(ci.length), 0) + ' m' : '') + '</td><td class="r">' + (num(ci.power) ? fmt(num(ci.power)) + ' kW' : '') + '</td>' +
-        '<td>' + esc(ET.rcdName(P, ET.rcdOf(P, d))) + '</td><td class="r">' + (vd !== null ? fmt(vd) + ' %' : '') + '</td></tr>';
+        '<td>' + esc(ET.rcdName(P, ET.rcdOf(P, d), d)) + '</td><td class="r">' + (vd !== null ? fmt(vd) + ' %' : '') + '</td></tr>';
     }).join('');
     var fis = ET.rcds(P).map(function (f, i) { return '<tr><td>FI ' + (i + 1) + '</td><td>' + esc(ET.TYPES.fi.bom(f.params)) + '</td></tr>'; }).join('');
     var bomRows = b.items.map(function (i) { return '<tr><td>' + esc(i.name) + (i.article ? '<br><span style="color:#475569">' + esc(i.article) + '</span>' : '') + '</td><td class="r">' + fmt(i.qty, 2) + ' ' + esc(i.unit) + '</td><td class="r">' + (i.price ? ET.money(i.price) : '') + '</td><td class="r">' + (i.price ? ET.money(i.total) : '') + '</td></tr>'; }).join('') +
@@ -508,15 +508,19 @@
       body = '<section class="card"><div class="h2">' + esc(t.name) + '</div><div class="grid2">' + flds + '</div><div class="small muted">' + esc(t.bom(d.params) || '') + ' · ' + ET.modulesOf(d) + ' modul</div></section>';
       if (d.circuit) {
         var ci = d.circuit, rcd = ET.rcdOf(P, d), I = ET.currentOf(d), vd = ET.vdrop(d);
-        var fiOpts = [{ v: 'auto', t: 'Automatikus (' + (d.circuit.rcd === 'auto' && rcd ? ET.rcdName(P, rcd) : 'balra eső FI') + ')' }]
-          .concat(ET.rcds(P).map(function (x, i) { return { v: x.id, t: 'FI ' + (i + 1) + ' – ' + x.params.idn + ' mA ' + x.params.rtype }; })).concat([{ v: 'none', t: 'Nincs FI' }]);
+        // „Automatikus” csak addig, amíg a körnek nincs tárolt kötése
+        var auto = d.feed === undefined && (!ci.rcd || ci.rcd === 'auto'), feed = ET.feedOf(P, d), src = feed && feed !== 'main' && ET.find(P, feed).dev;
+        var fiOpts = (auto ? [{ v: 'auto', t: 'Automatikus (' + (rcd ? ET.rcdName(P, rcd, d) : 'balra eső FI') + ')' }] : [])
+          .concat(ET.rcds(P).map(function (x, i) { return { v: x.id, t: 'FI ' + (i + 1) + ' – ' + x.params.idn + ' mA ' + x.params.rtype }; }))
+          .concat(src && src.type !== 'fi' ? [{ v: src.id, t: ET.typeOf(src).name + ' után (' + (rcd ? ET.rcdName(P, rcd, d) : 'nincs FI') + ')' }] : [])
+          .concat([{ v: 'main', t: 'Nincs FI' }]).concat(feed ? [] : [{ v: '', t: 'Nincs bekötve' }]);
         var phases = ET.is3P(d) ? '' : P.meta.supply === '3F' ? selectF('Fázis', 'dev:circuit.phase', ci.phase, ['L1', 'L2', 'L3']) : '';
         body += '<section class="card"><div class="h2">Áramkör</div>' + inputF('Megnevezés', 'dev:circuit.name', ci.name, { ph: 'pl. Konyha dugalj' }) +
           '<div class="grid2">' + selectF('Kör típusa', 'dev:circuit.ctype', ci.ctype, ET.CIRCUIT_ORDER.map(function (k) { return { v: k, t: ET.CIRCUIT_TYPES[k].name }; })) + phases + '</div>' +
           '<div class="grid2">' + selectF('Kábel típusa', 'dev:circuit.cable', ci.cable, ET.CABLES) + selectF('Keresztmetszet', 'dev:circuit.cs', ci.cs, ET.CS.map(function (c) { return { v: c, t: fmt(c) }; }), { unit: 'mm²', attrs: ' data-num="1"' }) +
           inputF('Kábelhossz', 'dev:circuit.length', num(ci.length) ? String(ci.length).replace('.', ',') : '', { mode: 'decimal', unit: 'm', ph: '0', attrs: ' data-num="1"' }) +
           inputF('Teljesítmény', 'dev:circuit.power', num(ci.power) ? String(ci.power).replace('.', ',') : '', { mode: 'decimal', unit: 'kW', ph: '0', attrs: ' data-num="1"' }) + '</div>' +
-          (d.type === 'kombi' ? '' : selectF('Melyik FI védi', 'dev:circuit.rcd', ci.rcd, fiOpts)) +
+          (d.type === 'kombi' ? '' : selectF('Melyik FI védi', 'dev:feed', auto ? 'auto' : feed || '', fiOpts)) +
           (ci.ctype === 'ev' ? '<label class="check"><input type="checkbox" data-key="dev:circuit.ev6"' + (ci.ev6 ? ' checked' : '') + '> A töltőben van 6 mA-es DC-hibaáram-érzékelés (ekkor A típusú FI is elég)</label>' : '') +
           '<div class="calc"><div class="stat"><span>Számított áram</span><b>' + (I ? fmt(I) + ' A' : '–') + '</b></div><div class="stat"><span>Feszültségesés</span><b>' + (vd !== null ? fmt(vd) + ' %' : '–') + '</b></div></div>' +
           '<p class="note" style="margin:0">A kör típusának váltásakor a kismegszakító és a kábel a <a href="#/beallitasok">saját alapértékeid</a> szerint töltődik ki.</p></section>';
@@ -724,6 +728,12 @@
     }
     if (key.indexOf('dev:') === 0) {
       var dpath = key.slice(4), did = sheet && sheet.id; if (!did) return;
+      if (dpath === 'feed') {
+        if (v === 'auto') return;
+        var fr = commitOp(function (p) { return ET.setFeed(p, did, v || null); });
+        if (!fr.ok) { toast(fr.reason); scheduleRender(); }
+        return;
+      }
       commit(function (p) {
         var f = ET.find(p, did); if (!f) return;
         var d = f.dev;

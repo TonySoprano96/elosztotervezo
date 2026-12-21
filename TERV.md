@@ -23,7 +23,7 @@ Teszt: `for f in tests/*.test.js; do node "$f" || exit 1; done`
 
 - [x] 1. Mozgatás, törlés és másolás átemelése a `js/core.js`-be, tesztekkel
   - Kész, ha: a mostani 12 teszt mellett 1000 véletlenszerű mozgatás, másolás és törlés után sem vész el vagy duplázódik készülék, nincs azonos azonosító, és egy művelet sem tölt túl egy sort
-- [ ] 2. Kapcsolatok az adatmodellben: minden készüléknek legyen „honnan kap betápot” adata (egy másik készülék, a főbetáp, vagy nincs bekötve)
+- [x] 2. Kapcsolatok az adatmodellben: minden készüléknek legyen „honnan kap betápot” adata (egy másik készülék, a főbetáp, vagy nincs bekötve)
   - Kész, ha: egy kör FI-je a kapcsolatokon felfelé haladva található meg, közbeiktatott készüléken át is; önmagába visszatérő kötés nem hozható létre; az FI-ellenőrzések és a terhelésszámítás ezt használják
 - [ ] 3. Régi tervek átalakítása az új kapcsolatokra
   - Kész, ha: mindkét sablonnál és egy régi formátumú fájlnál minden kör ugyanahhoz az FI-hez tartozik, mint az átalakítás előtt, és a kétszeri megnyitás sem változtat rajta
