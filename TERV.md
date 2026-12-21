@@ -52,6 +52,34 @@ Teszt: `for f in tests/*.test.js; do node "$f" || exit 1; done`
 - [x] 12. Kiadás előtti végső ellenőrzés
   - Kész, ha: az összes teszt sikeres, a teljes folyamat (új terv, hozzáadás, szerkesztés, mozgatás, bekötés, mentés, újranyitás, nyomtatás) telefon méretű képernyőn hiba nélkül végigmegy, az `sw.js` VERSION értéke és a README frissült
 
+### Kézi bekötés pontról pontra (a felhasználó jóváhagyta, 2026-12-22)
+
+A felhasználó szabályai:
+- Nincs automata kötés: a készülékek a helyükön vannak, a vezetékeket ő köti két csatlakozópont megnyomásával. Egy pontra több vezeték is mehet.
+- Jelölés: L (3 fázisnál L1, L2, L3), N, PE; az N kék, a PE zöld. A „B” jel megszűnik.
+- A betáp PEN-ként vagy szétválasztva, N + PE-ként érkezik; tervenként választható. PEN-nél a szétválasztást is ő köti be.
+- Levezető: 3P+N felül L, L, L, föld, alul a 2. modulnál N; 1P+N felül L és föld, alul N.
+- Az ő bekötése: a kapcsokról a levezető tetejére L és PE, az aljára N; a levezető tetejéről tovább az L az FI tetejére; az N is az FI tetejére; az FI aljáról a fázis a kismegszakító aljára, a kismegszakító felül adja tovább a kör felé.
+- A kismegszakítónál csak a fázist kell bekötni, a körök N és PE vezetője nem kerül a rajzra.
+- Bármelyik készülék bármelyik szabad modulhelyre tehető, az üres hely megmarad.
+
+- [ ] 13. Szabad elhelyezés: a készülékek bármelyik szabad modulhelyre tehetők, a köztük lévő üres hely megmarad
+  - Adat: minden készüléknek kezdő modulhelye van; a régi terveknél ez a mostani, balra tömörített hely
+  - Kész, ha: húzással (ujj, egér) és gombokkal is üres sor közepére és végére tehető a készülék, ott is marad mentés és újranyitás után; két készülék nem kerülhet egymásra; törlés után a többi nem csúszik el; a feliratcsík, a nyomtatás és a tartalék számítása az üres helyekkel is helyes
+- [ ] 14. Külön kapcsok és a betáp módja
+  - Kész, ha: az L (3F: L1, L2, L3), N és PE kapocs külön, egyenként mozgatható készülék (2 modul, átállítható, a mostani kinézettel); a korábbi egybefüggő kapocs megnyitáskor külön kapcsokra bomlik; az Adatok lapon választható a PEN vagy az N + PE betáp; az anyagjegyzékben helyes a darabszám
+- [ ] 15. Csatlakozópontok és vezetékek az adatmodellben
+  - Kész, ha: minden készüléknek megvannak a felső és alsó pontjai a vezető nevével; két pont közé vezeték tehető és levehető; a fáziskötésekből a program kiszámolja, mi honnan kap betápot, és a terhelések, az ellenőrzések és a jóváhagyott számpéldák ebből ugyanazt adják; a régi tervek „honnan kap betápot” adata fázisvezetékké alakul, a számításuk nem változik; különböző vezetők (például L és N) összekötését érthető üzenettel elutasítja
+- [ ] 16. Pontok és vezetékek a rajzon
+  - Kész, ha: a pontok a készülékek tetején és alján a helyükön látszanak, az L, N, PE vezetékek a megfelelő pontból indulnak és külön színűek, a levezető pontjai a szabály szerintiek, a betáp L, N, PE vagy L, PEN jelekkel érkezik
+- [ ] 17. Kötés mód pontról pontra
+  - Kész, ha: telefonon két pont megnyomása összeköti őket, a vezeték megnyomása után törölhető, van visszavonás, a pontok ujjal biztosan eltalálhatók; az új tervek, a sablonok és az új készülékek vezeték nélkül indulnak; a felhasználó fenti bekötése 1F és 3F tervben is végigköthető
+- [ ] 18. Ellenőrzés, kötési lista és nyomtatás az új kötéshez
+  - Kész, ha: az Ellenőrzés lap jelzi, melyik pont nincs bekötve, a kötési lista pontonként írja le a vezetékeket, és a nyomtatott rajz ugyanezt mutatja
+- [ ] 19. Végső ellenőrzés
+  - Kész, ha: az összes teszt sikeres, a teljes folyamat telefonon és táblagépen végigmegy, az `sw.js` VERSION értéke és a README frissült
+
+
 ## Szakmai döntések a 11. feladat előtt
 
 A felhasználó válaszol, addig ezek nem módosíthatók:
