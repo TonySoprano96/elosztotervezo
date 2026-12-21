@@ -103,15 +103,18 @@ const lakas = () => ET.newProject(S, ET.TEMPLATES[0]);
 t('Léptetés soron belül és szomszédos sorba', () => {
   const p = lakas(), a = ids(p);
   const last = a[0][a[0].length - 1];
+  const steps = (id, dir, n) => { for (let i = 0; i < n; i++) assert(ET.moveStep(p, id, dir).ok); }; // üres helyen egy lépés egy modul
   assert(ET.moveStep(p, last, -1).ok);
   assert.deepStrictEqual(ids(p)[0].slice(-2), [last, a[0][a[0].length - 2]]);
   assert(ET.moveStep(p, last, 1).ok);
   assert.deepStrictEqual(ids(p), a);
+  steps(last, 1, 2); assert.deepStrictEqual(ids(p), a); // a sor végén 2 üres modul van
   assert(ET.moveStep(p, last, 1).ok); // sor végéről a következő sor elejére
   assert.deepStrictEqual(ids(p), [a[0].slice(0, -1), [last].concat(a[1]), a[2]]);
   assert(ET.moveStep(p, last, -1).ok); // és vissza az előző sor végére
   assert.deepStrictEqual(ids(p), a);
   assert.strictEqual(ET.moveStep(p, a[0][0], -1).ok, false);
+  steps(a[2][a[2].length - 1], 1, 5);
   assert.strictEqual(ET.moveStep(p, a[2][a[2].length - 1], 1).ok, false);
   assert.deepStrictEqual(ids(p), a);
 });
@@ -133,7 +136,8 @@ t('Másolat az eredeti mellé kerül, tőle független, új azonosítóval', () 
   const c = ET.duplicateDevice(p, src.id).dev;
   assert.strictEqual(p.rows[1][2], c);
   assert.notStrictEqual(c.id, src.id);
-  assert.deepStrictEqual(Object.assign({}, c, { id: src.id }), src);
+  assert.strictEqual(c.pos, src.pos + 1);
+  assert.deepStrictEqual(Object.assign({}, c, { id: src.id, pos: src.pos }), src);
   c.circuit.name = 'Más'; c.params.In = 6;
   assert.strictEqual(JSON.stringify(src), before);
 });
@@ -158,7 +162,9 @@ t('Elutasított művelet nem változtat a terven', () => {
   const p = lakas();
   p.rows[0].push(ET.newDevice('mcb', S, '1F')); // az 1. sorban 1 szabad modul marad
   p.rows.push([ET.newDevice('mcb', S, '1F'), ET.newDevice('mcb', S, '1F')]); // 4. sor egy 3 soros szekrényben: nem fér el
-  const s = JSON.stringify(p), a = ids(p);
+  const a = ids(p);
+  while (p.rows[2][p.rows[2].length - 1].pos < 10) assert(ET.moveStep(p, a[2][a[2].length - 1], 1).ok); // a sor széléig (2 modul széles)
+  const s = JSON.stringify(p);
   [
     () => ET.moveDevice(p, a[1][0], 0, null), // 2 modul az 1 szabad helyre
     () => ET.duplicateDevice(p, a[0][0]),
@@ -185,9 +191,19 @@ function rng(seed) {
   };
 }
 
+// A tárolt helyek: elférő sorban nincs átfedés és túlnyúlás, túltöltött sorban a készülékek hézag nélkül állnak
+function checkPlaces(p, msg) {
+  p.rows.forEach(row => {
+    const over = ET.rowUsed(row) > p.cabinet.modules; let end = 0;
+    row.forEach(d => { assert(Number.isInteger(d.pos) && (over ? d.pos === end : d.pos >= end), msg + ': átfedés'); end = d.pos + ET.modulesOf(d); });
+    assert(over || end <= p.cabinet.modules, msg + ': túlnyúlik a soron');
+  });
+}
+
 function randomOps(p, seed, count) {
   const rand = rng(seed), int = k => Math.floor(rand() * k), M = p.cabinet.modules;
-  const expected = new Map(ET.allDevices(p).map(d => [d.id, JSON.stringify(d)])); // független nyilvántartás
+  const data = d => JSON.stringify(Object.assign({}, d, { pos: 0 })); // a hely változhat, azt a checkPlaces nézi
+  const expected = new Map(ET.allDevices(p).map(d => [d.id, data(d)])); // független nyilvántartás
   const stat = { step: [0, 0], move: [0, 0], dup: [0, 0], del: [0, 0] };
   for (let i = 0; i < count; i++) {
     const all = ET.allDevices(p), id = all[int(all.length)].id, x = rand();
@@ -218,7 +234,8 @@ function randomOps(p, seed, count) {
     const now = ET.allDevices(p);
     assert.strictEqual(now.length, expected.size, msg);
     assert.strictEqual(new Set(now.map(d => d.id)).size, now.length, msg);
-    now.forEach(d => assert.strictEqual(JSON.stringify(d), expected.get(d.id), msg));
+    now.forEach(d => assert.strictEqual(data(d), expected.get(d.id), msg));
+    if (res.ok) checkPlaces(p, msg);
     // eleve túltöltött vagy szekrényen kívüli sor maradhat, de nem telhet tovább
     p.rows.forEach((row, r) => assert(ET.rowUsed(row) <= Math.max(r < p.cabinet.rows ? M : 0, used[r] || 0), msg));
   }
@@ -757,6 +774,111 @@ t('Főelosztó kapocs az anyagjegyzékben: a kapcsok darabszámával, külön a 
     assert(ET.bomCsv(p, S).includes('Főelosztó kapocs;;' + n + ';db;'));
     assert.strictEqual(ET.bom(p, ET.mergeSettings({ prices: { 'Főelosztó kapocs': 100 } })).totals.material, n * 100);
   });
+});
+
+// ---- Szabad elhelyezés ----
+// Üres terv egyetlen sorral, 12 modullal; a készülékek: 'név:szélesség@hely'
+const place = p => p.rows.map(r => r.map(d => d.id + '@' + d.pos).join(' '));
+function board(...rows) {
+  const p = ET.newProject(S); p.cabinet.rows = rows.length;
+  p.rows = rows.map(row => row.split(' ').filter(Boolean).map(x => { const [, id, m, pos] = x.match(/(.+):(\d+)@(\d+)/); return { id, type: 'egyeb', params: { name: id, m: +m }, feed: 'main', pos: +pos }; }));
+  return p;
+}
+const dev = (id, m) => ({ id, type: 'egyeb', params: { name: id, m } });
+
+t('Szabad elhelyezés: a sor közepére és végére tett készülék ott marad, mentés és újranyitás után is', () => {
+  const p = board('a:2@0 b:1@2', '');
+  const at = (r, want, places) => { assert(ET.placeDevice(p, 'b', r, want).ok); assert.deepStrictEqual(place(p), places); assert.deepStrictEqual(place(reopen(p)), places); };
+  at(0, 6, ['a@0 b@6', '']); at(0, 11, ['a@0 b@11', '']); at(1, 5, ['a@0', 'b@5']); at(1, 40, ['a@0', 'b@11']); at(1, -3, ['a@0', 'b@0']); at(0, 4.4, ['a@0 b@4', '']);
+  assert(ET.placeDevice(p, 'a', 0, 9).ok); assert.deepStrictEqual(place(p), ['b@4 a@9', '']); // a tömb hely szerint rendezett
+  assert.deepStrictEqual(ET.spotFor(p, 'a', 0, 9.3), { ok: true, k: 1, pos: 9, stay: true });
+  [[0, NaN], [2, 0], [-1, 0]].forEach(([r, x]) => assert.strictEqual(ET.placeDevice(p, 'a', r, x).ok, false));
+});
+
+t('Szabad elhelyezés: régi, hely nélküli terv balra tömörítve nyílik, a túltöltött sora is; kétszer megnyitva ugyanaz', () => {
+  const p = lakas(); ET.allDevices(p).forEach(d => { delete d.pos; });
+  for (let i = 0; i < 9; i++) p.rows[1].push(ET.newDevice('mcb', S, '1F'));
+  const q = reopen(p), order = ids(p);
+  assert.deepStrictEqual(ids(q), order);
+  assert.deepStrictEqual(q.rows.map(r => r.map(d => d.pos)), [[0, 6, 8], [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], [0, 2, 3, 4, 5]]);
+  assert.strictEqual(JSON.stringify(reopen(q)), JSON.stringify(q));
+  assert.deepStrictEqual(ET.rowLayout(q, 1).slice(-5).map(x => [x.line, x.col]), [[0, 11], [1, 0], [1, 1], [1, 2], [1, 3]]); // 12 fér egy vonalba
+});
+
+t('Szabad elhelyezés: hibás, egymásra eső vagy túlnyúló hely a fájlban megnyitáskor rendbe jön', () => {
+  const p = board('a:2@0 b:2@1 c:1@30 d:1@30', 'e:2@7'); p.rows[1][0].pos = 'x'; p.rows[1].push(Object.assign(dev('f', 1), { pos: 5 }), Object.assign(dev('g', 1), { pos: 5.5 }));
+  assert.deepStrictEqual(place(reopen(p)), ['a@0 b@2 c@10 d@11', 'e@0 f@5 g@6']);
+});
+
+t('Szabad elhelyezés: foglalt helyre ejtve csak a szükséges szomszédok mozdulnak, mellette szabad helyre kerül', () => {
+  const go = (rows, id, r, want, at) => { const p = board(...rows), res = ET.placeDevice(p, id, r, want, at); return res.ok ? place(p) : null; };
+  assert.deepStrictEqual(go(['a:2@0 b:2@6', 'x:2@0'], 'x', 0, 5), ['a@0 x@4 b@6', '']); // b bal felére: elé, tolás nélkül
+  assert.deepStrictEqual(go(['a:2@0 b:2@6', 'x:2@0'], 'x', 0, 7), ['a@0 b@6 x@8', '']); // b jobb felére: mögé
+  assert.deepStrictEqual(go(['a:2@0 b:1@2 c:1@3 d:1@8', 'x:2@0'], 'x', 0, 1.2), ['a@0 x@2 b@4 c@5 d@8', '']); // két összeérő közé: d a helyén
+  assert.deepStrictEqual(go(['a:2@2 b:2@8 c:2@10', 'x:2@0'], 'x', 0, 9.2), ['a@2 b@6 x@8 c@10', '']); // jobbra nincs hely: balra tol
+  assert.deepStrictEqual(go(['a:2@0 b:1@2 c:1@3'], 'a', 0, 1.4), ['a@0 b@2 c@3']); // b közepéig nem ért el: marad
+  assert.deepStrictEqual(go(['a:2@0 b:1@2 c:1@3'], 'a', 0, 1.6), ['b@0 a@1 c@3']); // helycsere a sorban, c a helyén
+  assert.deepStrictEqual(go(['a:6@0 b:5@6', 'x:2@0'], 'x', 0, 3), null); // összesen sincs hely
+  assert.deepStrictEqual(go(['a:5@1 b:5@7', 'x:2@4'], 'x', 0, 6), ['a@0 x@5 b@7', '']); // csak szétszórva van hely, éppen elég
+});
+
+t('Szabad elhelyezés: léptetés egy modullal, foglalt szomszédnál helycsere, a szélen át a másik sorba', () => {
+  const p = board('a:2@0 b:1@4 c:2@5', 'd:1@11'), go = (id, dir, places) => { assert(ET.moveStep(p, id, dir).ok); assert.deepStrictEqual(place(p), places); };
+  go('a', 1, ['a@1 b@4 c@5', 'd@11']); go('a', 1, ['a@2 b@4 c@5', 'd@11']);
+  go('a', 1, ['b@2 a@3 c@5', 'd@11']); go('a', 1, ['b@2 c@3 a@5', 'd@11']); go('a', -1, ['b@2 a@3 c@5', 'd@11']);
+  go('c', 1, ['b@2 a@3 c@6', 'd@11']); for (let i = 7; i <= 10; i++) go('c', 1, ['b@2 a@3 c@' + i, 'd@11']);
+  go('c', 1, ['b@2 a@3', 'c@0 d@11']); go('c', -1, ['b@2 a@3 c@10', 'd@11']);
+  go('d', -1, ['b@2 a@3 c@10', 'd@10']);
+  assert.strictEqual(ET.moveStep(board('a:6@0 b:6@6', 'x:1@0'), 'x', -1).ok, false);
+});
+
+t('Szabad elhelyezés: törlés után a többi a helyén marad, a másolat az eredeti mellé kerül', () => {
+  const p = board('a:2@0 b:1@4 c:2@8');
+  ET.removeDevice(p, 'a'); assert.deepStrictEqual(place(p), ['b@4 c@8']);
+  const x = ET.duplicateDevice(p, 'b'); assert.strictEqual(x.packed, null); x.dev.id = 'b2'; assert.deepStrictEqual(place(p), ['b@4 b2@5 c@8']);
+  const y = ET.duplicateDevice(p, 'c'); y.dev.id = 'c2'; assert.deepStrictEqual(place(p), ['b@4 b2@5 c@8 c2@10']);
+});
+
+t('Szabad elhelyezés: új készülék az első egybefüggő helyre; ha csak szétszórva van hely, összetolja a sort és jelzi', () => {
+  const p = board('a:2@1 b:2@4 c:2@7', 'd:1@6 e:3@9');
+  const add = (x, after) => { const r = ET.addDevice(p, x, after || null); assert(r.ok); return [r.packed, ...place(p)]; };
+  assert.deepStrictEqual(add(dev('x', 3)), [null, 'a@1 b@4 c@7 x@9', 'd@6 e@9']);
+  assert.deepStrictEqual(add(dev('y', 6)), [null, 'a@1 b@4 c@7 x@9', 'y@0 d@6 e@9']);
+  assert.deepStrictEqual(add(dev('z', 2)), [null, 'a@1 b@4 c@7 x@9', 'y@0 d@6 z@7 e@9']);
+  assert.deepStrictEqual(add(dev('w', 2)), [0, 'a@0 b@2 c@4 x@6 w@9', 'y@0 d@6 z@7 e@9']);
+  assert.strictEqual(ET.addDevice(p, dev('v', 2), null).ok, false);
+  assert.deepStrictEqual(add(dev('u', 1), 'a'), [null, 'a@0 u@2 b@3 c@5 x@7 w@10', 'y@0 d@6 z@7 e@9']); // a kijelölt mögé
+  const q = board('a:5@1 b:5@7'), r = ET.addDevice(q, dev('x', 2), 'a'); assert.deepStrictEqual([r.packed, ...place(q)], [0, 'a@0 x@5 b@7']);
+});
+
+t('Szabad elhelyezés: szélesedéskor nincs átfedés és túlnyúlás, a túltelt sor jelezve; a tartalék és a vakfedél az üres hellyel számol', () => {
+  const p = board('a:2@0 b:2@5 c:2@10'), wide = (id, m) => { const over = ET.reflow(p, () => { ET.find(p, id).dev.params.m = m; }); checkPlaces(p, id); return [over, ...place(p)]; };
+  const stats = () => { const r = ET.analyze(p, S); return [r.stats.free, ET.bom(p, S).items.find(x => x.name === 'Vakfedél').qty, r.passed.includes('Minden készülék elfér a szekrényben')]; };
+  assert.deepStrictEqual(stats(), [6, 6, true]);
+  assert.deepStrictEqual(wide('a', 6), [[], 'a@0 b@6 c@10']); assert.deepStrictEqual(stats(), [2, 2, true]);
+  assert.deepStrictEqual(wide('c', 4), [[], 'a@0 b@6 c@8']);
+  assert.deepStrictEqual(wide('b', 4), [[0], 'a@0 b@6 c@10']); assert(titles(p).includes('Kifogyott a modulhely'));
+  assert.deepStrictEqual(wide('a', 1), [[], 'a@0 b@1 c@5']);
+  assert.deepStrictEqual(ET.reflow(p, () => { p.cabinet.modules = 18; }), []); ET.placeDevice(p, 'c', 0, 14); assert.deepStrictEqual(place(p), ['a@0 b@1 c@14']);
+  ET.reflow(p, () => { p.cabinet.modules = 12; }); assert.deepStrictEqual(place(p), ['a@0 b@1 c@8']);
+  const k = ET.newProject(S, ET.NEW_PLAN); ET.setSupply(k, '3F'); const fi = ET.newDevice('fi', S, '1F'); assert(ET.addDevice(k, fi, null).ok); assert.strictEqual(fi.pos, 10);
+});
+
+t('Szabad elhelyezés: 3000 véletlen letétel után sincs átfedés; csak a célhely szomszédai mozdulnak, a szabad helyre tett pontosan ott van', () => {
+  const rand = rng(11), int = k => Math.floor(rand() * k), p = board('a:2@0 b:1@3 c:4@6', 'd:1@0 e:3@5', 'f:2@2 g:1@8'); let exact = 0, no = 0;
+  for (let i = 0; i < 3000; i++) {
+    const all = ET.allDevices(p), d = all[int(all.length)], m = ET.modulesOf(d), r = int(3), want = int(13 - m), before = JSON.parse(JSON.stringify(p.rows)), home = ET.find(p, d.id).r;
+    const others = before[r].filter(x => x.id !== d.id), free = others.every(x => x.pos + ET.modulesOf(x) <= want || x.pos >= want + m);
+    if (rand() < .2 && all.length < 20) ET.duplicateDevice(p, d.id); else if (rand() < .1 && all.length > 12) ET.removeDevice(p, d.id);
+    else {
+      const res = ET.placeDevice(p, d.id, r, want); if (!res.ok) { no++; assert.deepStrictEqual(JSON.parse(JSON.stringify(p.rows)), before); continue; }
+      const now = ET.find(p, d.id); assert.strictEqual(now.r, r);
+      if (free) { exact++; assert.strictEqual(now.dev.pos, want); others.forEach(x => assert.strictEqual(ET.find(p, x.id).dev.pos, x.pos)); }
+      before.forEach((row, k) => { if (k !== r) row.forEach(x => { if (x.id !== d.id) assert.strictEqual(ET.find(p, x.id).dev.pos, x.pos, home + ''); }); });
+    }
+    checkPlaces(p, i + '. lépés');
+  }
+  assert(exact > 200 && no > 20, exact + ' ' + no);
 });
 
 // ---- Kötési lista ----

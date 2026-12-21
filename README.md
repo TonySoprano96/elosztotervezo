@@ -15,6 +15,8 @@ változatlanul megnyílnak, a körök ugyanahhoz az FI-hez tartoznak, mint eddig
 - Szekrényrajz DIN-sínnel, valós modulszélességgel; egy készülékre koppintva megnyílik
   a szerkesztő ablak (adatok, mozgatás, másolás, törlés), a változás rögtön látszik a rajzon; mozgatás hosszan nyomva és ujjal húzva (telefon), egérrel húzva (gép) vagy gombokkal.
   Fektetett telefonon a szerkesztő a rajz mellett, jobb oldalt nyílik. A készülék sarkában pont jelzi az ellenőrzés eredményét: piros = hiba, narancs = figyelmeztetés, kék = javaslat
+- Szabad elhelyezés: a készülék bármelyik szabad modulhelyre tehető, az üres hely megmarad (a feliratcsíkon is). A nyilak egy modult lépnek,
+  foglalt szomszédnál helyet cserélnek; foglalt helyre húzva a szomszédok csak annyira mozdulnak, amennyire kell
 - Vezetékek a rajzon: minden kapcsolat vonalként látszik, FI-nként külön színnel és számmal, B = főbetápról, E = főelosztó kapocsról (a szín csak azonosító, nem érszín),
   a bekötetlen készüléken ✕ jel; a „Vezetékek” kapcsolóval elrejthető, a nyomtatott rajz is ezt követi
 - Kötés mód: koppintás a forrásra (főbetáp, FI vagy más készülék), majd sorban arra, amit ellát; újabb koppintás bont.

@@ -33,7 +33,7 @@
 
   // ---- Készülékek ----
   ET.typeOf = function (dev) { return ET.TYPES[dev.type] || ET.TYPES.egyeb; };
-  ET.modulesOf = function (dev) { return ET.typeOf(dev).modules(dev.params || {}); };
+  ET.modulesOf = function (dev) { return Math.max(1, Math.ceil(num(ET.typeOf(dev).modules(dev.params || {}), 1))); };
   ET.rowUsed = function (row) { return row.reduce(function (s, d) { return s + ET.modulesOf(d); }, 0); };
   ET.isCircuit = function (dev) { return !!ET.typeOf(dev).circuit; };
   ET.is3P = function (dev) { return dev.type === 'mcb' && dev.params.poles === '3P'; };
@@ -84,6 +84,76 @@
     });
   }
 
+  // ---- Hely a sorban ----
+  // dev.pos: a készülék első modulhelye a sorban, 0-tól. A sorok tömbje mindig hely szerint rendezett. Ahol nincs pos (régi terv),
+  // a készülék közvetlenül az előző mögött van. Ha a sor készülékei összesen elférnek, nincs köztük átfedés, és egyik sem nyúlik túl
+  // a soron; a túltöltött sor hézag nélküli, balról kezdve.
+  function isOver(p, row) { return ET.rowUsed(row) > p.cabinet.modules; }
+
+  // A készülékek tényleges helye: átfedésnél a jobb oldali kerül arrébb, a sor végén túlnyúlónál annyival balra, amennyi kell
+  function arrange(row, M, pack) {
+    var over = ET.rowUsed(row) > M, end = 0, pos = row.map(function (d) {
+      var at = pack || over || !(d.pos >= 0) || d.pos % 1 ? end : Math.max(+d.pos, end);
+      end = at + ET.modulesOf(d); return at;
+    });
+    for (var i = row.length - 1, limit = M; !over && i >= 0; i--) { pos[i] = Math.min(pos[i], limit - ET.modulesOf(row[i])); limit = pos[i]; }
+    return pos;
+  }
+  ET.places = function (p, r) { return arrange(p.rows[r] || [], p.cabinet.modules); };
+
+  // A sor kirajzolásához: { dev, m: szélesség, col: oszlop 0-tól, line: vonal }; túltöltött sorban ami nem fér ki, új vonalba kerül
+  ET.rowLayout = function (p, r) {
+    var row = p.rows[r] || [], M = p.cabinet.modules, pos = ET.places(p, r), over = isOver(p, row), col = 0, line = 0;
+    return row.map(function (d, i) {
+      var m = Math.min(ET.modulesOf(d), M), at = pos[i];
+      if (over) { if (col && col + m > M) { col = 0; line++; } at = col; col += m; }
+      return { dev: d, m: m, col: at, line: line };
+    });
+  };
+
+  // Minden olyan változtatás ezen megy át, amely a készülékek helyét, szélességét vagy a sor hosszát érinti: utána a helyek újra
+  // rendben vannak. A megszűnt túltöltésű sor balra tömörödik. Eredmény: azok a sorok, amelyek most teltek túl.
+  ET.reflow = function (p, change) {
+    var before = p.rows.map(function (row) { return isOver(p, row); });
+    function store(pack) { p.rows.forEach(function (row, r) { arrange(row, p.cabinet.modules, pack && pack[r]).forEach(function (x, i) { row[i].pos = x; }); }); }
+    store(); change(); store(before);
+    return p.rows.map(function (row, r) { return r; }).filter(function (r) { return isOver(p, p.rows[r]) && !before[r]; });
+  };
+
+  // Hová kerülne egy m széles készülék a sor k. készüléke elé, a want helyhez a legközelebb? A lehető legkevesebb készüléket mozdítja el.
+  // places: a sor többi készülékének helye; csak akkor hívható, ha összesen elférnek. Eredmény: { pos, places: a többiek új helye, moved: hány mozdult }
+  function squeeze(row, places, k, m, want, M) {
+    var w = row.map(ET.modulesOf), sum = function (a) { return a.reduce(function (s, x) { return s + x; }, 0); }, best = null;
+    for (var q = sum(w.slice(0, k)); q <= M - m - sum(w.slice(k)); q++) {
+      var at = places.slice(), i, edge = q;
+      for (i = k - 1; i >= 0; i--) { at[i] = Math.min(at[i], edge - w[i]); edge = at[i]; }
+      for (i = k, edge = q + m; i < w.length; i++) { at[i] = Math.max(at[i], edge); edge = at[i] + w[i]; }
+      var moved = at.filter(function (x, j) { return x !== places[j]; }).length, far = Math.abs(q - want);
+      if (!best || moved < best.moved || (moved === best.moved && far < best.far)) best = { pos: q, places: at, moved: moved, far: far };
+    }
+    return best;
+  }
+
+  // Beillesztés a sor k. készüléke elé; csak ET.reflow-n belül hívható
+  function insert(p, r, k, dev, want) {
+    var row = p.rows[r] = p.rows[r] || [], m = ET.modulesOf(dev), M = p.cabinet.modules;
+    if (ET.rowUsed(row) + m <= M) {
+      var s = squeeze(row, arrange(row, M), k, m, want, M);
+      row.forEach(function (d, i) { d.pos = s.places[i]; }); dev.pos = s.pos;
+    }
+    row.splice(k, 0, dev);
+  }
+
+  // Az első hely a sorban, ahol m modul egybefüggően szabad: { k, pos } vagy null
+  function firstGap(p, r, m) {
+    var row = p.rows[r] || [], pos = ET.places(p, r), end = 0;
+    for (var i = 0; i <= row.length; i++) {
+      if ((i < row.length ? pos[i] : p.cabinet.modules) - end >= m) return { k: i, pos: end };
+      if (i < row.length) end = pos[i] + ET.modulesOf(row[i]);
+    }
+    return null;
+  }
+
   // ---- Főelosztó kapocs ----
   // Ide érkezik a betáp, és innen mennek a vezetékek az FI-relékhez. A kapcsok száma mindig a terv betápját követi.
   ET.terminalBlocks = function (p) { return ET.allDevices(p).filter(function (d) { return d.type === 'fokapocs'; }); };
@@ -91,12 +161,11 @@
 
   // Betáp váltása 1F és 3F között. over: azok a sorok, amelyek a szélesebb kapocs miatt teltek túl (készülék nem vész el)
   ET.setSupply = function (p, supply) {
-    function full() { return p.rows.map(function (row) { return ET.rowUsed(row) > p.cabinet.modules; }); }
-    var before = full(), over = [];
-    p.meta.supply = supply;
-    syncTerminals(p);
-    if (supply === '1F') ET.allDevices(p).forEach(function (d) { if (d.circuit) d.circuit.phase = 'L1'; });
-    full().forEach(function (x, r) { if (x && !before[r]) over.push(r); });
+    var over = ET.reflow(p, function () {
+      p.meta.supply = supply;
+      syncTerminals(p);
+      if (supply === '1F') ET.allDevices(p).forEach(function (d) { if (d.circuit) d.circuit.phase = 'L1'; });
+    });
     return { ok: true, over: over };
   };
 
@@ -114,6 +183,7 @@
       p.rows = withIds(tpl.rows);
       while (p.rows.length < p.cabinet.rows) p.rows.push([]);
       syncTerminals(p);
+      ET.reflow(p, function () {});
       storeFeeds(p);
     }
     return p;
@@ -136,7 +206,8 @@
       });
     });
     while (p.rows.length < p.cabinet.rows) p.rows.push([]);
-    syncTerminals(p);
+    syncTerminals(p); // előbb a szélesség, utána a helyek
+    ET.reflow(p, function () {});
     storeFeeds(p);
     return p;
   };
@@ -157,57 +228,111 @@
     return r >= 0 && r < p.cabinet.rows && ET.rowUsed(p.rows[r] || []) + ET.modulesOf(dev) <= p.cabinet.modules;
   };
 
-  // Új készülék az afterId készülék mögé, vagy ha ott nem fér el (vagy nincs ilyen): az első sor végére, ahol elfér.
+  // Új készülék az afterId készülék mögé, vagy ha abban a sorban nem fér el (vagy nincs ilyen): az első helyre, ahol egybefüggően elfér.
+  // packed: annak a sornak a száma, amelyikben csak szétszórva volt elég hely, ezért össze kellett tolni; különben null.
   // A betápja a derivedFeed szabálya szerint adódik (kör: a balra eső FI; FI: a főelosztó kapocs), és rögtön el is tárolódik.
   ET.addDevice = function (p, dev, afterId) {
-    var f = afterId ? ET.find(p, afterId) : null, r = 0;
-    if (f && ET.fits(p, f.r, dev)) p.rows[f.r].splice(f.i + 1, 0, dev);
-    else {
-      while (r < p.cabinet.rows && !ET.fits(p, r, dev)) r++;
-      if (r >= p.cabinet.rows) return FAIL;
-      (p.rows[r] = p.rows[r] || []).push(dev);
+    var f = afterId ? ET.find(p, afterId) : null, m = ET.modulesOf(dev), r = 0, gap = null, packed = null;
+    if (f && ET.fits(p, f.r, dev)) {
+      packed = insertAfter(p, f, dev);
+      dev.feed = ET.feedOf(p, dev);
+      return { ok: true, dev: dev, packed: packed };
     }
+    while (r < p.cabinet.rows && !(ET.fits(p, r, dev) && (gap = firstGap(p, r, m)))) r++;
+    if (!gap) {
+      for (r = 0; r < p.cabinet.rows && !ET.fits(p, r, dev);) r++;
+      if (r >= p.cabinet.rows) return FAIL;
+      packed = r;
+    }
+    ET.reflow(p, function () {
+      var row = p.rows[r] = p.rows[r] || [];
+      if (!gap) { arrange(row, p.cabinet.modules, true).forEach(function (x, i) { row[i].pos = x; }); gap = { k: row.length, pos: ET.rowUsed(row) }; }
+      insert(p, r, gap.k, dev, gap.pos);
+    });
     dev.feed = ET.feedOf(p, dev);
-    return { ok: true, dev: dev };
+    return { ok: true, dev: dev, packed: packed };
   };
+  // Közvetlenül a megtalált (f) készülék mögé; a szomszédok csak annyira mozdulnak, amennyire kell. A sorban legyen elég hely.
+  function insertAfter(p, f, dev) {
+    var packed = firstGap(p, f.r, ET.modulesOf(dev)) ? null : f.r;
+    ET.reflow(p, function () { insert(p, f.r, f.i + 1, dev, f.dev.pos + ET.modulesOf(f.dev)); });
+    return packed;
+  }
 
-  // Áthelyezés az r. sorba, a beforeId készülék elé (ha nincs ilyen a sorban: a sor végére)
+  // A megtalált (f) készülék áthelyezése az r. sorba; where(sor a készülék nélkül) → { k: hányadik elé, want: melyik helyre }
+  function relocate(p, f, r, where) {
+    ET.reflow(p, function () {
+      p.rows[f.r].splice(f.i, 1);
+      var w = where(p.rows[r] = p.rows[r] || []);
+      insert(p, r, w.k, f.dev, w.want);
+    });
+    return { ok: true, dev: f.dev };
+  }
+
+  // Áthelyezés az r. sorba, a beforeId készülék elé (ha nincs ilyen a sorban: az utolsó készülék mögé)
   ET.moveDevice = function (p, id, r, beforeId) {
     var f = ET.find(p, id);
     if (!f || (r !== f.r && !ET.fits(p, r, f.dev))) return FAIL;
     if (beforeId === id) beforeId = (p.rows[f.r][f.i + 1] || {}).id;
-    p.rows[f.r].splice(f.i, 1);
-    var row = p.rows[r] = p.rows[r] || [];
-    var idx = row.findIndex(function (d) { return d.id === beforeId; });
-    row.splice(idx < 0 ? row.length : idx, 0, f.dev);
+    return relocate(p, f, r, function (row) {
+      var k = row.findIndex(function (d) { return d.id === beforeId; }), last = row[row.length - 1];
+      if (k < 0) k = row.length;
+      return { k: k, want: r === f.r && k === f.i ? f.dev.pos : row[k] ? row[k].pos : last ? last.pos + ET.modulesOf(last) : 0 };
+    });
+  };
+
+  // Hová kerülne a készülék az r. sorban, ha a bal széle a want modulhelyre esne (törtszám is lehet)? at: ez a pont dönti el, hogy a többi
+  // készülék közül melyik marad balra (alapból a készülék közepe). Szabad helyen pontosan oda; különben a legközelebbi olyan helyre,
+  // ahol a legkevesebb szomszédot kell arrébb tolni. Eredmény: { ok, k, pos, stay: a helyén marad }; túltöltött sorra nem használható.
+  ET.spotFor = function (p, id, r, want, at) {
+    var f = ET.find(p, id), row = p.rows[r] || [], places = ET.places(p, r), m, k = 0;
+    if (!f || !isFinite(want) || (r !== f.r ? !ET.fits(p, r, f.dev) : isOver(p, row))) return FAIL;
+    m = ET.modulesOf(f.dev); if (at === undefined) at = want + m / 2;
+    var cur = places[f.i];
+    if (r === f.r) { row = row.filter(function (d) { return d !== f.dev; }); places.splice(f.i, 1); }
+    while (k < row.length && places[k] + ET.modulesOf(row[k]) / 2 <= at) k++;
+    var s = squeeze(row, places, k, m, want, p.cabinet.modules);
+    return { ok: true, k: k, pos: s.pos, stay: r === f.r && k === f.i && s.pos === cur };
+  };
+  ET.placeDevice = function (p, id, r, want, at) {
+    var s = ET.spotFor(p, id, r, want, at);
+    return s.ok ? relocate(p, ET.find(p, id), r, function () { return { k: s.k, want: s.pos }; }) : FAIL;
+  };
+
+  // Egy lépés balra (-1) vagy jobbra (1): szabad helyen egy modullal, foglalt szomszédnál helyet cserélve;
+  // a sor szélén átlép a szomszédos sor hozzá közelebbi végére
+  ET.moveStep = function (p, id, dir) {
+    var f = ET.find(p, id); if (!f) return FAIL;
+    var row = p.rows[f.r], pos = ET.places(p, f.r), m = ET.modulesOf(f.dev), M = p.cabinet.modules, right = dir > 0, j = f.i + dir, n = row[j];
+    var room = right ? (n ? pos[j] : M) - pos[f.i] - m : pos[f.i] - (n ? pos[j] + ET.modulesOf(n) : 0);
+    if (room <= 0 && !n) {
+      if (!ET.fits(p, f.r + dir, f.dev)) return FAIL;
+      return relocate(p, f, f.r + dir, function (to) { return right ? { k: 0, want: 0 } : { k: to.length, want: M - m }; });
+    }
+    ET.reflow(p, function () {
+      if (room > 0) { f.dev.pos += right ? 1 : -1; return; }
+      var left = Math.min(pos[f.i], pos[j]);
+      row[f.i] = n; row[j] = f.dev;
+      f.dev.pos = right ? left + ET.modulesOf(n) : left; n.pos = right ? left : left + m;
+    });
     return { ok: true, dev: f.dev };
   };
 
-  // Egy lépés balra (-1) vagy jobbra (1); a sor szélén átlép a szomszédos sorba
-  ET.moveStep = function (p, id, dir) {
-    var f = ET.find(p, id); if (!f) return FAIL;
-    var row = p.rows[f.r], next = p.rows[f.r + dir] || [];
-    if (dir < 0) return f.i > 0 ? ET.moveDevice(p, id, f.r, row[f.i - 1].id) : ET.moveDevice(p, id, f.r - 1, null);
-    if (f.i < row.length - 1) return ET.moveDevice(p, id, f.r, (row[f.i + 2] || {}).id);
-    return ET.moveDevice(p, id, f.r + 1, (next[0] || {}).id);
-  };
-
-  // Másolat közvetlenül az eredeti mellé, új azonosítóval
+  // Másolat közvetlenül az eredeti mellé, új azonosítóval; packed: lásd addDevice
   ET.duplicateDevice = function (p, id) {
     var f = ET.find(p, id);
     if (!f || !ET.fits(p, f.r, f.dev)) return FAIL;
     var copy = clone(f.dev), base = uid(), n = 0;
     copy.id = base;
     while (ET.find(p, copy.id)) copy.id = base + '-' + (++n);
-    p.rows[f.r].splice(f.i + 1, 0, copy);
-    return { ok: true, dev: copy };
+    return { packed: insertAfter(p, f, copy), ok: true, dev: copy };
   };
 
   // Amelyik készülék közvetlenül innen kapott betápot, az „nincs bekötve” lesz (unwired), nem kerül át máshová
   ET.removeDevice = function (p, id) {
     var f = ET.find(p, id); if (!f) return FAIL;
     var fed = ET.allDevices(p).filter(function (d) { return d !== f.dev && ET.feedOf(p, d) === id; });
-    p.rows[f.r].splice(f.i, 1);
+    ET.reflow(p, function () { p.rows[f.r].splice(f.i, 1); }); // a többi a helyén marad
     fed.forEach(function (d) { d.feed = null; });
     return { ok: true, dev: f.dev, unwired: fed };
   };

@@ -63,7 +63,7 @@ A felhasználó szabályai:
 - A kismegszakítónál csak a fázist kell bekötni, a körök N és PE vezetője nem kerül a rajzra.
 - Bármelyik készülék bármelyik szabad modulhelyre tehető, az üres hely megmarad.
 
-- [ ] 13. Szabad elhelyezés: a készülékek bármelyik szabad modulhelyre tehetők, a köztük lévő üres hely megmarad
+- [x] 13. Szabad elhelyezés: a készülékek bármelyik szabad modulhelyre tehetők, a köztük lévő üres hely megmarad
   - Adat: minden készüléknek kezdő modulhelye van; a régi terveknél ez a mostani, balra tömörített hely
   - Kész, ha: húzással (ujj, egér) és gombokkal is üres sor közepére és végére tehető a készülék, ott is marad mentés és újranyitás után; két készülék nem kerülhet egymásra; törlés után a többi nem csúszik el; a feliratcsík, a nyomtatás és a tartalék számítása az üres helyekkel is helyes
 - [ ] 14. Külön kapcsok és a betáp módja
