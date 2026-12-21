@@ -35,3 +35,4 @@
 - 2026-12-21, hibajavítás a kiadás előtt: az ingadozó „ujjal” teszteknél a teszt volt hibás (két lépésben olvasta az újrarajzolt jelet, illetve görgetés közben mért), az alkalmazás nem; az állítások ugyanolyan szigorúak. A szekrényrajz nyomtatásban egy oldalon marad, legfeljebb 73 %-ra kicsinyítve, ha így sem fér ki, sorok között törik. 58 számítási és 57 képernyőteszt rendben.
   - A 11. feladat példái a TERV.md végén vannak, a felhasználó jóváhagyására várnak; a program mindegyiket adja.
   - A 12. feladatnak: a nyomtatást iPhone-on (Safari) ki kell próbálni.
+- 2026-12-21, 11. feladat kész: a felhasználó által jóváhagyott 10 példa (1F és 3F) rögzített számokkal tesztként szerepel, a program mindet adja, a számítást nem kellett javítani. A két szabálya is teszt: az egyidejűség csak a fázis-, a főbiztosító- és az FI-terhelésre hat, a réz 0,0225 Ω·mm²/m. 65 számítási és 58 képernyőteszt rendben.

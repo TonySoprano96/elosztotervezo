@@ -839,4 +839,103 @@ t('A körlista FI oszlopában más a „nincs FI” és a „nincs bekötve”',
   ET.setFeed(p, k.id, null); assert.strictEqual(ET.protectionText(p, k), 'saját (kombi), nincs bekötve');
 });
 
+// ---- A felhasználó által jóváhagyott, kézzel kiszámolt példák (TERV.md, 2026-12-21) ----
+// A várt értékek rögzített számok, ne képletből jöjjenek, és csak a felhasználó jóváhagyásával változhatnak.
+// Az összevetés a képernyő kerekítésével (ET.fmt, egy tizedes) történik; a záró nullát a program nem írja ki (1,0 → „1”).
+const BOJLER = { ctype: 'bojler', power: 2.3, length: 20, cs: 2.5, phase: 'L1' };
+const EGYEB = { ctype: 'egyeb', power: 4.6, phase: 'L2' };
+const TUZHELY = { ctype: 'tuzhely', power: 11, length: 25, cs: 4 };
+const shown = o => Object.keys(o).map(k => ET.fmt(o[k]));
+// Terv a megadott egyidejűséggel, egy FI-vel; circuits: [kör adatai, az FI alatt van-e, készülék adatai]
+function approved(supply, k, circuits) {
+  const p = ET.newProject(S), add = d => { assert(ET.addDevice(p, d, null).ok); return d; };
+  p.cabinet = Object.assign(p.cabinet, { rows: 2, modules: 24 }); p.rows = [[], []];
+  ET.setSupply(p, supply); p.meta.simultaneity = k;
+  const fi = ET.newDevice('fi', S, supply); fi.params.poles = supply === '3F' ? '4P' : '2P'; add(fi);
+  const devs = circuits.map(([circuit, underFi, params]) => {
+    const d = ET.newDevice('mcb', S, supply);
+    Object.assign(d.circuit, circuit); Object.assign(d.params, { poles: circuit === TUZHELY ? '3P' : '1P' }, params); add(d);
+    assert(ET.setFeed(p, d.id, underFi ? fi.id : 'main').ok);
+    return d;
+  });
+  return { p, fi, devs };
+}
+const approved1F = k => approved('1F', k, [[BOJLER, true], [EGYEB, false]]);
+const approved3F = k => approved('3F', k, [[TUZHELY, true], [BOJLER, true], [EGYEB, false]]);
+
+t('Jóváhagyott példa, áram: 1F bojler 10 A, 3F tűzhely 15,9 A', () => {
+  assert.strictEqual(ET.fmt(ET.currentOf(approved1F(0.5).devs[0])), '10');
+  assert.strictEqual(ET.fmt(ET.currentOf(approved3F(0.5).devs[0])), '15,9');
+});
+
+t('Jóváhagyott példa, feszültségesés: 1F bojler 1,6 %, 3F tűzhely 1,0 %', () => {
+  assert.strictEqual(ET.fmt(ET.vdrop(approved1F(0.5).devs[0])), '1,6');
+  assert.strictEqual(ET.fmt(ET.vdrop(approved3F(0.5).devs[0])), '1');
+});
+
+t('Jóváhagyott példa, fázisterhelés: 1F 15 A, 3F 12,9 / 17,9 / 7,9 A', () => {
+  const a = approved1F(0.5).p, b = approved3F(0.5).p;
+  assert.deepStrictEqual(shown(ET.phaseLoads(a)), ['15', '0', '0']);
+  assert.deepStrictEqual(shown(ET.phaseLoads(b)), ['12,9', '17,9', '7,9']);
+  assert.deepStrictEqual([a, b].map(p => ET.fmt(ET.analyze(p, S).stats.maxPhase)), ['15', '17,9']);
+});
+
+t('Jóváhagyott példa, FI-terhelés: 1F 5 A, 3F 12,9 / 7,9 / 7,9 A', () => {
+  const a = approved1F(0.5), b = approved3F(0.5);
+  assert.deepStrictEqual(shown(ET.loadsUnder(a.p, a.fi)), ['5', '0', '0']);
+  assert.deepStrictEqual(shown(ET.loadsUnder(b.p, b.fi)), ['12,9', '7,9', '7,9']);
+});
+
+t('Jóváhagyott példa, anyagösszesítő: 1F 31 500 / 40 005 Ft, 3F 79 500 / 100 965 Ft', () => {
+  // devices: [típus, pólus, darab, egységár]; minden más tétel ár nélküli
+  function totals(supply, devices) {
+    const p = ET.newProject(S), prices = {};
+    p.cabinet.modules = 24; ET.setSupply(p, supply);
+    p.labor.find(l => l.auto === 'circuits').price = 5000;
+    devices.forEach(([type, poles, qty, price]) => {
+      for (let i = 0; i < qty; i++) {
+        const d = ET.newDevice(type, S, supply); d.params.poles = poles; assert(ET.addDevice(p, d, null).ok);
+        prices[ET.typeOf(d).bom(d.params)] = price;
+      }
+    });
+    const { net, gross } = ET.bom(p, ET.mergeSettings({ prices, vat: 27 })).totals;
+    return [net, gross];
+  }
+  assert.deepStrictEqual(totals('1F', [['fi', '2P', 1, 12000], ['mcb', '1P', 3, 1500]]), [31500, 40005]);
+  assert.deepStrictEqual(totals('3F', [['fi', '4P', 2, 18000], ['mcb', '1P', 5, 1500], ['mcb', '3P', 1, 6000]]), [79500, 100965]);
+});
+
+t('Szabály: az egyidejűség csak a fázis-, a főbiztosító- és az FI-terhelésre hat, a kábel és a kismegszakító ellenőrzésére nem', () => {
+  // Szándékosan hibás körök: a kismegszakító nagyobb a kábelnél, illetve kisebb a teljes áramnál, de nagyobb a felezettnél
+  const bad = {
+    '1F': [[BOJLER, true, { In: 25 }], [BOJLER, true, { In: 6 }], [EGYEB, false]],
+    '3F': [[TUZHELY, true, { In: 32 }], [TUZHELY, true, { In: 10 }], [BOJLER, true], [EGYEB, false]]
+  };
+  const isLoad = i => /^Főbiztosító |^FI 1 túlterhelt|^Fázisaszimmetria/.test(i.title);
+  for (const supply of ['1F', '3F']) {
+    const [half, full] = [0.5, 1].map(k => {
+      const x = approved(supply, k, bad[supply]); x.p.meta.mainFuse = 32; x.fi.params.In = supply === '1F' ? 16 : 25;
+      const issues = ET.analyze(x.p, S).issues, at = id => x.devs.findIndex(d => d.id === id);
+      return {
+        circuits: x.devs.map(d => [ET.currentOf(d), ET.vdrop(d)]),
+        checks: issues.filter(i => !isLoad(i)).map(i => [i.level, i.title, i.text, at(i.id)]),
+        load: issues.filter(isLoad).map(i => i.title), phases: ET.phaseLoads(x.p), under: ET.loadsUnder(x.p, x.fi)
+      };
+    });
+    assert.deepStrictEqual(half.circuits, full.circuits);
+    assert.deepStrictEqual(half.checks, full.checks);
+    assert(half.checks.some(c => /kábel túl vékony/.test(c[1]) && c[3] === 0), supply);
+    assert(half.checks.some(c => /a terhelés nagyobb a kismegszakítónál/.test(c[1]) && c[3] === 1), supply);
+    for (const key of ['phases', 'under']) for (const L of ['L1', 'L2', 'L3']) assert(Math.abs(full[key][L] - 2 * half[key][L]) < 1e-9);
+    const over = x => ['Főbiztosító túlterhelve', 'FI 1 túlterhelt'].map(s => x.load.includes(s));
+    assert.deepStrictEqual([over(half), over(full)], [[false, false], [true, true]], supply);
+  }
+});
+
+t('Szabály: a feszültségesés 0,0225 Ω·mm²/m értékkel számol (0,0175-tel 1,2 % és 0,8 % lenne)', () => {
+  // A jóváhagyott példák több tizedessel, hogy a fajlagos ellenállás kis eltérése is kiderüljön
+  assert.strictEqual(ET.vdrop(approved1F(0.5).devs[0]).toFixed(3), '1.565');
+  assert.strictEqual(ET.vdrop(approved3F(0.5).devs[0]).toFixed(3), '0.967');
+});
+
 console.log(n + ' teszt rendben.');

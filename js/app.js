@@ -220,7 +220,7 @@
       '<section class="card"><div class="h2">Betáp</div>' + segF('Betáp', 'meta.supply', m.supply, ['1F', '3F']) +
       '<div class="grid2">' + inputF('Főbiztosító', 'meta.mainFuse', m.mainFuse, { mode: 'numeric', unit: m.supply === '3F' ? '3× A' : 'A', attrs: ' data-num="1"' }) +
       inputF('Egyidejűségi tényező', 'meta.simultaneity', String(m.simultaneity).replace('.', ','), { mode: 'decimal', attrs: ' data-num="1"' }) + '</div>' +
-      '<p class="note" style="margin:0">Az egyidejűségi tényező (0–1) azt mutatja, a beírt teljesítmények mekkora része működik egyszerre. Lakásnál általában 0,4–0,7.</p></section>' +
+      '<p class="note" style="margin:0">Az egyidejűségi tényező (0–1) azt mutatja, a beírt teljesítmények mekkora része működik egyszerre. Lakásnál általában 0,4–0,7. Csak a fázisok, a főbiztosító és az FI-relék terhelésére hat; a kábel és a kismegszakító ellenőrzése mindig a kör teljes áramával számol.</p></section>' +
       '<section class="card"><div class="h2">Szekrény</div>' + enclosureSelect(c.enclosure) + '<div class="grid2">' +
       selectF('Sorok', 'cab.rows', c.rows, [1, 2, 3, 4, 5, 6, 7, 8]) +
       selectF('Modul / sor', 'cab.modules', c.modules, [8, 12, 13, 14, 16, 18, 24]) + '</div>' +

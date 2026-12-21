@@ -851,6 +851,19 @@ const DESKTOP = { viewport: { width: 1280, height: 800 } };
     assert.strictEqual(r[0].title, 'Szekrényrajz, 1–' + (r[0].rows.length) + '. sor');
   });
 
+  await t('egyidejűség, telefon: a körök adatait nem változtatja, a megjegyzés is ezt mondja', PHONE, 'lakas1f', async (h, page) => {
+    const read = async () => {
+      await goTab(h, page, 'szekreny'); await h.tap((await h.rows()).flat().find(d => d.circuit).id);
+      const calc = await page.locator('#sheet .calc').innerText(); await h.close(); return calc;
+    };
+    const before = await read(); assert(/\d A[\s\S]*\d %/.test(before), before);
+    await goTab(h, page, 'adatok');
+    assert((await page.locator('#app, body').first().innerText()).includes('a kábel és a kismegszakító ellenőrzése mindig a kör teljes áramával számol'));
+    await page.fill('[data-key="meta.simultaneity"]', '1'); await page.locator('[data-key="meta.simultaneity"]').blur(); await h.settle();
+    assert.strictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('et.p.' + location.hash.split('/')[2])).meta.simultaneity), 1);
+    assert.strictEqual(await read(), before);
+  });
+
   await browser.close();
   if (only.length && !n) { console.error('Nincs ilyen nevű teszt: ' + only.join(', ')); process.exit(1); }
   console.log(n + ' képernyőteszt rendben.');
