@@ -32,3 +32,6 @@
 - 2026-12-21, 10. feladat kész: „Kötési lista” a dokumentációban (`ET.wiringList`), a rajzzal azonos jelekkel: betáp és készülékek, FI-nként a körök, kombik, FI nélküliek, bekötetlenek. A körlista külön írja a „nincs FI” és a „nincs bekötve” állapotot (`ET.protectionText`). 58 számítási teszt rendben, 54 képernyőtesztből 53 stabil.
   - INGADOZÓ TESZT, nem ettől a feladattól függ: „ujjal: soron belül és sorok között” a `markAt`-nál (`Cannot read properties of null (reading 'dataset')`), terhelve kb. 4 futásból 2-szer bukott; a „képernyő széléhez húzva” teszt is bukott néha az alügynöknél. Javítani kell a kiadás előtt.
   - A szekrényrajz nyomtatásban két oldalra törik a 3F sablonnál, ezt is javítani kell.
+- 2026-12-21, hibajavítás a kiadás előtt: az ingadozó „ujjal” teszteknél a teszt volt hibás (két lépésben olvasta az újrarajzolt jelet, illetve görgetés közben mért), az alkalmazás nem; az állítások ugyanolyan szigorúak. A szekrényrajz nyomtatásban egy oldalon marad, legfeljebb 73 %-ra kicsinyítve, ha így sem fér ki, sorok között törik. 58 számítási és 57 képernyőteszt rendben.
+  - A 11. feladat példái a TERV.md végén vannak, a felhasználó jóváhagyására várnak; a program mindegyiket adja.
+  - A 12. feladatnak: a nyomtatást iPhone-on (Safari) ki kell próbálni.

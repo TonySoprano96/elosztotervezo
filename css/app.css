@@ -183,7 +183,9 @@ body.grabbing .selbar { visibility: hidden; }
 .cab.wired .cab-in { position: relative; padding-left: calc(12px + var(--gutter)); }
 .cab.wired .rail::before { top: 49px; }
 .wires { overflow: visible; pointer-events: none; }
-.cab-in > .wires { position: absolute; z-index: 3; top: 12px; left: calc(14.5px + var(--gutter)); width: calc(100% - 29px - var(--gutter)); }
+.cab-in > .wires, .wire-cut .wires { position: absolute; z-index: 3; top: 12px; left: calc(14.5px + var(--gutter)); width: calc(100% - 29px - var(--gutter)); }
+/* Nyomtatásban több oldalra törő rajz: a vezetékekből csak az adott sorokhoz tartozó rész látszik */
+.wire-cut { position: absolute; z-index: 3; inset: 0; overflow: hidden; pointer-events: none; } .wire-cut > div { position: absolute; left: 0; right: 0; height: 0; }
 .wires line { stroke-width: 2.2; stroke-linecap: round; }
 .wires [stroke-dasharray] line { stroke-linecap: butt; }
 .wires .halo line { stroke: #fff; stroke-width: 4.6; }
@@ -369,6 +371,7 @@ body.wiring > #toast { bottom: auto; top: calc(64px + env(safe-area-inset-top));
 .doc .kv span { color: #475569; }
 .doc .cab { box-shadow: none; --u: 7mm; min-width: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .doc .cab, .doc .dev { color-scheme: light; }
+.print-only { display: none; }
 .doc .lvl { font-weight: 700; white-space: nowrap; }
 .doc .lvl.error { color: #B42318; } .doc .lvl.warn { color: #B54708; } .doc .lvl.tip { color: #1D4ED8; }
 .doc .disc { font-size: 8pt; color: #475569; margin-top: 6mm; }
@@ -385,7 +388,10 @@ body.wiring > #toast { bottom: auto; top: calc(64px + env(safe-area-inset-top));
   body { background: #fff; }
   .no-print, .tabbar, .topbar, #toast { display: none !important; }
   .doc, .labels { box-shadow: none; margin: 0; padding: 0; max-width: none; }
-  .doc .cab { border-color: #94A3B8; }
+  .screen-only { display: none; } .print-only { display: block; }
+  /* A szekrényrajz a címével és a jelmagyarázattal egy oldalon marad; ha mégsem fér ki, csak sorok között törhet */
+  .cab-sheet, .cab-row { break-inside: avoid; } .doc h2 { break-after: avoid; }
+  .doc .cab { border-color: #94A3B8; zoom: var(--fit, 1); }
   .dev .mark { display: none; }
 }
 @media screen and (max-width: 600px) {

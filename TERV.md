@@ -63,3 +63,15 @@ A felhasználó válaszol, addig ezek nem módosíthatók:
 3. Rendben van-e a réz számításhoz használt fajlagos ellenállása: 0,0225 Ω·mm²/m?
 
 Döntés (2026-12-21, felhasználó): egyelőre minden szakmai érték és szabály marad úgy, ahogy eddig volt. Ez vonatkozik a fenti három pontra, a bekötetlen kör beszámítására a főbiztosítónál (beleszámít) és a más köröket is tápláló kismegszakítóra vagy kombira (a továbbvitt terhelést nem ellenőrzi). Ez ideiglenes: a 11. feladat példáit továbbra is a felhasználónak kell jóváhagynia.
+
+## Számpéldák a 11. feladathoz (jóváhagyásra vár)
+
+Kézzel, a programtól függetlenül kiszámolva, a jelenlegi szakmai értékekkel (230 / 400 V, cos φ = 1, réz 0,0225 Ω·mm²/m).
+
+| Mit | 1F | 3F |
+| --- | --- | --- |
+| Áram | bojler 2,3 kW: 10 A | tűzhely 11 kW: 15,9 A |
+| Feszültségesés | ugyanez, 20 m, 2,5 mm²: 1,6 % | ugyanez, 25 m, 4 mm²: 1,0 % |
+| Fázisterhelés, egyidejűség 0,5 | bojler 2,3 kW + egyéb 4,6 kW: 15 A | tűzhely 11 kW (3F), bojler 2,3 kW (L1), egyéb 4,6 kW (L2): L1 12,9 A, L2 17,9 A, L3 7,9 A |
+| FI-terhelés, egyidejűség 0,5 | csak a bojler van az FI alatt: 5 A | tűzhely és bojler az FI alatt: L1 12,9 A, L2 7,9 A, L3 7,9 A |
+| Anyagösszesítő (kitalált árak, 27 % ÁFA) | 1 FI × 12 000 + 3 kismegszakító × 1 500 + 3 kör × 5 000 munkadíj: nettó 31 500, bruttó 40 005 Ft | 2 FI × 18 000 + 5 db 1P × 1 500 + 1 db 3P × 6 000 + 6 kör × 5 000 munkadíj: nettó 79 500, bruttó 100 965 Ft |

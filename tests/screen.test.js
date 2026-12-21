@@ -235,8 +235,10 @@ const DESKTOP = { viewport: { width: 1280, height: 800 } };
     let at;
     const f = {
       send, wait,
+      // Az alkalmazás a húzást képkockánként rajzolja: az utolsó mozdulat után megvárja, hogy ez a képkocka lefusson
+      frame: () => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))),
       down: async p => { at = p; await send('touchStart', [p]); },
-      to: async (p, steps = 8) => { const a = at; for (let i = 1; i <= steps; i++) { at = [a[0] + (p[0] - a[0]) * i / steps, a[1] + (p[1] - a[1]) * i / steps]; await send('touchMove', [at]); await wait(16); } await wait(40); },
+      to: async (p, steps = 8) => { const a = at; for (let i = 1; i <= steps; i++) { at = [a[0] + (p[0] - a[0]) * i / steps, a[1] + (p[1] - a[1]) * i / steps]; await send('touchMove', [at]); await wait(16); } await wait(40); await f.frame(); },
       up: async () => { await send('touchEnd', []); await wait(60); },
       hold: async p => { await f.down(p); await wait(HOLD); assert(await f.held(), 'hosszú nyomásra nem emelkedett meg'); },
       held: () => page.evaluate(() => !!document.querySelector('.ghost') && !!document.querySelector('.dev.dragging')),
@@ -259,10 +261,16 @@ const DESKTOP = { viewport: { width: 1280, height: 800 } };
   await t('telefon, ujjal: soron belül és sorok között is áttehető, látszik a célhely, egy lépésben visszavonható', PHONE, 'lakas1f', async (h, page) => {
     const f = await finger(page), start = await h.rows(), ids = await h.ids(), id = ids[0][ids[0].length - 1], first = ids[0][0];
     const markAt = async (row, x) => {
-      const m = await page.$$eval('.drop-mark', ms => ms.map(m => { const b = m.getBoundingClientRect(); return { x: b.left + b.width / 2, row: +m.closest('.rail').dataset.row }; }));
-      assert.strictEqual(m.length, 1, 'nem látszik, hová kerül'); assert.strictEqual(m[0].row, row); assert(Math.abs(m[0].x - x) < 3, 'rossz helyen a jel: ' + m[0].x + ' / ' + x);
-      assert.strictEqual(await page.locator('.rail.drop').getAttribute('data-row'), String(row));
-      assert(await page.evaluate(() => document.querySelector('.drop-mark').getBoundingClientRect().bottom - document.querySelector('.ghost .dev').getBoundingClientRect().bottom > 70), 'a megemelt készülék eltakarja a célhely jelét');
+      // Egyetlen lépésben olvasva: a szélhez közel tartott ujjnál az alkalmazás minden képkockában új jelet tesz ki,
+      // a page.$$eval pedig előbb keres, utána olvas, így a kettő között a megtalált jel kikerülhet az oldalból
+      const m = await page.evaluate(() => {
+        const box = e => e.getBoundingClientRect(), marks = [...document.querySelectorAll('.drop-mark')], rails = [...document.querySelectorAll('.rail.drop')];
+        return { marks: marks.map(e => ({ x: box(e).left + box(e).width / 2, row: +e.closest('.rail').dataset.row })), drop: rails.map(e => +e.dataset.row),
+          gap: marks.length ? box(marks[0]).bottom - box(document.querySelector('.ghost .dev')).bottom : 0 };
+      });
+      assert.strictEqual(m.marks.length, 1, 'nem látszik, hová kerül'); assert.strictEqual(m.marks[0].row, row); assert(Math.abs(m.marks[0].x - x) < 3, 'rossz helyen a jel: ' + m.marks[0].x + ' / ' + x);
+      assert.deepStrictEqual(m.drop, [row]);
+      assert(m.gap > 70, 'a megemelt készülék eltakarja a célhely jelét');
     };
     // soron belül: az első elé
     await f.hold(await f.at(id)); await f.to(await f.at(first, 0.2));
@@ -304,9 +312,11 @@ const DESKTOP = { viewport: { width: 1280, height: 800 } };
     assert.deepStrictEqual(await h.rows(), start); assert(await undoOff(page)); await f.clean();
     // tele sorban belül viszont átrendezhető
     const [a, b] = start[0].map(d => d.id);
-    await f.hold(await f.at(a)); await f.to(await f.at(b, 0.6)); await f.up(); // jobb fele, de még nem a képernyő görgető széle
+    // előbb oldalra görgetve, mert a jobb fele különben a képernyő görgető szélére esik, és a sor elmozdulna az ujj alól
+    const side = x => page.evaluate(x => { document.querySelector('.cab-wrap').scrollLeft = x; }, x);
+    await side(100); await f.hold(await f.at(a)); await f.to(await f.at(b, 0.6)); assert.strictEqual((await f.scroll())[1], 100); await f.up();
     assert.deepStrictEqual((await h.ids())[0].slice(0, 2), [b, a]);
-    await page.click('[data-act="undo"]'); await h.settle();
+    await page.click('[data-act="undo"]'); await h.settle(); await side(0);
     // mozdulatlanul, a saját helyén és a szekrény alatt elengedve
     for (const go of [null, () => f.at(a, 0.9), () => f.at(b, 0.1)]) {
       await f.hold(await f.at(a)); if (go) await f.to(await go());
@@ -371,6 +381,7 @@ const DESKTOP = { viewport: { width: 1280, height: 800 } };
     await f.hold(p); await f.wait(300);
     assert.deepStrictEqual(await f.scroll(), [0, 0], 'a felvételtől magától elindult a görgetés');
     await f.to([p[0], 765]); await page.waitForFunction(() => document.querySelector('.rail[data-row="7"]').getBoundingClientRect().bottom < innerHeight - 90);
+    await f.to([p[0], 600]); // a szélétől elhúzva megáll a görgetés; előbb mérve a sor még elmozdulna az ujj alól
     const y = (await page.locator('.rail[data-row="7"]').boundingBox()).y + 60;
     await f.to([380, y]); await page.waitForFunction(() => { const w = document.querySelector('.cab-wrap'); return w.scrollLeft + w.clientWidth >= w.scrollWidth - 1; });
     assert.strictEqual(await f.tip(), '8. sor');
@@ -745,13 +756,15 @@ const DESKTOP = { viewport: { width: 1280, height: 800 } };
   async function checkList(h, page) {
     const devs = (await h.rows()).flat(), rows = await listRows(page);
     const wires = await page.evaluate(() => {
-      const w = [...document.querySelectorAll('.doc .cab .wire')], t = [...document.querySelectorAll('.doc .cab .tag:not(.src) text')];
+      // magas szekrénynél a nyomtatáshoz sorokra tört másolat is van az oldalban; itt a képernyőn látszó, teljes rajz számít
+      const cab = [...document.querySelectorAll('.doc .cab')].filter(c => c.offsetHeight); if (cab.length !== 1) throw new Error('nem egy rajz látszik');
+      const w = [...cab[0].querySelectorAll('.wire')], t = [...cab[0].querySelectorAll('.tag:not(.src) text')];
       if (w.length !== t.length) throw new Error('nem minden vezetéknek van jele');
       return w.map((x, i) => [x.dataset.to, t[i].textContent]);
     });
     assert.deepStrictEqual(rows.filter(r => r.tag !== '✕').map(r => [r.id, r.tag]).sort(), wires.sort(), 'a lista nem egyezik a rajz vezetékeivel');
     assert.deepStrictEqual(rows.filter(r => r.tag === '✕').map(r => r.id).sort(), devs.filter(d => d.type !== 'vakfedel' && !d.feed).map(d => d.id).sort());
-    assert.strictEqual(await page.locator('.doc .cab .dev > .nofeed').count(), rows.filter(r => r.tag === '✕').length);
+    assert.strictEqual(await page.locator('.doc .cab-sheet:not(.print-only) .cab .dev > .nofeed').count(), rows.filter(r => r.tag === '✕').length);
     rows.forEach(r => assert.strictEqual(r.sec === 'open', r.tag === '✕'));
     return rows;
   }
@@ -792,6 +805,51 @@ const DESKTOP = { viewport: { width: 1280, height: 800 } };
       assert(await page.locator('.doc .wlist').isVisible());
       assert.deepStrictEqual(await page.evaluate(() => [getComputedStyle(document.querySelector('.wlist thead')).display, getComputedStyle(document.querySelector('.wlist tbody tr')).breakInside, getComputedStyle(document.querySelector('.wlist .sec')).breakAfter]), ['table-header-group', 'avoid', 'avoid']);
     });
+
+  // ---- Szekrényrajz nyomtatásban: A4-es oldal 10 mm-es margóval, 190 × 277 mm ----
+  const A4 = { width: 718, height: 1046 };
+  const sheets = page => page.evaluate(() => [...document.querySelectorAll('.cab-sheet')].filter(s => s.offsetHeight).map(s => {
+    const b = s.getBoundingClientRect(), box = s.querySelector('.cab-in').getBoundingClientRect(), cut = s.querySelector('.wire-cut');
+    const devs = [...s.querySelectorAll('.dev')].map(d => d.getBoundingClientRect()), rows = [...s.querySelectorAll('.cab-row')];
+    // a részbe eső vezetékjelek; mindegyik a készüléke alatt van
+    const tags = [...s.querySelectorAll('.tag:not(.src) rect')].map(x => x.getBoundingClientRect()).filter(t => t.top >= box.top && t.bottom <= box.bottom);
+    return { top: b.top + scrollY, bottom: b.bottom + scrollY, h: b.height, zoom: +getComputedStyle(s.querySelector('.cab')).zoom, legend: s.querySelectorAll('.legend').length, title: s.querySelector('h2').innerText,
+      avoid: [s, ...rows].every(e => getComputedStyle(e).breakInside === 'avoid'), cut: !cut || getComputedStyle(cut).overflow === 'hidden',
+      rows: rows.map(r => +r.querySelector('.rail').dataset.row), tags: tags.length,
+      placed: tags.every(t => { const c = (t.left + t.right) / 2; return devs.some(d => c > d.left && c < d.right && t.top >= d.bottom - .5 && t.top < d.bottom + 5); }) };
+  }));
+  const printed = async (h, page) => {
+    await goTab(h, page, 'nyomtat'); const screen = await sheets(page);
+    assert.strictEqual(screen.length, 1); assert.strictEqual(screen[0].zoom, 1, 'a képernyőn is kisebb lett a rajz');
+    const old = page.viewportSize(); await page.setViewportSize(A4); await page.emulateMedia({ media: 'print' });
+    const r = await sheets(page), links = await page.locator('.cab-sheet').first().locator('.cab .wire').count();
+    await page.emulateMedia({ media: null }); await page.setViewportSize(old);
+    assert.deepStrictEqual(r.flatMap(x => x.rows), screen[0].rows, 'hiányzó vagy ismétlődő sor');
+    assert.strictEqual(r.reduce((n, x) => n + x.tags, 0), links, 'hiányzó vagy ismétlődő vezeték');
+    r.forEach((x, i) => {
+      assert(x.h <= A4.height, 'nem fér egy oldalra: ' + x.title + ', ' + x.h); assert(x.avoid && x.cut && x.placed, JSON.stringify(x));
+      assert(x.zoom >= .73 && x.zoom <= 1, 'olvashatatlanul kicsi: ' + x.zoom);
+      assert.strictEqual(x.legend > 0, i === r.length - 1, 'a jelmagyarázat az utolsó résznél legyen');
+    });
+    return r;
+  };
+  for (const tpl of ['lakas1f', 'haz3f']) {
+    await t('nyomtatás, ' + tpl + ': a szekrényrajz a jelmagyarázattal együtt az első oldalon marad', PHONE, tpl, async (h, page) => {
+      for (const wires of [true, false]) {
+        if (!wires) await h.press(page.locator('[data-act="wires"]'));
+        const r = await printed(h, page);
+        assert.strictEqual(r.length, 1); assert(r[0].bottom <= A4.height, 'kettétörik: ' + r[0].bottom);
+        await goTab(h, page, 'szekreny');
+      }
+    });
+  }
+  await t('nyomtatás: a magas szekrény rajza sorok között törik, minden sor és vezeték egyszer látszik', DESKTOP, 'haz3f', async (h, page) => {
+    await resize(page, { rows: '5', modules: '18' }); assert.strictEqual((await printed(h, page)).length, 1);
+    await goTab(h, page, 'szekreny'); await resize(page, { rows: '8', modules: '24' });
+    await rewrite(page, p => { const src = p.rows.flat().filter(d => d.circuit).slice(0, 7); let n = 0; for (let r = 4; r < 8; r++) p.rows[r] = src.map(d => ({ ...JSON.parse(JSON.stringify(d)), id: 'uj' + n++ })); });
+    const r = await printed(h, page); assert(r.length > 1); assert(r[0].bottom <= A4.height, 'az első rész nem fér a fejléc alá');
+    assert.strictEqual(r[0].title, 'Szekrényrajz, 1–' + (r[0].rows.length) + '. sor');
+  });
 
   await browser.close();
   if (only.length && !n) { console.error('Nincs ilyen nevű teszt: ' + only.join(', ')); process.exit(1); }
