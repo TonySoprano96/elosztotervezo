@@ -1,0 +1,358 @@
+/* Elosztószekrény-tervező – a terv adatmodellje, ellenőrzések és anyagjegyzék.
+   Nincs benne képernyőkezelés, ezért külön is tesztelhető (lásd tests/). */
+(function (root) {
+  'use strict';
+  var ET = root.ET = root.ET || {};
+
+  var RHO = 0.0225; // réz fajlagos ellenállása üzemi hőmérsékleten (Ω·mm²/m)
+
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function num(v, d) { var n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : (d === undefined ? 0 : d); }
+  function round(v, d) { var m = Math.pow(10, d || 0); return Math.round(v * m) / m; }
+  function today() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  ET.util = { clone: clone, uid: uid, num: num, round: round, today: today };
+
+  // ---- Beállítások összefésülése (új alapértékek a régi mentett beállítások mellé) ----
+  ET.mergeSettings = function (saved) {
+    var s = clone(ET.DEFAULT_SETTINGS);
+    if (!saved) return s;
+    ['vat'].forEach(function (k) { if (saved[k] !== undefined) s[k] = saved[k]; });
+    ['company', 'rules', 'prices'].forEach(function (k) {
+      if (saved[k]) for (var kk in saved[k]) s[k][kk] = saved[k][kk];
+    });
+    if (saved.rules && saved.rules.maxMcb) s.rules.maxMcb = Object.assign(clone(ET.DEFAULT_SETTINGS.rules.maxMcb), saved.rules.maxMcb);
+    if (saved.circuitDefaults) for (var t in saved.circuitDefaults) s.circuitDefaults[t] = Object.assign(s.circuitDefaults[t] || {}, saved.circuitDefaults[t]);
+    if (Array.isArray(saved.labor)) s.labor = saved.labor;
+    return s;
+  };
+
+  // ---- Készülékek ----
+  ET.typeOf = function (dev) { return ET.TYPES[dev.type] || ET.TYPES.egyeb; };
+  ET.modulesOf = function (dev) { return ET.typeOf(dev).modules(dev.params || {}); };
+  ET.rowUsed = function (row) { return row.reduce(function (s, d) { return s + ET.modulesOf(d); }, 0); };
+  ET.isCircuit = function (dev) { return !!ET.typeOf(dev).circuit; };
+  ET.is3P = function (dev) { return dev.type === 'mcb' && dev.params.poles === '3P'; };
+
+  ET.applyCircuitDefaults = function (dev, ctype, settings) {
+    var d = (settings.circuitDefaults || {})[ctype] || {};
+    var c = dev.circuit;
+    c.ctype = ctype;
+    if (d.cs) c.cs = d.cs;
+    if (d.cable) c.cable = d.cable;
+    if (d.power !== undefined) c.power = d.power;
+    if (d.char) dev.params.char = d.char;
+    if (d.In) dev.params.In = d.In;
+    if (dev.type === 'kombi' && dev.params.char === 'D') dev.params.char = 'C';
+    if (ctype === 'ev' && dev.type === 'kombi') dev.params.rtype = 'B';
+    return dev;
+  };
+
+  ET.newDevice = function (type, settings, supply) {
+    var t = ET.TYPES[type];
+    var dev = { id: uid(), type: type, params: clone(t.defaults || {}) };
+    if (type === 'fokapcsolo' && supply === '3F') dev.params.poles = '4P';
+    if (type === 'spd' && supply === '3F') dev.params.poles = '3P+N';
+    if (type === 'almero' && supply === '3F') dev.params.ph = '3F';
+    if (t.circuit) {
+      dev.circuit = { name: '', ctype: 'dugalj', phase: 'L1', cable: 'NYM-J', cs: 2.5, length: 0, power: 0, rcd: 'auto', ev6: false };
+      ET.applyCircuitDefaults(dev, 'dugalj', settings);
+    }
+    return dev;
+  };
+
+  function withIds(rows) {
+    return rows.map(function (row) {
+      return row.map(function (d) { var x = clone(d); x.id = uid(); x.params = x.params || {};
+        var t = ET.TYPES[x.type]; if (t && t.defaults) for (var k in t.defaults) if (x.params[k] === undefined) x.params[k] = t.defaults[k];
+        return x; });
+    });
+  }
+
+  ET.newProject = function (settings, tpl) {
+    var p = {
+      v: 1, id: uid(), created: Date.now(), updated: Date.now(),
+      meta: { customer: '', address: '', date: today(), supply: '1F', mainFuse: 32, simultaneity: 0.7, note: '' },
+      cabinet: { rows: 2, modules: 12, mount: 'Falon kívüli', ip: 'IP40' },
+      rows: [[], []],
+      labor: (settings.labor || []).map(function (l) { return { id: uid(), name: l.name, unit: l.unit, price: l.price, qty: 1, auto: l.auto || null }; })
+    };
+    if (tpl) {
+      Object.assign(p.meta, clone(tpl.meta));
+      p.cabinet = clone(tpl.cabinet);
+      p.rows = withIds(tpl.rows);
+      while (p.rows.length < p.cabinet.rows) p.rows.push([]);
+    }
+    return p;
+  };
+
+  // Régebbi vagy kézzel szerkesztett fájl betöltésekor hiányzó részek pótlása
+  ET.normalize = function (p, settings) {
+    if (!p || typeof p !== 'object' || !Array.isArray(p.rows)) throw new Error('Ez nem elosztószekrény-terv fájl.');
+    var base = ET.newProject(settings);
+    p.meta = Object.assign(base.meta, p.meta || {});
+    p.cabinet = Object.assign(base.cabinet, p.cabinet || {});
+    if (!Array.isArray(p.labor)) p.labor = base.labor;
+    p.id = p.id || uid();
+    p.rows = p.rows.map(function (row) {
+      return (row || []).filter(function (d) { return d && ET.TYPES[d.type]; }).map(function (d) {
+        d.id = d.id || uid(); d.params = Object.assign(clone(ET.TYPES[d.type].defaults || {}), d.params || {});
+        if (ET.TYPES[d.type].circuit) d.circuit = Object.assign({ name: '', ctype: 'egyeb', phase: 'L1', cable: 'NYM-J', cs: 2.5, length: 0, power: 0, rcd: 'auto', ev6: false }, d.circuit || {});
+        return d;
+      });
+    });
+    while (p.rows.length < p.cabinet.rows) p.rows.push([]);
+    return p;
+  };
+
+  ET.find = function (p, id) {
+    for (var r = 0; r < p.rows.length; r++) for (var i = 0; i < p.rows[r].length; i++) if (p.rows[r][i].id === id) return { r: r, i: i, dev: p.rows[r][i] };
+    return null;
+  };
+
+  ET.allDevices = function (p) { var a = []; p.rows.forEach(function (row) { a = a.concat(row); }); return a; };
+
+  // Áramkörök sorrendben, sorszámmal (a szekrényben elfoglalt hely szerint)
+  ET.circuits = function (p) {
+    var list = [], n = 0;
+    p.rows.forEach(function (row, r) {
+      row.forEach(function (d, i) { if (ET.isCircuit(d)) list.push({ dev: d, no: ++n, r: r, i: i }); });
+    });
+    return list;
+  };
+
+  ET.rcds = function (p) { return ET.allDevices(p).filter(function (d) { return d.type === 'fi'; }); };
+
+  // Melyik FI védi a kört: kombi önmaga; „auto” = a sorban balra eső legközelebbi FI
+  ET.rcdOf = function (p, dev) {
+    if (dev.type === 'kombi') return dev;
+    var c = dev.circuit || {};
+    if (c.rcd === 'none') return null;
+    if (c.rcd && c.rcd !== 'auto') { var f = ET.find(p, c.rcd); return f && f.dev.type === 'fi' ? f.dev : null; }
+    var pos = ET.find(p, dev.id); if (!pos) return null;
+    for (var i = pos.i - 1; i >= 0; i--) if (p.rows[pos.r][i].type === 'fi') return p.rows[pos.r][i];
+    return null;
+  };
+
+  ET.rcdName = function (p, rcd) {
+    if (!rcd) return '–';
+    if (rcd.type === 'kombi') return 'saját (kombi)';
+    var list = ET.rcds(p), idx = list.indexOf(rcd);
+    return 'FI ' + (idx + 1);
+  };
+
+  // Kör árama (A); háromfázisú körnél fázisonként
+  ET.currentOf = function (dev) {
+    var c = dev.circuit || {}, P = num(c.power) * 1000;
+    var cos = (ET.CIRCUIT_TYPES[c.ctype] || {}).cos || 1;
+    if (!P) return 0;
+    return ET.is3P(dev) ? P / (Math.sqrt(3) * 400 * cos) : P / (230 * cos);
+  };
+
+  ET.vdrop = function (dev) {
+    var c = dev.circuit || {}, L = num(c.length), A = num(c.cs), I = ET.currentOf(dev);
+    if (!L || !A || !I) return null;
+    return ET.is3P(dev) ? (Math.sqrt(3) * L * I * RHO / A) / 400 * 100 : (2 * L * I * RHO / A) / 230 * 100;
+  };
+
+  function fmt(v, d) { return String(round(v, d === undefined ? 1 : d)).replace('.', ','); }
+  ET.fmt = fmt;
+
+  // Fázisterhelés (A, egyidejűséggel)
+  ET.phaseLoads = function (p) {
+    var k = num(p.meta.simultaneity, 1) || 1, L = { L1: 0, L2: 0, L3: 0 };
+    ET.circuits(p).forEach(function (c) {
+      var I = ET.currentOf(c.dev) * k;
+      if (ET.is3P(c.dev)) { L.L1 += I; L.L2 += I; L.L3 += I; }
+      else if (p.meta.supply === '1F') L.L1 += I;
+      else L[c.dev.circuit.phase in L ? c.dev.circuit.phase : 'L1'] += I;
+    });
+    return L;
+  };
+
+  // ---- Ellenőrzés ----
+  // Eredmény: issues = [{level: 'error'|'warn'|'tip', title, text, id}], passed = [szöveg]
+  ET.analyze = function (p, settings) {
+    var R = settings.rules, issues = [], passed = [];
+    var supply = p.meta.supply, devs = ET.allDevices(p), circs = ET.circuits(p);
+    function add(level, title, text, id) { issues.push({ level: level, title: title, text: text, id: id || null }); }
+    function cname(c) { return c.no + '. kör' + (c.dev.circuit.name ? ' · ' + c.dev.circuit.name : ''); }
+
+    // Helyfoglalás
+    var M = p.cabinet.modules, total = M * p.cabinet.rows, free = 0, over = false;
+    p.rows.forEach(function (row, r) {
+      var used = ET.rowUsed(row);
+      if (r >= p.cabinet.rows || used > M) { over = true; add('error', 'Kifogyott a modulhely', (r + 1) + '. sor: ' + used + ' modul van rajta, de csak ' + (r < p.cabinet.rows ? M : 0) + ' fér el.'); }
+      free += Math.max(0, M - used) + row.filter(function (d) { return d.type === 'vakfedel'; }).reduce(function (s, d) { return s + ET.modulesOf(d); }, 0);
+    });
+    var resPct = total ? free / total * 100 : 0;
+    if (!over) passed.push('Minden készülék elfér a szekrényben');
+    if (resPct < R.reserve) add('warn', 'Kevés tartalékhely', free + ' modul szabad a ' + total + '-ből (' + fmt(resPct, 0) + ' %). Javasolt legalább ' + R.reserve + ' %.');
+    else passed.push('Tartalékhely: ' + fmt(resPct, 0) + ' %');
+
+    // Túlfeszültség-védelem, főkapcsoló
+    if (!devs.some(function (d) { return d.type === 'spd'; })) add('warn', 'Nincs túlfeszültség-védelem', 'Az MSZ HD 60364-4-443 szerint a legtöbb esetben szükséges. Javasolt T1+T2 levezető a főkapcsoló után.');
+    else passed.push('Túlfeszültség-védelem megvan');
+    var fk = devs.filter(function (d) { return d.type === 'fokapcsolo'; })[0];
+    if (!fk) add('tip', 'Nincs főkapcsoló', 'Javasolt egy főkapcsoló, amellyel az egész szekrény leválasztható.');
+    else {
+      passed.push('Főkapcsoló megvan');
+      if (num(fk.params.In) < num(p.meta.mainFuse)) add('warn', 'Főkapcsoló kisebb a főbiztosítónál', 'Főkapcsoló ' + fk.params.In + ' A, főbiztosító ' + p.meta.mainFuse + ' A. A főkapcsoló legyen legalább akkora, mint a főbiztosító.', fk.id);
+      if (supply === '3F' && (fk.params.poles === '1P' || fk.params.poles === '2P')) add('error', 'Főkapcsoló pólusszáma', '3 fázisú betáphoz 3P vagy 4P főkapcsoló kell.', fk.id);
+    }
+
+    // 1F betáp, de 3 fázisú készülék
+    if (supply === '1F') devs.forEach(function (d) {
+      if ((d.type === 'mcb' && d.params.poles === '3P') || (d.type === 'fi' && d.params.poles === '4P') || (d.type === 'fokapcsolo' && /3P|4P/.test(d.params.poles)) || (d.type === 'spd' && d.params.poles === '3P+N'))
+        add('error', '3 fázisú készülék 1 fázisú betápnál', ET.typeOf(d).name + ': ' + ET.typeOf(d).bom(d.params) + '. Állítsd át, vagy módosítsd a betápot 3 fázisra.', d.id);
+    });
+
+    // Körönkénti ellenőrzések
+    var cableOk = true, vdOk = true, rcdOk = true;
+    circs.forEach(function (c) {
+      var d = c.dev, ci = d.circuit, ct = ET.CIRCUIT_TYPES[ci.ctype] || {}, In = num(d.params.In), cs = num(ci.cs);
+      if (!ci.name) add('tip', c.no + '. kör: nincs megnevezés', 'Adj nevet a körnek, így a feliratcsík és a dokumentáció is érthetőbb lesz.', d.id);
+      // kismegszakító vs. kábel
+      if (cs && ET.IZ[cs]) {
+        var iz = ET.IZ[cs][ET.is3P(d) ? 1 : 0];
+        if (In > iz) { cableOk = false; add('error', cname(c) + ': kábel túl vékony', d.params.char + In + ' kismegszakító ' + fmt(cs) + ' mm² kábelen. A kábel terhelhetősége kb. ' + fmt(iz) + ' A (falban, védőcsőben). Legyen kisebb kismegszakító vagy vastagabb kábel.', d.id); }
+        else if (R.maxMcb && R.maxMcb[cs] && In > num(R.maxMcb[cs])) { cableOk = false; add('warn', cname(c) + ': eltér a saját szabályodtól', fmt(cs) + ' mm²-hez legfeljebb ' + R.maxMcb[cs] + ' A-t állítottál be, itt ' + d.params.char + In + ' van.', d.id); }
+      } else if (!cs) add('tip', cname(c) + ': nincs megadva kábel', 'Add meg a kábel keresztmetszetét, hogy ellenőrizni lehessen.', d.id);
+      // terhelés vs. kismegszakító
+      var I = ET.currentOf(d);
+      if (I && I > In) add('warn', cname(c) + ': a terhelés nagyobb a kismegszakítónál', 'Számított áram ' + fmt(I) + ' A, kismegszakító ' + In + ' A.', d.id);
+      // feszültségesés
+      var vd = ET.vdrop(d), lim = ct.light ? R.vdropLight : R.vdropOther;
+      if (vd !== null && vd > lim) { vdOk = false; add('warn', cname(c) + ': nagy feszültségesés', 'Feszültségesés ' + fmt(vd) + ' % (' + fmt(num(ci.length), 0) + ' m, ' + fmt(cs) + ' mm², ' + fmt(num(ci.power)) + ' kW). A határ ' + lim + ' %. Vastagabb kábel javasolt.', d.id); }
+      // FI
+      var rcd = ET.rcdOf(p, d);
+      if (ct.rcd30 && (!rcd || num(rcd.params.idn) > 30)) { rcdOk = false; add('error', cname(c) + ': hiányzó 30 mA-es FI', ct.name + ' körnél kötelező a legfeljebb 30 mA-es áram-védőkapcsoló.', d.id); }
+      else if (ct.light && (!rcd || num(rcd.params.idn) > 30)) { rcdOk = false; add('warn', cname(c) + ': világítás FI nélkül', 'Lakásban a világítási köröket is 30 mA-es FI-vel kell védeni (MSZ HD 60364-4-41).', d.id); }
+      if (ct.ev && rcd && !(rcd.params.rtype === 'B' || ((rcd.params.rtype === 'A' || rcd.params.rtype === 'F') && ci.ev6))) { rcdOk = false; add('error', cname(c) + ': EV-töltő FI típusa', 'EV-töltőhöz B típusú FI kell, vagy A típus + 6 mA DC-hibaáram-érzékelés (ezt a kör adatainál jelöld, ha a töltőben megvan).', d.id); }
+      if (rcd && rcd.params.rtype === 'AC') add('tip', cname(c) + ': AC típusú FI', 'Mai készülékeknél (inverteres, elektronikus) A típusú FI ajánlott.', rcd.id);
+    });
+    if (circs.length) {
+      if (cableOk) passed.push('Kismegszakítók és kábelek összhangban');
+      if (vdOk) passed.push('Feszültségesés a határon belül');
+      if (rcdOk) passed.push('FI-védelem a szükséges köröknél megvan');
+    }
+
+    // FI-k terhelése, körök száma, fázisok
+    var k = num(p.meta.simultaneity, 1) || 1, fiOk = true;
+    ET.rcds(p).forEach(function (f, idx) {
+      var under = circs.filter(function (c) { return ET.rcdOf(p, c.dev) === f; });
+      var name = 'FI ' + (idx + 1);
+      if (!under.length) { add('tip', name + ' alatt nincs kör', 'Ehhez az FI-relához nem tartozik kör. A körök az FI-től jobbra, ugyanabban a sorban kerülnek alá automatikusan, vagy a kör adatainál kiválasztható.', f.id); return; }
+      if (under.length > R.maxPerFi) { fiOk = false; add('tip', name + ' alatt ' + under.length + ' kör van', 'Egy hiba az összes kört lekapcsolja. Érdemes több FI-re bontani (saját határ: ' + R.maxPerFi + ' kör).', f.id); }
+      var ph = { L1: 0, L2: 0, L3: 0 };
+      under.forEach(function (c) {
+        var I = ET.currentOf(c.dev) * k;
+        if (ET.is3P(c.dev)) { ph.L1 += I; ph.L2 += I; ph.L3 += I; } else ph[supply === '1F' ? 'L1' : (c.dev.circuit.phase in ph ? c.dev.circuit.phase : 'L1')] += I;
+      });
+      var maxI = Math.max(ph.L1, ph.L2, ph.L3);
+      if (maxI > num(f.params.In)) { fiOk = false; add('warn', name + ' túlterhelt', 'Becsült terhelés egyidejűséggel ' + fmt(maxI) + ' A, az FI ' + f.params.In + ' A-es.', f.id); }
+      if (f.params.poles === '2P' && supply === '3F') {
+        var phs = {}; under.forEach(function (c) { phs[ET.is3P(c.dev) ? '3F' : c.dev.circuit.phase] = 1; });
+        if (Object.keys(phs).length > 1 || phs['3F']) { fiOk = false; add('error', name + ': 2 pólusú FI több fázison', 'Egy 2P FI alatt csak egy fázis körei lehetnek. Használj 4P FI-t, vagy tedd azonos fázisra a köröket.', f.id); }
+      }
+    });
+    if (ET.rcds(p).length && fiOk) passed.push('FI-k terhelése rendben');
+
+    // Főbiztosító és fázisaszimmetria
+    var L = ET.phaseLoads(p), maxL = Math.max(L.L1, L.L2, L.L3), fuse = num(p.meta.mainFuse);
+    if (fuse && maxL > fuse) add('error', 'Főbiztosító túlterhelve', 'Becsült terhelés egyidejűséggel ' + fmt(maxL) + ' A (legterheltebb fázis), a főbiztosító ' + fuse + ' A. Csökkentsd az egyidejűségi tényezőt, ha reális, vagy nagyobb teljesítmény kell.');
+    else if (fuse && maxL > fuse * 0.8) add('warn', 'Főbiztosító közel a határhoz', 'Becsült terhelés ' + fmt(maxL) + ' A, ez a ' + fuse + ' A-es főbiztosító ' + fmt(maxL / fuse * 100, 0) + ' %-a.');
+    else if (fuse && circs.length) passed.push('Főbiztosító terhelése: ' + fmt(maxL) + ' / ' + fuse + ' A');
+    if (supply === '3F' && maxL > 3) {
+      var minL = Math.min(L.L1, L.L2, L.L3), asym = (maxL - minL) / maxL * 100;
+      if (asym > R.asym) add('warn', 'Fázisaszimmetria', 'L1: ' + fmt(L.L1) + ' A, L2: ' + fmt(L.L2) + ' A, L3: ' + fmt(L.L3) + ' A (eltérés ' + fmt(asym, 0) + ' %). Tegyél át köröt a kevésbé terhelt fázisra.');
+      else passed.push('Fázisok kiegyenlítettek');
+    }
+
+    var order = { error: 0, warn: 1, tip: 2 };
+    issues.sort(function (a, b) { return order[a.level] - order[b.level]; });
+    return {
+      issues: issues, passed: passed,
+      count: { error: issues.filter(function (i) { return i.level === 'error'; }).length, warn: issues.filter(function (i) { return i.level === 'warn'; }).length, tip: issues.filter(function (i) { return i.level === 'tip'; }).length },
+      stats: { free: free, total: total, reservePct: resPct, phases: L, maxPhase: maxL }
+    };
+  };
+
+  // Hibák egy adott készülékhez (a rajzon és a köröknél jelöléshez)
+  ET.issuesByDevice = function (res) {
+    var m = {};
+    res.issues.forEach(function (i) { if (i.id && (!m[i.id] || i.level === 'error')) m[i.id] = i.level; });
+    return m;
+  };
+
+  // ---- Anyagjegyzék ----
+  ET.bom = function (p, settings) {
+    var items = {}, orderList = [];
+    function add(name, qty, unit, group) {
+      if (!name || qty <= 0) return;
+      if (!items[name]) { items[name] = { name: name, qty: 0, unit: unit || 'db', group: group }; orderList.push(name); }
+      items[name].qty += qty;
+    }
+    var devs = ET.allDevices(p);
+    var order = ['fokapcsolo', 'spd', 'fi', 'kombi', 'mcb'];
+    devs.slice().sort(function (a, b) {
+      var ia = order.indexOf(a.type), ib = order.indexOf(b.type);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    }).forEach(function (d) { add(ET.typeOf(d).bom(d.params), 1, 'db', 'Készülékek'); });
+
+    // Tartozékok
+    var cab = p.cabinet, M = cab.modules;
+    add('Elosztószekrény ' + cab.rows + '×' + M + ' modul, ' + String(cab.mount).toLowerCase() + ', ' + cab.ip, 1, 'db', 'Tartozékok');
+    var circs = ET.circuits(p).length;
+    add('N sín (sorkapocs)', 1, 'db', 'Tartozékok');
+    add('PE sín (sorkapocs)', 1, 'db', 'Tartozékok');
+    var combs = 0;
+    p.rows.forEach(function (row) { if (row.filter(function (d) { return d.type === 'mcb' || d.type === 'fi'; }).length >= 2) combs++; });
+    add('Fésűs sín ' + (p.meta.supply === '3F' ? '3P+N' : '1P+N') + ', ' + M + ' modul', combs, 'db', 'Tartozékok');
+    var blank = 0;
+    p.rows.forEach(function (row, r) {
+      if (r < cab.rows) blank += Math.max(0, M - ET.rowUsed(row));
+      row.forEach(function (d) { if (d.type === 'vakfedel') blank += ET.modulesOf(d); });
+    });
+    add('Vakfedél', blank, 'modul', 'Tartozékok');
+    add('Feliratcsík és jelölőanyag', 1, 'klt', 'Tartozékok');
+
+    var prices = settings.prices || {};
+    var list = orderList.map(function (n) { var it = items[n]; it.price = num(prices[n], 0); it.total = it.price * it.qty; return it; });
+    var labor = (p.labor || []).map(function (l) {
+      var qty = l.auto === 'circuits' ? circs : l.auto === 'one' ? 1 : num(l.qty, 0);
+      if (l.auto === 'circuits' || l.auto === 'one') qty = l.qtyOverride !== undefined && l.qtyOverride !== null && l.qtyOverride !== '' ? num(l.qtyOverride) : qty;
+      return { id: l.id, name: l.name, unit: l.unit, qty: qty, price: num(l.price), total: qty * num(l.price), auto: l.auto };
+    });
+    var mat = list.reduce(function (s, i) { return s + i.total; }, 0);
+    var lab = labor.reduce(function (s, i) { return s + i.total; }, 0);
+    var net = mat + lab, vat = num(settings.vat, 0), vatAmt = Math.round(net * vat / 100);
+    return { items: list, labor: labor, totals: { material: mat, labor: lab, net: net, vat: vat, vatAmount: vatAmt, gross: net + vatAmt }, missingPrices: list.filter(function (i) { return !i.price; }).length };
+  };
+
+  ET.money = function (v) {
+    return String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0') + '\u00a0Ft';
+  };
+
+  // Excel-barát CSV (pontosvessző, UTF-8 BOM, magyar Excel így helyesen nyitja meg)
+  ET.bomCsv = function (p, settings) {
+    var b = ET.bom(p, settings);
+    function cell(v) { v = String(v === undefined || v === null ? '' : v); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+    function n(v) { return String(Math.round(v * 100) / 100).replace('.', ','); }
+    var rows = [['Elosztószekrény anyagjegyzék'], ['Megrendelő', p.meta.customer], ['Cím', p.meta.address], ['Dátum', p.meta.date], [],
+      ['Csoport', 'Megnevezés', 'Mennyiség', 'Egység', 'Nettó egységár (Ft)', 'Nettó összesen (Ft)']];
+    b.items.forEach(function (i) { rows.push([i.group, i.name, n(i.qty), i.unit, n(i.price), n(i.total)]); });
+    b.labor.forEach(function (i) { rows.push(['Munkadíj', i.name, n(i.qty), i.unit, n(i.price), n(i.total)]); });
+    rows.push([]);
+    rows.push(['', 'Anyag összesen', '', '', '', n(b.totals.material)]);
+    rows.push(['', 'Munkadíj összesen', '', '', '', n(b.totals.labor)]);
+    rows.push(['', 'Nettó összesen', '', '', '', n(b.totals.net)]);
+    rows.push(['', b.totals.vat ? 'ÁFA ' + b.totals.vat + ' %' : 'Alanyi adómentes', '', '', '', n(b.totals.vatAmount)]);
+    rows.push(['', 'Bruttó végösszeg', '', '', '', n(b.totals.gross)]);
+    return '\ufeff' + rows.map(function (r) { return r.map(cell).join(';'); }).join('\r\n');
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
