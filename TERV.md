@@ -41,7 +41,9 @@ Teszt: `for f in tests/*.test.js; do node "$f" || exit 1; done`
   - Kész, ha: így egy FI alá több kör egymás után beköthető, a kötés átköthető és bontható, a tiltott kötésnél magyar üzenet mondja meg az okot, és a szerkesztő ablakban is ugyanaz a kötés látszik
 - [ ] 9/b. Főelosztó kapocs: a szekrénybe tehető készülék, a betáp ide érkezik, és innen mennek a vezetékek az FI-relékhez
   - A felhasználó szabálya (2026-12-21): 1 fázisnál 3 különálló kapocs (fázis, nulla, PE), 3 fázisnál 5 (3 fázis, 1 nulla, 1 PE)
-  - A főkapcsoló helye a kapocshoz képest és egy kapocs szélessége a felhasználó döntése, a kezdés előtt kell
+  - Egy kapocs kb. 1,3 modul széles, a program kapcsonként 2 modullal számol (1F: 6, 3F: 10 modul), átállíthatóan (felhasználó, 2026-12-21)
+  - Az 1F sablonban ehhez nagyobb szekrény kell, hogy maradjon tartalékhely
+  - A főkapcsoló helye a kapocshoz képest a felhasználó döntése, a kezdés előtt kell
   - Kész, ha: a kapcsok száma követi a betápot (1F: 3, 3F: 5), a rajzon külön kapcsokként látszanak, az FI-k innen köthetők, az új tervek és a sablonok e szerint indulnak, a korábban mentett tervek kötése nem változik, és az anyagjegyzékben is szerepel
 - [ ] 10. Kötési lista a nyomtatott dokumentációban
   - Kész, ha: a dokumentáció FI-nként felsorolja a hozzá tartozó köröket, külön a bekötetleneket, és egyezik a rajzzal
