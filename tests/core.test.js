@@ -86,4 +86,13 @@ t('Fájl betöltése (normalize)', () => {
   assert.throws(() => ET.normalize({ foo: 1 }, S));
 });
 
+t('Valós szekrény az anyagjegyzékben (cikkszámmal, N/PE kapocs nélkül)', () => {
+  const p = ET.newProject(S, ET.TEMPLATES[0]);
+  p.cabinet.enclosure = '135202';
+  const b = ET.bom(p, S);
+  const e = b.items.find(i => i.article === '135202');
+  assert(e && /PractiboxS 2 sor 12 modul/.test(e.name));
+  assert(!b.items.some(i => /N sín|PE sín/.test(i.name)));
+});
+
 console.log(n + ' teszt rendben.');

@@ -305,11 +305,15 @@
     }).forEach(function (d) { add(ET.typeOf(d).bom(d.params), 1, 'db', 'Készülékek'); });
 
     // Tartozékok
-    var cab = p.cabinet, M = cab.modules;
-    add('Elosztószekrény ' + cab.rows + '×' + M + ' modul, ' + String(cab.mount).toLowerCase() + ', ' + cab.ip, 1, 'db', 'Tartozékok');
+    var cab = p.cabinet, M = cab.modules, enc = cab.enclosure && ET.enclosure(cab.enclosure);
+    var autoArt = {};
+    if (enc) { add(enc.name, 1, 'db', 'Tartozékok'); autoArt[enc.name] = enc.ref; }
+    else add('Elosztószekrény ' + cab.rows + '×' + M + ' modul, ' + String(cab.mount).toLowerCase() + ', ' + cab.ip, 1, 'db', 'Tartozékok');
     var circs = ET.circuits(p).length;
-    add('N sín (sorkapocs)', 1, 'db', 'Tartozékok');
-    add('PE sín (sorkapocs)', 1, 'db', 'Tartozékok');
+    if (!enc || !enc.terminals) {
+      add('N sín (sorkapocs)', 1, 'db', 'Tartozékok');
+      add('PE sín (sorkapocs)', 1, 'db', 'Tartozékok');
+    }
     var combs = 0;
     p.rows.forEach(function (row) { if (row.filter(function (d) { return d.type === 'mcb' || d.type === 'fi'; }).length >= 2) combs++; });
     add('Fésűs sín ' + (p.meta.supply === '3F' ? '3P+N' : '1P+N') + ', ' + M + ' modul', combs, 'db', 'Tartozékok');
@@ -323,7 +327,7 @@
 
     var prices = settings.prices || {};
     var arts = settings.articles || {};
-    var list = orderList.map(function (n) { var it = items[n]; it.price = num(prices[n], 0); it.total = it.price * it.qty; it.article = arts[n] || ''; return it; });
+    var list = orderList.map(function (n) { var it = items[n]; it.price = num(prices[n], 0); it.total = it.price * it.qty; it.article = arts[n] || autoArt[n] || ''; return it; });
     var labor = (p.labor || []).map(function (l) {
       var qty = l.auto === 'circuits' ? circs : l.auto === 'one' ? 1 : num(l.qty, 0);
       if (l.auto === 'circuits' || l.auto === 'one') qty = l.qtyOverride !== undefined && l.qtyOverride !== null && l.qtyOverride !== '' ? num(l.qtyOverride) : qty;

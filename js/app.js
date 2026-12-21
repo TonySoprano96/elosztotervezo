@@ -191,7 +191,7 @@
       '<div class="grid2">' + inputF('Főbiztosító', 'meta.mainFuse', m.mainFuse, { mode: 'numeric', unit: m.supply === '3F' ? '3× A' : 'A', attrs: ' data-num="1"' }) +
       inputF('Egyidejűségi tényező', 'meta.simultaneity', String(m.simultaneity).replace('.', ','), { mode: 'decimal', attrs: ' data-num="1"' }) + '</div>' +
       '<p class="note" style="margin:0">Az egyidejűségi tényező (0–1) azt mutatja, a beírt teljesítmények mekkora része működik egyszerre. Lakásnál általában 0,4–0,7.</p></section>' +
-      '<section class="card"><div class="h2">Szekrény</div><div class="grid2">' +
+      '<section class="card"><div class="h2">Szekrény</div>' + enclosureSelect(c.enclosure) + '<div class="grid2">' +
       selectF('Sorok', 'cab.rows', c.rows, [1, 2, 3, 4, 5, 6, 7, 8]) +
       selectF('Modul / sor', 'cab.modules', c.modules, [8, 12, 13, 14, 16, 18, 24]) + '</div>' +
       segF('Kivitel', 'cabinet.mount', c.mount, ['Falon kívüli', 'Süllyesztett']) +
@@ -199,8 +199,56 @@
       '<a class="btn primary big" href="#/p/' + P.id + '/szekreny">Tovább a szekrényhez</a>';
   }
 
+  function enclosureSelect(cur) {
+    var groups = {};
+    ET.ENCLOSURES.forEach(function (e) {
+      var g = e.brand + ' ' + e.series + ' – ' + e.mount.toLowerCase() + ', ' + (e.door === 'füst' ? 'füstszínű' : 'fehér') + ' ajtó';
+      (groups[g] = groups[g] || []).push(e);
+    });
+    var o = '<option value="">Egyedi szekrény (kézi beállítás)</option>';
+    Object.keys(groups).forEach(function (g) {
+      o += '<optgroup label="' + esc(g) + '">' + groups[g].map(function (e) {
+        return '<option value="' + e.ref + '"' + (e.ref === cur ? ' selected' : '') + '>' + e.rows + '×' + e.modules + ' modul (' + e.ref + ')</option>';
+      }).join('') + '</optgroup>';
+    });
+    var e = cur && ET.enclosure(cur);
+    return '<label class="field">Szekrény típusa<span class="ctl"><select data-key="cab.enclosure">' + o + '</select></span></label>' +
+      (e ? '<p class="note" style="margin:0">' + esc(e.name) + ' · ' + e.ip + '. A sorok, modulok és a kivitel ehhez igazodnak; ha kézzel átírod, „Egyedi” lesz.</p>' : '');
+  }
+
   // ---------- Szekrényrajz ----------
   function circuitNos(p) { var m = {}; ET.circuits(p).forEach(function (c) { m[c.dev.id] = c.no; }); return m; }
+  // Készülék előlapja: valósághű kinézet (sorkapocs-csavarok, kar, kijelző, árnyék)
+  function faceHTML(d, lab, no) {
+    var t = d.type, m = ET.modulesOf(d), P_ = d.params, inner = '';
+    var lever = function (cls, n) {
+      n = n || m; var one = '<span class="lever' + (cls ? ' ' + cls : '') + '"><i></i></span>', all = '';
+      for (var j = 0; j < n; j++) all += one;
+      return '<span class="levers' + (n > 1 ? ' tied' : '') + '">' + all + '</span>';
+    };
+    var txt = function (a, b) { return '<span class="t">' + esc(a) + '</span>' + (b ? '<span class="c">' + esc(b) + '</span>' : ''); };
+    switch (t) {
+      case 'mcb': inner = txt(lab.t, '') + lever() + '<span class="no">' + esc(no) + '</span>'; break;
+      case 'kombi': inner = txt(lab.t, P_.idn + 'mA') + lever('rcd', 1) + '<span class="testb">T</span><span class="no">' + esc(no) + '</span>'; break;
+      case 'fi': inner = txt(P_.idn + ' mA', P_.In + 'A · ' + P_.rtype) + lever('rcd') + '<span class="testb">T</span>'; break;
+      case 'fokapcsolo': inner = txt(P_.In + ' A', 'I / O') + lever('main'); break;
+      case 'spd': var w = ''; for (var i = 0; i < m; i++) w += '<i></i>'; inner = txt(P_.cls, 'SPD') + '<span class="wins">' + w + '</span>'; break;
+      case 'almero': inner = '<span class="lcd">0000.0</span>' + txt('kWh', P_.ph) + '<span class="led"></span>'; break;
+      case 'idokapcsolo': inner = (P_.kind === 'analóg' ? '<span class="dial"></span>' : '<span class="lcd sm">12:00</span>') + txt('Idő', ''); break;
+      case 'fazisjelzo': inner = '<span class="leds"><i class="l1"></i><i class="l2"></i><i class="l3"></i></span>' + txt('L1-3', ''); break;
+      case 'vakfedel': inner = ''; break;
+      default: inner = txt(lab.t, lab.c) + '<span class="led"></span>';
+    }
+    var screws = ''; for (var k = 0; k < m; k++) screws += '<i></i>';
+    if (t === 'vakfedel') return '<span class="face blank"></span>';
+    return '<span class="term">' + screws + '</span><span class="face">' + inner + '</span><span class="term">' + screws + '</span>';
+  }
+  function stripText(p, d, nos) {
+    if (d.circuit) return nos[d.id] + ' ' + (d.circuit.name || '');
+    if (d.type === 'fi') return 'FI ' + (ET.rcds(p).indexOf(d) + 1);
+    if (d.type === 'vakfedel') return '';
+    return ET.typeOf(d).name;
+  }
   function cabinetHTML(p, opts) {
     opts = opts || {};
     var M = p.cabinet.modules, nos = circuitNos(p), marks = opts.marks || {};
@@ -208,22 +256,25 @@
     var nRows = Math.max(p.cabinet.rows, p.rows.length);
     for (var r = 0; r < nRows; r++) {
       var row = p.rows[r] || [], used = ET.rowUsed(row), over = r >= p.cabinet.rows || used > M;
-      var devs = row.map(function (d) {
+      var strip = '', devs = row.map(function (d) {
         var t = ET.typeOf(d), lab = t.label(d.params), cat = ET.CATEGORIES[t.cat], m = ET.modulesOf(d);
-        var c = ET.isCircuit(d) ? String(nos[d.id]) : lab.c;
         var title = t.bom(d.params) || t.name;
         if (d.circuit) title = nos[d.id] + '. kör · ' + (d.circuit.name || 'névtelen') + ' · ' + title;
-        var cls = 'dev' + (t.cat === 'vak' ? ' vak' : '') + (opts.interactive && sel === d.id ? ' sel' : '');
+        var cls = 'dev k-' + d.type + (opts.interactive && sel === d.id ? ' sel' : '');
         var tag = opts.interactive ? 'button' : 'div';
-        return '<' + tag + ' class="' + cls + '" style="grid-column: span ' + m + '"' + (opts.interactive ? ' type="button" data-act="sel" data-id="' + d.id + '" draggable="true" aria-pressed="' + (sel === d.id) + '"' : '') +
-          ' title="' + esc(title) + '" aria-label="' + esc(title) + '"><span class="band" style="background:' + cat.color + '"></span><span class="t">' + esc(lab.t) + '</span><span class="c">' + esc(c) + '</span>' +
+        strip += '<span style="grid-column: span ' + m + '" title="' + esc(stripText(p, d, nos)) + '">' + esc(stripText(p, d, nos)) + '</span>';
+        return '<' + tag + ' class="' + cls + '" style="grid-column: span ' + m + '; --cat: ' + cat.color + '"' + (opts.interactive ? ' type="button" data-act="sel" data-id="' + d.id + '" draggable="true" aria-pressed="' + (sel === d.id) + '"' : '') +
+          ' title="' + esc(title) + '" aria-label="' + esc(title) + '">' + faceHTML(d, lab, nos[d.id]) +
           (marks[d.id] ? '<span class="mark ' + marks[d.id] + '"></span>' : '') + '</' + tag + '>';
       }).join('');
-      var empties = ''; for (var e = 0; e < M - used; e++) empties += '<span class="slot" aria-hidden="true"></span>';
+      var empties = ''; for (var e = 0; e < M - used; e++) { empties += '<span class="slot" aria-hidden="true"></span>'; strip += '<span></span>'; }
       rows += '<div class="cab-row' + (over ? ' over' : '') + '"><div class="cab-rowhead"><span>' + (r + 1) + '. sor' + (r >= p.cabinet.rows ? ' (nem fér el)' : '') + '</span><span>' + used + ' / ' + M + ' modul</span></div>' +
+        '<div class="strip-top" aria-hidden="true">' + strip + '</div>' +
         '<div class="rail" data-row="' + r + '">' + devs + empties + '</div></div>';
     }
-    return '<div class="cab" style="--m:' + M + '">' + rows + '</div>';
+    var enc = p.cabinet.enclosure && ET.enclosure(p.cabinet.enclosure);
+    var cls = 'cab' + (enc ? ' st-' + enc.style + (enc.door === 'füst' ? ' door-fust' : '') + (enc.mount === 'Süllyesztett' ? ' flush' : '') : '');
+    return '<div class="' + cls + '" style="--m:' + M + '"><div class="cab-in">' + rows + '</div>' + (enc ? '<div class="cab-brand">' + esc(enc.brand + ' ' + enc.series) + ' · ' + esc(enc.ref) + '</div>' : '') + '</div>';
   }
   function legendHTML() {
     return '<div class="legend">' + ['fo', 'tv', 'fi', 'mcb', 'egy'].map(function (k) { return '<span><i style="background:' + ET.CATEGORIES[k].color + '"></i>' + ET.CATEGORIES[k].name + '</span>'; }).join('') + '</div>';
@@ -601,6 +652,7 @@
         var key = el.getAttribute('data-key'), val = el.getAttribute('data-val');
         commit(function (p) {
           setp(p, key, val);
+          if (key.indexOf('cabinet.') === 0) p.cabinet.enclosure = null;
           if (key === 'meta.supply' && val === '1F') ET.allDevices(p).forEach(function (d) { if (d.circuit) d.circuit.phase = 'L1'; });
         });
         break;
@@ -693,16 +745,25 @@
       });
       return;
     }
+    if (key === 'cab.enclosure') {
+      commit(function (p) {
+        var e = ET.enclosure(v); p.cabinet.enclosure = e ? e.ref : null; if (!e) return;
+        p.cabinet.rows = e.rows; p.cabinet.modules = e.modules; p.cabinet.mount = e.mount; p.cabinet.ip = e.ip;
+        while (p.rows.length < e.rows) p.rows.push([]);
+        while (p.rows.length > e.rows && !p.rows[p.rows.length - 1].length) p.rows.pop();
+      });
+      return;
+    }
     if (key === 'cab.rows') {
       commit(function (p) {
-        var n = parseInt(v, 10); p.cabinet.rows = n;
+        var n = parseInt(v, 10); p.cabinet.rows = n; p.cabinet.enclosure = null;
         while (p.rows.length < n) p.rows.push([]);
         while (p.rows.length > n && !p.rows[p.rows.length - 1].length) p.rows.pop();
       });
       return;
     }
-    if (key === 'cab.modules') { commit(function (p) { p.cabinet.modules = parseInt(v, 10); }); return; }
-    if (key.indexOf('meta.') === 0 || key.indexOf('cabinet.') === 0) { commit(function (p) { setp(p, key, v); }); }
+    if (key === 'cab.modules') { commit(function (p) { p.cabinet.modules = parseInt(v, 10); p.cabinet.enclosure = null; }); return; }
+    if (key.indexOf('meta.') === 0 || key.indexOf('cabinet.') === 0) { commit(function (p) { setp(p, key, v); if (key.indexOf('cabinet.') === 0) p.cabinet.enclosure = null; }); }
   });
 
   document.getElementById('file').addEventListener('change', function (e) {
