@@ -607,4 +607,44 @@ t('CSV: a beírt szöveg nem töri szét a sort, és nem fut le képletként', (
   assert(csv.includes('Kedvezmény;;1;db;-500;-500')); // a negatív szám szám marad
 });
 
+t('Vezetékek: minden bekötött készülékhez pontosan egy, az FI-je szerinti csoporttal', () => {
+  ET.TEMPLATES.forEach(tpl => {
+    const p = ET.newProject(S, tpl), before = JSON.stringify(p), w = ET.wires(p), devs = ET.allDevices(p).filter(d => d.type !== 'vakfedel');
+    assert.strictEqual(JSON.stringify(p), before);
+    assert.deepStrictEqual(w.open, []);
+    assert.deepStrictEqual(w.links.map(l => l.to), devs.map(d => d.id));
+    w.links.forEach(l => {
+      const d = ET.find(p, l.to).dev, rcd = d.type === 'mcb' && ET.rcdOf(p, d);
+      assert.strictEqual(l.from, ET.feedOf(p, d));
+      assert.strictEqual(l.group, rcd ? rcd.id : 'main');
+    });
+    assert.deepStrictEqual(w.groups.map(g => g.label), ['B', ...ET.rcds(p).map((f, i) => String(i + 1))]);
+    assert.deepStrictEqual(w.groups.slice(1).map(g => g.name), ET.rcds(p).map(f => ET.rcdName(p, f)));
+  });
+});
+
+t('Vezetékek: közbeiktatott készülék, FI az FI után, kombi mint forrás, bekötetlen készülék', () => {
+  const p = ET.newProject(S, null), add = type => { const d = ET.newDevice(type, S, '1F'); p.rows[0].push(d); d.feed = 'main'; return d; };
+  const [fi1, fi2, k, a, b, c, kombi, e, open, f, vak] = ['fi', 'fi', 'magneskapcsolo', 'mcb', 'mcb', 'mcb', 'kombi', 'mcb', 'magneskapcsolo', 'mcb', 'vakfedel'].map(add);
+  vak.feed = null;
+  [[fi2, fi1], [k, fi1], [a, k], [b, fi2], [c, 'main'], [e, kombi], [open, null], [f, open]].forEach(([d, s]) => assert(ET.setFeed(p, d.id, s && s.id || s).ok));
+  let w = ET.wires(p);
+  const by = () => Object.fromEntries(w.links.map(l => [l.to, [l.from, (w.groups.find(g => g.key === l.group) || {}).label]]));
+  assert.deepStrictEqual(by(), {
+    [fi1.id]: ['main', 'B'], [fi2.id]: [fi1.id, '1'], [k.id]: [fi1.id, '1'], [a.id]: [k.id, '1'], [b.id]: [fi2.id, '2'],
+    [c.id]: ['main', 'B'], [kombi.id]: ['main', 'B'], [e.id]: [kombi.id, 'K4'], [f.id]: [open.id, '?']
+  });
+  assert.deepStrictEqual(w.open, [open]); // a vakfedelet nem kell bekötni, a bekötetlenről táplált kör pedig be van kötve
+  assert.strictEqual(w.groups.find(g => g.label === 'K4').name, ET.rcdName(p, kombi, e));
+  assert.strictEqual(new Set(w.groups.map(g => g.no)).size, w.groups.length);
+  // mozgatás után ugyanazok a kapcsolatok, törölt FI után a körei bekötetlenek
+  const before = by(); assert(ET.moveDevice(p, b.id, 1, null).ok); w = ET.wires(p); assert.deepStrictEqual(Object.keys(by()).length, 9);
+  assert.strictEqual(by()[b.id][0], before[b.id][0]);
+  ET.removeDevice(p, fi2.id); w = ET.wires(p);
+  assert.deepStrictEqual(w.open.map(d => d.id).sort(), [open.id, b.id].sort());
+  // teljesen bekötetlen FI körei az FI csoportjában maradnak
+  ET.setFeed(p, fi1.id, null); w = ET.wires(p);
+  assert.strictEqual(by()[a.id][1], '1'); assert(w.open.includes(fi1));
+});
+
 console.log(n + ' teszt rendben.');

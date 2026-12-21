@@ -17,6 +17,7 @@
   var settings = ET.mergeSettings(LS.get('et.settings'));
   var index = LS.get('et.index', []);
   var P = null, hist = [], fut = [], sel = null, sheet = null, view = { name: 'home' };
+  var wiresOn = LS.get('et.wires', true) !== false; // vezetékek a rajzon: a nézet beállítása, nem a tervé
   var grab = null; // ujjal megfogott készülék
   var mouseDrag = !(window.matchMedia && matchMedia('(pointer: coarse)').matches);
   var app = document.getElementById('app');
@@ -274,8 +275,125 @@
     if (d.type === 'vakfedel') return own;
     return own || ET.typeOf(d).name;
   }
+
+  // ---------- Vezetékek a rajzon ----------
+  // Minden sor alatt egy sáv (kábelcsatorna) van, a sorok között bal oldalt futnak a vezetékek, így a készülékeket nem takarják.
+  // Az egy forrásból induló vezetékek közös nyomvonalon mennek. Vízszintesen százalékban, függőlegesen képpontban számolunk,
+  // ezért a rajz bármilyen szélességnél és nyomtatásban is a helyén marad; a méretek az app.css-sel egyeznek.
+  var ROW_TOP = 16 + 4 + 28 + 4 + 4, DEV_H = 116, ROW_GAP = 16, TRACK = 6, LANE = 7;
+  // Nem szabványos érszínek (se kék, barna, fekete, szürke, se zöld-sárga); a négy szín után a vonal mintája változik
+  var WIRE_COLORS = ['#7C3AED', '#EA6A00', '#0D9488', '#DB2777'], WIRE_DASH = ['', '7 3', '2.5 2.5'];
+  function wireStyle(g) {
+    if (g.key === 'main') return { color: '#C81E1E', dash: '' };
+    if (g.key === 'open') return { color: '#475569', dash: '1.5 3' };
+    return { color: WIRE_COLORS[g.no % 4], dash: WIRE_DASH[Math.floor(g.no / 4) % 3] };
+  }
+  function byKey(groups) { var m = {}; groups.forEach(function (g) { m[g.key] = g; }); return m; }
+  function wireAttrs(g) { var s = wireStyle(g); return ' stroke="' + s.color + '"' + (s.dash ? ' stroke-dasharray="' + s.dash + '"' : ''); }
+  // x: százalék vagy képpont
+  function wireTag(x, y, g, cls) {
+    var w = Math.max(13, 5 + g.label.length * 6);
+    return '<svg class="tag' + (cls || '') + '" x="' + x + '" y="' + y + '" overflow="visible"><rect x="' + -w / 2 + '" y="-6.5" width="' + w + '" height="13" rx="4" fill="' + wireStyle(g).color + '"/><text y="3.3">' + esc(g.label) + '</text></svg>';
+  }
+  // Szakaszok elosztása párhuzamos nyomvonalakra: a rövidek a készülékekhez közelebb, átfedés nélkül
+  function assignTracks(spans, gap) {
+    var tracks = [];
+    spans.slice().sort(function (a, b) { return (a.last || 0) - (b.last || 0) || (a.max - a.min) - (b.max - b.min) || a.min - b.min; }).forEach(function (s) {
+      var k = 0;
+      while (tracks[k] && tracks[k].some(function (o) { return s.min < o.max + gap && o.min < s.max + gap; })) k++;
+      (tracks[k] = tracks[k] || []).push(s); s.track = k;
+    });
+    return tracks.length;
+  }
+  // Eredmény: { svg, gutter: bal oldali hely (px), ch: soronként a sáv magassága (px) }
+  function wireLayout(p, wires) {
+    var M = p.cabinet.modules, groups = byKey(wires.groups), pos = {}, lines = [], nets = {}, order = [], outs = {}, rowLines = [];
+    wires.links.forEach(function (l) { outs[l.from] = true; });
+    for (var r = 0; r < Math.max(p.cabinet.rows, p.rows.length); r++) {
+      var col = 0; rowLines[r] = 1; lines.push({ r: r, k: 0 });
+      (p.rows[r] || []).forEach(function (d) {
+        var m = ET.modulesOf(d);
+        // túltöltött sorban a készülék új vonalba kerül, ugyanúgy, mint a rajzon
+        if (col && col + m > M) { col = 0; lines.push({ r: r, k: rowLines[r]++ }); }
+        var both = m === 1 && outs[d.id];
+        pos[d.id] = { line: lines.length - 1, in_: col + (both ? .28 : .5), out: col + (both ? .75 : m - .5) };
+        col += m;
+      });
+    }
+    wires.links.forEach(function (l) {
+      var n = nets[l.from]; if (!n) { n = nets[l.from] = { from: l.from, src: pos[l.from] || null, links: [], spans: {} }; order.push(n); }
+      n.links.push(l);
+    });
+    var spansAt = lines.map(function () { return []; }), trunks = [];
+    order.forEach(function (n) {
+      function reach(line, x) {
+        var s = n.spans[line]; if (!s) { s = n.spans[line] = { min: x, max: x }; spansAt[line].push(s); }
+        s.min = Math.min(s.min, x); s.max = Math.max(s.max, x);
+      }
+      if (n.src) reach(n.src.line, n.src.out);
+      var min = n.src ? n.src.line : -1, max = min;
+      n.links.forEach(function (l) {
+        var t = pos[l.to]; reach(t.line, t.in_);
+        if (!n.src || t.line !== n.src.line) { reach(t.line, -1); if (n.src) reach(n.src.line, -1); min = Math.min(min, t.line); max = Math.max(max, t.line); }
+      });
+      if (!n.src || min !== max) trunks.push(n.trunk = { min: min, max: max, last: n.src ? 0 : 1 });
+    });
+    var ch = rowLines.map(function () { return 0; });
+    lines.forEach(function (ln, i) { var c = assignTracks(spansAt[i], .2); if (c) ch[ln.r] = Math.max(ch[ln.r], 19 + (c - 1) * TRACK + 6); });
+    var lanes = assignTracks(trunks, .5), y = 0, bottoms = [], ducts = '';
+    rowLines.forEach(function (cnt, r) {
+      y += ROW_TOP;
+      for (var k = 0; k < cnt; k++) {
+        y += DEV_H; bottoms.push(y);
+        if (ch[r]) ducts += '<rect class="duct" x="0" y="' + (y + 1) + '" width="100%" height="' + (ch[r] - 1) + '" rx="2"/>';
+        y += ch[r];
+      }
+      y += 4 + ROW_GAP;
+    });
+    function pc(x) { return Math.round(x / M * 1e5) / 1e3 + '%'; }
+    function laneX(n) { return -(12 + n.trunk.track * LANE); }
+    function trackY(n, line) { return bottoms[line] + 19 + n.spans[line].track * TRACK; }
+    // Minden szakasz a forrás felől indul, így a közös nyomvonalon a szaggatás is egybeesik
+    function seg(x1, y1, x2, y2) { return '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '"/>'; }
+    var out = '', tags = '';
+    order.sort(function (a, b) { return !!a.src - !!b.src; }).forEach(function (n) {
+      var halo = '', body = '';
+      n.links.forEach(function (l) {
+        var t = pos[l.to], g = groups[l.group], ty = trackY(n, t.line), x, s = '';
+        if (n.src) { x = pc(n.src.out); var sy = trackY(n, n.src.line); s += seg(x, bottoms[n.src.line] - 10, x, sy); }
+        if (!n.src || n.src.line !== t.line) {
+          var lx = laneX(n);
+          if (n.src) s += seg(x, sy, lx, sy);
+          s += seg(lx, n.src ? sy : 8, lx, ty); x = lx;
+        }
+        s += seg(x, ty, pc(t.in_), ty) + seg(pc(t.in_), ty, pc(t.in_), bottoms[t.line] - 10);
+        halo += s;
+        body += '<g class="wire" data-from="' + esc(l.from) + '" data-to="' + esc(l.to) + '" data-group="' + esc(l.group) + '"' + wireAttrs(g) + '>' + s + '</g>';
+        tags += wireTag(pc(t.in_), bottoms[t.line] + 8, g);
+      });
+      out += '<g class="halo">' + halo + '</g>' + body;
+      var g0 = groups[n.links[0].group];
+      if (!n.src) tags += wireTag(laneX(n), 8, g0, ' src');
+      else if (g0.key === n.from) tags += wireTag(pc(n.src.out), bottoms[n.src.line] + 8, g0, ' src');
+      else tags += '<circle cx="' + pc(n.src.out) + '" cy="' + (bottoms[n.src.line] - 10) + '" r="3.5" fill="' + wireStyle(g0).color + '"/>';
+    });
+    return { svg: '<svg class="wires" aria-hidden="true" height="' + Math.max(0, y - ROW_GAP) + '">' + ducts + out + tags + '</svg>', gutter: lanes ? 8 + (lanes - 1) * LANE : 0, ch: ch };
+  }
+  // A vezetékek jelmagyarázata; a bekötetlen készülék jele kikapcsolt vezetékeknél is látszik
+  function wireLegendHTML(p) {
+    var w = ET.wires(p), items = wiresOn ? w.groups.map(function (g) {
+      return '<span><svg class="wires key" width="40" height="14" aria-hidden="true"><g class="wire"' + wireAttrs(g) + '><line x1="0" y1="7" x2="40" y2="7"/></g>' + wireTag(20, 7, g) + '</svg>' + esc(g.name) + '</span>';
+    }) : [];
+    if (w.open.length) items.push('<span><i class="nofeed">✕</i>Nincs bekötve (' + w.open.length + ')</span>');
+    if (!items.length) return '';
+    return '<div class="wire-legend"><div class="legend">' + items.join('') + '</div>' +
+      (wiresOn && w.links.length ? '<p class="note">A vezetékek színe és mintája csak azonosító: az FI-csoportot jelöli, nem a bekötéshez használandó ér színét.</p>' : '') + '</div>';
+  }
+
   function cabinetHTML(p, opts) {
     opts = opts || {};
+    var wires = ET.wires(p), wl = wiresOn ? wireLayout(p, wires) : null, noFeed = {}, feeds = {};
+    wires.open.forEach(function (d) { noFeed[d.id] = true; }); wires.links.forEach(function (l) { feeds[l.from] = true; });
     var M = p.cabinet.modules, nos = circuitNos(p), marks = opts.marks || {};
     var rows = '';
     var nRows = Math.max(p.cabinet.rows, p.rows.length);
@@ -286,21 +404,23 @@
         var title = t.bom(d.params) || t.name;
         if (d.circuit) title = nos[d.id] + '. kör · ' + (d.circuit.name || 'névtelen') + ' · ' + title;
         if (ET.ownData(d).label) title = ET.ownData(d).label + ' · ' + title;
+        if (noFeed[d.id]) title += ' · nincs bekötve';
         var cls = 'dev k-' + d.type + (opts.interactive && sel === d.id ? ' sel' : '');
         var tag = opts.interactive ? 'button' : 'div';
         strip += '<span' + (m === 1 ? ' class="one"' : '') + ' style="grid-column: span ' + m + '" title="' + esc(stripText(p, d, nos)) + '">' + esc(stripText(p, d, nos)) + '</span>';
         return '<' + tag + ' class="' + cls + '" style="grid-column: span ' + m + '; --cat: ' + cat.color + '"' + (opts.interactive ? ' type="button" data-act="sel" data-id="' + d.id + '" draggable="' + mouseDrag + '" aria-pressed="' + (sel === d.id) + '"' : '') +
           ' title="' + esc(title) + '" aria-label="' + esc(title) + '">' + faceHTML(d, lab, nos[d.id]) +
-          (marks[d.id] ? '<span class="mark ' + marks[d.id] + '"></span>' : '') + '</' + tag + '>';
+          (marks[d.id] ? '<span class="mark ' + marks[d.id] + '"></span>' : '') +
+          (noFeed[d.id] ? '<i class="nofeed" style="left:' + (m === 1 && wl && feeds[d.id] ? 28 : 50 / m) + '%">✕</i>' : '') + '</' + tag + '>';
       }).join('');
       var empties = ''; for (var e = 0; e < M - used; e++) { empties += '<span class="slot" aria-hidden="true"></span>'; strip += '<span></span>'; }
       rows += '<div class="cab-row' + (over ? ' over' : '') + '"><div class="cab-rowhead"><span>' + (r + 1) + '. sor' + (r >= p.cabinet.rows ? ' (nem fér el)' : '') + '</span><span>' + used + ' / ' + M + ' modul</span></div>' +
         '<div class="strip-top" aria-hidden="true">' + strip + '</div>' +
-        '<div class="rail" data-row="' + r + '">' + devs + empties + '</div></div>';
+        '<div class="rail" data-row="' + r + '"' + (wl && wl.ch[r] ? ' style="padding-bottom:' + (wl.ch[r] + 4) + 'px;row-gap:' + wl.ch[r] + 'px"' : '') + '>' + devs + empties + '</div></div>';
     }
     var enc = p.cabinet.enclosure && ET.enclosure(p.cabinet.enclosure);
-    var cls = 'cab' + (enc ? ' st-' + enc.style + (enc.door === 'füst' ? ' door-fust' : '') + (enc.mount === 'Süllyesztett' ? ' flush' : '') : '');
-    return '<div class="' + cls + '" style="--m:' + M + '"><div class="cab-in">' + rows + '</div>' + (enc ? '<div class="cab-brand">' + esc(enc.brand + ' ' + enc.series) + ' · ' + esc(enc.ref) + '</div>' : '') + '</div>';
+    var cls = 'cab' + (enc ? ' st-' + enc.style + (enc.door === 'füst' ? ' door-fust' : '') + (enc.mount === 'Süllyesztett' ? ' flush' : '') : '') + (wl ? ' wired' : '');
+    return '<div class="' + cls + '" style="--m:' + M + (wl ? ';--gutter:' + wl.gutter + 'px' : '') + '"><div class="cab-in">' + rows + (wl ? wl.svg : '') + '</div>' + (enc ? '<div class="cab-brand">' + esc(enc.brand + ' ' + enc.series) + ' · ' + esc(enc.ref) + '</div>' : '') + '</div>';
   }
   function legendHTML() {
     return '<div class="legend">' + ['fo', 'tv', 'fi', 'mcb', 'egy'].map(function (k) { return '<span><i style="background:' + ET.CATEGORIES[k].color + '"></i>' + ET.CATEGORIES[k].name + '</span>'; }).join('') + '</div>';
@@ -326,6 +446,7 @@
     }).join('') + '<button class="chip" data-act="addmenu">' + ic('plus', 'sm') + ' Továbbiak…</button>';
     return '<div class="cab-wrap">' + cabinetHTML(P, { interactive: true, marks: marks }) + '</div>' +
       '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">' + legendHTML() + '<span class="small muted">' + fmt(res.stats.reservePct, 0) + ' % tartalék (' + res.stats.free + ' modul)</span></div>' +
+      '<div class="wire-bar"><button class="chip toggle" data-act="wires" data-key="act:wires" role="switch" aria-checked="' + wiresOn + '"><i aria-hidden="true"></i>Vezetékek</button>' + wireLegendHTML(P) + '</div>' +
       selbar + '<div style="display:flex;flex-direction:column;gap:8px"><div class="h2">Készülék hozzáadása</div><div class="chips">' + quick + '</div></div>';
   }
 
@@ -490,7 +611,7 @@
       '<span>Cím</span><b>' + esc(m.address) + '</b><span>Betáp</span><b>' + esc(m.supply === '3F' ? '3 fázis, 3×' : '1 fázis, ') + esc(m.mainFuse) + ' A</b>' +
       '<span>Szekrény</span><b>' + c.rows + '×' + c.modules + ' modul, ' + esc(String(c.mount).toLowerCase()) + ', ' + esc(c.ip) + '</b><span>Egyidejűség</span><b>' + fmt(num(m.simultaneity), 2) + '</b></div>' +
       (m.note ? '<p>' + esc(m.note) + '</p>' : '') +
-      '<h2>Szekrényrajz</h2>' + cabinetHTML(P) + '<div style="margin-top:3mm">' + legendHTML() + '</div>' +
+      '<h2>Szekrényrajz</h2>' + cabinetHTML(P) + '<div style="margin-top:3mm">' + legendHTML() + wireLegendHTML(P) + '</div>' +
       (fis ? '<h2>FI-relék</h2><table><tbody>' + fis + '</tbody></table>' : '') +
       '<h2>Áramkörök</h2><div class="doc-wide"><table><thead><tr><th>#</th><th>Megnevezés</th><th>Típus</th><th>Védelem</th><th>Fázis</th><th>Kábel (mm²)</th><th class="r">Hossz</th><th class="r">Telj.</th><th>FI</th><th class="r">ΔU</th></tr></thead><tbody>' + circs + '</tbody></table></div>' +
       (own ? '<h2>Készülékek saját adatai</h2><div class="doc-wide"><table class="own"><thead><tr><th>Hely</th><th>Készülék</th><th>Felirat</th><th>Gyártó, cikkszám</th><th>Megjegyzés</th></tr></thead><tbody>' + own + '</tbody></table></div>' : '') +
@@ -546,6 +667,7 @@
     var el = app.querySelector('.dev.sel'); if (!el) return;
     revealX(el);
     var row = el.closest('.cab-row').getBoundingClientRect(), top = app.querySelector('.topbar').getBoundingClientRect().bottom, bottom = dlg.getBoundingClientRect().top;
+    if (row.height > bottom - top - 8) row = el.getBoundingClientRect(); // a vezetékekkel magasabb sor nem fér ki: a készülék látszódjon
     if (row.top < top + 4 || row.bottom > bottom - 4) window.scrollBy(0, (row.top + row.bottom - top - bottom) / 2);
   }
   // Nyitott ablak mellett a rajz nem kap érintést, ezért a pont alapján keressük meg a készüléket
@@ -737,6 +859,7 @@
         break;
       }
       case 'sel': editDevice(id); break;
+      case 'wires': wiresOn = !wiresOn; LS.set('et.wires', wiresOn); render(); break;
       case 'desel': sel = null; render(); break;
       case 'move': moveSel(parseInt(el.getAttribute('data-dir'), 10)); break;
       case 'edit': editDevice(id); break;

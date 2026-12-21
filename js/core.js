@@ -291,6 +291,31 @@
     return 'FI ' + (idx + 1);
   };
 
+  // A kirajzolandó vezetékek. links: { from: készülék azonosítója vagy 'main', to: készülék azonosítója, group: csoport kulcsa }.
+  // Egy vezeték ahhoz az FI-hez (vagy kombihoz) tartozik, amelyik a forrás felől haladva a legközelebb védi; az FI saját
+  // betápja ezért még az előtte lévő csoporté. groups: csak a használt csoportok; key: az FI azonosítója, 'main' = FI nélkül
+  // a főbetápról, 'open' = FI nélkül, bekötetlen készülék felől; label: a vezetékre írt jel; no: a szín sorszáma (FI 1 = 0).
+  // open: a bekötetlen készülékek.
+  ET.wires = function (p) {
+    var fis = ET.rcds(p), kombis = ET.allDevices(p).filter(function (d) { return d.type === 'kombi'; });
+    var links = [], open = [], used = {}, groups = [];
+    function use(key, g) { if (!used[key]) { used[key] = g; g.key = key; groups.push(g); } return key; }
+    ET.allDevices(p).forEach(function (d) {
+      var from = ET.feedOf(p, d), key;
+      if (d.type === 'vakfedel') return;
+      if (!from) { open.push(d); return; }
+      var up = ET.upstream(p, d), rcd = up.filter(function (x) { return ET.typeOf(x).rcd; })[0];
+      if (rcd) {
+        var fi = fis.indexOf(rcd), name = ET.rcdName(p, rcd, d);
+        key = use(rcd.id, fi >= 0 ? { label: String(fi + 1), name: name, no: fi } : { label: 'K' + parseInt(name, 10), name: name, no: fis.length + kombis.indexOf(rcd) });
+      } else if (!up.length || ET.feedOf(p, up[up.length - 1]) === 'main') key = use('main', { label: 'B', name: 'Főbetápról, FI nélkül', no: -1 });
+      else key = use('open', { label: '?', name: 'Bekötetlen készülékről', no: 1e6 });
+      links.push({ from: from, to: d.id, group: key });
+    });
+    groups.sort(function (a, b) { return a.no - b.no; });
+    return { links: links, groups: groups, open: open };
+  };
+
   // Kör árama (A); háromfázisú körnél fázisonként
   ET.currentOf = function (dev) {
     var c = dev.circuit || {}, P = num(c.power) * 1000;

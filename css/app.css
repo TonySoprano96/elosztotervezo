@@ -105,7 +105,7 @@ svg.i.sm { width: 18px; height: 18px; }
 
 /* ---------- Szekrényrajz (valósághű) ---------- */
 .cab-wrap { overflow-x: auto; margin: 0 -4px; padding: 4px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.cab { --u: 24px; background: linear-gradient(160deg, #5B636D, #3A4048); border-radius: 18px; padding: 10px; box-shadow: 0 10px 30px rgba(15, 23, 42, .25), inset 0 1px 0 rgba(255, 255, 255, .18); min-width: calc(var(--m) * var(--u) + 48px); color-scheme: light; }
+.cab { --u: 24px; background: linear-gradient(160deg, #5B636D, #3A4048); border-radius: 18px; padding: 10px; box-shadow: 0 10px 30px rgba(15, 23, 42, .25), inset 0 1px 0 rgba(255, 255, 255, .18); min-width: calc(var(--m) * var(--u) + 48px + var(--gutter, 0px)); color-scheme: light; }
 .cab-in { background: linear-gradient(180deg, #FAFAF7, #EDEEEA); border-radius: 10px; padding: 12px 12px 14px; display: flex; flex-direction: column; gap: 16px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08), inset 0 2px 6px rgba(0, 0, 0, .06); }
 .cab-row { display: flex; flex-direction: column; gap: 4px; }
 .cab-brand { text-align: center; font-size: 11px; font-weight: 600; letter-spacing: .06em; color: #CBD5E1; padding-top: 6px; }
@@ -115,7 +115,7 @@ svg.i.sm { width: 18px; height: 18px; }
 .cab.st-ps .cab-brand { color: #64748B; }
 .cab.st-ps.door-fust { background: linear-gradient(160deg, #F4F5F2, #D9DBD6); box-shadow: 0 10px 30px rgba(15, 23, 42, .22), inset 0 0 0 1px #B9BCB5, inset 6px 0 0 rgba(60, 70, 80, .35); }
 .cab.st-ps.flush { border-radius: 10px; box-shadow: 0 0 0 8px #E7E5E0, 0 0 0 9px #CFCAC0, 0 4px 18px rgba(15, 23, 42, .18); }
-.cab-rowhead { display: flex; justify-content: space-between; font-size: 11px; color: #64748B; font-weight: 500; }
+.cab-rowhead { height: 16px; white-space: nowrap; display: flex; justify-content: space-between; font-size: 11px; color: #64748B; font-weight: 500; }
 .cab-row.over .cab-rowhead { color: #B42318; font-weight: 700; }
 .strip-top { display: grid; grid-template-columns: repeat(var(--m), minmax(0, 1fr)); gap: 2px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 3px; height: 28px; padding: 1px 3px; container-type: inline-size; }
 /* két sor: egy modulon is több fér ki a feliratból */
@@ -167,8 +167,31 @@ body.grabbing { -webkit-user-select: none; user-select: none; }
 body.grabbing .selbar { visibility: hidden; }
 .dev:hover { filter: brightness(1.03); }
 .slot { position: relative; z-index: 1; min-height: 116px; border: 1px dashed rgba(255, 255, 255, .28); border-radius: 3px; }
+/* Vezetékek: a készülékek alatti sávban és bal oldalt futnak, az érintést átengedik.
+   A bal és jobb behúzással a százalékos hely pontosan a modulok közepére esik (3 px keret, 1 px köz). */
+.cab.wired .cab-in { position: relative; padding-left: calc(12px + var(--gutter)); }
+.cab.wired .rail::before { top: 49px; }
+.wires { overflow: visible; pointer-events: none; }
+.cab-in > .wires { position: absolute; z-index: 2; top: 12px; left: calc(14.5px + var(--gutter)); width: calc(100% - 29px - var(--gutter)); }
+.wires line { stroke-width: 2.2; stroke-linecap: round; }
+.wires [stroke-dasharray] line { stroke-linecap: butt; }
+.wires .halo line { stroke: #fff; stroke-width: 4.6; }
+.wires .duct { fill: #EEF0EC; }
+.wires text { fill: #fff; font: 800 9.5px Inter, Arial, sans-serif; text-anchor: middle; }
+.wires.key { vertical-align: -3px; margin-right: 6px; }
+.nofeed, .legend .nofeed { width: 14px; height: 14px; border-radius: 50%; background: #B42318; color: #fff; font: 800 9px/14px Inter, Arial, sans-serif; text-align: center; box-shadow: 0 0 0 1.5px #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.legend .nofeed { vertical-align: -2px; }
+.dev > .nofeed { position: absolute; bottom: 3px; margin-left: -7px; z-index: 2; }
+.wire-bar { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.wire-legend .note { margin: 6px 0 0; }
+.toggle { min-height: 44px; }
+.toggle i { width: 34px; height: 20px; border-radius: 10px; background: var(--faint); position: relative; }
+.toggle i::after { content: ""; position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; }
+.toggle[aria-checked="true"] i { background: var(--accent); }
+.toggle[aria-checked="true"] i::after { left: 16px; }
+.doc .wire-legend { margin-top: 2mm; } .doc .legend, .doc .note { color: #475569; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); }
-.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .selbar { position: sticky; bottom: calc(var(--tabbar-h) + 8px + env(safe-area-inset-bottom)); z-index: 10; box-shadow: 0 6px 24px rgba(15, 23, 42, .12); }
 @media (min-width: 900px) { .selbar { bottom: 16px; } }
 .selbar .info { display: flex; gap: 12px; align-items: flex-start; }

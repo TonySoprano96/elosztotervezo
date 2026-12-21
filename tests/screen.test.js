@@ -1,9 +1,12 @@
-// A képernyő tesztjei igazi böngészőben. Futtatás: node tests/screen.test.js
+// A képernyő tesztjei igazi böngészőben. Futtatás: node tests/screen.test.js [név részlete] [másik részlet] …
+// Megadott részletnél csak azok a tesztek futnak, amelyek nevében bármelyik szerepel (pl. "gép", "ujjal", "vezeték"),
+// így több részre bontva, egyszerre is futtatható. Részlet nélkül minden teszt lefut.
 // Playwright és Chromium kell hozzá; ha nincs a gépen, a teszt üzenettel kimarad (a számítások tesztje ettől még fut).
 const assert = require('assert');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const URL_ = pathToFileURL(path.join(__dirname, '..', 'index.html')).href;
+const only = process.argv.slice(2).map(s => s.toLowerCase()).filter(Boolean);
 const skip = why => { console.log('– KIHAGYVA: a képernyő tesztjei nem futottak le (' + why + ').'); process.exit(0); };
 
 let chromium;
@@ -20,6 +23,7 @@ const DESKTOP = { viewport: { width: 1280, height: 800 } };
   try { browser = await chromium.launch(); } catch (e) { skip('a Chromium nem indul: ' + String(e.message).split('\n')[0]); }
 
   async function t(name, device, tpl, fn) {
+    if (only.length && !only.some(s => name.toLowerCase().includes(s))) return;
     const ctx = await browser.newContext(device), page = await ctx.newPage(), errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.setDefaultTimeout(5000);
@@ -404,6 +408,131 @@ const DESKTOP = { viewport: { width: 1280, height: 800 } };
     assert((await page.locator('#toast.on').innerText()).includes('nincs elég hely')); assert(!(await h.open()));
   });
 
+  // ---- Vezetékek ----
+  // A kirajzolt vezetékek összevetése a tárolt tervvel és a készülékek tényleges helyével
+  async function checkWires(h, page) {
+    const devs = (await h.rows()).flat().filter(d => d.type !== 'vakfedel');
+    const r = await page.evaluate(() => {
+      const box = el => { const b = el.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; };
+      const at = l => { const m = l.getScreenCTM(), P = (x, y) => [m.a * x + m.e, m.d * y + m.f]; return [P(l.x1.baseVal.value, l.y1.baseVal.value), P(l.x2.baseVal.value, l.y2.baseVal.value)]; };
+      const cab = document.querySelector('.cab'), devs = {};
+      cab.querySelectorAll('.dev[data-id]').forEach(d => { devs[d.dataset.id] = box(d); });
+      return {
+        devs, cab: box(cab), unfed: [...cab.querySelectorAll('.dev > .nofeed')].map(x => x.parentElement.dataset.id),
+        faces: [...cab.querySelectorAll('.face,.strip-top,.cab-rowhead span')].map(box), tags: [...cab.querySelectorAll('.wires .tag rect')].map(box),
+        ducts: [...cab.querySelectorAll('.wires .duct')].map(box), rails: [...cab.querySelectorAll('.rail')].map(box),
+        wires: [...cab.querySelectorAll('.wire')].map(w => ({ from: w.dataset.from, to: w.dataset.to, group: w.dataset.group, look: w.getAttribute('stroke') + '/' + w.getAttribute('stroke-dasharray'), segs: [...w.querySelectorAll('line')].map(at) }))
+      };
+    });
+    const near = (a, b, d = 1) => Math.abs(a - b) <= d, inside = (p, b) => p[0] > b.l && p[0] < b.r && p[1] > b.t && p[1] <= b.b;
+    const hit = (a, b, s = .5) => a.l < b.r - s && b.l < a.r - s && a.t < b.b - s && b.t < a.b - s;
+    assert.deepStrictEqual(r.wires.map(w => [w.from, w.to]).sort(), devs.filter(d => d.feed).map(d => [d.feed, d.id]).sort(), 'nem minden kapcsolat látszik');
+    assert.deepStrictEqual(r.unfed.sort(), devs.filter(d => !d.feed).map(d => d.id).sort(), 'rossz a bekötetlenek jelölése');
+    for (const w of r.wires) {
+      const S = w.segs, start = S[0][0], end = S[S.length - 1][1];
+      S.forEach(([a, b], i) => {
+        assert(near(a[0], b[0], .1) || near(a[1], b[1], .1), 'nem derékszögű szakasz');
+        if (i) assert(near(S[i - 1][1][0], a[0], .1) && near(S[i - 1][1][1], a[1], .1), 'megszakad a vonal');
+        const s = { l: Math.min(a[0], b[0]) - 1, r: Math.max(a[0], b[0]) + 1, t: Math.min(a[1], b[1]) - 1, b: Math.max(a[1], b[1]) + 1 };
+        assert(!r.faces.some(f => hit(s, f)), 'a vezeték feliratot takar');
+        assert(s.l > r.cab.l && s.r < r.cab.r && s.b < r.cab.b, 'a vezeték kilóg a szekrényből');
+        if (near(a[1], b[1], .1)) assert(r.ducts.some(d => a[1] > d.t && a[1] < d.b), 'vízszintes szakasz a sávon kívül');
+      });
+      assert(inside(end, r.devs[w.to]), 'a vezeték nem a készülékhez ér');
+      if (w.from !== 'main') assert(inside(start, r.devs[w.from]), 'a vezeték nem a forrásból indul');
+    }
+    r.ducts.forEach(d => assert(r.rails.some(x => d.t > x.t && d.b < x.b), 'a sáv kilóg a sorból'));
+    r.tags.forEach((a, i) => { assert(!r.faces.some(f => hit(a, f)), 'a jel feliratot takar'); assert(!r.tags.some((b, j) => j > i && hit(a, b)), 'egymásra csúszó jelek'); });
+    // párhuzamosan futó, különböző forrású vezetékek nem esnek egybe
+    const flat = r.wires.flatMap(w => w.segs.map(s => ({ from: w.from, s })));
+    for (const x of flat) for (const y of flat) if (x.from < y.from) for (const k of [0, 1]) {
+      const [a, b] = x.s, [c, d] = y.s, o = 1 - k;
+      if (near(a[k], b[k], .1) && near(c[k], d[k], .1) && Math.abs(a[k] - c[k]) < 3)
+        assert(Math.min(Math.max(a[o], b[o]), Math.max(c[o], d[o])) - Math.max(Math.min(a[o], b[o]), Math.min(c[o], d[o])) < 1, 'egybeeső vezetékek');
+    }
+    const looks = {}; r.wires.forEach(w => { looks[w.group] = w.look; });
+    assert.strictEqual(new Set(Object.values(looks)).size, Object.keys(looks).length, 'két csoport egyforma');
+    return r;
+  }
+  // A tárolt terv átírása, majd újranyitása
+  async function rewrite(page, fn) {
+    await page.evaluate(src => {
+      const k = 'et.p.' + location.hash.split('/')[2], p = JSON.parse(localStorage.getItem(k));
+      new Function('p', '(' + src + ')(p)')(p); localStorage.setItem(k, JSON.stringify(p));
+    }, fn.toString());
+    await page.reload(); await page.waitForSelector('.dev');
+  }
+  // Minden eset egyben: sorok közötti, közbeiktatott, FI utáni FI, kombi mint forrás, bekötetlen, túltöltött sor
+  const tangled = p => {
+    const [r0, r1] = p.rows, m = (type, id, feed, params) => ({ type, id, feed, params: params || {} });
+    r0[3].feed = r1[0].id; r0[4].feed = 'k'; r1[1].feed = r0[2].id; r1[2].feed = 'kb'; r1[3].feed = null; r1[0].feed = r0[2].id;
+    r0.push(m('kombi', 'kb', 'main')); r1.push(m('magneskapcsolo', 'k', r0[2].id), m('magneskapcsolo', 'nyitott', null), m('egyeb', 'utana', 'nyitott'));
+  };
+
+  for (const [label, device] of [['telefon', PHONE], ['gép', DESKTOP]]) {
+    for (const tpl of ['lakas1f', 'haz3f']) await t('vezetékek, ' + label + ', ' + tpl + ': minden kapcsolat a helyén, számozva, jelmagyarázattal, a dokumentációban is', device, tpl, async (h, page) => {
+      const r = await checkWires(h, page), fis = (await h.rows()).flat().filter(d => d.type === 'fi').length;
+      assert.strictEqual(new Set(r.wires.map(w => w.group)).size, fis + 1);
+      const legend = await page.locator('.wire-legend').innerText();
+      for (let i = 1; i <= fis; i++) assert(legend.includes('FI ' + i));
+      assert(/csak azonosító/.test(legend) && /nem a bekötéshez használandó ér színét/.test(legend));
+      const nums = await page.$$eval('.cab .tag:not(.src) text', x => x.map(y => y.textContent));
+      assert.strictEqual(nums.length, r.wires.length); assert.strictEqual(new Set(nums).size, fis + 1);
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'az oldal vízszintesen kilóg');
+      await page.evaluate(() => { location.hash = location.hash.replace('szekreny', 'nyomtat'); }); await page.waitForSelector('.doc');
+      assert.strictEqual(await page.locator('.doc .cab .wire').count(), r.wires.length);
+      assert((await page.locator('.doc .wire-legend').innerText()).includes('csak azonosító'));
+      // nyomtatásban más a szélesség: a jelek ott is a készülékük alatt vannak
+      await page.emulateMedia({ media: 'print' });
+      assert(await page.evaluate(() => { const d = [...document.querySelectorAll('.doc .cab .dev')].map(x => x.getBoundingClientRect()); return [...document.querySelectorAll('.doc .cab .tag:not(.src) rect')].every(x => { const b = x.getBoundingClientRect(), c = (b.left + b.right) / 2; return d.some(e => c > e.left && c < e.right && b.top >= e.bottom && b.top < e.bottom + 5); }); }));
+    });
+
+    await t('vezetékek, ' + label + ': sorok közötti, közbeiktatott, bekötetlen készülék, túltöltött sor és széles szekrény', device, 'lakas1f', async (h, page) => {
+      await rewrite(page, tangled);
+      assert(await page.locator('.cab-row.over').count() > 0, 'nincs túltöltött sor');
+      let r = await checkWires(h, page); assert.deepStrictEqual(r.unfed.length, 2);
+      assert(/Nincs bekötve \(2\)/.test(await page.locator('.wire-legend').innerText()));
+      assert((await h.dev('nyitott').getAttribute('aria-label')).includes('nincs bekötve'));
+      await resize(page, { rows: '3', modules: '24' }); await checkWires(h, page);
+      await page.evaluate(() => { document.querySelector('.cab-wrap').scrollLeft = 200; }); await checkWires(h, page);
+      if (!device.hasTouch) for (const width of [905, 1700]) { await page.setViewportSize({ width, height: 800 }); await checkWires(h, page); }
+    });
+
+    await t('vezetékek, ' + label + ': követik a mozgatást, a törlést és a visszavonást; a kapcsoló megjegyzi az állását', device, 'haz3f', async (h, page) => {
+      const c = (await h.rows())[1][1], wire = page.locator('.cab .wire[data-to="' + c.id + '"]'), old = await wire.innerHTML();
+      await h.tap(c.id);
+      await h.press(h.btn('Mozgatás jobbra')); await h.settle();
+      assert.notStrictEqual(await wire.innerHTML(), old); await checkWires(h, page);
+      const fi = (await h.rows())[1].find(d => d.type === 'fi'), n = (await h.rows()).flat().filter(d => d.feed === fi.id).length;
+      await h.close(); await h.tap(fi.id); await h.press(h.btn('Törlés')); await h.settle();
+      assert.strictEqual((await checkWires(h, page)).unfed.length, n);
+      const sw = page.locator('[data-act="wires"]');
+      await h.press(sw);
+      assert.strictEqual(await sw.getAttribute('aria-checked'), 'false'); assert.strictEqual(await page.locator('.cab .wire').count(), 0);
+      assert.strictEqual(await page.locator('.dev > .nofeed').count(), n, 'kikapcsolt vezetékeknél is jelölni kell a bekötetlent');
+      await page.reload(); await page.waitForSelector('.dev');
+      assert.strictEqual(await page.locator('.cab .wire').count(), 0, 'elfelejtette a kapcsoló állását');
+      await page.evaluate(() => { location.hash = location.hash.replace('szekreny', 'nyomtat'); }); await page.waitForSelector('.doc');
+      assert.strictEqual(await page.locator('.doc .cab .wire').count(), 0); assert.strictEqual(await page.locator('.doc .dev > .nofeed').count(), n);
+      await page.evaluate(() => { location.hash = location.hash.replace('nyomtat', 'szekreny'); }); await page.waitForSelector('.dev[data-id]');
+      await h.press(sw); await checkWires(h, page);
+      await page.reload(); await page.waitForSelector('.dev'); await checkWires(h, page);
+    });
+  }
+
+  await t('vezetékek, telefon, ujjal: nem fogják el az érintést, húzás után a készülékkel mennek', PHONE, 'lakas1f', async (h, page) => {
+    const f = await finger(page), ids = await h.ids(), id = ids[0][ids[0].length - 1];
+    const end = () => page.$eval('.cab .wire[data-to="' + id + '"]', w => { const b = w.lastElementChild.getBoundingClientRect(); return [(b.left + b.right) / 2, b.top + 3]; });
+    await f.hold(await end()); await f.to(await f.at(ids[1][1], 0.2)); await f.up();
+    assert.deepStrictEqual((await h.ids())[1][1], id); await checkWires(h, page);
+    // a sávra ejtve is a sorba kerül
+    const duct = await page.locator('.duct').first().boundingBox();
+    await f.hold(await f.at(id)); await f.to([duct.x + duct.width - 10, duct.y + duct.height / 2]); await f.up();
+    assert.deepStrictEqual(await h.ids(), ids);
+    const p = await end(); await page.touchscreen.tap(p[0], p[1]); assert(await h.open()); assert.strictEqual(await h.selected(), id);
+  });
+
   await browser.close();
+  if (only.length && !n) { console.error('Nincs ilyen nevű teszt: ' + only.join(', ')); process.exit(1); }
   console.log(n + ' képernyőteszt rendben.');
 })().catch(e => { console.error(e); process.exit(1); });

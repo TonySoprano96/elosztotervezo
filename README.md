@@ -10,6 +10,8 @@ a telefon kezdőképernyőjére tehető, és első megnyitás után térerő né
 - Szekrény: sorok × modulok, falon kívüli / süllyesztett, IP védettség
 - Szekrényrajz DIN-sínnel, valós modulszélességgel; egy készülékre koppintva megnyílik
   a szerkesztő ablak (adatok, mozgatás, másolás, törlés), a változás rögtön látszik a rajzon; mozgatás hosszan nyomva és ujjal húzva (telefon), egérrel húzva (gép) vagy gombokkal
+- Vezetékek a rajzon: minden kapcsolat vonalként látszik, FI-nként külön színnel és számmal (a szín csak azonosító, nem érszín),
+  a bekötetlen készüléken ✕ jel; a „Vezetékek” kapcsolóval elrejthető, a nyomtatott rajz is ezt követi
 - Készülékek: főkapcsoló, túlfeszültség-levezető, FI-relé, FI/kismegszakító kombi, kismegszakító,
   fázisjelző, almérő, mágneskapcsoló, impulzusrelé, időkapcsoló, lépcsőházi automata,
   csengőtrafó, tápegység, vakfedél, egyéb
@@ -37,7 +39,7 @@ Nincs külső függőség és nincs fordítási lépés, sima HTML/CSS/JavaScrip
 | `js/app.js` | képernyők és kezelés |
 | `sw.js`, `manifest.webmanifest`, `icons/` | telepíthetőség és offline működés |
 | `tests/core.test.js` | a számítások tesztjei (`node tests/core.test.js`) |
-| `tests/screen.test.js` | a képernyő tesztjei; csak akkor fut, ha a gépen van Playwright, különben kihagyja magát |
+| `tests/screen.test.js` | a képernyő tesztjei; csak akkor fut, ha a gépen van Playwright, különben kihagyja magát; név szerint szűrhető, pl. `node tests/screen.test.js ujjal` |
 
 A tervek fájlformátuma JSON (`*.elosztoterv.json`).
 
