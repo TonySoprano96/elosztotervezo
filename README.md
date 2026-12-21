@@ -14,7 +14,7 @@ a telefon kezdőképernyőjére tehető, és első megnyitás után térerő né
   csengőtrafó, tápegység, vakfedél, egyéb
 - Áramkörök táblázata: megnevezés, típus, fázis, kábel, hossz, teljesítmény, védő FI
 - Automatikus ellenőrzés (tájékoztató, MSZ HD 60364 alapján + saját szabályok):
-  kismegszakító–kábel, feszültségesés, 30 mA-es FI, EV-töltő FI típusa, FI terhelése és
+  bekötetlen készülék, kismegszakító–kábel, feszültségesés, 30 mA-es FI, EV-töltő FI típusa, FI terhelése és
   köreinek száma, fázisaszimmetria, főbiztosító, modulhely, tartalékhely, túlfeszültség-védelem
 - Anyagjegyzék tartozékokkal, saját árlista (ár, gyártó/cikkszám), munkadíj, ÁFA, Excel (CSV) export
 - Nyomtatható / PDF dokumentáció és valós méretű feliratcsík (17,5 mm/modul)

@@ -566,8 +566,10 @@
     if (res.ok) sel = res.dev.id; else toast('Ebben a sorban nincs hely a másolatnak.');
   }
   function delDev(id) {
-    if (!commitOp(function (p) { return ET.removeDevice(p, id); }).ok) return;
-    if (sel === id) sel = null; closeSheet(); toast('Törölve – a visszavonás gombbal visszahozhatod.');
+    var res = commitOp(function (p) { return ET.removeDevice(p, id); }), n = res.ok && res.unwired.length;
+    if (!res.ok) return;
+    if (sel === id) sel = null; closeSheet();
+    toast('Törölve' + (n ? ', emiatt ' + n + ' készülék nincs bekötve' : '') + ' – a visszavonás gombbal visszahozhatod.');
   }
 
   // ---------- Fájlok ----------

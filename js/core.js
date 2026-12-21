@@ -173,10 +173,13 @@
     return { ok: true, dev: copy };
   };
 
+  // Amelyik készülék közvetlenül innen kapott betápot, az „nincs bekötve” lesz (unwired), nem kerül át máshová
   ET.removeDevice = function (p, id) {
     var f = ET.find(p, id); if (!f) return FAIL;
+    var fed = ET.allDevices(p).filter(function (d) { return d !== f.dev && ET.feedOf(p, d) === id; });
     p.rows[f.r].splice(f.i, 1);
-    return { ok: true, dev: f.dev };
+    fed.forEach(function (d) { d.feed = null; });
+    return { ok: true, dev: f.dev, unwired: fed };
   };
 
   // Áramkörök sorrendben, sorszámmal (a szekrényben elfoglalt hely szerint)
@@ -348,6 +351,15 @@
       if ((d.type === 'mcb' && d.params.poles === '3P') || (d.type === 'fi' && d.params.poles === '4P') || (d.type === 'fokapcsolo' && /3P|4P/.test(d.params.poles)) || (d.type === 'spd' && d.params.poles === '3P+N'))
         add('error', '3 fázisú készülék 1 fázisú betápnál', ET.typeOf(d).name + ': ' + ET.typeOf(d).bom(d.params) + '. Állítsd át, vagy módosítsd a betápot 3 fázisra.', d.id);
     });
+
+    // Bekötetlen készülékek
+    var fis = ET.rcds(p), open = devs.filter(function (d) { return d.type !== 'vakfedel' && !ET.feedOf(p, d); });
+    open.forEach(function (d) {
+      var c = circs.filter(function (x) { return x.dev === d; })[0], n = ET.circuitsUnder(p, d).length;
+      add('error', (c ? cname(c) : d.type === 'fi' ? 'FI ' + (fis.indexOf(d) + 1) : ET.typeOf(d).name) + ': nincs bekötve',
+        'Nincs megadva, honnan kap betápot.' + (n ? ' Rajta keresztül ' + n + ' kör kapna betápot.' : '') + (c && d.type !== 'kombi' ? ' A kör adatainál választható ki.' : ''), d.id);
+    });
+    if (devs.length && !open.length) passed.push('Minden készülék be van kötve');
 
     // Körönkénti ellenőrzések
     var cableOk = true, vdOk = true, rcdOk = true;

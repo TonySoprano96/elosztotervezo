@@ -9,3 +9,6 @@
   - Változott viselkedés: a meglévő körök elé tett vagy mozgatott FI nem veszi át magától a köröket, azokat át kell kötni.
   - A „Dugalj FI nélkül hiba” teszt előkészítő sora `ET.setFeed(..., 'main')` lett, az állítás változatlan.
   - A 4. feladatból hátravan: FI törlése után a körök „nincs bekötve” állapota és ennek jelzése az ellenőrzésben.
+- 2026-12-21, 4. feladat kész: áthelyezéskor a kötés nem változik; törléskor (`ET.removeDevice`) a készülékről közvetlenül táplált készülékek „nincs bekötve” állapotba kerülnek, az ellenőrzés mindegyiket hibaként jelzi, visszavonásra a kötések visszaállnak. 37 teszt rendben. A véletlenszerű teszt várt értéke ehhez igazodott, minden más készüléknek továbbra is változatlannak kell maradnia.
+  - A 9. feladatnak: FI, kombi és más nem kör készülék kötése a képernyőn még nem állítható.
+  - A 10. feladatnak: a bekötetlen kör FI oszlopa a körlistában és a dokumentációban „–”, ugyanúgy, mint az FI nélkülié.

@@ -193,6 +193,7 @@ function randomOps(p, seed, count) {
     // kevés készüléknél nem törlünk tovább, hogy mindig legyen mit mozgatni
     const op = x < 0.3 ? 'step' : x < 0.6 ? 'move' : x < 0.85 || all.length < 6 ? 'dup' : 'del';
     const used = p.rows.map(ET.rowUsed), before = JSON.stringify(p);
+    const fed = all.filter(d => d.id !== id && ET.feedOf(p, d) === id).map(d => d.id); // törléskor csak ezek kötése bomlik
     let res;
     if (op === 'step') res = ET.moveStep(p, id, rand() < 0.5 ? -1 : 1);
     else if (op === 'move') {
@@ -204,7 +205,11 @@ function randomOps(p, seed, count) {
     const msg = 'mag: ' + seed + ', ' + i + '. művelet: ' + op;
     stat[op][res.ok ? 0 : 1]++;
     if (!res.ok) assert.strictEqual(JSON.stringify(p), before, msg);
-    else if (op === 'del') expected.delete(id);
+    else if (op === 'del') {
+      expected.delete(id);
+      fed.forEach(x => expected.set(x, JSON.stringify(Object.assign(JSON.parse(expected.get(x)), { feed: null }))));
+      assert.deepStrictEqual(res.unwired.map(d => d.id), fed, msg);
+    }
     else if (op === 'dup') {
       assert(!expected.has(res.dev.id), msg);
       expected.set(res.dev.id, JSON.stringify(Object.assign(JSON.parse(expected.get(id)), { id: res.dev.id })));
@@ -452,6 +457,75 @@ t('Hozzáadás: a kijelölt mögé, különben az első sorba, ahol elfér; tele
   const s = JSON.stringify(p);
   assert.strictEqual(ET.addDevice(p, mk('mcb'), a[0][3]).ok, false);
   assert.strictEqual(JSON.stringify(p), s);
+});
+
+// ---- Mozgatás és törlés hatása a bekötésre ----
+const feedsById = p => new Map(ET.allDevices(p).map(d => [d.id, d.feed]));
+const unwiredIssues = p => ET.analyze(p, S).issues.filter(i => /nincs bekötve/.test(i.title));
+
+t('Áthelyezés után minden kör az eredeti FI-jéhez tartozik (kör és FI mozgatása, minden helyre)', () => {
+  ET.TEMPLATES.forEach(tpl => {
+    const base = ET.newProject(S, tpl), feeds = feedsById(base);
+    let moved = 0;
+    const check = (p, msg) => { assert.deepStrictEqual(feedsById(p), feeds, msg); assert.deepStrictEqual(feedsById(reopen(p)), feeds, msg); };
+    ET.allDevices(base).forEach(d => {
+      base.rows.forEach((row, r) => row.map(x => x.id).concat(null).forEach(before => {
+        const p = JSON.parse(JSON.stringify(base));
+        if (ET.moveDevice(p, d.id, r, before).ok) { moved++; check(p, d.type + ' -> ' + r + '. sor'); }
+      }));
+      [-1, 1].forEach(dir => { const p = JSON.parse(JSON.stringify(base)); while (ET.moveStep(p, d.id, dir).ok) check(p, d.type + ' léptetés'); });
+    });
+    assert(moved > 100);
+  });
+  // az eredeti hiba: az FI 1 köre a 2. sorba, az FI 2 mögé téve
+  const p = lakas(), [fi1, fi2] = ET.rcds(p), d = byName(p, 'Konyha dugalj');
+  assert(ET.moveDevice(p, d.id, 1, null).ok);
+  assert(ET.find(p, d.id).r === ET.find(p, fi2.id).r && ET.find(p, d.id).i > ET.find(p, fi2.id).i);
+  assert.strictEqual(ET.rcdOf(p, d), fi1);
+});
+
+t('FI törlésekor a körei „nincs bekötve” állapotba kerülnek, és az ellenőrzés mindegyiket jelzi', () => {
+  ET.TEMPLATES.forEach(tpl => ET.rcds(ET.newProject(S, tpl)).forEach((_, k) => {
+    const p = ET.newProject(S, tpl), fi = ET.rcds(p)[k], under = ET.circuitsUnder(p, fi).map(c => c.dev), feeds = feedsById(p);
+    assert(under.length > 0);
+    assert.deepStrictEqual(unwiredIssues(p), []);
+    assert.deepStrictEqual(ET.removeDevice(p, fi.id).unwired, under);
+    feeds.delete(fi.id); under.forEach(d => feeds.set(d.id, null));
+    assert.deepStrictEqual(feedsById(p), feeds); // a többi kötés nem változik
+    under.forEach(d => assert.strictEqual(ET.rcdOf(p, d), null));
+    const iss = unwiredIssues(p);
+    assert.deepStrictEqual(iss.map(i => i.id).sort(), under.map(d => d.id).sort());
+    iss.forEach(i => assert.strictEqual(i.level, 'error'));
+    assert(!JSON.stringify(ET.allDevices(p)).includes(fi.id)); // nem marad hivatkozás a törölt FI-re
+    assert.deepStrictEqual(feedsById(reopen(p)), feeds);
+    ET.setFeed(p, under[0].id, 'main');
+    assert.strictEqual(unwiredIssues(p).length, under.length - 1);
+  }));
+});
+
+t('Kombi vagy közbeiktatott készülék törlésekor a közvetlenül utána kötöttek lesznek bekötetlenek', () => {
+  ['kombi', 'magneskapcsolo', 'almero', 'mcb'].forEach(type => {
+    const p = lakas(), [fi1, fi2] = ET.rcds(p), d = byName(p, 'Mosógép'), k = ET.newDevice(type, S, '1F');
+    p.rows[1].push(k);
+    assert(ET.setFeed(p, k.id, fi1.id).ok && ET.setFeed(p, d.id, k.id).ok);
+    assert.deepStrictEqual(ET.removeDevice(p, k.id).unwired, [d]);
+    assert.strictEqual(d.feed, null);
+    assert.deepStrictEqual(unwiredIssues(p).map(i => i.id), [d.id], type);
+    // ha az FI kapta innen a betápot: az FI lesz bekötetlen, a körei az FI-n maradnak
+    const n2 = ET.circuitsUnder(p, fi2).length, k2 = ET.newDevice(type, S, '1F');
+    p.rows[1].push(k2);
+    [[d.id, 'main'], [k2.id, 'main'], [fi2.id, k2.id]].forEach(([x, src]) => assert(ET.setFeed(p, x, src).ok));
+    assert.deepStrictEqual(ET.removeDevice(p, k2.id).unwired, [fi2]);
+    assert.strictEqual(ET.circuitsUnder(p, fi2).length, n2);
+    const iss = unwiredIssues(p);
+    assert.deepStrictEqual(iss.map(i => i.id), [fi2.id]);
+    assert(iss[0].title.startsWith('FI 2') && iss[0].text.includes(n2 + ' kör'));
+  });
+});
+
+t('Bekötetlen vakfedél nem hiba', () => {
+  const p = lakas(); assert(ET.addDevice(p, ET.newDevice('vakfedel', S, '1F'), null).ok);
+  assert.deepStrictEqual(unwiredIssues(p), []);
 });
 
 console.log(n + ' teszt rendben.');
