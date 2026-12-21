@@ -212,6 +212,35 @@
     articles: {} // saját árlista: megnevezés -> gyártó / cikkszám
   };
 
+
+  // ---- Valós szekrények (gyártói katalógus alapján, legrand.hu) ----
+  // terminals: a doboz tartalmazza a védőföld (PE) és nulla (N) elosztókapcsot
+  ET.ENCLOSURES = [];
+  (function () {
+    function add(ref, rows, modules, mount, door) {
+      var mtxt = mount === 'Falon kívüli' ? 'falon kívüli' : 'téglafalba süllyeszthető';
+      ET.ENCLOSURES.push({
+        ref: ref, brand: 'Legrand', series: 'Practibox S', rows: rows, modules: modules, mount: mount, ip: 'IP40', door: door, terminals: true, style: 'ps',
+        name: 'Legrand PractiboxS ' + rows + ' sor ' + modules + ' modul, ' + mtxt + ' kiselosztó, ' + (door === 'füst' ? 'átlátszó füstszínű' : 'fehér') + ' ajtóval, védőföld és nulla elosztókapoccsal'
+      });
+    }
+    add('134204', 1, 4, 'Falon kívüli', 'fehér'); add('134208', 1, 8, 'Falon kívüli', 'fehér');
+    add('135201', 1, 12, 'Falon kívüli', 'fehér'); add('135202', 2, 12, 'Falon kívüli', 'fehér');
+    add('135203', 3, 12, 'Falon kívüli', 'fehér'); add('135204', 4, 12, 'Falon kívüli', 'fehér');
+    add('137206', 1, 18, 'Falon kívüli', 'fehér'); add('137207', 2, 18, 'Falon kívüli', 'fehér');
+    add('137208', 3, 18, 'Falon kívüli', 'fehér'); add('137209', 4, 18, 'Falon kívüli', 'fehér');
+    add('137205', 1, 22, 'Falon kívüli', 'fehér');
+    add('134214', 1, 4, 'Falon kívüli', 'füst'); add('134218', 1, 8, 'Falon kívüli', 'füst');
+    add('135211', 1, 12, 'Falon kívüli', 'füst'); add('135212', 2, 12, 'Falon kívüli', 'füst');
+    add('135213', 3, 12, 'Falon kívüli', 'füst'); add('135214', 4, 12, 'Falon kívüli', 'füst');
+    add('137216', 1, 18, 'Falon kívüli', 'füst'); add('137217', 2, 18, 'Falon kívüli', 'füst');
+    add('137218', 3, 18, 'Falon kívüli', 'füst'); add('137219', 4, 18, 'Falon kívüli', 'füst');
+    add('137215', 1, 22, 'Falon kívüli', 'füst');
+    add('135141', 1, 12, 'Süllyesztett', 'fehér'); add('135142', 2, 12, 'Süllyesztett', 'fehér');
+    add('135143', 3, 12, 'Süllyesztett', 'fehér'); add('135144', 4, 12, 'Süllyesztett', 'fehér');
+  })();
+  ET.enclosure = function (ref) { return ET.ENCLOSURES.filter(function (e) { return e.ref === ref; })[0] || null; };
+
   // ---- Sablonok ----
   function c(name, ctype, phase, cs, length, power, extra) {
     var o = { name: name, ctype: ctype, phase: phase, cable: ctype === 'kulter' || ctype === 'ev' ? 'NYY-J' : 'NYM-J', cs: cs, length: length, power: power, rcd: 'auto', ev6: false };
