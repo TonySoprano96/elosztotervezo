@@ -55,3 +55,5 @@ A felhasználó válaszol, addig ezek nem módosíthatók:
    Melyik szerelési módra érvényes? Hőszigetelt vagy gipszkarton falhoz kell-e külön, alacsonyabb értéksor?
 2. Rendben van-e a feszültségesés határa: világítás 3 %, egyéb 5 %?
 3. Rendben van-e a réz számításhoz használt fajlagos ellenállása: 0,0225 Ω·mm²/m?
+
+Döntés (2026-12-21, felhasználó): egyelőre minden szakmai érték és szabály marad úgy, ahogy eddig volt. Ez vonatkozik a fenti három pontra, a bekötetlen kör beszámítására a főbiztosítónál (beleszámít) és a más köröket is tápláló kismegszakítóra vagy kombira (a továbbvitt terhelést nem ellenőrzi). Ez ideiglenes: a 11. feladat példáit továbbra is a felhasználónak kell jóváhagynia.
