@@ -17,3 +17,5 @@
   - A 12. feladatnak: fektetett telefonon az ablak részben takarja a készüléket; valódi telefonon, képernyő-billentyűzettel még ki kell próbálni.
 - 2026-12-21, 6. feladat kész: minden készüléknek van felirat, gyártó, típus/cikkszám és megjegyzés mezője (`dev.label`, `brand`, `article`, `note`). Üres feliratnál a kör megnevezése látszik a rajzon és a feliratcsíkon. Az anyagjegyzékben az eltérő gyártó vagy cikkszám külön sor; saját ár híján a gyártó nélküli tétel ára érvényes, jelölve. 43 számítási és 17 képernyőteszt rendben.
   - Nyitva: ha a cikkszám beírása után átírják a készülék adatait (például az áramerősséget), a régi cikkszám figyelmeztetés nélkül megmarad.
+- 2026-12-21, 7. feladat kész: kb. 0,4 mp nyomásra a készülék megemelkedik és húzható; kék vonal mutatja a célhelyet, tele sornál piros keret, a széleknél magától görget. A rövid koppintás és a görgetés megmaradt, a mozgatás egy lépésben visszavonható, a kötések nem változnak. 43 számítási és 24 képernyőteszt rendben.
+  - A 12. feladatnak: valódi iPhone-on (Safari és telepített PWA) ki kell próbálni a nyomás idejét, a rendszermenü tiltását és a szélső görgetést.

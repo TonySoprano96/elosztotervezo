@@ -9,7 +9,7 @@ a telefon kezdőképernyőjére tehető, és első megnyitás után térerő né
 - Projektadatok: megrendelő, cím, dátum, betáp (1F/3F), főbiztosító, egyidejűségi tényező
 - Szekrény: sorok × modulok, falon kívüli / süllyesztett, IP védettség
 - Szekrényrajz DIN-sínnel, valós modulszélességgel; egy készülékre koppintva megnyílik
-  a szerkesztő ablak (adatok, mozgatás, másolás, törlés), a változás rögtön látszik a rajzon; mozgatás gombokkal (telefon) vagy egérrel húzva (gép)
+  a szerkesztő ablak (adatok, mozgatás, másolás, törlés), a változás rögtön látszik a rajzon; mozgatás hosszan nyomva és ujjal húzva (telefon), egérrel húzva (gép) vagy gombokkal
 - Készülékek: főkapcsoló, túlfeszültség-levezető, FI-relé, FI/kismegszakító kombi, kismegszakító,
   fázisjelző, almérő, mágneskapcsoló, impulzusrelé, időkapcsoló, lépcsőházi automata,
   csengőtrafó, tápegység, vakfedél, egyéb

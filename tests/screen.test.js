@@ -223,6 +223,187 @@ const DESKTOP = { viewport: { width: 1280, height: 800 } };
     });
   }
 
+  // ---- Mozgatás ujjal: valódi érintések a böngészőnek küldve, így a görgetés is úgy viselkedik, mint a telefonon ----
+  const HOLD = 550;
+  async function finger(page) {
+    const cdp = await page.context().newCDPSession(page), wait = ms => page.waitForTimeout(ms);
+    const send = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+    let at;
+    const f = {
+      send, wait,
+      down: async p => { at = p; await send('touchStart', [p]); },
+      to: async (p, steps = 8) => { const a = at; for (let i = 1; i <= steps; i++) { at = [a[0] + (p[0] - a[0]) * i / steps, a[1] + (p[1] - a[1]) * i / steps]; await send('touchMove', [at]); await wait(16); } await wait(40); },
+      up: async () => { await send('touchEnd', []); await wait(60); },
+      hold: async p => { await f.down(p); await wait(HOLD); assert(await f.held(), 'hosszú nyomásra nem emelkedett meg'); },
+      held: () => page.evaluate(() => !!document.querySelector('.ghost') && !!document.querySelector('.dev.dragging')),
+      tip: () => page.locator('.ghost-tip').innerText(),
+      // A készülék pontja: k = 0 a bal széle, 1 a jobb széle
+      at: (id, k = 0.5) => page.$eval('.dev[data-id="' + id + '"]', (d, k) => { const b = d.getBoundingClientRect(); return [b.left + b.width * k, b.top + b.height / 2]; }, k),
+      scroll: () => page.evaluate(() => [window.scrollY, document.querySelector('.cab-wrap').scrollLeft]),
+      clean: async () => assert.strictEqual(await page.locator('.ghost, .drop-mark, .dragging, .rail.drop, .rail.full, body.grabbing').count(), 0, 'ottmaradt a húzás jelölése')
+    };
+    return f;
+  }
+  const resize = async (page, vals) => {
+    await page.evaluate(() => { location.hash = location.hash.replace('szekreny', 'adatok'); });
+    for (const k in vals) await page.selectOption('[data-key="cab.' + k + '"]', vals[k]);
+    await page.evaluate(() => { location.hash = location.hash.replace('adatok', 'szekreny'); });
+    await page.waitForSelector('.dev');
+  };
+  const undoOff = page => page.locator('[data-act="undo"]').isDisabled();
+
+  await t('telefon, ujjal: soron belül és sorok között is áttehető, látszik a célhely, egy lépésben visszavonható', PHONE, 'lakas1f', async (h, page) => {
+    const f = await finger(page), start = await h.rows(), ids = await h.ids(), id = ids[0][ids[0].length - 1], first = ids[0][0];
+    const markAt = async (row, x) => {
+      const m = await page.$$eval('.drop-mark', ms => ms.map(m => { const b = m.getBoundingClientRect(); return { x: b.left + b.width / 2, row: +m.closest('.rail').dataset.row }; }));
+      assert.strictEqual(m.length, 1, 'nem látszik, hová kerül'); assert.strictEqual(m[0].row, row); assert(Math.abs(m[0].x - x) < 3, 'rossz helyen a jel: ' + m[0].x + ' / ' + x);
+      assert.strictEqual(await page.locator('.rail.drop').getAttribute('data-row'), String(row));
+      assert(await page.evaluate(() => document.querySelector('.drop-mark').getBoundingClientRect().bottom - document.querySelector('.ghost .dev').getBoundingClientRect().bottom > 70), 'a megemelt készülék eltakarja a célhely jelét');
+    };
+    // soron belül: az első elé
+    await f.hold(await f.at(id)); await f.to(await f.at(first, 0.2));
+    await markAt(0, (await f.at(first, 0))[0]); assert.strictEqual(await f.tip(), '1. sor');
+    assert.deepStrictEqual(await h.ids(), ids, 'elengedés előtt már változott a terv');
+    await f.up();
+    let want = [[id, ...ids[0].filter(x => x !== id)], ids[1]];
+    assert.deepStrictEqual(await h.ids(), want); assert.deepStrictEqual(await h.drawn(), want);
+    assert(!(await h.open()), 'húzás után kinyílt a szerkesztő'); await f.clean();
+    await page.click('[data-act="undo"]'); await h.settle();
+    assert.deepStrictEqual(await h.rows(), start); assert(await undoOff(page), 'több lépés kellett a visszavonáshoz');
+    // másik sorba, két készülék közé
+    const [a, b] = ids[1];
+    await f.hold(await f.at(id)); await f.to(await f.at(b, 0.2));
+    await markAt(1, (await f.at(b, 0))[0]); assert.strictEqual(await f.tip(), '2. sor'); await f.up();
+    want = [ids[0].filter(x => x !== id), [a, id, ...ids[1].slice(1)]];
+    assert.deepStrictEqual(await h.ids(), want); assert.deepStrictEqual(await h.drawn(), want);
+    const by = rows => Object.fromEntries(rows.flat().map(d => [d.id, d]));
+    assert.deepStrictEqual(by(await h.rows()), by(start), 'a kötés vagy más adat megváltozott');
+    await page.click('[data-act="undo"]'); await h.settle();
+    assert.deepStrictEqual(await h.rows(), start); assert(await undoOff(page));
+    // üres helyre: a sor végére
+    const slot = await page.locator('.rail[data-row="1"] .slot').last().boundingBox();
+    await f.hold(await f.at(first)); await f.to([slot.x + slot.width / 2, slot.y + 50]);
+    await markAt(1, (await f.at(ids[1][ids[1].length - 1], 1))[0]); await f.up();
+    assert.deepStrictEqual(await h.ids(), [ids[0].slice(1), [...ids[1], first]]);
+  });
+
+  await t('telefon, ujjal: tele sorba nem engedi, a helyén vagy a szekrényen kívül elengedve nem változik semmi', PHONE, 'haz3f', async (h, page) => {
+    const f = await finger(page), start = await h.rows(), M = await page.locator('.rail[data-row="1"] > *').count();
+    const big = await page.$$eval('.rail[data-row="1"] .dev', ds => ds.find(d => /span [2-9]/.test(d.style.gridColumn)).dataset.id);
+    assert(await page.locator('.rail[data-row="0"] .slot').count() < 2 && M > 0);
+    await f.hold(await f.at(big)); await f.to(await f.at(start[0][1].id, 0.2));
+    assert.strictEqual(await page.locator('.rail.full').getAttribute('data-row'), '0');
+    assert.strictEqual(await page.locator('.drop-mark, .rail.drop').count(), 0); assert((await f.tip()).includes('nincs elég hely'));
+    await f.up();
+    assert((await page.locator('#toast.on').innerText()).includes('nincs elég hely'));
+    assert.deepStrictEqual(await h.rows(), start); assert(await undoOff(page)); await f.clean();
+    // tele sorban belül viszont átrendezhető
+    const [a, b] = start[0].map(d => d.id);
+    await f.hold(await f.at(a)); await f.to(await f.at(b, 0.9)); await f.up();
+    assert.deepStrictEqual((await h.ids())[0].slice(0, 2), [b, a]);
+    await page.click('[data-act="undo"]'); await h.settle();
+    // mozdulatlanul, a saját helyén és a szekrény alatt elengedve
+    for (const go of [null, () => f.at(a, 0.9), () => f.at(b, 0.1)]) {
+      await f.hold(await f.at(a)); if (go) await f.to(await go());
+      assert.strictEqual(await f.tip(), 'Marad a helyén'); assert.strictEqual(await page.locator('.drop-mark').count(), 0); await f.up();
+      assert.deepStrictEqual(await h.rows(), start); assert(await undoOff(page)); assert(!(await h.open())); await f.clean();
+    }
+    await page.evaluate(() => window.scrollTo(0, 9999)); await h.settle();
+    const last = start[3][0].id, cab = await page.locator('.cab').boundingBox();
+    await f.hold(await f.at(last)); await f.to([200, cab.y + cab.height + 40]);
+    assert.strictEqual(await f.tip(), 'Marad a helyén'); await f.up();
+    assert.deepStrictEqual(await h.rows(), start); await f.clean();
+  });
+
+  await t('telefon, ujjal: a készüléken indított görgetés megmarad, a rövid koppintás szerkeszt, húzás közben az oldal áll', PHONE, 'haz3f', async (h, page) => {
+    const f = await finger(page), start = await h.rows(), id = start[1][1].id;
+    let p = await f.at(id);
+    await f.down(p); await f.to([p[0], p[1] - 200]); assert(!(await f.held())); await f.wait(HOLD); assert(!(await f.held()), 'görgetés közben megfogta'); await f.up();
+    assert((await f.scroll())[0] > 100, 'a készüléken indítva nem görgethető az oldal');
+    await page.evaluate(() => window.scrollTo(0, 0)); await f.wait(100);
+    p = await f.at(id);
+    await f.down(p); await f.to([p[0] - 90, p[1]]); await f.up();
+    assert((await f.scroll())[1] > 40, 'a széles szekrény nem görgethető oldalra');
+    await page.evaluate(() => { document.querySelector('.cab-wrap').scrollLeft = 0; }); await f.wait(100);
+    assert.deepStrictEqual(await h.rows(), start); assert(!(await h.open())); await f.clean();
+    p = await f.at(id); const before = await f.scroll();
+    await f.hold(p); await f.to([p[0] + 60, p[1] + 120]); await f.to([p[0] + 40, p[1] + 20]);
+    assert.deepStrictEqual(await f.scroll(), before, 'húzás közben elgördült az oldal'); await f.to(p); await f.up();
+    await f.down(await f.at(id)); await f.wait(120); await f.up();
+    assert(await h.open(), 'a rövid koppintás nem nyitotta meg a szerkesztőt'); assert.strictEqual(await h.selected(), id);
+  });
+
+  await t('telefon, ujjal: megszakadt érintés, második ujj és közbeni újrarajzolás', PHONE, 'lakas1f', async (h, page) => {
+    const f = await finger(page), ids = await h.ids(), [a, b, c] = ids[0];
+    await f.hold(await f.at(a)); await f.to(await f.at(c, 0.9)); await f.send('touchCancel', []); await h.settle();
+    assert.deepStrictEqual(await h.ids(), ids); await f.clean();
+    const p = await f.at(a), q = await f.at(ids[1][0]);
+    await f.hold(p); await f.send('touchStart', [p, q]); await h.settle(); await f.clean();
+    await f.send('touchMove', [[p[0] + 80, p[1]], q]); await f.up();
+    assert.deepStrictEqual(await h.ids(), ids); assert(!(await h.open())); assert(await undoOff(page));
+    // a felemelés előtt érkező második ujj (nagyítás) sem fog meg semmit
+    await f.down(p); await f.send('touchStart', [p, q]); await f.wait(HOLD); assert(!(await f.held())); await f.up();
+    await page.evaluate(() => { if (visualViewport.scale !== 1) throw new Error('nagyítva maradt'); });
+    if (await h.open()) await h.close();
+    // húzás közben visszavonás billentyűről: a rajz csak a letétel után frissül
+    await f.hold(await f.at(a)); await f.to(await f.at(b, 0.9)); await f.up();
+    assert.deepStrictEqual((await h.ids())[0].slice(0, 2), [b, a]);
+    await f.hold(await f.at(c)); await f.to(await f.at(b, 0.2));
+    await page.keyboard.press('Control+z'); await h.settle();
+    assert.deepStrictEqual(await h.ids(), ids); assert(await f.held(), 'az újrarajzolás megszakította a húzást');
+    await f.to(await f.at(ids[1][0], 0.1)); await f.up();
+    const want = [ids[0].filter(x => x !== c), [c, ...ids[1]]];
+    assert.deepStrictEqual(await h.ids(), want); assert.deepStrictEqual(await h.drawn(), want); await f.clean();
+    // másik oldalra lépve a húzás megszűnik
+    await f.hold(await f.at(a)); await page.evaluate(() => { location.hash = location.hash.replace('szekreny', 'korok'); }); await h.settle();
+    await f.clean(); await f.up(); assert.strictEqual(await page.locator('.ctable').count(), 1); assert.deepStrictEqual(await h.ids(), want);
+  });
+
+  await t('telefon, ujjal: a képernyő széléhez húzva magától görget, lefelé és oldalra is', PHONE, 'haz3f', async (h, page) => {
+    await resize(page, { rows: '8', modules: '24' });
+    const f = await finger(page), ids = await h.ids(), id = ids[0][0];
+    let p = await f.at(id);
+    await f.hold(p); await f.wait(300);
+    assert.deepStrictEqual(await f.scroll(), [0, 0], 'a felvételtől magától elindult a görgetés');
+    await f.to([p[0], 765]); await page.waitForFunction(() => document.querySelector('.rail[data-row="7"]').getBoundingClientRect().bottom < innerHeight - 90);
+    const y = (await page.locator('.rail[data-row="7"]').boundingBox()).y + 60;
+    await f.to([380, y]); await page.waitForFunction(() => { const w = document.querySelector('.cab-wrap'); return w.scrollLeft + w.clientWidth >= w.scrollWidth - 1; });
+    assert.strictEqual(await f.tip(), '8. sor');
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'az oldal kiszélesedett');
+    await f.up();
+    assert.deepStrictEqual((await h.ids())[7], [id]);
+    assert(await page.evaluate(() => document.querySelector('.dev.sel').getBoundingClientRect().bottom < document.querySelector('.selbar').getBoundingClientRect().top), 'a gombsor eltakarja a letett készüléket');
+    assert((await f.at(id, 0))[0] >= 0, 'a letett készülék oldalra kicsúszott a képernyőről');
+    // vissza, felfelé és balra
+    await f.hold(await f.at(id)); await f.to([12, 75]);
+    await page.waitForFunction(() => scrollY === 0 && document.querySelector('.cab-wrap').scrollLeft === 0);
+    p = await f.at(ids[0][1], 0.2); await f.to(p); await f.up();
+    assert.deepStrictEqual(await h.ids(), ids);
+  });
+
+  await t('telefon, ujjal: hosszú nyomásra nincs rendszermenü, szövegkijelölés és saját húzás', PHONE, 'lakas1f', async (h, page) => {
+    const f = await finger(page), id = (await h.ids())[0][0];
+    assert.strictEqual(await h.dev(id).evaluate(d => getComputedStyle(d).userSelect), 'none');
+    assert.strictEqual(await page.locator('.strip-top').first().evaluate(d => getComputedStyle(d.parentElement.parentElement.parentElement.parentElement).userSelect), 'none');
+    const menu = () => h.dev(id).evaluate(d => d.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
+    await f.down(await f.at(id)); assert.strictEqual(await h.dev(id).getAttribute('draggable'), 'false', 'az iPhone saját húzása megszakítaná');
+    assert.strictEqual(await menu(), false); await f.wait(HOLD); assert.strictEqual(await menu(), false); await f.up();
+    assert.strictEqual(await menu(), true, 'érintés nélkül a menü nem tiltható');
+  });
+
+  await t('gép: az egérhúzás továbbra is működik, tele sorba nem enged, egy lépésben visszavonható', DESKTOP, 'haz3f', async (h, page) => {
+    const start = await h.rows(), ids = await h.ids(), [a, b] = ids[1];
+    const drag = async (id, to, k) => { const w = (await h.dev(to).boundingBox()).width; await h.dev(id).dragTo(h.dev(to), { targetPosition: { x: w * k, y: 50 } }); await h.settle(); };
+    await drag(a, ids[2][1], 0.2);
+    assert.deepStrictEqual(await h.ids(), [ids[0], ids[1].slice(1), [ids[2][0], a, ...ids[2].slice(1)], ids[3]]);
+    await page.click('[data-act="undo"]'); await h.settle(); assert.deepStrictEqual(await h.rows(), start);
+    await drag(a, b, 0.8); assert.deepStrictEqual((await h.ids())[1].slice(0, 2), [b, a]);
+    await page.click('[data-act="undo"]'); await h.settle();
+    const big = await page.$$eval('.rail[data-row="1"] .dev', ds => ds.find(d => /span [2-9]/.test(d.style.gridColumn)).dataset.id);
+    await drag(big, ids[0][1], 0.2); assert.deepStrictEqual(await h.rows(), start);
+    assert((await page.locator('#toast.on').innerText()).includes('nincs elég hely')); assert(!(await h.open()));
+  });
+
   await browser.close();
   console.log(n + ' képernyőteszt rendben.');
 })().catch(e => { console.error(e); process.exit(1); });

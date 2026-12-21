@@ -33,7 +33,7 @@ Teszt: `for f in tests/*.test.js; do node "$f" || exit 1; done`
   - Kész, ha: a rajzon bármelyik készülékre egyszer koppintva megnyílik az ablak, az átírt adat rögtön látszik a rajzon, és az ablakból a másolás, a törlés és a gombos mozgatás is elérhető
 - [x] 6. Minden készülékhez saját felirat, gyártó, típus/cikkszám és megjegyzés
   - Kész, ha: ezek mentés és újranyitás után is megvannak, a felirat a rajzon, a gyártó és a cikkszám az anyagjegyzékben is megjelenik, és az eltérő gyártójú azonos készülékek külön sorba kerülnek
-- [ ] 7. Mozgatás ujjal: hosszan nyomva megfogható, húzva áttehető
+- [x] 7. Mozgatás ujjal: hosszan nyomva megfogható, húzva áttehető
   - Kész, ha: soron belül és sorok között is működik, látszik, hová kerül a készülék, tele sorba nem engedi, a rövid koppintás továbbra is a szerkesztőt nyitja, és az oldal görgetése megmarad
 - [ ] 8. Vezetékek kirajzolása a szekrényrajzon
   - Kész, ha: minden kapcsolat vonalként látszik, FI-nként külön színnel és számozással, mozgatás után követi a készüléket, ki-be kapcsolható, és a bekötetlen készülék jelölve van
