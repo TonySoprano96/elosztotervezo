@@ -29,7 +29,7 @@ Teszt: `for f in tests/*.test.js; do node "$f" || exit 1; done`
   - Kész, ha: mindkét sablonnál és egy régi formátumú fájlnál minden kör ugyanahhoz az FI-hez tartozik, mint az átalakítás előtt, és a kétszeri megnyitás sem változtat rajta
 - [x] 4. Mozgatáskor és törléskor ne változzon meg észrevétlenül a bekötés (hiba: most másik sorba téve a kör az ottani FI alá kerül, törölt FI-nél pedig érvénytelen hivatkozás marad)
   - Kész, ha: a kör áthelyezés után is az eredeti FI-hez tartozik; FI törlésekor a körei „nincs bekötve” állapotba kerülnek, és az ellenőrzés mindegyiket jelzi; visszavonásra a kötések is visszaállnak
-- [ ] 5. Koppintásra azonnal nyíljon meg a szerkesztő ablak
+- [x] 5. Koppintásra azonnal nyíljon meg a szerkesztő ablak
   - Kész, ha: a rajzon bármelyik készülékre egyszer koppintva megnyílik az ablak, az átírt adat rögtön látszik a rajzon, és az ablakból a másolás, a törlés és a gombos mozgatás is elérhető
 - [ ] 6. Minden készülékhez saját felirat, gyártó, típus/cikkszám és megjegyzés
   - Kész, ha: ezek mentés és újranyitás után is megvannak, a felirat a rajzon, a gyártó és a cikkszám az anyagjegyzékben is megjelenik, és az eltérő gyártójú azonos készülékek külön sorba kerülnek

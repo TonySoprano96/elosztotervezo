@@ -12,3 +12,6 @@
 - 2026-12-21, 4. feladat kész: áthelyezéskor a kötés nem változik; törléskor (`ET.removeDevice`) a készülékről közvetlenül táplált készülékek „nincs bekötve” állapotba kerülnek, az ellenőrzés mindegyiket hibaként jelzi, visszavonásra a kötések visszaállnak. 37 teszt rendben. A véletlenszerű teszt várt értéke ehhez igazodott, minden más készüléknek továbbra is változatlannak kell maradnia.
   - A 9. feladatnak: FI, kombi és más nem kör készülék kötése a képernyőn még nem állítható.
   - A 10. feladatnak: a bekötetlen kör FI oszlopa a körlistában és a dokumentációban „–”, ugyanúgy, mint az FI nélkülié.
+- 2026-12-21, 5. feladat kész: a rajzon egy koppintás megnyitja a szerkesztőt (alul dokkolt ablak, felette látszik a készülék), alján rögzített Törlés, Másolás, Balra, Jobbra, Kész gombokkal; a szöveg gépelés közben frissül a rajzon, és egy lépésben visszavonható. 37 számítási és 15 képernyőteszt rendben (`tests/screen.test.js`, Playwright nélkül üzenettel kimarad).
+  - A 7. feladatnak: nyitott ablaknál a rajz készülékeit a `deviceAt` keresi meg, mert az ablak elfogja az érintést.
+  - A 12. feladatnak: fektetett telefonon az ablak részben takarja a készüléket; valódi telefonon, képernyő-billentyűzettel még ki kell próbálni.

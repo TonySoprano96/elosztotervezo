@@ -8,7 +8,8 @@ a telefon kezdőképernyőjére tehető, és első megnyitás után térerő né
 
 - Projektadatok: megrendelő, cím, dátum, betáp (1F/3F), főbiztosító, egyidejűségi tényező
 - Szekrény: sorok × modulok, falon kívüli / süllyesztett, IP védettség
-- Szekrényrajz DIN-sínnel, valós modulszélességgel; mozgatás gombokkal (telefon) vagy egérrel húzva (gép)
+- Szekrényrajz DIN-sínnel, valós modulszélességgel; egy készülékre koppintva megnyílik
+  a szerkesztő ablak (adatok, mozgatás, másolás, törlés), a változás rögtön látszik a rajzon; mozgatás gombokkal (telefon) vagy egérrel húzva (gép)
 - Készülékek: főkapcsoló, túlfeszültség-levezető, FI-relé, FI/kismegszakító kombi, kismegszakító,
   fázisjelző, almérő, mágneskapcsoló, impulzusrelé, időkapcsoló, lépcsőházi automata,
   csengőtrafó, tápegység, vakfedél, egyéb
@@ -34,6 +35,7 @@ Nincs külső függőség és nincs fordítási lépés, sima HTML/CSS/JavaScrip
 | `js/app.js` | képernyők és kezelés |
 | `sw.js`, `manifest.webmanifest`, `icons/` | telepíthetőség és offline működés |
 | `tests/core.test.js` | a számítások tesztjei (`node tests/core.test.js`) |
+| `tests/screen.test.js` | a képernyő tesztjei; csak akkor fut, ha a gépen van Playwright, különben kihagyja magát |
 
 A tervek fájlformátuma JSON (`*.elosztoterv.json`).
 

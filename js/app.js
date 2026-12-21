@@ -40,9 +40,12 @@
   };
   function ic(n, cls) { return '<svg class="i ' + (cls || '') + '" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[n] + '</svg>'; }
 
-  var toastT;
+  // A nyitott ablak mindent eltakar, ezért az üzenet olyankor az ablakon belülre kerül
+  var toastT, toastEl = document.getElementById('toast');
+  function placeToast() { var box = dlg.open ? dlg : document.body; if (toastEl.parentNode !== box) box.appendChild(toastEl); }
   function toast(msg) {
-    var t = document.getElementById('toast'); t.textContent = msg; t.classList.add('on');
+    placeToast();
+    var t = toastEl; t.textContent = msg; t.classList.add('on');
     clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('on'); }, 3200);
   }
 
@@ -68,15 +71,18 @@
   }
   function commit(fn) { commitOp(function (p) { fn(p); return { ok: true }; }); }
   // Elutasítható művelet: ha az eredmény nem ok, a visszavonási előzmények is érintetlenek maradnak
-  function commitOp(fn) {
+  // typing: gépelés közben ugyanannak a mezőnek a leütései egyetlen visszavonható lépést adnak
+  var typingKey = null;
+  function commitOp(fn, typing) {
     var before = JSON.stringify(P), res = fn(P);
     if (!res.ok) return res;
-    hist.push(before); if (hist.length > 100) hist.shift(); fut = [];
+    if (!typing || typing !== typingKey) { hist.push(before); if (hist.length > 100) hist.shift(); }
+    typingKey = typing || null; fut = [];
     saveProject(); scheduleRender();
     return res;
   }
-  function undo() { if (!hist.length) return; fut.push(JSON.stringify(P)); P = JSON.parse(hist.pop()); saveProject(); if (sel && !ET.find(P, sel)) sel = null; if (sheet && sheet.id && !ET.find(P, sheet.id)) closeSheet(); scheduleRender(); toast('Visszavonva'); }
-  function redo() { if (!fut.length) return; hist.push(JSON.stringify(P)); P = JSON.parse(fut.pop()); saveProject(); scheduleRender(); }
+  function undo() { typingKey = null; if (!hist.length) return; fut.push(JSON.stringify(P)); P = JSON.parse(hist.pop()); saveProject(); if (sel && !ET.find(P, sel)) sel = null; if (sheet && sheet.id && !ET.find(P, sheet.id)) closeSheet(); scheduleRender(); toast('Visszavonva'); }
+  function redo() { typingKey = null; if (!fut.length) return; hist.push(JSON.stringify(P)); P = JSON.parse(fut.pop()); saveProject(); scheduleRender(); }
 
   function openProject(id) {
     var p = LS.get('et.p.' + id);
@@ -107,19 +113,29 @@
   function setPageStyle(size) { document.getElementById('page-style').textContent = '@page { size: ' + size + '; margin: 12mm; }'; }
 
   // ---------- Kirajzolás ----------
-  var renderQueued = false;
-  function scheduleRender() { if (renderQueued) return; renderQueued = true; setTimeout(function () { renderQueued = false; render(); }, 0); }
+  var renderQueued = false, pressing = false;
+  function scheduleRender() { if (renderQueued) return; renderQueued = true; setTimeout(flushRender, 0); }
+  // Lenyomott gombot nem cserélünk ki, különben elveszne a kattintás (pl. szövegmezőből egyből a „Kész” gombra)
+  function flushRender() { if (!renderQueued || pressing) return; renderQueued = false; render(); }
+  document.addEventListener('pointerdown', function (e) { pressing = !!(e.target.closest && e.target.closest('button')); }, true);
+  ['pointerup', 'pointercancel'].forEach(function (n) {
+    document.addEventListener(n, function () { pressing = false; if (renderQueued) setTimeout(flushRender, 0); }, true);
+  });
   function render(top) {
     var ae = document.activeElement, key = ae && ae.getAttribute && ae.getAttribute('data-key'), selStart = null;
     try { selStart = key && ae.selectionStart; } catch (e) { selStart = null; }
     var html = view.name === 'home' ? homeView() : view.name === 'settings' ? settingsView() : view.name === 'nyomtat' ? docView() : view.name === 'felirat' ? labelsView() : projView();
+    var wrap = app.querySelector('.cab-wrap'), left = wrap ? wrap.scrollLeft : 0;
     app.innerHTML = html;
-    if (sheet) renderSheet();
+    if (left && (wrap = app.querySelector('.cab-wrap'))) wrap.scrollLeft = left;
+    var typing = typingKey && sheet && ae && dlg.contains(ae); // gépelés közben a mező érintetlen marad
+    if (sheet && !typing) renderSheet();
     if (top) window.scrollTo(0, 0);
-    if (key) {
+    if (key && !typing) {
       var el = document.querySelector('[data-key="' + key.replace(/"/g, '\\"') + '"]');
       if (el) { el.focus({ preventScroll: true }); try { if (selStart !== null && el.setSelectionRange) el.setSelectionRange(selStart, selStart); } catch (e) { /* nem szövegmező */ } }
     }
+    if (!typing) revealSel();
     document.title = (P && view.name !== 'home' ? (P.meta.customer || 'Névtelen terv') + ' – ' : '') + 'Elosztótervező';
   }
 
@@ -298,7 +314,7 @@
         '<button class="btn" data-act="edit" data-id="' + d.id + '" aria-label="Szerkesztés">' + ic('edit', 'sm') + '</button>' +
         '<button class="btn" data-act="dup" aria-label="Másolat">' + ic('copy', 'sm') + '</button>' +
         '<button class="btn danger" data-act="del" aria-label="Törlés">' + ic('trash', 'sm') + '</button></div></section>';
-    } else selbar = '<p class="note" style="margin:0">Bökj egy készülékre a mozgatáshoz vagy szerkesztéshez. Gépen egérrel át is húzhatod.</p>';
+    } else selbar = '<p class="note" style="margin:0">Bökj egy készülékre a szerkesztéshez, mozgatáshoz, másoláshoz vagy törléshez. Gépen egérrel át is húzhatod.</p>';
     var quick = [['mcb', 'Kismegszakító'], ['fi', 'FI-relé'], ['kombi', 'FI/kismegszakító'], ['vakfedel', 'Vakfedél']].map(function (q) {
       return '<button class="chip" data-act="add" data-type="' + q[0] + '">' + ic('plus', 'sm') + ' ' + q[1] + '</button>';
     }).join('') + '<button class="chip" data-act="addmenu">' + ic('plus', 'sm') + ' Továbbiak…</button>';
@@ -492,14 +508,38 @@
   }
 
   // ---------- Szerkesztő lap (alulról felcsúszó ablak) ----------
-  function openSheet(s) { sheet = s; renderSheet(); if (!dlg.open) { try { dlg.showModal(); } catch (e) { dlg.setAttribute('open', ''); } } }
-  function closeSheet() { sheet = null; if (dlg.open) dlg.close(); }
+  function openSheet(s) {
+    sheet = s; typingKey = null; renderSheet();
+    if (!dlg.open) { try { dlg.showModal(); } catch (e) { dlg.setAttribute('open', ''); } }
+    revealSel();
+  }
+  function closeSheet() { sheet = null; if (dlg.open) dlg.close(); sheetClosed(); }
+  function sheetClosed() { if (sheet) return; typingKey = null; document.body.classList.remove('docked'); placeToast(); }
+  function editDevice(id) { sel = id; render(); openSheet({ kind: 'device', id: id }); }
+  // A szekrényrajz mellett az ablak csak a képernyő alját foglalja el, felette a szerkesztett készülék látszik
+  function isDocked() { return !!sheet && sheet.kind === 'device' && view.name === 'proj' && view.tab === 'szekreny'; }
+  function revealSel() {
+    if (!isDocked() || !dlg.open) return;
+    var el = app.querySelector('.dev.sel'); if (!el) return;
+    var wrap = el.closest('.cab-wrap'), w = wrap.getBoundingClientRect(), d = el.getBoundingClientRect();
+    if (d.left < w.left + 8 || d.right > w.right - 8) wrap.scrollLeft += (d.left + d.right - w.left - w.right) / 2;
+    var row = el.closest('.cab-row').getBoundingClientRect(), top = app.querySelector('.topbar').getBoundingClientRect().bottom, bottom = dlg.getBoundingClientRect().top;
+    if (row.top < top + 4 || row.bottom > bottom - 4) window.scrollBy(0, (row.top + row.bottom - top - bottom) / 2);
+  }
+  // Nyitott ablak mellett a rajz nem kap érintést, ezért a pont alapján keressük meg a készüléket
+  function deviceAt(x, y) {
+    var top = app.querySelector('.topbar'); if (!isDocked() || (top && y < top.getBoundingClientRect().bottom)) return null;
+    return Array.prototype.slice.call(app.querySelectorAll('.dev[data-id]')).filter(function (el) {
+      var b = el.getBoundingClientRect(); return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom;
+    })[0] || null;
+  }
   function renderSheet() {
-    var title = '', body = '';
+    var title = '', sub = '', body = '', foot = '';
     if (sheet.kind === 'device') {
       var f = ET.find(P, sheet.id); if (!f) { closeSheet(); return; }
       var d = f.dev, t = ET.typeOf(d), nos = circuitNos(P);
       title = d.circuit ? nos[d.id] + '. kör' : t.name;
+      sub = (f.r + 1) + '. sor, ' + (f.i + 1) + '. készülék';
       var flds = t.fields.map(function (fd) {
         var key = 'dev:params.' + fd.key;
         if (fd.type === 'text') return inputF(fd.label, key, d.params[fd.key]);
@@ -525,7 +565,12 @@
       }
       var res = ET.analyze(P, settings), mine = res.issues.filter(function (i) { return i.id === d.id; });
       if (mine.length) body += mine.map(function (i) { return '<article class="issue ' + i.level + '"><span class="ii">' + ic({ error: 'xc', warn: 'alert', tip: 'info' }[i.level], 'sm') + '</span><div class="ib"><b>' + esc(i.title) + '</b><p>' + esc(i.text) + '</p></div></article>'; }).join('');
-      body += '<div class="grid2"><button class="btn danger" data-act="del" data-id="' + d.id + '">' + ic('trash', 'sm') + ' Törlés</button><button class="btn primary" data-act="close">Kész</button></div>';
+      var act = function (cls, name, attrs, icon, label) {
+        return '<button class="btn ' + cls + '" data-key="act:' + name + '" ' + attrs + (label ? ' aria-label="' + label[1] + '"' : '') + '>' + ic(icon, 'sm') + '<span>' + (label ? label[0] : name) + '</span></button>';
+      };
+      foot = '<div class="sheet-foot">' + act('danger', 'Törlés', 'data-act="del" data-id="' + d.id + '"', 'trash') + act('', 'Másolás', 'data-act="dup"', 'copy') +
+        act('', 'balra', 'data-act="move" data-dir="-1"', 'left', ['Balra', 'Mozgatás balra']) + act('', 'jobbra', 'data-act="move" data-dir="1"', 'right', ['Jobbra', 'Mozgatás jobbra']) +
+        act('primary', 'Kész', 'data-act="close"', 'check') + '</div>';
     } else if (sheet.kind === 'add') {
       title = 'Készülék hozzáadása';
       body = '<div class="types">' + ET.TYPE_ORDER.map(function (k) {
@@ -540,7 +585,12 @@
         '<button class="btn" data-act="pdup" data-id="' + sheet.id + '">' + ic('copy', 'sm') + ' Másolat készítése</button>' +
         '<button class="btn danger" data-act="pdel" data-id="' + sheet.id + '">' + ic('trash', 'sm') + ' Törlés erről a készülékről</button></div>';
     }
-    dlg.innerHTML = '<div class="sheet-in"><div class="sheet-head"><h2>' + esc(title) + '</h2><button class="icon-btn" data-act="close" aria-label="Bezárás">' + ic('x') + '</button></div><div class="sheet-body">' + body + '</div></div>';
+    var old = dlg.querySelector('.sheet-body'), id = sheet.kind + ':' + (sheet.id || ''), scroll = old && dlg.getAttribute('data-shown') === id ? old.scrollTop : 0;
+    var docked = isDocked(), hasToast = dlg.contains(toastEl);
+    dlg.classList.toggle('dock', docked); document.body.classList.toggle('docked', docked); dlg.setAttribute('data-shown', id);
+    dlg.innerHTML = '<div class="sheet-in"><div class="sheet-head"><h2>' + esc(title) + (sub ? '<span>' + esc(sub) + '</span>' : '') + '</h2><button class="icon-btn" data-act="close" aria-label="Bezárás">' + ic('x') + '</button></div><div class="sheet-body">' + body + '</div>' + foot + '</div>';
+    if (hasToast) dlg.appendChild(toastEl);
+    if (scroll) dlg.querySelector('.sheet-body').scrollTop = scroll;
   }
 
   // ---------- Műveletek a szekrényben ----------
@@ -563,7 +613,9 @@
   function dupSel() {
     if (!sel || !ET.find(P, sel)) return;
     var res = commitOp(function (p) { return ET.duplicateDevice(p, sel); });
-    if (res.ok) sel = res.dev.id; else toast('Ebben a sorban nincs hely a másolatnak.');
+    if (!res.ok) { toast('Ebben a sorban nincs hely a másolatnak.'); return; }
+    sel = res.dev.id;
+    if (sheet && sheet.kind === 'device') { sheet.id = sel; toast('Másolat elkészült, most ezt szerkeszted.'); }
   }
   function delDev(id) {
     var res = commitOp(function (p) { return ET.removeDevice(p, id); }), n = res.ok && res.unwired.length;
@@ -651,10 +703,10 @@
         });
         break;
       }
-      case 'sel': sel = sel === id ? null : id; render(); break;
+      case 'sel': editDevice(id); break;
       case 'desel': sel = null; render(); break;
       case 'move': moveSel(parseInt(el.getAttribute('data-dir'), 10)); break;
-      case 'edit': if (view.tab === 'szekreny' || view.tab === 'korok') sel = id; openSheet({ kind: 'device', id: id }); break;
+      case 'edit': editDevice(id); break;
       case 'dup': dupSel(); break;
       case 'del': delDev(id || sel); break;
       case 'add': addDevice(el.getAttribute('data-type')); break;
@@ -693,6 +745,23 @@
     if (el.getAttribute('data-num')) return num(v, 0);
     return v;
   }
+  function setDeviceField(id, path, v, typing) {
+    return commitOp(function (p) {
+      var f = ET.find(p, id); if (!f) return { ok: false };
+      var d = f.dev;
+      if (path === 'circuit.ctype') { ET.applyCircuitDefaults(d, v, settings); return { ok: true }; }
+      setp(d, path, v);
+      if (path === 'params.poles' && d.circuit) d.circuit.phase = v === '3P' ? '3F' : (d.circuit.phase === '3F' ? 'L1' : d.circuit.phase);
+      if (ET.rowUsed(p.rows[f.r]) > p.cabinet.modules) setTimeout(function () { toast('Figyelem: a sorban így nem fér el minden készülék.'); }, 50);
+      return { ok: true };
+    }, typing);
+  }
+  // A szerkesztő szövegmezői már gépelés közben átírják a rajzot
+  document.addEventListener('input', function (e) {
+    var el = e.target, key = (el.getAttribute && el.getAttribute('data-key')) || '';
+    if (key.indexOf('dev:') !== 0 || el.tagName !== 'INPUT' || el.type === 'checkbox' || !sheet) return;
+    setDeviceField(sheet.id, key.slice(4), fieldValue(el), sheet.id + '|' + key);
+  });
   document.addEventListener('change', function (e) {
     var el = e.target, key = el.getAttribute && el.getAttribute('data-key'); if (!key) return;
     var v = fieldValue(el);
@@ -729,14 +798,9 @@
         if (!fr.ok) { toast(fr.reason); scheduleRender(); }
         return;
       }
-      commit(function (p) {
-        var f = ET.find(p, did); if (!f) return;
-        var d = f.dev;
-        if (dpath === 'circuit.ctype') { ET.applyCircuitDefaults(d, v, settings); return; }
-        setp(d, dpath, v);
-        if (dpath === 'params.poles' && d.circuit) d.circuit.phase = v === '3P' ? '3F' : (d.circuit.phase === '3F' ? 'L1' : d.circuit.phase);
-        if (ET.rowUsed(p.rows[f.r]) > p.cabinet.modules) setTimeout(function () { toast('Figyelem: a sorban így nem fér el minden készülék.'); }, 50);
-      });
+      // a gépelés közben már elmentett érték nem új lépés; utána a mezők is újrarajzolódnak
+      if (typingKey !== did + '|' + key) setDeviceField(did, dpath, v);
+      typingKey = null; scheduleRender();
       return;
     }
     if (key === 'cab.enclosure') {
@@ -794,8 +858,13 @@
     var id = dragId; dragId = null; moveTo(id, r, before);
   });
 
-  dlg.addEventListener('click', function (e) { if (e.target === dlg) { closeSheet(); render(); } });
+  dlg.addEventListener('click', function (e) {
+    if (e.target !== dlg) return;
+    var other = deviceAt(e.clientX, e.clientY);
+    if (other) editDevice(other.getAttribute('data-id')); else { closeSheet(); render(); }
+  });
   dlg.addEventListener('cancel', function () { sheet = null; setTimeout(render, 0); });
+  dlg.addEventListener('close', sheetClosed);
 
   window.addEventListener('hashchange', route);
   window.addEventListener('storage', function (e) { if (e.key === 'et.index') { index = LS.get('et.index', []); if (view.name === 'home') render(); } });
