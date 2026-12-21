@@ -1,0 +1,25 @@
+/* Offline működés: a program fájljait a készülék eltárolja.
+   Új változat kiadásakor a VERSION számot növelni kell. */
+var VERSION = 'v1';
+var CACHE = 'elosztotervezo-' + VERSION;
+var FILES = ['./', 'index.html', 'css/app.css', 'js/data.js', 'js/core.js', 'js/app.js', 'manifest.webmanifest',
+  'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+
+self.addEventListener('install', function (e) {
+  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
+});
+self.addEventListener('activate', function (e) {
+  e.waitUntil(caches.keys().then(function (keys) {
+    return Promise.all(keys.filter(function (k) { return k.indexOf('elosztotervezo-') === 0 && k !== CACHE; }).map(function (k) { return caches.delete(k); }));
+  }).then(function () { return self.clients.claim(); }));
+});
+// Előbb a tárolt változat (gyors, offline is megy), közben a háttérben frissít
+self.addEventListener('fetch', function (e) {
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  e.respondWith(caches.open(CACHE).then(function (c) {
+    return c.match(e.request, { ignoreSearch: true }).then(function (hit) {
+      var net = fetch(e.request).then(function (res) { if (res && res.ok) c.put(e.request, res.clone()); return res; }).catch(function () { return hit; });
+      return hit || net;
+    });
+  }));
+});

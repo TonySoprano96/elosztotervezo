@@ -1,0 +1,271 @@
+/* Elosztószekrény-tervező – készülékkatalógus, alapbeállítások, sablonok.
+   Sima JavaScript, nincs külső függőség. Minden a globális ET objektumba kerül. */
+(function (root) {
+  'use strict';
+  var ET = root.ET = root.ET || {};
+
+  // ---- Segédlisták ----
+  var IN_MCB = [2, 4, 6, 10, 13, 16, 20, 25, 32, 40, 50, 63];
+  var IN_FI = [25, 40, 63];
+  var CS = [1.5, 2.5, 4, 6, 10, 16, 25];
+
+  function sel(key, label, options, extra) {
+    var f = { key: key, label: label, type: 'select', options: options };
+    if (extra) for (var k in extra) f[k] = extra[k];
+    return f;
+  }
+
+  // Kategóriák: a rajz színsávja és a jelmagyarázat ezek alapján készül.
+  ET.CATEGORIES = {
+    fo: { name: 'Főkapcsoló', color: '#B42318' },
+    tv: { name: 'Túlfeszültség-védelem', color: '#6941C6' },
+    fi: { name: 'FI-relé', color: '#B54708' },
+    mcb: { name: 'Kismegszakító', color: '#1D4ED8' },
+    egy: { name: 'Egyéb', color: '#475467' },
+    vak: { name: 'Vakfedél', color: '#CBD5E1' }
+  };
+
+  // ---- Készüléktípusok ----
+  // fields: a szerkesztő űrlap mezői; modules(p): hány modul széles;
+  // label(p): rövid felirat a rajzon; bom(p): megnevezés az anyagjegyzékben.
+  ET.TYPES = {
+    fokapcsolo: {
+      name: 'Főkapcsoló', cat: 'fo',
+      fields: [sel('poles', 'Pólus', ['1P', '2P', '3P', '4P']), sel('In', 'Névleges áram (A)', [25, 32, 40, 63, 80, 100], { num: true })],
+      defaults: { poles: '2P', In: 40 },
+      modules: function (p) { return parseInt(p.poles, 10) || 2; },
+      label: function (p) { return { t: 'FK', c: p.In + ' A' }; },
+      bom: function (p) { return 'Főkapcsoló ' + p.poles + ' ' + p.In + ' A'; }
+    },
+    spd: {
+      name: 'Túlfeszültség-levezető', cat: 'tv',
+      fields: [sel('cls', 'Osztály', ['T1+T2', 'T2']), sel('poles', 'Kivitel', ['1P+N', '3P+N'])],
+      defaults: { cls: 'T1+T2', poles: '1P+N' },
+      modules: function (p) { return p.poles === '3P+N' ? 4 : 2; },
+      label: function (p) { return { t: p.cls, c: 'SPD' }; },
+      bom: function (p) { return 'Túlfeszültség-levezető ' + p.cls + ' ' + p.poles; }
+    },
+    fi: {
+      name: 'FI-relé', cat: 'fi', rcd: true,
+      fields: [sel('poles', 'Pólus', ['2P', '4P']), sel('In', 'Névleges áram (A)', IN_FI, { num: true }),
+        sel('idn', 'Érzékenység (mA)', [10, 30, 100, 300], { num: true }), sel('rtype', 'Típus', ['AC', 'A', 'F', 'B'])],
+      defaults: { poles: '2P', In: 40, idn: 30, rtype: 'A' },
+      modules: function (p) { return p.poles === '4P' ? 4 : 2; },
+      label: function (p) { return { t: 'FI ' + p.rtype, c: p.idn + ' mA' }; },
+      bom: function (p) { return 'FI-relé ' + p.poles + ' ' + p.In + ' A ' + p.idn + ' mA ' + p.rtype + ' típus'; }
+    },
+    kombi: {
+      name: 'FI/kismegszakító kombi', cat: 'fi', rcd: true, circuit: true,
+      fields: [sel('char', 'Jelleg', ['B', 'C']), sel('In', 'Névleges áram (A)', [6, 10, 13, 16, 20, 25, 32], { num: true }),
+        sel('idn', 'Érzékenység (mA)', [10, 30, 100], { num: true }), sel('rtype', 'FI típus', ['AC', 'A', 'F', 'B']),
+        sel('kA', 'Zárlati képesség (kA)', [6, 10], { num: true })],
+      defaults: { char: 'B', In: 16, idn: 30, rtype: 'A', kA: 6, poles: '1P+N' },
+      modules: function () { return 2; },
+      label: function (p) { return { t: p.char + p.In, c: 'FI ' + p.idn }; },
+      bom: function (p) { return 'FI/kismegszakító ' + p.char + p.In + ' ' + p.idn + ' mA ' + p.rtype + ' típus ' + p.kA + ' kA'; }
+    },
+    mcb: {
+      name: 'Kismegszakító', cat: 'mcb', circuit: true,
+      fields: [sel('char', 'Jelleg', ['B', 'C', 'D']), sel('In', 'Névleges áram (A)', IN_MCB, { num: true }),
+        sel('poles', 'Pólus', ['1P', '1P+N', '3P']), sel('kA', 'Zárlati képesség (kA)', [6, 10], { num: true })],
+      defaults: { char: 'B', In: 16, poles: '1P', kA: 6 },
+      modules: function (p) { return p.poles === '3P' ? 3 : p.poles === '1P+N' ? 2 : 1; },
+      label: function (p) { return { t: p.char + p.In, c: '' }; },
+      bom: function (p) { return 'Kismegszakító ' + p.char + p.In + ' ' + p.poles + ' ' + p.kA + ' kA'; }
+    },
+    fazisjelzo: {
+      name: 'Fázisjelző', cat: 'egy', fields: [], defaults: {},
+      modules: function () { return 1; },
+      label: function () { return { t: 'L', c: 'jelző' }; },
+      bom: function () { return 'Fázisjelző lámpa'; }
+    },
+    almero: {
+      name: 'Almérő', cat: 'egy',
+      fields: [sel('ph', 'Kivitel', ['1F', '3F']), sel('mid', 'Hitelesített (MID)', ['igen', 'nem'])],
+      defaults: { ph: '1F', mid: 'igen' },
+      modules: function (p) { return p.ph === '3F' ? 4 : 2; },
+      label: function (p) { return { t: 'kWh', c: p.ph }; },
+      bom: function (p) { return 'Almérő ' + p.ph + (p.mid === 'igen' ? ' MID' : ''); }
+    },
+    magneskapcsolo: {
+      name: 'Mágneskapcsoló', cat: 'egy',
+      fields: [sel('In', 'Névleges áram (A)', [20, 25, 40, 63], { num: true }), sel('contacts', 'Érintkezők', ['2 záró', '4 záró', '2 záró + 2 bontó'])],
+      defaults: { In: 20, contacts: '2 záró' },
+      modules: function (p) { return p.contacts === '2 záró' && p.In <= 25 ? 1 : (p.In >= 40 ? 3 : 2); },
+      label: function (p) { return { t: 'K', c: p.In + ' A' }; },
+      bom: function (p) { return 'Mágneskapcsoló ' + p.In + ' A ' + p.contacts; }
+    },
+    impulzusrele: {
+      name: 'Impulzusrelé', cat: 'egy', fields: [], defaults: {},
+      modules: function () { return 1; },
+      label: function () { return { t: 'Imp', c: 'relé' }; },
+      bom: function () { return 'Impulzusrelé 16 A'; }
+    },
+    idokapcsolo: {
+      name: 'Időkapcsoló', cat: 'egy',
+      fields: [sel('kind', 'Kivitel', ['analóg', 'digitális'])],
+      defaults: { kind: 'digitális' },
+      modules: function (p) { return p.kind === 'analóg' ? 1 : 2; },
+      label: function () { return { t: 'Idő', c: 'kapcs.' }; },
+      bom: function (p) { return 'Időkapcsoló, ' + p.kind; }
+    },
+    lepcsohazi: {
+      name: 'Lépcsőházi automata', cat: 'egy', fields: [], defaults: {},
+      modules: function () { return 1; },
+      label: function () { return { t: 'Lépcs', c: 'aut.' }; },
+      bom: function () { return 'Lépcsőházi automata'; }
+    },
+    csengotrafo: {
+      name: 'Csengőtrafó', cat: 'egy',
+      fields: [sel('v', 'Feszültség', ['8 V', '12 V', '8/12 V'])],
+      defaults: { v: '8/12 V' },
+      modules: function () { return 2; },
+      label: function (p) { return { t: 'Trafó', c: p.v }; },
+      bom: function (p) { return 'Csengőtrafó ' + p.v; }
+    },
+    tapegyseg: {
+      name: 'Tápegység', cat: 'egy',
+      fields: [sel('v', 'Kimenet', ['12 V DC', '24 V DC']), sel('w', 'Teljesítmény (W)', [15, 30, 60, 100], { num: true })],
+      defaults: { v: '24 V DC', w: 30 },
+      modules: function (p) { return p.w >= 100 ? 6 : p.w >= 60 ? 4 : p.w >= 30 ? 3 : 2; },
+      label: function (p) { return { t: 'Táp', c: p.v.replace(' DC', '') }; },
+      bom: function (p) { return 'Tápegység ' + p.v + ' ' + p.w + ' W'; }
+    },
+    vakfedel: {
+      name: 'Vakfedél (tartalék)', cat: 'vak',
+      fields: [sel('m', 'Szélesség (modul)', [1, 2, 3, 4, 6], { num: true })],
+      defaults: { m: 1 },
+      modules: function (p) { return p.m || 1; },
+      label: function () { return { t: '', c: '' }; },
+      bom: function () { return null; } // a vakfedél a tartozékoknál szerepel
+    },
+    egyeb: {
+      name: 'Egyéb készülék', cat: 'egy',
+      fields: [{ key: 'name', label: 'Megnevezés', type: 'text' }, { key: 'short', label: 'Felirat a rajzon (rövid)', type: 'text' },
+        sel('m', 'Szélesség (modul)', [1, 2, 3, 4, 6, 8], { num: true })],
+      defaults: { name: 'Egyéb készülék', short: 'Egyéb', m: 1 },
+      modules: function (p) { return p.m || 1; },
+      label: function (p) { return { t: p.short || 'Egyéb', c: '' }; },
+      bom: function (p) { return p.name || 'Egyéb készülék'; }
+    }
+  };
+
+  // A „Készülék hozzáadása” lista sorrendje
+  ET.TYPE_ORDER = ['mcb', 'fi', 'kombi', 'fokapcsolo', 'spd', 'fazisjelzo', 'almero', 'magneskapcsolo',
+    'impulzusrele', 'idokapcsolo', 'lepcsohazi', 'csengotrafo', 'tapegyseg', 'vakfedel', 'egyeb'];
+
+  // ---- Áramkör-típusok ----
+  // rcd30: kötelező 30 mA-es FI; lightRcd: lakásban világításra is előírt (figyelmeztetés)
+  ET.CIRCUIT_TYPES = {
+    vilagitas: { name: 'Világítás', light: true },
+    dugalj: { name: 'Dugalj', rcd30: true },
+    furdo: { name: 'Fürdő', rcd30: true },
+    kulter: { name: 'Kültér', rcd30: true },
+    tuzhely: { name: 'Tűzhely' },
+    bojler: { name: 'Bojler' },
+    klima: { name: 'Klíma', cos: 0.9 },
+    ev: { name: 'EV-töltő', rcd30: true, ev: true },
+    motor: { name: 'Motor', cos: 0.85 },
+    egyeb: { name: 'Egyéb' }
+  };
+  ET.CIRCUIT_ORDER = ['vilagitas', 'dugalj', 'furdo', 'kulter', 'tuzhely', 'bojler', 'klima', 'ev', 'motor', 'egyeb'];
+  ET.CS = CS;
+  ET.CABLES = ['NYM-J', 'NYY-J', 'MT', 'H07V-K', 'NYCY', 'Egyéb'];
+
+  // Kábel terhelhetősége (A), réz, PVC, falban védőcsőben (B2 szerelési mód) –
+  // tájékoztató értékek az MSZ HD 60364-5-52 alapján. [2 terhelt ér, 3 terhelt ér]
+  ET.IZ = {
+    1.5: [16.5, 15], 2.5: [23, 20], 4: [30, 27], 6: [38, 34], 10: [52, 46], 16: [69, 62], 25: [90, 80]
+  };
+
+  // ---- Alapbeállítások (a Beállítások oldalon átírhatók) ----
+  ET.DEFAULT_SETTINGS = {
+    company: { name: '', address: '', tax: '', phone: '', email: '' },
+    vat: 27, // 0 = alanyi adómentes
+    rules: {
+      // saját gyakorlat: legnagyobb kismegszakító keresztmetszetenként
+      maxMcb: { 1.5: 16, 2.5: 20, 4: 25, 6: 32, 10: 40, 16: 63, 25: 80 },
+      vdropLight: 3, // % világításnál
+      vdropOther: 5, // % egyéb köröknél
+      maxPerFi: 6,
+      reserve: 20, // % tartalékhely
+      asym: 30 // % fázisaszimmetria
+    },
+    // új körnél előtöltött értékek típusonként
+    circuitDefaults: {
+      vilagitas: { cs: 1.5, char: 'B', In: 10, cable: 'NYM-J', power: 0.5 },
+      dugalj: { cs: 2.5, char: 'B', In: 16, cable: 'NYM-J', power: 2 },
+      furdo: { cs: 2.5, char: 'B', In: 16, cable: 'NYM-J', power: 2 },
+      kulter: { cs: 2.5, char: 'B', In: 16, cable: 'NYY-J', power: 1 },
+      tuzhely: { cs: 2.5, char: 'B', In: 16, cable: 'NYM-J', power: 7 },
+      bojler: { cs: 2.5, char: 'B', In: 16, cable: 'NYM-J', power: 2 },
+      klima: { cs: 2.5, char: 'C', In: 16, cable: 'NYM-J', power: 2.5 },
+      ev: { cs: 6, char: 'C', In: 32, cable: 'NYY-J', power: 7.4 },
+      motor: { cs: 2.5, char: 'C', In: 16, cable: 'NYM-J', power: 2.2 },
+      egyeb: { cs: 1.5, char: 'B', In: 10, cable: 'NYM-J', power: 0 }
+    },
+    labor: [
+      { name: 'Elosztószekrény szerelése', unit: 'db', price: 0, auto: 'one' },
+      { name: 'Áramkör bekötése', unit: 'kör', price: 0, auto: 'circuits' }
+    ],
+    prices: {}, // saját árlista: megnevezés -> nettó egységár (Ft)
+    articles: {} // saját árlista: megnevezés -> gyártó / cikkszám
+  };
+
+  // ---- Sablonok ----
+  function c(name, ctype, phase, cs, length, power, extra) {
+    var o = { name: name, ctype: ctype, phase: phase, cable: ctype === 'kulter' || ctype === 'ev' ? 'NYY-J' : 'NYM-J', cs: cs, length: length, power: power, rcd: 'auto', ev6: false };
+    if (extra) for (var k in extra) o[k] = extra[k];
+    return o;
+  }
+  function mcb(ch, In, circ, poles) { return { type: 'mcb', params: { char: ch, In: In, poles: poles || '1P', kA: 6 }, circuit: circ }; }
+  function dev(type, params) { return { type: type, params: params || {} }; }
+
+  ET.TEMPLATES = [
+    {
+      id: 'lakas1f', name: 'Lakás 1F', desc: '2×12 modul · 2 FI · 8 kör',
+      meta: { supply: '1F', mainFuse: 32, simultaneity: 0.5 },
+      cabinet: { rows: 2, modules: 12, mount: 'Falon kívüli', ip: 'IP40' },
+      rows: [
+        [dev('fokapcsolo', { poles: '2P', In: 40 }), dev('spd', { cls: 'T1+T2', poles: '1P+N' }), dev('fi', { poles: '2P', In: 40, idn: 30, rtype: 'A' }),
+          mcb('B', 10, c('Világítás nappali, konyha', 'vilagitas', 'L1', 1.5, 15, 0.4)),
+          mcb('B', 10, c('Világítás szobák, fürdő', 'vilagitas', 'L1', 1.5, 18, 0.4)),
+          mcb('B', 16, c('Konyha dugalj', 'dugalj', 'L1', 2.5, 12, 2)),
+          mcb('B', 16, c('Nappali, szobák dugalj', 'dugalj', 'L1', 2.5, 20, 1.5)),
+          mcb('B', 16, c('Fürdő dugalj', 'furdo', 'L1', 2.5, 10, 2))],
+        [dev('fi', { poles: '2P', In: 40, idn: 30, rtype: 'A' }),
+          mcb('B', 16, c('Bojler', 'bojler', 'L1', 2.5, 10, 2)),
+          mcb('C', 16, c('Klíma', 'klima', 'L1', 2.5, 15, 1.2)),
+          mcb('B', 16, c('Mosógép', 'dugalj', 'L1', 2.5, 12, 2)),
+          dev('csengotrafo', { v: '8/12 V' })]
+      ]
+    },
+    {
+      id: 'haz3f', name: 'Családi ház 3F', desc: '4×18 modul · 4 FI · 14 kör',
+      meta: { supply: '3F', mainFuse: 32, simultaneity: 0.4 },
+      cabinet: { rows: 4, modules: 18, mount: 'Süllyesztett', ip: 'IP40' },
+      rows: [
+        [dev('fokapcsolo', { poles: '4P', In: 40 }), dev('spd', { cls: 'T1+T2', poles: '3P+N' }), dev('fazisjelzo'),
+          dev('fi', { poles: '4P', In: 40, idn: 30, rtype: 'A' }),
+          mcb('B', 10, c('Világítás földszint', 'vilagitas', 'L1', 1.5, 20, 0.5)),
+          mcb('B', 10, c('Világítás emelet', 'vilagitas', 'L2', 1.5, 25, 0.5)),
+          mcb('B', 10, c('Kültéri világítás', 'kulter', 'L3', 1.5, 30, 0.3)),
+          mcb('B', 16, c('Konyha dugalj 1', 'dugalj', 'L1', 2.5, 15, 2.5))],
+        [dev('fi', { poles: '4P', In: 40, idn: 30, rtype: 'A' }),
+          mcb('B', 16, c('Konyha dugalj 2', 'dugalj', 'L2', 2.5, 15, 2)),
+          mcb('B', 16, c('Nappali dugalj', 'dugalj', 'L3', 2.5, 20, 1.5)),
+          mcb('B', 16, c('Szobák dugalj', 'dugalj', 'L1', 2.5, 25, 1.5)),
+          mcb('B', 16, c('Fürdő dugalj', 'furdo', 'L2', 2.5, 18, 2)),
+          mcb('B', 16, c('Kerti dugalj', 'kulter', 'L3', 2.5, 25, 1.5)),
+          mcb('B', 16, c('Tűzhely', 'tuzhely', '3F', 2.5, 15, 7.5), '3P')],
+        [dev('fi', { poles: '4P', In: 40, idn: 30, rtype: 'A' }),
+          mcb('B', 16, c('Bojler', 'bojler', 'L1', 2.5, 12, 2)),
+          mcb('C', 16, c('Klíma', 'klima', 'L2', 2.5, 20, 2.5)),
+          mcb('B', 16, c('Mosógép, szárító', 'dugalj', 'L3', 2.5, 15, 2.5)),
+          dev('csengotrafo', { v: '8/12 V' })],
+        [dev('fi', { poles: '4P', In: 40, idn: 30, rtype: 'B' }),
+          mcb('C', 16, c('EV-töltő', 'ev', '3F', 6, 20, 11), '3P')]
+      ]
+    }
+  ];
+})(typeof window !== 'undefined' ? window : globalThis);

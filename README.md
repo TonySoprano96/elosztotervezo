@@ -1,1 +1,53 @@
-# elosztotervezo
+# Elosztószekrény-tervező
+
+Magyar nyelvű, telefonon és számítógépen is használható program elosztószekrények
+megtervezéséhez, ellenőrzéséhez és dokumentálásához. Telepíthető webalkalmazás (PWA):
+a telefon kezdőképernyőjére tehető, és első megnyitás után térerő nélkül is működik.
+
+## Mit tud (1. változat)
+
+- Projektadatok: megrendelő, cím, dátum, betáp (1F/3F), főbiztosító, egyidejűségi tényező
+- Szekrény: sorok × modulok, falon kívüli / süllyesztett, IP védettség
+- Szekrényrajz DIN-sínnel, valós modulszélességgel; mozgatás gombokkal (telefon) vagy egérrel húzva (gép)
+- Készülékek: főkapcsoló, túlfeszültség-levezető, FI-relé, FI/kismegszakító kombi, kismegszakító,
+  fázisjelző, almérő, mágneskapcsoló, impulzusrelé, időkapcsoló, lépcsőházi automata,
+  csengőtrafó, tápegység, vakfedél, egyéb
+- Áramkörök táblázata: megnevezés, típus, fázis, kábel, hossz, teljesítmény, védő FI
+- Automatikus ellenőrzés (tájékoztató, MSZ HD 60364 alapján + saját szabályok):
+  kismegszakító–kábel, feszültségesés, 30 mA-es FI, EV-töltő FI típusa, FI terhelése és
+  köreinek száma, fázisaszimmetria, főbiztosító, modulhely, tartalékhely, túlfeszültség-védelem
+- Anyagjegyzék tartozékokkal, saját árlista (ár, gyártó/cikkszám), munkadíj, ÁFA, Excel (CSV) export
+- Nyomtatható / PDF dokumentáció és valós méretű feliratcsík (17,5 mm/modul)
+- Sablonok („Lakás 1F”, „Családi ház 3F”), automatikus mentés a böngészőbe, mentés és megnyitás fájlból,
+  visszavonás, teljes biztonsági mentés
+
+## Felépítés
+
+Nincs külső függőség és nincs fordítási lépés, sima HTML/CSS/JavaScript:
+
+| Fájl | Mi van benne |
+| --- | --- |
+| `index.html` | az oldal váza |
+| `css/app.css` | megjelenés (világos és sötét mód, nyomtatás) |
+| `js/data.js` | készülékkatalógus, kör-típusok, alapbeállítások, sablonok |
+| `js/core.js` | adatmodell, ellenőrzések, anyagjegyzék – képernyőtől független, más rendszerbe átvehető |
+| `js/app.js` | képernyők és kezelés |
+| `sw.js`, `manifest.webmanifest`, `icons/` | telepíthetőség és offline működés |
+| `tests/core.test.js` | a számítások tesztjei (`node tests/core.test.js`) |
+
+A tervek fájlformátuma JSON (`*.elosztoterv.json`).
+
+## Kipróbálás a saját gépen
+
+```
+python3 -m http.server 8000
+```
+majd böngészőben: http://localhost:8000
+
+## Közzététel (GitHub Pages)
+
+A repó Settings → Pages oldalán: Source = „Deploy from a branch”, Branch = `main`, mappa = `/ (root)`.
+Pár perc múlva elérhető: `https://<felhasználónév>.github.io/elosztotervezo/`.
+
+Új változat kiadásakor az `sw.js` elején a `VERSION` értékét növelni kell, hogy a telepített
+alkalmazások is frissüljenek.
