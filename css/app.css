@@ -185,17 +185,20 @@ details.passed ul { margin: 0; padding: 0 0 0 20px; color: var(--text); font-siz
 .bom .tt { width: 110px; text-align: right; white-space: nowrap; font-weight: 600; }
 .bom .ctl { min-height: 40px; padding: 0 8px; }
 .bom .ctl input { font-size: 15px; padding: 6px 0; text-align: right; }
+.bom .art { display: block; width: 100%; border: 0; border-bottom: 1px dashed var(--border2); background: transparent; font-size: 13px; color: var(--muted); padding: 4px 0; margin-top: 2px; outline: none; }
+.bom .art:focus { border-bottom-color: var(--accent); color: var(--text); }
 .bom .grp td { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; padding-top: 14px; }
 @media (max-width: 600px) {
-  .bom tr.it { display: grid; grid-template-columns: 1fr 120px; gap: 4px 8px; padding: 10px 0; border-bottom: 1px solid var(--border); }
-  .bom tr.it td { border: 0; padding: 0; }
+  .bom tr.it { display: grid; grid-template-columns: 64px minmax(0, 1fr) 96px; gap: 6px 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .bom tr.it td { border: 0; padding: 0; width: auto; }
   .bom tr.it td.nm { grid-column: 1 / -1; }
-  .bom tr.it td.tt { grid-column: 2; grid-row: 3; }
+  .bom .grp td { display: block; }
   .bom thead { display: none; }
   .bom .pr { width: auto; }
 }
-.labor { display: grid; grid-template-columns: 1fr 80px 120px 44px; gap: 8px; align-items: center; }
-@media (max-width: 600px) { .labor { grid-template-columns: 1fr 1fr 44px; } .labor .nmf { grid-column: 1 / -1; } }
+.labor { display: grid; grid-template-columns: minmax(0, 1fr) 96px 130px 44px; gap: 8px; align-items: center; }
+.labor > * { min-width: 0; }
+@media (max-width: 600px) { .labor { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; } .labor .nmf { grid-column: 1 / -1; } }
 .totals { display: flex; flex-direction: column; gap: 6px; }
 .totals div { display: flex; justify-content: space-between; font-size: 14px; }
 .totals .grand { font-size: 18px; font-weight: 700; border-top: 1px solid var(--border); padding-top: 8px; margin-top: 4px; }
@@ -266,4 +269,11 @@ dialog.sheet::backdrop { background: rgba(15, 23, 42, .45); }
   .doc, .labels { box-shadow: none; margin: 0; padding: 0; max-width: none; }
   .doc .cab { border-color: #94A3B8; }
   .dev .mark { display: none; }
+}
+@media screen and (max-width: 600px) {
+  .doc { padding: 16px; margin: 8px; font-size: 9.5pt; }
+  .doc .kv { grid-template-columns: 26mm 1fr; }
+  .doc .head { flex-direction: column; gap: 3mm; }
+  .doc .co { text-align: left; }
+  .doc-wide { overflow-x: auto; }
 }

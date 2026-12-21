@@ -208,7 +208,8 @@
       { name: 'Elosztószekrény szerelése', unit: 'db', price: 0, auto: 'one' },
       { name: 'Áramkör bekötése', unit: 'kör', price: 0, auto: 'circuits' }
     ],
-    prices: {} // saját árlista: megnevezés -> nettó egységár (Ft)
+    prices: {}, // saját árlista: megnevezés -> nettó egységár (Ft)
+    articles: {} // saját árlista: megnevezés -> gyártó / cikkszám
   };
 
   // ---- Sablonok ----

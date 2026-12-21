@@ -22,7 +22,7 @@
     var s = clone(ET.DEFAULT_SETTINGS);
     if (!saved) return s;
     ['vat'].forEach(function (k) { if (saved[k] !== undefined) s[k] = saved[k]; });
-    ['company', 'rules', 'prices'].forEach(function (k) {
+    ['company', 'rules', 'prices', 'articles'].forEach(function (k) {
       if (saved[k]) for (var kk in saved[k]) s[k][kk] = saved[k][kk];
     });
     if (saved.rules && saved.rules.maxMcb) s.rules.maxMcb = Object.assign(clone(ET.DEFAULT_SETTINGS.rules.maxMcb), saved.rules.maxMcb);
@@ -322,7 +322,8 @@
     add('Feliratcsík és jelölőanyag', 1, 'klt', 'Tartozékok');
 
     var prices = settings.prices || {};
-    var list = orderList.map(function (n) { var it = items[n]; it.price = num(prices[n], 0); it.total = it.price * it.qty; return it; });
+    var arts = settings.articles || {};
+    var list = orderList.map(function (n) { var it = items[n]; it.price = num(prices[n], 0); it.total = it.price * it.qty; it.article = arts[n] || ''; return it; });
     var labor = (p.labor || []).map(function (l) {
       var qty = l.auto === 'circuits' ? circs : l.auto === 'one' ? 1 : num(l.qty, 0);
       if (l.auto === 'circuits' || l.auto === 'one') qty = l.qtyOverride !== undefined && l.qtyOverride !== null && l.qtyOverride !== '' ? num(l.qtyOverride) : qty;
@@ -344,15 +345,15 @@
     function cell(v) { v = String(v === undefined || v === null ? '' : v); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
     function n(v) { return String(Math.round(v * 100) / 100).replace('.', ','); }
     var rows = [['Elosztószekrény anyagjegyzék'], ['Megrendelő', p.meta.customer], ['Cím', p.meta.address], ['Dátum', p.meta.date], [],
-      ['Csoport', 'Megnevezés', 'Mennyiség', 'Egység', 'Nettó egységár (Ft)', 'Nettó összesen (Ft)']];
-    b.items.forEach(function (i) { rows.push([i.group, i.name, n(i.qty), i.unit, n(i.price), n(i.total)]); });
-    b.labor.forEach(function (i) { rows.push(['Munkadíj', i.name, n(i.qty), i.unit, n(i.price), n(i.total)]); });
+      ['Csoport', 'Megnevezés', 'Gyártó / cikkszám', 'Mennyiség', 'Egység', 'Nettó egységár (Ft)', 'Nettó összesen (Ft)']];
+    b.items.forEach(function (i) { rows.push([i.group, i.name, i.article, n(i.qty), i.unit, n(i.price), n(i.total)]); });
+    b.labor.forEach(function (i) { rows.push(['Munkadíj', i.name, '', n(i.qty), i.unit, n(i.price), n(i.total)]); });
     rows.push([]);
-    rows.push(['', 'Anyag összesen', '', '', '', n(b.totals.material)]);
-    rows.push(['', 'Munkadíj összesen', '', '', '', n(b.totals.labor)]);
-    rows.push(['', 'Nettó összesen', '', '', '', n(b.totals.net)]);
-    rows.push(['', b.totals.vat ? 'ÁFA ' + b.totals.vat + ' %' : 'Alanyi adómentes', '', '', '', n(b.totals.vatAmount)]);
-    rows.push(['', 'Bruttó végösszeg', '', '', '', n(b.totals.gross)]);
+    rows.push(['', 'Anyag összesen', '', '', '', '', n(b.totals.material)]);
+    rows.push(['', 'Munkadíj összesen', '', '', '', '', n(b.totals.labor)]);
+    rows.push(['', 'Nettó összesen', '', '', '', '', n(b.totals.net)]);
+    rows.push(['', b.totals.vat ? 'ÁFA ' + b.totals.vat + ' %' : 'Alanyi adómentes', '', '', '', '', n(b.totals.vatAmount)]);
+    rows.push(['', 'Bruttó végösszeg', '', '', '', '', n(b.totals.gross)]);
     return '\ufeff' + rows.map(function (r) { return r.map(cell).join(';'); }).join('\r\n');
   };
 })(typeof window !== 'undefined' ? window : globalThis);

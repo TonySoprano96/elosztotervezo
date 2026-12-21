@@ -300,7 +300,7 @@
     var b = ET.bom(P, settings), grp = '';
     var rows = b.items.map(function (i) {
       var g = i.group !== grp ? '<tr class="grp"><td colspan="4">' + esc(i.group) + '</td></tr>' : ''; grp = i.group;
-      return g + '<tr class="it"><td class="nm">' + esc(i.name) + '</td><td class="q">' + fmt(i.qty, 2) + ' ' + esc(i.unit) + '</td>' +
+      return g + '<tr class="it"><td class="nm">' + esc(i.name) + '<input class="art" data-key="art:' + esc(i.name) + '" value="' + esc(i.article) + '" placeholder="+ gyártó / cikkszám" aria-label="Gyártó és cikkszám: ' + esc(i.name) + '"></td><td class="q">' + fmt(i.qty, 2) + ' ' + esc(i.unit) + '</td>' +
         '<td class="pr"><span class="ctl"><input inputmode="decimal" data-key="price:' + esc(i.name) + '" value="' + (i.price ? i.price : '') + '" placeholder="ár" aria-label="Nettó egységár: ' + esc(i.name) + '"><span class="unit">Ft</span></span></td>' +
         '<td class="tt">' + (i.price ? ET.money(i.total) : '–') + '</td></tr>';
     }).join('');
@@ -386,7 +386,7 @@
         '<td>' + esc(ET.rcdName(P, ET.rcdOf(P, d))) + '</td><td class="r">' + (vd !== null ? fmt(vd) + ' %' : '') + '</td></tr>';
     }).join('');
     var fis = ET.rcds(P).map(function (f, i) { return '<tr><td>FI ' + (i + 1) + '</td><td>' + esc(ET.TYPES.fi.bom(f.params)) + '</td></tr>'; }).join('');
-    var bomRows = b.items.map(function (i) { return '<tr><td>' + esc(i.name) + '</td><td class="r">' + fmt(i.qty, 2) + ' ' + esc(i.unit) + '</td><td class="r">' + (i.price ? ET.money(i.price) : '') + '</td><td class="r">' + (i.price ? ET.money(i.total) : '') + '</td></tr>'; }).join('') +
+    var bomRows = b.items.map(function (i) { return '<tr><td>' + esc(i.name) + (i.article ? '<br><span style="color:#475569">' + esc(i.article) + '</span>' : '') + '</td><td class="r">' + fmt(i.qty, 2) + ' ' + esc(i.unit) + '</td><td class="r">' + (i.price ? ET.money(i.price) : '') + '</td><td class="r">' + (i.price ? ET.money(i.total) : '') + '</td></tr>'; }).join('') +
       b.labor.map(function (i) { return '<tr><td>Munkadíj: ' + esc(i.name) + '</td><td class="r">' + fmt(i.qty, 2) + ' ' + esc(i.unit) + '</td><td class="r">' + (i.price ? ET.money(i.price) : '') + '</td><td class="r">' + (i.price ? ET.money(i.total) : '') + '</td></tr>'; }).join('');
     var t = b.totals;
     var issues = res.issues.length ? '<table><thead><tr><th style="width:28mm">Szint</th><th>Megállapítás</th></tr></thead><tbody>' + res.issues.map(function (i) {
@@ -402,7 +402,7 @@
       (m.note ? '<p>' + esc(m.note) + '</p>' : '') +
       '<h2>Szekrényrajz</h2>' + cabinetHTML(P) + '<div style="margin-top:3mm">' + legendHTML() + '</div>' +
       (fis ? '<h2>FI-relék</h2><table><tbody>' + fis + '</tbody></table>' : '') +
-      '<h2>Áramkörök</h2><table><thead><tr><th>#</th><th>Megnevezés</th><th>Típus</th><th>Védelem</th><th>Fázis</th><th>Kábel (mm²)</th><th class="r">Hossz</th><th class="r">Telj.</th><th>FI</th><th class="r">ΔU</th></tr></thead><tbody>' + circs + '</tbody></table>' +
+      '<h2>Áramkörök</h2><div class="doc-wide"><table><thead><tr><th>#</th><th>Megnevezés</th><th>Típus</th><th>Védelem</th><th>Fázis</th><th>Kábel (mm²)</th><th class="r">Hossz</th><th class="r">Telj.</th><th>FI</th><th class="r">ΔU</th></tr></thead><tbody>' + circs + '</tbody></table></div>' +
       '<h2 class="pb">Anyagjegyzék</h2><table><thead><tr><th>Megnevezés</th><th class="r">Mennyiség</th><th class="r">Nettó egységár</th><th class="r">Nettó összesen</th></tr></thead><tbody>' + bomRows +
       '<tr class="sum"><td colspan="3">Nettó összesen</td><td class="r">' + ET.money(t.net) + '</td></tr><tr><td colspan="3">' + (t.vat ? 'ÁFA ' + t.vat + ' %' : 'Alanyi adómentes') + '</td><td class="r">' + ET.money(t.vatAmount) + '</td></tr>' +
       '<tr class="sum"><td colspan="3">Bruttó végösszeg</td><td class="r">' + ET.money(t.gross) + '</td></tr></tbody></table>' +
@@ -659,6 +659,12 @@
       var path = key.slice(4);
       if (path === 'vat') v = num(v);
       setp(settings, path, v); saveSettings(); scheduleRender(); return;
+    }
+    if (key.indexOf('art:') === 0) {
+      var an = key.slice(4), av = el.value.trim();
+      settings.articles = settings.articles || {};
+      if (av) settings.articles[an] = av; else delete settings.articles[an];
+      saveSettings(); scheduleRender(); return;
     }
     if (key.indexOf('price:') === 0) {
       var name = key.slice(6), pv = num(el.value, 0);

@@ -76,7 +76,7 @@ t('Anyagjegyzék és CSV', () => {
   assert.strictEqual(mcb.total, 10000);
   assert.strictEqual(b.totals.gross, 10000 + 2700);
   const csv = ET.bomCsv(p, S2);
-  assert(csv.startsWith('\ufeff') && csv.includes('Kismegszakító B16 1P 6 kA;5;db;2000;10000'));
+  assert(csv.startsWith('\ufeff') && csv.includes('Kismegszakító B16 1P 6 kA;;5;db;2000;10000'));
 });
 
 t('Fájl betöltése (normalize)', () => {
