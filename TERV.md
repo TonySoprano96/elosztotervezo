@@ -66,7 +66,7 @@ A felhasználó szabályai:
 - [x] 13. Szabad elhelyezés: a készülékek bármelyik szabad modulhelyre tehetők, a köztük lévő üres hely megmarad
   - Adat: minden készüléknek kezdő modulhelye van; a régi terveknél ez a mostani, balra tömörített hely
   - Kész, ha: húzással (ujj, egér) és gombokkal is üres sor közepére és végére tehető a készülék, ott is marad mentés és újranyitás után; két készülék nem kerülhet egymásra; törlés után a többi nem csúszik el; a feliratcsík, a nyomtatás és a tartalék számítása az üres helyekkel is helyes
-- [ ] 14. Külön kapcsok és a betáp módja
+- [x] 14. Külön kapcsok és a betáp módja
   - Kész, ha: az L (3F: L1, L2, L3), N és PE kapocs külön, egyenként mozgatható készülék (2 modul, átállítható, a mostani kinézettel); a korábbi egybefüggő kapocs megnyitáskor külön kapcsokra bomlik; az Adatok lapon választható a PEN vagy az N + PE betáp; az anyagjegyzékben helyes a darabszám
 - [ ] 15. Csatlakozópontok és vezetékek az adatmodellben
   - Kész, ha: minden készüléknek megvannak a felső és alsó pontjai a vezető nevével; két pont közé vezeték tehető és levehető; a fáziskötésekből a program kiszámolja, mi honnan kap betápot, és a terhelések, az ellenőrzések és a jóváhagyott számpéldák ebből ugyanazt adják; a régi tervek „honnan kap betápot” adata fázisvezetékké alakul, a számításuk nem változik; különböző vezetők (például L és N) összekötését érthető üzenettel elutasítja

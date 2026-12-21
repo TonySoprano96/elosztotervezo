@@ -5,6 +5,8 @@ require('../js/core.js');
 const ET = globalThis.ET;
 const S = ET.mergeSettings(null);
 let n = 0;
+// A nulla és a PE kapocsnak nincs betápja (a feed a fázis útja)
+const isNPE = d => d.type === 'fokapocs' && /^(N|PE)$/.test(d.params.pole);
 function t(name, fn) { fn(); n++; console.log('✓ ' + name); }
 
 t('Sablonok elférnek és van bennük kör', () => {
@@ -269,7 +271,7 @@ function assertNoLoop(p, msg) {
 
 t('Minden készüléknek van betápja: másik készülék, főbetáp vagy nincs bekötve', () => {
   const p = unwired(lakas()), [fi1, fi2] = ET.rcds(p), d = byName(p, 'Bojler');
-  ET.allDevices(p).forEach(x => assert(ET.feedOf(p, x) === 'main' || ET.find(p, ET.feedOf(p, x)), x.type));
+  ET.allDevices(p).filter(x => !isNPE(x)).forEach(x => assert(ET.feedOf(p, x) === 'main' || ET.find(p, ET.feedOf(p, x)), x.type));
   assert.strictEqual(ET.feedOf(p, d), fi2.id); // kötés nélkül a régi szabály: a balra eső FI
   assert(ET.setFeed(p, d.id, fi1.id).ok);
   assert.strictEqual(ET.feedOf(p, d), fi1.id);
@@ -628,7 +630,7 @@ t('CSV: a beírt szöveg nem töri szét a sort, és nem fut le képletként', (
 
 t('Vezetékek: minden bekötött készülékhez pontosan egy, az FI-je szerinti csoporttal', () => {
   ET.TEMPLATES.forEach(tpl => {
-    const p = ET.newProject(S, tpl), before = JSON.stringify(p), w = ET.wires(p), devs = ET.allDevices(p).filter(d => d.type !== 'vakfedel');
+    const p = ET.newProject(S, tpl), before = JSON.stringify(p), w = ET.wires(p), devs = ET.allDevices(p).filter(ET.takesFeed);
     assert.strictEqual(JSON.stringify(p), before);
     assert.deepStrictEqual(w.open, []);
     assert.deepStrictEqual(w.links.map(l => l.to), devs.map(d => d.id));
@@ -666,11 +668,12 @@ t('Vezetékek: közbeiktatott készülék, FI az FI után, kombi mint forrás, b
   assert.strictEqual(by()[a.id][1], '1'); assert(w.open.includes(fi1));
 });
 
+const block = p => ET.terminalBlocks(p)[0];
 t('Kötés: a forrás önmagában is ellenőrizhető, az ok ugyanaz, mint kötéskor; a bekötetlen készülék hibája megmondja, hol köthető be', () => {
   const p = lakas(), d = ET.circuits(p)[0].dev, vak = ET.newDevice('vakfedel', S, '1F');
   p.rows[1].push(vak); vak.feed = null;
   assert.strictEqual(ET.sourceProblem(p, 'main'), null);
-  ET.allDevices(p).filter(x => x !== vak).forEach(x => assert.strictEqual(ET.sourceProblem(p, x.id), null, x.type));
+  ET.allDevices(p).filter(x => x !== vak && !isNPE(x)).forEach(x => assert.strictEqual(ET.sourceProblem(p, x.id), null, x.type));
   for (const bad of [vak.id, 'nincs']) {
     const why = ET.sourceProblem(p, bad), feed = d.feed;
     assert(why); assert.deepStrictEqual(ET.setFeed(p, d.id, bad), { ok: false, reason: why }); assert.strictEqual(d.feed, feed);
@@ -683,21 +686,25 @@ t('Kötés: a forrás önmagában is ellenőrizhető, az ok ugyanaz, mint köté
 });
 
 // ---- Főelosztó kapocs ----
-const block = p => ET.terminalBlocks(p)[0];
 const types = p => p.rows.map(r => r.map(d => d.type));
 const titles = p => ET.analyze(p, S).issues.map(i => i.title);
 
-t('Főelosztó kapocs: 1F-nél 3, 3F-nél 5 kapocs, kapcsonként 2 modul, átállítható', () => {
-  const T = ET.TYPES.fokapocs, at = (supply, w) => { const d = ET.newDevice('fokapocs', S, supply); if (w) d.params.w = w; return [T.terminals(d.params), ET.modulesOf(d)]; };
-  assert.deepStrictEqual(at('1F'), [['L', 'N', 'PE'], 6]);
-  assert.deepStrictEqual(at('3F'), [['L1', 'L2', 'L3', 'N', 'PE'], 10]);
-  assert.deepStrictEqual([1, 1.3, 3].map(w => [at('1F', w)[1], at('3F', w)[1]]), [[3, 5], [4, 7], [9, 15]]);
+const names = p => ET.terminalBlocks(p).map(d => ET.poleName(d.params));
+const P1 = ['L', 'N', 'PE'], P3 = ['L1', 'L2', 'L3', 'N', 'PE'];
+t('Főelosztó kapocs: 1F-nél 3, 3F-nél 5 külön készülék, egyenként 2 modul, átállítható és mozgatható', () => {
+  const all = supply => ET.poles(supply).map(pole => { const d = ET.newDevice('fokapocs', S, supply); d.params.pole = pole; return d; });
+  assert.deepStrictEqual(all('1F').map(d => [ET.poleName(d.params), ET.modulesOf(d)]), P1.map(x => [x, 2]));
+  assert.deepStrictEqual(all('3F').map(d => [ET.poleName(d.params), ET.modulesOf(d)]), P3.map(x => [x, 2]));
+  assert.deepStrictEqual([1, 3].map(w => { const d = all('1F')[0]; d.params.w = w; return ET.modulesOf(d); }), [1, 3]);
+  const p = lakas(), [l, n, pe] = ET.terminalBlocks(p), at = () => [l, n, pe].map(d => [ET.find(p, d.id).r, d.pos]), feeds = feedsById(p);
+  assert(ET.placeDevice(p, n.id, 1, 10).ok); assert.deepStrictEqual(at(), [[0, 0], [1, 10], [0, 4]]); assert.deepStrictEqual(feedsById(p), feeds);
+  assert.deepStrictEqual(ET.removeDevice(p, n.id).unwired, []); assert.deepStrictEqual(names(p), ['L', 'PE']);
 });
 
 t('Főelosztó kapocs: az új terv és a sablonok betáp, kapocs, FI-relék sorrenddel indulnak, hibajelzés nélkül', () => {
   const blank = ET.newProject(S, ET.NEW_PLAN);
-  assert.deepStrictEqual(types(blank), [['fokapocs'], []]);
-  assert.strictEqual(block(blank).feed, 'main');
+  assert.deepStrictEqual(types(blank), [['fokapocs', 'fokapocs', 'fokapocs'], []]); assert.deepStrictEqual(names(blank), P1);
+  assert.deepStrictEqual(ET.terminalBlocks(blank).map(d => d.feed), ['main', null, null]);
   [['fi', 'fokapcsolo'], ['kombi', 'mcb']].forEach(([a, b]) => {
     const x = ET.newDevice(a, S, '1F'), y = ET.newDevice(b, S, '1F');
     assert(ET.addDevice(blank, x, null).ok && ET.addDevice(blank, y, block(blank).id).ok);
@@ -705,8 +712,8 @@ t('Főelosztó kapocs: az új terv és a sablonok betáp, kapocs, FI-relék sorr
   });
   ET.TEMPLATES.forEach(tpl => {
     const p = ET.newProject(S, tpl), k = block(p);
-    assert.strictEqual(ET.terminalBlocks(p).length, 1); assert.strictEqual(p.rows[0][0], k);
-    ET.allDevices(p).filter(d => d.type !== 'mcb').forEach(d => assert.strictEqual(d.feed, d.type === 'fi' ? k.id : 'main', d.type));
+    assert.deepStrictEqual(names(p), p.meta.supply === '3F' ? P3 : P1); assert.strictEqual(p.rows[0][0], k);
+    ET.allDevices(p).filter(d => d.type !== 'mcb' && !isNPE(d)).forEach(d => assert.strictEqual(d.feed, d.type === 'fi' ? k.id : 'main', d.type));
     const res = ET.analyze(p, S);
     assert.deepStrictEqual(res.issues, []); assert(res.stats.reservePct >= S.rules.reserve);
   });
@@ -718,19 +725,20 @@ t('Főelosztó kapocs: a sablonok kör–FI párosítása ugyanaz, mint a kapocs
 });
 
 t('Főelosztó kapocs: a betáp váltását a kapcsok száma és a szélesség követi, készülék és kötés nem vész el', () => {
-  const p = lakas(), feeds = feedsById(p), a = ids(p);
+  const p = lakas(), feeds = feedsById(p), a = ids(p), start = JSON.stringify(p), k = block(p).id;
   assert.deepStrictEqual(ET.setSupply(p, '3F'), { ok: true, over: [0] }); // 10 + 2 + 2 modul a 12-es sorban
-  assert.strictEqual(ET.modulesOf(block(p)), 10);
+  assert.deepStrictEqual(names(p), P3); checkPlaces(p);
   assert(titles(p).includes('Kifogyott a modulhely'));
-  assert.deepStrictEqual(ids(p), a); assert.deepStrictEqual(feedsById(p), feeds);
-  assert.deepStrictEqual(ET.setSupply(p, '3F').over, []); // csak az újonnan túltelt sorokat adja vissza
+  const added = ids(p)[0].slice(1, 3); assert.deepStrictEqual(ids(p), [[k, ...added, ...a[0].slice(1)], a[1], a[2]]);
+  added.forEach(id => feeds.set(id, 'main')); assert.deepStrictEqual(feedsById(p), feeds);
+  assert.deepStrictEqual(ET.setSupply(p, '3F').over, []); assert.deepStrictEqual(names(p), P3); // csak az újonnan túltelt sorokat adja vissza
   assert.deepStrictEqual(ET.setSupply(p, '1F'), { ok: true, over: [] });
-  assert.strictEqual(ET.modulesOf(block(p)), 6);
+  assert.strictEqual(JSON.stringify(p), start);
   const q = ET.newProject(S, ET.TEMPLATES[1]); ET.setSupply(q, '1F');
   ET.circuits(q).forEach(c => assert.strictEqual(c.dev.circuit.phase, 'L1'));
-  // kézzel átírt fájl: megnyitáskor a kapocs a betáphoz igazodik, a szélesség beállítása marad
-  p.meta.supply = '3F'; block(p).params.w = 1;
-  assert.strictEqual(ET.modulesOf(block(reopen(p))), 5);
+  // kézzel átírt régi fájl: megnyitáskor az egybefüggő kapocs a betáphoz igazodik, a szélesség beállítása marad
+  p.meta.supply = '3F'; p.rows[0].splice(0, 3, { id: k, type: 'fokapocs', params: { ph: '1F', w: 1 }, feed: 'main', pos: 0 });
+  assert.deepStrictEqual(ET.terminalBlocks(reopen(p)).map(d => [ET.poleName(d.params), ET.modulesOf(d)]), P3.map(x => [x, 1]));
 });
 
 t('Főelosztó kapocs: régi tervbe magától nem kerül, a kötése nem változik; felvéve sem', () => {
@@ -745,7 +753,7 @@ t('Főelosztó kapocs: régi tervbe magától nem kerül, a kötése nem változ
 });
 
 t('Főelosztó kapocs: második felvételekor vagy másolásakor a kötések maradnak, az ellenőrzés jelzi, a vezetékek jele eltér', () => {
-  [p => ET.duplicateDevice(p, block(p).id), p => ET.addDevice(p, ET.newDevice('fokapocs', S, '3F'), null)].forEach(op => {
+  [p => ET.duplicateDevice(p, block(p).id), p => ET.addDevice(p, ET.newDevice('fokapocs', S, '3F'), null)].forEach(op => { // mindkettő egy második L1 kapocs
     const p = ET.newProject(S, ET.TEMPLATES[1]), first = block(p), feeds = feedsById(p);
     p.cabinet.modules = 30;
     const res = op(p); assert(res.ok);
@@ -760,19 +768,110 @@ t('Főelosztó kapocs: második felvételekor vagy másolásakor a kötések mar
   });
 });
 
+t('Főelosztó kapocs: a fázis kapcsai együtt egy forrás, közös a kötésük; a nulla és a PE nem forrás, és nem kell bekötni', () => {
+  const p = ET.newProject(S, ET.TEMPLATES[1]), [l1, l2, l3, n, pe] = ET.terminalBlocks(p), [f1, f2] = ET.rcds(p), fk = ET.allDevices(p).find(d => d.type === 'fokapcsolo');
+  assert.deepStrictEqual(ET.phaseSets(p), [[l1, l2, l3]]);
+  assert.deepStrictEqual([l1, l2, l3, n, fk].map(d => ET.sourceId(p, d.id)), [l1.id, l1.id, l1.id, n.id, fk.id]); assert.strictEqual(ET.sourceId(p, 'main'), 'main');
+  assert(ET.setFeed(p, f1.id, l3.id).ok); assert.strictEqual(f1.feed, l1.id); // bármelyik fázisra kötve ugyanaz a forrás
+  const before = JSON.stringify(p);
+  [n, pe].forEach(d => { assert(ET.sourceProblem(p, d.id)); assert(/nulla/.test(ET.setFeed(p, f1.id, d.id).reason)); assert(/nulla/.test(ET.setFeed(p, d.id, 'main').reason)); });
+  assert(/önmagától/.test(ET.setFeed(p, l2.id, l3.id).reason)); assert(/önmagába/.test(ET.setFeed(p, l2.id, f1.id).reason));
+  assert.strictEqual(JSON.stringify(p), before);
+  assert(ET.setFeed(p, l2.id, fk.id).ok); assert.deepStrictEqual([l1, l2, l3, n, pe].map(d => d.feed), [fk.id, fk.id, fk.id, null, null]);
+  assert(/önmagába/.test(ET.setFeed(p, fk.id, l3.id).reason));
+  // bontva: egyetlen hiba szól róla, a körök számával
+  assert(ET.setFeed(p, l3.id, null).ok); const open = unwiredIssues(p); assert.strictEqual(open.length, 1); assert.strictEqual(open[0].id, l1.id); assert(/14 kör/.test(open[0].text));
+  assert.deepStrictEqual(ET.wires(p).open, [l1, l2, l3]); assert.strictEqual(ET.feedOf(p, f2), l1.id);
+  assert.deepStrictEqual(ET.feedOf(p, reopen(p).rows[0][1]), null);
+});
+
+t('Főelosztó kapocs: egyenként felvéve összeáll a készlet; a vezető átállítható, a hiányzó és a többszörös kapcsot az ellenőrzés jelzi', () => {
+  const p = ET.normalize(oldPlan(), S), tips = () => ET.analyze(p, S).issues.filter(i => /főelosztó kapocs/.test(i.title)).map(i => i.title); p.cabinet.modules = 40; ET.setSupply(p, '3F'); assert.deepStrictEqual([names(p), tips()], [[], []]);
+  const add = () => { const d = ET.newDevice('fokapocs', S, '3F'); d.params.pole = ET.nextPole(p); assert(ET.addDevice(p, d, null).ok); return d; };
+  const l1 = add(); assert.deepStrictEqual(tips(), ['Hiányzó főelosztó kapocs: L2, L3, N, PE']);
+  const m = ET.newDevice('fokapcsolo', S, '3F'); assert(ET.addDevice(p, m, null).ok); assert(ET.setFeed(p, l1.id, m.id).ok);
+  const [l2, l3, n, pe] = [add(), add(), add(), add()];
+  assert.deepStrictEqual([l1, l2, l3, n, pe].map(d => [d.params.pole, d.feed]), [['L1', m.id], ['L2', m.id], ['L3', m.id], ['N', null], ['PE', null]]);
+  assert.deepStrictEqual(tips(), []); assert.strictEqual(ET.nextPole(p), 'L1');
+  const fi = ET.newDevice('fi', S, '3F'); assert(ET.addDevice(p, fi, null).ok); assert.strictEqual(fi.feed, l1.id);
+  // fázisból nulla: mint a törlésnél, ami innen kapott betápot, az bekötetlen; vissza fázisra a készlethez csatlakozik
+  assert.deepStrictEqual(ET.setPole(p, l1.id, 'N').unwired, [fi]); assert.deepStrictEqual([l1.feed, fi.feed], [null, null]);
+  assert.deepStrictEqual(tips(), ['Több azonos főelosztó kapocs: N', 'Hiányzó főelosztó kapocs: L1']);
+  assert.deepStrictEqual(ET.setPole(p, l1.id, 'L1').unwired, []); assert.strictEqual(l1.feed, m.id); assert.deepStrictEqual(ET.phaseSets(p), [[l1, l2, l3]]);
+});
+
+t('Főelosztó kapocs: betápváltáskor a saját adatok, a helyek és a szétrakott kapcsok kötése nem vész el', () => {
+  const p = ET.newProject(S, ET.NEW_PLAN), [l, n, pe] = ET.terminalBlocks(p); p.cabinet.modules = 18; Object.assign(l, { brand: 'Alfa', article: 'K1' });
+  const start = JSON.stringify(p); ET.setSupply(p, '3F'); checkPlaces(p);
+  let [l1, l2, l3] = ET.phaseSets(p)[0]; assert.strictEqual(l1, l); assert.deepStrictEqual([l1, l2, l3, n, pe].map(d => d.pos), [0, 2, 4, 6, 8]);
+  assert.deepStrictEqual([l2, l3].map(d => [d.brand, d.article, d.label]), [['Alfa', 'K1', undefined], ['Alfa', 'K1', undefined]]);
+  ET.setSupply(p, '1F'); assert.strictEqual(JSON.stringify(p), start);
+  // saját adattal megjelölt kapocs megmarad, és az ellenőrzés szól róla
+  ET.setSupply(p, '3F'); [l1, l2, l3] = ET.phaseSets(p)[0]; l2.note = 'laza csavar'; ET.setSupply(p, '1F'); assert.deepStrictEqual(names(p), ['L', 'L2', 'N', 'PE']); checkPlaces(p);
+  assert(ET.analyze(p, S).issues.some(i => i.level === 'error' && i.id === l2.id)); ET.setSupply(p, '3F'); assert.deepStrictEqual(names(p).sort(), [...P3].sort());
+  // az L1 törölve, az FI az L2-ről megy: 1F-re váltva ez lesz az L, a kötés marad
+  const q = ET.newProject(S, ET.TEMPLATES[1]), [a, b] = ET.phaseSets(q)[0], fi = ET.rcds(q)[0]; ET.removeDevice(q, a.id); assert.strictEqual(fi.feed, null); ET.setFeed(q, fi.id, b.id);
+  assert(ET.placeDevice(q, b.id, 2, 16).ok); ET.setSupply(q, '1F'); assert.deepStrictEqual(names(q).sort(), P1); assert.strictEqual(fi.feed, b.id); assert.strictEqual(b.params.pole, 'L1'); checkPlaces(q);
+});
+
+// Az egybefüggő kapoccsal mentett terv: a sablon külön kapcsai helyett egyetlen készülék (a 9/b feladat formátuma)
+function oldBlockPlan(i, params, more) {
+  const p = JSON.parse(JSON.stringify(ET.newProject(S, ET.TEMPLATES[i]))), n = i ? 5 : 3, id = p.rows[0][0].id, w = (params || {}).w || 2;
+  delete p.meta.earthing; p.rows[0].splice(0, n, Object.assign({ id, type: 'fokapocs', params: Object.assign({ ph: i ? '3F' : '1F', w: 2 }, params), feed: 'main', pos: 0 }, more));
+  return p;
+}
+t('A korábbi, egybefüggő kapocs megnyitáskor külön kapcsokra bomlik: ugyanott, ugyanolyan szélesen, a számítás és a többi készülék változatlan', () => {
+  [0, 1].forEach(i => {
+    const now = ET.newProject(S, ET.TEMPLATES[i]), old = oldBlockPlan(i), n = i ? 5 : 3, rest = JSON.stringify(old.rows.flat().slice(1)), p = ET.normalize(JSON.parse(JSON.stringify(old)), S);
+    assert.deepStrictEqual(names(p), i ? P3 : P1); assert.strictEqual(block(p).id, old.rows[0][0].id);
+    assert.deepStrictEqual(p.rows[0].slice(0, n).map(d => [d.pos, ET.modulesOf(d), d.feed]), ET.poles(p.meta.supply).map((x, k) => [k * 2, 2, /L/.test(x) ? 'main' : null]));
+    assert.strictEqual(JSON.stringify(ET.allDevices(p).slice(n)), rest); assert.strictEqual(new Set(ids(p).flat()).size, ids(p).flat().length);
+    assert.deepStrictEqual(ET.normalize(JSON.parse(JSON.stringify(old)), S).rows, p.rows); assert.deepStrictEqual(reopen(p).rows, p.rows); // mindig ugyanaz, másodszorra sem változik
+    assert.deepStrictEqual(ET.phaseLoads(p), ET.phaseLoads(now)); assert.deepStrictEqual(ET.rcds(p).map(f => ET.loadsUnder(p, f)), ET.rcds(now).map(f => ET.loadsUnder(now, f)));
+    assert.deepStrictEqual(ET.analyze(p, S).issues, []); assert.strictEqual(ET.analyze(p, S).stats.free, ET.analyze(now, S).stats.free);
+  });
+  // a régi szélességek: 1, 1,3 (összesen felfelé kerekítve), 3 modul; a sor közepén álló kapocs ott marad
+  [[0, 1, [1, 1, 1]], [1, 1, [1, 1, 1, 1, 1]], [0, 1.3, [2, 1, 1]], [1, 1.3, [2, 2, 1, 1, 1]], [0, 3, [3, 3, 3]]].forEach(([i, w, want]) => {
+    const old = oldBlockPlan(i, { w }); old.cabinet.modules = 24; old.rows[0].slice(1).forEach(d => { d.pos += 12; }); old.rows[0][0].pos = 2;
+    const p = ET.normalize(old, S), b = ET.terminalBlocks(p); assert.deepStrictEqual(b.map(ET.modulesOf), want); assert.strictEqual(b[0].pos, 2); checkPlaces(p);
+    b.slice(1).forEach((d, k) => assert.strictEqual(d.pos, b[k].pos + ET.modulesOf(b[k])));
+  });
+  // felirat, gyártó, cikkszám minden kapcson, a megjegyzés egyszer; a helyek nélkül mentett, bekötetlen kapocs is
+  const own = { label: 'Fő', brand: 'Alfa', article: 'K1', note: 'jegyzet', feed: null }, o = oldBlockPlan(1, {}, own); delete o.rows[0][0].pos; const p = ET.normalize(o, S);
+  assert.deepStrictEqual(ET.terminalBlocks(p).map(d => [d.label, d.brand, d.article, d.note, d.feed]), P3.map((x, k) => ['Fő', 'Alfa', 'K1', k ? undefined : 'jegyzet', null]));
+  ET.setSupply(p, '1F'); assert.deepStrictEqual(names(p), P1);
+  // FI mögött álló második kapocs: a róla menő kör védelme ugyanaz marad
+  const two = oldBlockPlan(0), fi = two.rows[1][0].id, c = two.rows[2][1].id; two.cabinet.rows = 4; two.rows.push([{ id: 'kk', type: 'fokapocs', params: { ph: '1F', w: 2 }, feed: fi, pos: 3 }]); two.rows[2][1].feed = 'kk';
+  const q = ET.normalize(two, S); assert.strictEqual(ET.rcdOf(q, ET.find(q, c).dev).id, fi); assert.strictEqual(ET.find(q, c).dev.feed, 'kk'); assert.deepStrictEqual(ET.phaseSets(q).length, 2);
+});
+
+t('Betáp módja: alapból N + PE, a régi tervekben is; a PEN tárolódik, a számításon nem változtat', () => {
+  [ET.newProject(S), ET.newProject(S, ET.NEW_PLAN), ...ET.TEMPLATES.map(x => ET.newProject(S, x)), ET.normalize(oldPlan(), S)].forEach(p => assert.strictEqual(p.meta.earthing, 'N+PE'));
+  const p = lakas(), before = ET.analyze(p, S), b = ET.bom(p, S); p.meta.earthing = 'PEN'; assert.strictEqual(reopen(p).meta.earthing, 'PEN');
+  assert.deepStrictEqual(ET.analyze(p, S), before); assert.deepStrictEqual(ET.bom(p, S), b); assert(ET.setSupply(p, '3F').ok); assert.strictEqual(p.meta.earthing, 'PEN');
+  p.meta.earthing = 'x'; assert.strictEqual(reopen(p).meta.earthing, 'N+PE');
+});
+
 t('Főelosztó kapocs: törlésekor az FI-k bekötetlenek lesznek, és az ellenőrzés jelzi', () => {
   const p = lakas(), fis = ET.rcds(p);
   assert.deepStrictEqual(ET.removeDevice(p, block(p).id).unwired, fis);
   assert.deepStrictEqual(unwiredIssues(p).map(i => i.id), fis.map(f => f.id));
 });
 
-t('Főelosztó kapocs az anyagjegyzékben: a kapcsok darabszámával, külön a kör oldali N és PE síntől', () => {
-  [[0, 3], [1, 5]].forEach(([i, n]) => {
+t('Főelosztó kapocs az anyagjegyzékben: vezetőnként egy darab, külön a kör oldali N és PE síntől; a korábbi közös ár és cikkszám érvényes marad', () => {
+  [[0, P1], [1, P3]].forEach(([i, want]) => {
     const p = ET.newProject(S, ET.TEMPLATES[i]), qty = name => ET.bom(p, S).items.filter(x => x.name === name).map(x => [x.qty, x.unit]);
-    assert.deepStrictEqual(qty('Főelosztó kapocs'), [[n, 'db']]);
+    const lines = s => ET.bom(p, ET.mergeSettings(s)).items.filter(x => /^Főelosztó kapocs/.test(x.name));
+    assert.deepStrictEqual(lines({}).map(x => [x.name, x.qty, x.unit]), want.map(x => ['Főelosztó kapocs ' + x, 1, 'db']));
     assert.deepStrictEqual([qty('N sín (sorkapocs)'), qty('PE sín (sorkapocs)')], [[[1, 'db']], [[1, 'db']]]);
-    assert(ET.bomCsv(p, S).includes('Főelosztó kapocs;;' + n + ';db;'));
-    assert.strictEqual(ET.bom(p, ET.mergeSettings({ prices: { 'Főelosztó kapocs': 100 } })).totals.material, n * 100);
+    want.forEach(x => assert(ET.bomCsv(p, S).includes('Főelosztó kapocs ' + x + ';;1;db;')));
+    assert.strictEqual(ET.bom(p, ET.mergeSettings({ prices: { 'Főelosztó kapocs': 100 } })).totals.material, want.length * 100);
+    const s = { prices: { 'Főelosztó kapocs': 100, 'Főelosztó kapocs N': 70 }, articles: { 'Főelosztó kapocs': 'Alfa K1' } };
+    assert.deepStrictEqual(lines(s).map(x => [x.price, x.article]), want.map(x => [x === 'N' ? 70 : 100, 'Alfa K1']));
+    // a régi, gyártóval megadott kapocs saját ára is
+    ET.terminalBlocks(p).forEach(d => { d.brand = 'Béta'; }); s.prices[JSON.stringify(['Főelosztó kapocs', 'béta', ''])] = 90;
+    assert.deepStrictEqual(lines(s).map(x => [x.price, x.article, !!x.inherited]), want.map(() => [90, 'Béta', false]));
+    ET.duplicateDevice(p, block(p).id); if (p.meta.supply === '1F') assert.strictEqual(lines(s)[0].qty, 2);
   });
 });
 
@@ -800,7 +899,7 @@ t('Szabad elhelyezés: régi, hely nélküli terv balra tömörítve nyílik, a 
   for (let i = 0; i < 9; i++) p.rows[1].push(ET.newDevice('mcb', S, '1F'));
   const q = reopen(p), order = ids(p);
   assert.deepStrictEqual(ids(q), order);
-  assert.deepStrictEqual(q.rows.map(r => r.map(d => d.pos)), [[0, 6, 8], [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], [0, 2, 3, 4, 5]]);
+  assert.deepStrictEqual(q.rows.map(r => r.map(d => d.pos)), [[0, 2, 4, 6, 8], [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], [0, 2, 3, 4, 5]]);
   assert.strictEqual(JSON.stringify(reopen(q)), JSON.stringify(q));
   assert.deepStrictEqual(ET.rowLayout(q, 1).slice(-5).map(x => [x.line, x.col]), [[0, 11], [1, 0], [1, 1], [1, 2], [1, 3]]); // 12 fér egy vonalba
 });
@@ -908,7 +1007,7 @@ t('Kötési lista: a sablonokban minden kör a saját FI-je alatt, a többi kés
     assert.strictEqual(JSON.stringify(p), before); assertListMatches(p);
     assert.deepStrictEqual(list.map(s => s.kind), ['supply', ...ET.rcds(p).map(() => 'rcd')]);
     ET.rcds(p).forEach((f, i) => assert.deepStrictEqual([list[i + 1].label, list[i + 1].rows.map(r => r.dev)], [String(i + 1), ET.circuitsUnder(p, f).map(c => c.dev)]));
-    assert.deepStrictEqual(list[0].rows.map(r => r.dev), ET.allDevices(p).filter(d => !d.circuit));
+    assert.deepStrictEqual(list[0].rows.map(r => r.dev), ET.allDevices(p).filter(d => !d.circuit && !isNPE(d)));
   });
   assert.deepStrictEqual(ET.wiringList(ET.newProject(S, null)), []);
 });

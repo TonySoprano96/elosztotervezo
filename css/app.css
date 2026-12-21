@@ -151,7 +151,7 @@ svg.i.sm { width: 18px; height: 18px; }
 .dev .leds { display: flex; flex-direction: column; gap: 3px; margin-top: 2px; }
 .dev .leds i { margin: 0; } .dev .leds .l2 { background: radial-gradient(circle, #FDE68A, #CA8A04); box-shadow: 0 0 4px #EAB308; } .dev .leds .l3 { background: radial-gradient(circle, #FCA5A5, #DC2626); box-shadow: 0 0 4px #EF4444; }
 /* Főelosztó kapocs: egy készülék, de különálló kapcsok, köztük átlátszik a sín */
-.dev.k-fokapocs { flex-direction: row; gap: 5px; padding: 0 2.5px; background: none; box-shadow: none; }
+.dev.k-fokapocs { flex-direction: row; padding: 0 1.5px; background: none; box-shadow: none; }
 .dev .tb { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; overflow: hidden; border-radius: 5px 5px 3px 3px; background: linear-gradient(90deg, #BFC1C1 0, #DFE0DE 14%, #E6E7E5 50%, #DADBD9 86%, #B4B6B6 100%); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .35); }
 .dev .tb .top { --top: #A3A8AE; align-self: stretch; height: 62px; flex-shrink: 0; display: grid; grid-template-columns: repeat(2, 13px); justify-content: space-evenly; align-content: center; row-gap: 1px; background: linear-gradient(90deg, rgba(0, 0, 0, .18), rgba(255, 255, 255, .22) 25%, transparent 70%, rgba(0, 0, 0, .15)), var(--top); border-bottom: 3px solid var(--cat); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .35); }
 .dev .tb.n .top { --top: #2F74D0; } .dev .tb.pe .top { --top: #4FA62B; }
@@ -160,7 +160,7 @@ svg.i.sm { width: 18px; height: 18px; }
 .dev .tb .big { width: 24px; max-width: 80%; height: auto; aspect-ratio: 1; margin: auto 0 4px; flex-shrink: 0; }
 .dev .tb .t { font-size: clamp(11px, calc(100cqw / var(--m) * .55), 16px); margin-top: auto; flex-shrink: 0; color: #111827; }
 /* keskeny (1–1,3 modulos) kapocs */
-.dev.k-fokapocs.slim { gap: 3px; padding: 0 1.5px; } .dev.slim .tb .top { grid-template-columns: repeat(2, 9px); row-gap: 3px; } .dev.slim .tb .top i { width: 7px; height: 7px; }
+.dev.k-fokapocs.slim { padding: 0 1px; } .dev.slim .tb .top { grid-template-columns: repeat(2, 9px); row-gap: 3px; } .dev.slim .tb .top i { width: 7px; height: 7px; }
 .dev .mark { position: absolute; top: 2px; right: 2px; width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 0 2px #fff; z-index: 2; }
 .dev .mark.error { background: #B42318; } .dev .mark.warn { background: #DC6803; } .dev .mark.tip { background: #2563EB; }
 .dev.sel { box-shadow: 0 0 0 3px #3B82F6, 0 0 0 5px #fff, 0 4px 10px rgba(0, 0, 0, .5); z-index: 3; }

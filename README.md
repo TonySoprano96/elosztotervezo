@@ -10,7 +10,7 @@ a telefon kezdőképernyőjére tehető, és első megnyitás után térerő né
 saját felirat, gyártó és cikkszám készülékenként, kötési lista a dokumentációban. A korábban mentett tervek és biztonsági mentések
 változatlanul megnyílnak, a körök ugyanahhoz az FI-hez tartoznak, mint eddig.
 
-- Projektadatok: megrendelő, cím, dátum, betáp (1F/3F), főbiztosító, egyidejűségi tényező
+- Projektadatok: megrendelő, cím, dátum, betáp (1F/3F) és módja (N + PE vagy PEN, csak rögzített adat), főbiztosító, egyidejűségi tényező
 - Szekrény: sorok × modulok, falon kívüli / süllyesztett, IP védettség
 - Szekrényrajz DIN-sínnel, valós modulszélességgel; egy készülékre koppintva megnyílik
   a szerkesztő ablak (adatok, mozgatás, másolás, törlés), a változás rögtön látszik a rajzon; mozgatás hosszan nyomva és ujjal húzva (telefon), egérrel húzva (gép) vagy gombokkal.
@@ -21,8 +21,9 @@ változatlanul megnyílnak, a körök ugyanahhoz az FI-hez tartoznak, mint eddig
   a bekötetlen készüléken ✕ jel; a „Vezetékek” kapcsolóval elrejthető, a nyomtatott rajz is ezt követi
 - Kötés mód: koppintás a forrásra (főbetáp, FI vagy más készülék), majd sorban arra, amit ellát; újabb koppintás bont.
   Ugyanez a szerkesztő ablakban is állítható, minden készüléknél („Honnan kap betápot”)
-- Főelosztó kapocs: ide érkezik a betáp, és innen mennek a vezetékek az FI-relékhez; 1 fázisnál 3 (L, N, PE), 3 fázisnál 5 kapocs
-  (L1, L2, L3, N, PE), kapcsonként 2 modullal számolva (átállítható). Az új terv és a sablonok ezzel indulnak, a régi tervekbe kézzel vehető fel
+- Főelosztó kapcsok: ide érkezik a betáp, és innen mennek a vezetékek az FI-relékhez; 1 fázisnál 3 (L, N, PE), 3 fázisnál 5 külön,
+  egyenként mozgatható kapocs (L1, L2, L3, N, PE), egyenként 2 modullal számolva (átállítható). A fázisok kapcsai együtt egy forrásnak számítanak.
+  Az új terv és a sablonok ezzel indulnak, a régi tervekbe kézzel vehető fel; a korábbi, egybefüggő kapocs megnyitáskor külön kapcsokra bomlik
 - Készülékek: főelosztó kapocs, főkapcsoló, túlfeszültség-levezető, FI-relé, FI/kismegszakító kombi, kismegszakító,
   fázisjelző, almérő, mágneskapcsoló, impulzusrelé, időkapcsoló, lépcsőházi automata,
   csengőtrafó, tápegység, vakfedél, egyéb

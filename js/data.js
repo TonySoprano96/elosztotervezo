@@ -26,25 +26,29 @@
     vak: { name: 'Vakfedél', color: '#CBD5E1' }
   };
 
-  // Főelosztó kapocs: 1 fázisnál 3, 3 fázisnál 5 különálló kapocs (a felhasználó szabálya)
-  function terminals(p) { return p.ph === '3F' ? ['L1', 'L2', 'L3', 'N', 'PE'] : ['L', 'N', 'PE']; }
+  // Főelosztó kapocs: egy készülék egy vezetőt visz. 1 fázisnál 3, 3 fázisnál 5 kapocs kell (a felhasználó szabálya).
+  // params.pole: 'L1', 'L2', 'L3', 'N' vagy 'PE'; 1 fázisnál csak L1 van, a felirata L
+  ET.poles = function (supply) { return supply === '3F' ? ['L1', 'L2', 'L3', 'N', 'PE'] : ['L1', 'N', 'PE']; };
+  ET.poleName = function (p) { return p.pole === 'L1' && p.ph !== '3F' ? 'L' : p.pole; };
+  function poleOptions(p) {
+    var list = ET.poles(p.ph); if (list.indexOf(p.pole) < 0) list.push(p.pole);
+    return list.map(function (x) { return { v: x, t: ET.poleName({ pole: x, ph: p.ph }) }; });
+  }
 
   // ---- Készüléktípusok ----
-  // fields: a szerkesztő űrlap mezői; modules(p): hány modul széles;
+  // fields: a szerkesztő űrlap mezői (az options lehet a params függvénye is); modules(p): hány modul széles;
   // label(p): rövid felirat a rajzon; bom(p): megnevezés az anyagjegyzékben;
-  // nem kötelező: qty(p) = darabszám az anyagjegyzékben, full(p) = teljes megnevezés a képernyőn, ha a bom ennél rövidebb.
+  // nem kötelező: general = közös megnevezés, ennek az ára és cikkszáma érvényes, amíg a tételnek nincs sajátja.
   ET.TYPES = {
-    // params.ph a terv betápját követi (ET.setSupply), kézzel nem állítható; params.w: egy kapocs szélessége.
-    // Egy kapocs valójában kb. 1,3 modul, a program 2-vel számol (a felhasználó adatai); az összeg egész modulra kerekül fel.
+    // params.ph a terv betápját követi (ET.setSupply), kézzel nem állítható; params.w: a kapocs szélessége.
+    // Egy kapocs valójában kb. 1,3 modul, a program 2-vel számol (a felhasználó adatai).
     fokapocs: {
-      name: 'Főelosztó kapocs', cat: 'ka', terminals: terminals,
-      fields: [sel('w', 'Szélesség kapcsonként (modul)', [1, { v: 1.3, t: '1,3' }, 2, 3], { num: true })],
-      defaults: { ph: '1F', w: 2 },
-      modules: function (p) { return Math.ceil(terminals(p).length * (p.w > 0 ? p.w : 2)); },
-      label: function (p) { return { t: 'Kapocs', c: terminals(p).join(' · ') }; },
-      bom: function () { return 'Főelosztó kapocs'; },
-      qty: function (p) { return terminals(p).length; },
-      full: function (p) { return 'Főelosztó kapocs (' + terminals(p).join(', ') + ')'; }
+      name: 'Főelosztó kapocs', cat: 'ka', general: 'Főelosztó kapocs',
+      fields: [sel('pole', 'Vezető', poleOptions), sel('w', 'Szélesség (modul)', [1, 2, 3], { num: true })],
+      defaults: { ph: '1F', pole: 'L1', w: 2 },
+      modules: function (p) { return p.w > 0 ? Math.ceil(p.w) : 2; },
+      label: function (p) { return { t: ET.poleName(p), c: '' }; },
+      bom: function (p) { return 'Főelosztó kapocs ' + ET.poleName(p); }
     },
     fokapcsolo: {
       name: 'Főkapcsoló', cat: 'fo',
@@ -266,21 +270,22 @@
   }
   function mcb(ch, In, circ, poles) { return { type: 'mcb', params: { char: ch, In: In, poles: poles || '1P', kA: 6 }, circuit: circ }; }
   function dev(type, params) { return { type: type, params: params || {} }; }
+  function terminals(supply) { return ET.poles(supply).map(function (x) { return dev('fokapocs', { ph: supply, pole: x }); }); }
 
-  // Üresen induló új terv: betáp, főelosztó kapocs, és innen mennek majd az FI-relék
+  // Üresen induló új terv: betáp, főelosztó kapcsok, és innen mennek majd az FI-relék
   ET.NEW_PLAN = {
     meta: { supply: '1F' }, cabinet: { rows: 2, modules: 12, mount: 'Falon kívüli', ip: 'IP40' },
-    rows: [[dev('fokapocs')], []]
+    rows: [terminals('1F'), []]
   };
 
-  // A betáp a főelosztó kapocsba érkezik, az FI-relék onnan kapnak betápot (derivedFeed a core.js-ben)
+  // A betáp a főelosztó kapcsokba érkezik, az FI-relék onnan kapnak betápot (derivedFeed a core.js-ben)
   ET.TEMPLATES = [
     {
       id: 'lakas1f', name: 'Lakás 1F', desc: '3×12 modul · 2 FI · 8 kör',
       meta: { supply: '1F', mainFuse: 32, simultaneity: 0.5 },
       cabinet: { rows: 3, modules: 12, mount: 'Falon kívüli', ip: 'IP40' },
       rows: [
-        [dev('fokapocs'), dev('fokapcsolo', { poles: '2P', In: 40 }), dev('spd', { cls: 'T1+T2', poles: '1P+N' })],
+        terminals('1F').concat(dev('fokapcsolo', { poles: '2P', In: 40 }), dev('spd', { cls: 'T1+T2', poles: '1P+N' })),
         [dev('fi', { poles: '2P', In: 40, idn: 30, rtype: 'A' }),
           mcb('B', 10, c('Világítás nappali, konyha', 'vilagitas', 'L1', 1.5, 15, 0.4)),
           mcb('B', 10, c('Világítás szobák, fürdő', 'vilagitas', 'L1', 1.5, 18, 0.4)),
@@ -299,7 +304,7 @@
       meta: { supply: '3F', mainFuse: 32, simultaneity: 0.4 },
       cabinet: { rows: 4, modules: 18, mount: 'Süllyesztett', ip: 'IP40' },
       rows: [
-        [dev('fokapocs', { ph: '3F' }), dev('fokapcsolo', { poles: '4P', In: 40 }), dev('spd', { cls: 'T1+T2', poles: '3P+N' })],
+        terminals('3F').concat(dev('fokapcsolo', { poles: '4P', In: 40 }), dev('spd', { cls: 'T1+T2', poles: '3P+N' })),
         [dev('fazisjelzo'),
           dev('fi', { poles: '4P', In: 40, idn: 30, rtype: 'A' }),
           mcb('B', 10, c('Világítás földszint', 'vilagitas', 'L1', 1.5, 20, 0.5)),
