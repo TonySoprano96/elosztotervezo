@@ -1,6 +1,6 @@
 /* Offline működés: a program fájljait a készülék eltárolja.
    Új változat kiadásakor a VERSION számot növelni kell. */
-var VERSION = 'v1';
+var VERSION = 'v2';
 var CACHE = 'elosztotervezo-' + VERSION;
 var FILES = ['./', 'index.html', 'css/app.css', 'js/data.js', 'js/core.js', 'js/app.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
