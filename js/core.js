@@ -318,6 +318,12 @@
     return 'FI ' + (idx + 1);
   };
 
+  // A körlista FI oszlopa: a „nincs FI” és a „nincs bekötve” nem ugyanaz
+  ET.protectionText = function (p, dev) {
+    var rcd = ET.rcdOf(p, dev), open = !ET.feedOf(p, dev);
+    return rcd ? ET.rcdName(p, rcd, dev) + (open ? ', nincs bekötve' : '') : open ? 'nincs bekötve' : 'nincs FI';
+  };
+
   // A kirajzolandó vezetékek. links: { from: készülék azonosítója vagy 'main', to: készülék azonosítója, group: csoport kulcsa }.
   // Egy vezeték ahhoz az FI-hez (vagy kombihoz) tartozik, amelyik a forrás felől haladva a legközelebb védi; az FI saját
   // betápja ezért még az előtte lévő csoporté. groups: csak a használt csoportok; key: az FI azonosítója, 'main' = FI nélkül
@@ -344,6 +350,30 @@
     });
     groups.sort(function (a, b) { return a.no - b.no; });
     return { links: links, groups: groups, open: open };
+  };
+
+  // Kötési lista: a rajz vezetékei (ET.wires) szakaszokba rendezve; a vakfedélen kívül minden készülék pontosan egyszer szerepel.
+  // Szakaszok (kind): supply = nem kör készülékek FI nélkül; rcd = ami az FI-hez (rcd) vagy a kombihoz tartozik, az FI üresen is szerepel;
+  // kombi = saját magukat védő körök; norcd = bekötött körök FI nélkül; loose = bekötetlen készülékről; open = nincs bekötve.
+  // Sorok: { dev, from: készülék azonosítója, 'main' vagy null, label: a rajzon látható jel, group: a vezeték csoportja,
+  // live: a kötéseken felfelé haladva eljut-e a főbetápig }.
+  ET.wiringList = function (p) {
+    var w = ET.wires(p), groups = {}, links = {}, list = [], byKind = {};
+    function section(kind, rcd, label) { var s = { kind: kind, rcd: rcd || null, label: label || '', rows: [] }; list.push(s); byKind[rcd ? rcd.id : kind] = s; }
+    w.groups.forEach(function (g) { groups[g.key] = g; });
+    w.links.forEach(function (l) { links[l.to] = l; });
+    section('supply');
+    ET.rcds(p).forEach(function (f, i) { section('rcd', f, String(i + 1)); });
+    section('kombi');
+    w.groups.forEach(function (g) { var f = ET.find(p, g.key); if (f && f.dev.type === 'kombi') section('rcd', f.dev, g.label); });
+    ['norcd', 'loose', 'open'].forEach(function (k) { section(k); });
+    ET.allDevices(p).forEach(function (d) {
+      if (d.type === 'vakfedel') return;
+      var l = links[d.id], g = l ? groups[l.group] : null, up = ET.upstream(p, d);
+      var key = !l ? 'open' : l.group === 'open' ? 'loose' : d.type === 'kombi' ? 'kombi' : ET.typeOf(ET.find(p, l.group) ? ET.find(p, l.group).dev : {}).rcd ? l.group : d.circuit ? 'norcd' : 'supply';
+      byKind[key].rows.push({ dev: d, from: l ? l.from : null, label: g ? g.label : '✕', group: g, live: ET.feedOf(p, up[up.length - 1] || d) === 'main' });
+    });
+    return list.filter(function (s) { return s.rows.length || (s.rcd && s.rcd.type === 'fi'); });
   };
 
   // Kör árama (A); háromfázisú körnél fázisonként

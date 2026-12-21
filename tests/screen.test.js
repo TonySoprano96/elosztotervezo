@@ -733,6 +733,66 @@ const DESKTOP = { viewport: { width: 1280, height: 800 } };
     });
   }
 
+  // ---- Kötési lista a dokumentációban ----
+  // Bekötetlen kör, FI nélküli kör, kombi (FI alatt és forrásként is), közbeiktatott készülék, bekötetlenről táplált készülék
+  const mixed = p => {
+    const c = p.rows.flat().filter(d => d.type === 'mcb'), fi = p.rows.flat().find(d => d.type === 'fi').id, m = (type, id, feed, name) => Object.assign({ type, id, feed, params: {} }, name ? { circuit: { name } } : {});
+    p.cabinet.rows++; p.rows.push([m('magneskapcsolo', 'mk', fi), m('kombi', 'kb', 'main', 'Kombi kör'), m('kombi', 'kf', fi, 'Kombi FI alatt'), m('fi', 'ures', 'main'), m('almero', 'nyitott', null)]);
+    c[0].feed = 'mk'; c[1].feed = 'main'; c[2].feed = null; c[3].feed = 'kb'; c[4].feed = 'nyitott';
+  };
+  const listRows = page => page.$$eval('.doc .wlist tr[data-id]', x => x.map(r => ({ id: r.dataset.id, tag: r.querySelector('.tag text, .nofeed').textContent, sec: r.parentElement.dataset.kind, cells: [...r.cells].map(c => c.innerText.trim()) })));
+  // A lista a rajz tényleges vezetékeivel, azok jeleivel és a ✕ jelekkel
+  async function checkList(h, page) {
+    const devs = (await h.rows()).flat(), rows = await listRows(page);
+    const wires = await page.evaluate(() => {
+      const w = [...document.querySelectorAll('.doc .cab .wire')], t = [...document.querySelectorAll('.doc .cab .tag:not(.src) text')];
+      if (w.length !== t.length) throw new Error('nem minden vezetéknek van jele');
+      return w.map((x, i) => [x.dataset.to, t[i].textContent]);
+    });
+    assert.deepStrictEqual(rows.filter(r => r.tag !== '✕').map(r => [r.id, r.tag]).sort(), wires.sort(), 'a lista nem egyezik a rajz vezetékeivel');
+    assert.deepStrictEqual(rows.filter(r => r.tag === '✕').map(r => r.id).sort(), devs.filter(d => d.type !== 'vakfedel' && !d.feed).map(d => d.id).sort());
+    assert.strictEqual(await page.locator('.doc .cab .dev > .nofeed').count(), rows.filter(r => r.tag === '✕').length);
+    rows.forEach(r => assert.strictEqual(r.sec === 'open', r.tag === '✕'));
+    return rows;
+  }
+
+  for (const [label, device] of [['telefon', PHONE], ['gép', DESKTOP]]) for (const tpl of ['lakas1f', 'haz3f'])
+    await t('kötési lista, ' + label + ', ' + tpl + ': egyezik a rajzzal, a bekötetlen és az FI nélküli kör külön, kikapcsolt vezetékeknél is', device, tpl, async (h, page) => {
+      await goTab(h, page, 'nyomtat'); await checkList(h, page);
+      assert.strictEqual(await page.locator('.doc .wlist tbody[data-kind="open"], .doc .wlist tbody[data-kind="norcd"]').count(), 0);
+      await goTab(h, page, 'szekreny'); await rewrite(page, mixed);
+      const c = (await h.rows()).flat().filter(d => d.type === 'mcb');
+      await goTab(h, page, 'nyomtat');
+      const rows = await checkList(h, page), by = id => { const r = rows.find(x => x.id === id); return [r.sec, r.tag, r.cells[3]]; };
+      const kb = rows.find(r => r.id === 'kb').cells[1].split('.')[0];
+      const mk = by(c[0].id); assert(/^Mágneskapcsoló/.test(mk[2])); assert.deepStrictEqual(mk.slice(0, 2), ['rcd', '1']);
+      assert.deepStrictEqual(by('mk'), ['rcd', '1', 'FI 1']);
+      assert.deepStrictEqual(by(c[1].id), ['norcd', 'B', 'Főbetáp']);
+      assert.deepStrictEqual(by(c[2].id), ['open', '✕', 'nincs bekötve']);
+      assert.deepStrictEqual(by(c[3].id), ['rcd', 'K' + kb, kb + '. kör · Kombi kör']);
+      assert.deepStrictEqual(by(c[4].id), ['loose', '?', 'Almérő']);
+      assert.deepStrictEqual([by('kb'), by('kf')], [['kombi', 'B', 'Főbetáp'], ['kombi', '1', 'FI 1']]);
+      assert((await page.locator('.doc .wlist thead th').nth(1).boundingBox()).width >= 95, 'túl keskeny a név oszlopa');
+      const text = await page.locator('.doc .wlist').innerText();
+      assert(/Nincs hozzá kötve semmi/.test(text), 'az üres FI nem látszik');
+      assert(!/mm²|érszín/.test(text));
+      // a körlista FI oszlopa a dokumentációban és a Körök lapon
+      const nos = Object.fromEntries((await h.rows()).flat().filter(d => d.circuit).map((d, i) => [d.id, i + 1]));
+      const cell = id => page.locator('.doc .circs tbody tr').nth(nos[id] - 1).locator('td').nth(8).innerText();
+      assert.deepStrictEqual([await cell(c[1].id), await cell(c[2].id), await cell('kb')], ['nincs FI', 'nincs bekötve', 'saját (kombi)']);
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'az oldal vízszintesen kilóg');
+      await goTab(h, page, 'korok');
+      const line = id => page.locator('.ctable tr[data-id="' + id + '"]').innerText();
+      assert(/nincs FI/.test(await line(c[1].id)) && !/nincs bekötve/.test(await line(c[1].id))); assert(/nincs bekötve/.test(await line(c[2].id)));
+      // kikapcsolt vezetékeknél a lista ugyanaz marad
+      await goTab(h, page, 'szekreny'); await h.press(page.locator('[data-act="wires"]')); await goTab(h, page, 'nyomtat');
+      assert.strictEqual(await page.locator('.doc .cab .wire').count(), 0); assert.deepStrictEqual(await listRows(page), rows);
+      // nyomtatásban: ismétlődő fejléc, egyben maradó sorok
+      await page.emulateMedia({ media: 'print' });
+      assert(await page.locator('.doc .wlist').isVisible());
+      assert.deepStrictEqual(await page.evaluate(() => [getComputedStyle(document.querySelector('.wlist thead')).display, getComputedStyle(document.querySelector('.wlist tbody tr')).breakInside, getComputedStyle(document.querySelector('.wlist .sec')).breakAfter]), ['table-header-group', 'avoid', 'avoid']);
+    });
+
   await browser.close();
   if (only.length && !n) { console.error('Nincs ilyen nevű teszt: ' + only.join(', ')); process.exit(1); }
   console.log(n + ' képernyőteszt rendben.');

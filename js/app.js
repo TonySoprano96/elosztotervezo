@@ -522,14 +522,14 @@
     var circs = ET.circuits(P), marks = ET.issuesByDevice(res), k = num(P.meta.simultaneity, 1);
     var totalP = circs.reduce(function (s, c) { return s + num(c.dev.circuit.power); }, 0);
     var rows = circs.map(function (c) {
-      var d = c.dev, ci = d.circuit, ct = ET.CIRCUIT_TYPES[ci.ctype] || {}, rcd = ET.rcdOf(P, d), vd = ET.vdrop(d);
+      var d = c.dev, ci = d.circuit, ct = ET.CIRCUIT_TYPES[ci.ctype] || {}, prot = ET.protectionText(P, d), vd = ET.vdrop(d);
       var phase = ET.is3P(d) ? '3F' : P.meta.supply === '1F' ? 'L1' : ci.phase;
       var cable = ci.cable + ' ' + (ET.is3P(d) ? '5' : '3') + '×' + fmt(num(ci.cs)) + ' mm²';
       var st = marks[d.id] ? '<span class="dot ' + marks[d.id] + '" title="' + (marks[d.id] === 'error' ? 'Hiba' : 'Figyelmeztetés') + '"></span>' : '<span class="dot ok" title="Rendben"></span>';
       return '<tr class="row" data-act="edit" data-id="' + d.id + '" tabindex="0"><td class="no">' + c.no + '</td><td class="nm">' + esc(ci.name || 'Névtelen kör') + '</td>' +
         '<td>' + esc(ct.name || '') + '</td><td>' + esc(d.params.char + d.params.In) + (d.type === 'kombi' ? ' FI' : '') + '</td><td>' + esc(phase) + '</td><td>' + esc(cable) + '</td><td>' + (num(ci.length) ? fmt(num(ci.length), 0) + ' m' : '–') + '</td>' +
-        '<td>' + (num(ci.power) ? fmt(num(ci.power)) + ' kW' : '–') + '</td><td>' + esc(ET.rcdName(P, rcd, d)) + '</td><td>' + (vd !== null ? fmt(vd) + ' %' : '–') + '</td><td class="st">' + st + '</td>' +
-        '<td class="m1">' + esc(d.params.char + d.params.In) + ' · ' + esc(ct.name || '') + ' · ' + esc(phase) + ' · ' + esc(ET.rcdName(P, rcd, d)) + '</td>' +
+        '<td>' + (num(ci.power) ? fmt(num(ci.power)) + ' kW' : '–') + '</td><td>' + esc(prot) + '</td><td>' + (vd !== null ? fmt(vd) + ' %' : '–') + '</td><td class="st">' + st + '</td>' +
+        '<td class="m1">' + esc(d.params.char + d.params.In) + ' · ' + esc(ct.name || '') + ' · ' + esc(phase) + ' · ' + esc(prot) + '</td>' +
         '<td class="m2">' + esc(cable) + (num(ci.length) ? ' · ' + fmt(num(ci.length), 0) + ' m' : '') + (num(ci.power) ? ' · ' + fmt(num(ci.power)) + ' kW' : '') + (vd !== null ? ' · ΔU ' + fmt(vd) + ' %' : '') + '</td></tr>';
     }).join('');
     var L = res.stats.phases;
@@ -646,6 +646,27 @@
   }
 
   // ---------- Nyomtatható dokumentáció ----------
+  // Kötési lista: ugyanazokkal a jelekkel, mint a rajz; a „Vezetékek” kapcsoló állásától független
+  function wiringListHTML(p) {
+    var list = ET.wiringList(p), used = {}; if (!list.length) return '';
+    function mark(r) {
+      if (!r.group) return '<i class="nofeed">✕</i>';
+      used[r.label] = r.group.name;
+      return '<svg class="wires" width="28" height="17" viewBox="-14 -8.5 28 17" role="img" aria-label="' + esc(r.label) + '">' + wireTag(0, 0, r.group) + '</svg>';
+    }
+    var body = list.map(function (s) {
+      var title = { supply: 'Betáp és készülékek', kombi: 'Kombik: a kört a saját FI-je védi', norcd: 'Bekötve, FI nélkül', loose: 'Bekötetlen készülékre kötve, betáp nélkül', open: 'Nincs bekötve' }[s.kind] ||
+        (s.rcd.type === 'fi' ? devName(p, s.rcd) + ' · ' + ET.typeOf(s.rcd).bom(s.rcd.params) : devName(p, s.rcd) + ' · a kombi FI-je védi');
+      return '<tbody data-kind="' + s.kind + '"><tr class="sec"><th colspan="4">' + esc(title) + '</th></tr>' + (s.rows.map(function (r) {
+        var d = r.dev, from = r.from ? sourceName(p, r.from) + (r.live || s.kind === 'loose' ? '' : ' (betáp nélkül)') : 'nincs bekötve';
+        return '<tr data-id="' + esc(d.id) + '"><td>' + mark(r) + '</td><td>' + esc(devName(p, d)) + '</td><td>' + (d.circuit ? esc(d.params.char + d.params.In) + (d.type === 'kombi' ? ' + FI ' + esc(d.params.idn) + ' mA' : '') : '') + '</td><td>' + esc(from) + '</td></tr>';
+      }).join('') || '<tr><td></td><td colspan="3">Nincs hozzá kötve semmi.</td></tr>') + '</tbody>';
+    }).join('');
+    var key = Object.keys(used).filter(function (k) { return !/^\d/.test(k); }).map(function (k) { return k + ' = ' + used[k].charAt(0).toLowerCase() + used[k].slice(1); });
+    return '<h2>Kötési lista</h2><p class="note">Jel: a vezeték jele a szekrényrajzon' + (wiresShown() ? '' : ' (a vezetékek most ki vannak kapcsolva)') + '; szám = az FI száma' + key.map(function (k) { return '; ' + esc(k); }).join('') + '.</p>' +
+      '<table class="wlist"><thead><tr><th>Jel</th><th>Kör, készülék</th><th>Védelem</th><th>Honnan kap betápot</th></tr></thead>' + body + '</table>';
+  }
+
   function docView() {
     var res = ET.analyze(P, settings), b = ET.bom(P, settings), co = settings.company, m = P.meta, c = P.cabinet;
     var coHtml = co.name ? '<div class="co"><b>' + esc(co.name) + '</b><br>' + [co.address, co.tax ? 'Adószám: ' + co.tax : '', co.phone, co.email].filter(Boolean).map(esc).join('<br>') + '</div>' : '';
@@ -653,7 +674,7 @@
       var d = cc.dev, ci = d.circuit, vd = ET.vdrop(d);
       return '<tr><td>' + cc.no + '</td><td>' + esc(ci.name) + '</td><td>' + esc((ET.CIRCUIT_TYPES[ci.ctype] || {}).name) + '</td><td>' + esc(d.params.char + d.params.In) + '</td><td>' + (ET.is3P(d) ? '3F' : m.supply === '1F' ? 'L1' : esc(ci.phase)) + '</td>' +
         '<td>' + esc(ci.cable + ' ' + (ET.is3P(d) ? '5' : '3') + '×' + fmt(num(ci.cs))) + '</td><td class="r">' + (num(ci.length) ? fmt(num(ci.length), 0) + ' m' : '') + '</td><td class="r">' + (num(ci.power) ? fmt(num(ci.power)) + ' kW' : '') + '</td>' +
-        '<td>' + esc(ET.rcdName(P, ET.rcdOf(P, d), d)) + '</td><td class="r">' + (vd !== null ? fmt(vd) + ' %' : '') + '</td></tr>';
+        '<td>' + esc(ET.protectionText(P, d)) + '</td><td class="r">' + (vd !== null ? fmt(vd) + ' %' : '') + '</td></tr>';
     }).join('');
     var nos = circuitNos(P), own = '';
     P.rows.forEach(function (row, r) {
@@ -680,7 +701,8 @@
       (m.note ? '<p>' + esc(m.note) + '</p>' : '') +
       '<h2>Szekrényrajz</h2>' + cabinetHTML(P) + '<div style="margin-top:3mm">' + legendHTML() + wireLegendHTML(P) + '</div>' +
       (fis ? '<h2>FI-relék</h2><table><tbody>' + fis + '</tbody></table>' : '') +
-      '<h2>Áramkörök</h2><div class="doc-wide"><table><thead><tr><th>#</th><th>Megnevezés</th><th>Típus</th><th>Védelem</th><th>Fázis</th><th>Kábel (mm²)</th><th class="r">Hossz</th><th class="r">Telj.</th><th>FI</th><th class="r">ΔU</th></tr></thead><tbody>' + circs + '</tbody></table></div>' +
+      wiringListHTML(P) +
+      '<h2>Áramkörök</h2><div class="doc-wide"><table class="circs"><thead><tr><th>#</th><th>Megnevezés</th><th>Típus</th><th>Védelem</th><th>Fázis</th><th>Kábel (mm²)</th><th class="r">Hossz</th><th class="r">Telj.</th><th>FI</th><th class="r">ΔU</th></tr></thead><tbody>' + circs + '</tbody></table></div>' +
       (own ? '<h2>Készülékek saját adatai</h2><div class="doc-wide"><table class="own"><thead><tr><th>Hely</th><th>Készülék</th><th>Felirat</th><th>Gyártó, cikkszám</th><th>Megjegyzés</th></tr></thead><tbody>' + own + '</tbody></table></div>' : '') +
       '<h2 class="pb">Anyagjegyzék</h2><table><thead><tr><th>Megnevezés</th><th class="r">Mennyiség</th><th class="r">Nettó egységár</th><th class="r">Nettó összesen</th></tr></thead><tbody>' + bomRows +
       '<tr class="sum"><td colspan="3">Nettó összesen</td><td class="r">' + ET.money(t.net) + '</td></tr><tr><td colspan="3">' + (t.vat ? 'ÁFA ' + t.vat + ' %' : 'Alanyi adómentes') + '</td><td class="r">' + ET.money(t.vatAmount) + '</td></tr>' +

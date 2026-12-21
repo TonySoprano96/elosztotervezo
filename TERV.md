@@ -45,7 +45,7 @@ Teszt: `for f in tests/*.test.js; do node "$f" || exit 1; done`
   - Az 1F sablonban ehhez nagyobb szekrény kell, hogy maradjon tartalékhely
   - Az új terv a betáp, kapocs, FI-relék sorrenddel indul; a főkapcsolót tervenként a felhasználó köti be (felhasználó, 2026-12-21)
   - Kész, ha: a kapcsok száma követi a betápot (1F: 3, 3F: 5), a rajzon külön kapcsokként látszanak, az FI-k innen köthetők, az új tervek és a sablonok e szerint indulnak, a korábban mentett tervek kötése nem változik, és az anyagjegyzékben is szerepel
-- [ ] 10. Kötési lista a nyomtatott dokumentációban
+- [x] 10. Kötési lista a nyomtatott dokumentációban
   - Kész, ha: a dokumentáció FI-nként felsorolja a hozzá tartozó köröket, külön a bekötetleneket, és egyezik a rajzzal
 - [ ] 11. Pontosság: a felhasználó által jóváhagyott, kézzel kiszámolt példák tesztként
   - Kész, ha: áram, feszültségesés, fázisterhelés, FI-terhelés és anyagösszesítő mindegyikére van legalább egy 1F-es és egy 3F-es jóváhagyott példa, és a program mindet adja

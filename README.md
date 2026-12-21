@@ -26,6 +26,8 @@ a telefon kezdőképernyőjére tehető, és első megnyitás után térerő né
   bekötetlen készülék, kismegszakító–kábel, feszültségesés, 30 mA-es FI, EV-töltő FI típusa, FI terhelése és
   köreinek száma, fázisaszimmetria, főbiztosító, modulhely, tartalékhely, túlfeszültség-védelem
 - Anyagjegyzék tartozékokkal, saját árlista (ár, gyártó/cikkszám), munkadíj, ÁFA, Excel (CSV) export
+- Kötési lista a dokumentációban, a rajzéval azonos jelekkel: FI-nként a körök, külön a kombik, az FI nélküli és a bekötetlen körök,
+  és minden készüléknél, honnan kap betápot; kikapcsolt vezetékeknél is megjelenik
 - Nyomtatható / PDF dokumentáció és valós méretű feliratcsík (17,5 mm/modul)
 - Sablonok („Lakás 1F”, „Családi ház 3F”), automatikus mentés a böngészőbe, mentés és megnyitás fájlból,
   visszavonás, teljes biztonsági mentés

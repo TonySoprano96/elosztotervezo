@@ -29,3 +29,6 @@
   - Meglévő tesztek várt sorai a sablonok új elrendezéséhez igazodtak, a kör–FI párosítások nem változtak.
   - A sablonokban a főbetápon maradt: főkapcsoló, túlfeszültség-levezető, csengőtrafó, a 3F-ben a fázisjelző.
   - Nyitott kérdés: a fázisok kapcsának színe (most szürke); a rajzon egy vonal a teljes betápot jelöli, 1F-nél az N kapocstól indul.
+- 2026-12-21, 10. feladat kész: „Kötési lista” a dokumentációban (`ET.wiringList`), a rajzzal azonos jelekkel: betáp és készülékek, FI-nként a körök, kombik, FI nélküliek, bekötetlenek. A körlista külön írja a „nincs FI” és a „nincs bekötve” állapotot (`ET.protectionText`). 58 számítási teszt rendben, 54 képernyőtesztből 53 stabil.
+  - INGADOZÓ TESZT, nem ettől a feladattól függ: „ujjal: soron belül és sorok között” a `markAt`-nál (`Cannot read properties of null (reading 'dataset')`), terhelve kb. 4 futásból 2-szer bukott; a „képernyő széléhez húzva” teszt is bukott néha az alügynöknél. Javítani kell a kiadás előtt.
+  - A szekrényrajz nyomtatásban két oldalra törik a 3F sablonnál, ezt is javítani kell.

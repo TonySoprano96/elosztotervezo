@@ -355,6 +355,13 @@ body.wiring > #toast { bottom: auto; top: calc(64px + env(safe-area-inset-top));
 .doc th, .doc td { border-bottom: 1px solid #CBD5E1; padding: 1.4mm 1.5mm; text-align: left; font-size: 9pt; vertical-align: top; }
 .doc th { background: #F1F5F9; font-weight: 600; }
 .doc .own td { overflow-wrap: anywhere; } .doc .own td:first-child { white-space: nowrap; } .doc .pre { white-space: pre-line; }
+/* Kötési lista: oldaltörésnél a fejléc ismétlődik, egy FI körei lehetőleg együtt maradnak, a szakaszcím nem marad le róluk */
+.doc .wlist { table-layout: fixed; } .doc .wlist td { overflow-wrap: anywhere; }
+.doc .wlist th:first-child { width: 13mm; } .doc .wlist thead th:nth-child(3) { width: 30mm; } .doc .wlist thead th:nth-child(4) { width: 36%; }
+.doc .wlist thead { display: table-header-group; } .doc .wlist tbody, .doc .wlist tr { break-inside: avoid; }
+.doc .wlist .sec { break-after: avoid; } .doc .wlist .sec th { width: auto; background: none; font-weight: 700; padding-top: 3mm; border-bottom: 1.5px solid #0F172A; }
+.doc .wlist .wires { display: block; } .doc .wlist .nofeed { display: block; margin: 1px 7px; font-style: normal; }
+.doc h2:has(+ .note) { break-after: avoid; } .doc h2 + .note { margin: 0 0 2mm; break-after: avoid; }
 .doc .r { text-align: right; white-space: nowrap; }
 .doc .head { display: flex; justify-content: space-between; gap: 10mm; border-bottom: 2px solid #0F172A; padding-bottom: 4mm; }
 .doc .co { text-align: right; font-size: 9pt; line-height: 1.5; }
@@ -387,4 +394,5 @@ body.wiring > #toast { bottom: auto; top: calc(64px + env(safe-area-inset-top));
   .doc .head { flex-direction: column; gap: 3mm; }
   .doc .co { text-align: left; }
   .doc-wide { overflow-x: auto; }
+  .doc .wlist th:first-child { width: 11mm; } .doc .wlist thead th:nth-child(3) { width: 17mm; } .doc .wlist thead th:nth-child(4) { width: 28%; }
 }
