@@ -528,4 +528,83 @@ t('Bekötetlen vakfedél nem hiba', () => {
   assert.deepStrictEqual(unwiredIssues(p), []);
 });
 
+// ---- Saját felirat, gyártó, cikkszám, megjegyzés ----
+const B16 = 'Kismegszakító B16 1P 6 kA';
+const b16s = p => ET.allDevices(p).filter(d => ET.typeOf(d).bom(d.params) === B16);
+const lines = (p, s, name = B16) => ET.bom(p, s).items.filter(i => i.name === name);
+
+t('Saját adatok minden készüléktípusnál megmaradnak mentés és újranyitás után, másoláskor is', () => {
+  ET.TYPE_ORDER.forEach(type => {
+    const p = ET.newProject(S), d = ET.newDevice(type, S, '1F'), own = { label: 'Pince <1>', brand: 'Gyártó "A"', article: 'X-1;2', note: 'első sor\nmásodik' };
+    assert(ET.addDevice(p, Object.assign(d, own), null).ok);
+    assert.deepStrictEqual(ET.ownData(reopen(p).rows[0][0]), own);
+    assert.deepStrictEqual(ET.ownData(ET.duplicateDevice(p, d.id).dev), own);
+  });
+  // régi fájl: nincs ilyen mező; hibás fájl: nem szöveg
+  const p = lakas(); assert.deepStrictEqual(ET.ownData(p.rows[0][0]), { label: '', brand: '', article: '', note: '' });
+  Object.assign(p.rows[0][0], { label: 12, brand: null, article: { a: 1 } });
+  assert.deepStrictEqual(ET.ownData(reopen(p).rows[0][0]), { label: '12', brand: '', article: '', note: '' });
+});
+
+t('Felirat: üresen a kör megnevezése, kitöltve a felirat; a kör megnevezése nem változik', () => {
+  const p = lakas(), d = byName(p, 'Mosógép');
+  assert.strictEqual(ET.labelOf(d), 'Mosógép');
+  d.label = ' Mosó '; assert.strictEqual(ET.labelOf(d), 'Mosó'); assert.strictEqual(d.circuit.name, 'Mosógép');
+  assert.strictEqual(ET.labelOf(ET.rcds(p)[0]), '');
+});
+
+t('Anyagjegyzék: eltérő gyártó vagy cikkszám külön sor, az összes darabszám nem változik', () => {
+  const p = lakas(), d = b16s(p), before = ET.bom(p, S);
+  assert.strictEqual(d.length, 5);
+  Object.assign(d[0], { brand: 'Alfa', article: 'A-16' });
+  Object.assign(d[1], { brand: ' alfa ', article: 'a-16' }); // csak írásmódban tér el
+  d[2].brand = 'Béta';
+  Object.assign(d[3], { brand: 'Alfa', article: 'A-17' });
+  assert.deepStrictEqual(lines(p, S).map(i => [i.article, i.qty]), [['Alfa A-16', 2], ['Béta', 1], ['Alfa A-17', 1], ['', 1]]);
+  const all = ET.bom(p, S).items, at = all.map((i, k) => i.name === B16 ? k : -1).filter(k => k >= 0);
+  assert.strictEqual(at[3] - at[0], 3); // egymás alatt vannak
+  assert.strictEqual(all.reduce((s, i) => s + i.qty, 0), before.items.reduce((s, i) => s + i.qty, 0));
+  const csv = ET.bomCsv(p, S);
+  assert(csv.includes(B16 + ';Alfa A-16;2;db;') && csv.includes(B16 + ';Béta;1;db;') && csv.includes(B16 + ';;1;db;'));
+  // felirat és megjegyzés nem bont külön sort
+  const q = lakas(); b16s(q).forEach((x, k) => { x.label = 'F' + k; x.note = 'M' + k; });
+  assert.deepStrictEqual(ET.bom(q, S), Object.assign(ET.bom(q, S), { items: before.items }));
+});
+
+t('Anyagjegyzék: a gyártóval megadott vakfedél is külön sor', () => {
+  const p = lakas(), v = ET.newDevice('vakfedel', S, '1F'), blank = lines(p, S, 'Vakfedél')[0].qty; v.params.m = 2;
+  assert(ET.addDevice(p, v, null).ok);
+  assert.deepStrictEqual(lines(p, S, 'Vakfedél').map(i => i.qty), [blank]);
+  v.brand = 'Alfa';
+  assert.deepStrictEqual(lines(p, S, 'Vakfedél').map(i => [i.article, i.qty]), [['', blank - 2], ['Alfa', 2]]);
+});
+
+t('Árlista: a mentett ár és cikkszám megmarad, a gyártónak saját ára lehet', () => {
+  const p = lakas(), d = b16s(p);
+  const s = (articles, more) => ET.mergeSettings({ prices: Object.assign({ [B16]: 2000 }, more), articles });
+  const get = st => lines(p, st).map(i => [i.article, i.price, !!i.inherited, i.total]);
+  const gen = { [B16]: 'Alfa A-16' };
+  assert.deepStrictEqual(get(s(gen)), [['Alfa A-16', 2000, false, 10000]]); // gyártó nélkül mint eddig
+  assert.strictEqual(lines(p, s(gen))[0].key, B16);
+  d[0].brand = 'Alfa';
+  assert.deepStrictEqual(get(s(gen)), [['Alfa A-16', 2000, true, 2000], ['Alfa A-16', 2000, false, 8000]]); // ugyanaz a termék
+  assert.deepStrictEqual(get(s({})), [['Alfa', 2000, true, 2000], ['', 2000, false, 8000]]);
+  d[0].brand = 'Béta'; // más gyártó: nem kaphatja meg az Alfa árát
+  assert.deepStrictEqual(get(s(gen)), [['Béta', 0, false, 0], ['Alfa A-16', 2000, false, 8000]]);
+  assert.strictEqual(ET.bom(p, s(gen)).missingPrices, ET.bom(lakas(), s(gen)).missingPrices + 1);
+  const key = lines(p, s(gen))[0].key;
+  assert.deepStrictEqual(get(s(gen, { [key]: 3000 })), [['Béta', 3000, false, 3000], ['Alfa A-16', 2000, false, 8000]]);
+});
+
+t('CSV: a beírt szöveg nem töri szét a sort, és nem fut le képletként', () => {
+  const p = lakas(), d = b16s(p);
+  Object.assign(d[0], { brand: '=HYPERLINK("http://x";"y")', article: '' });
+  Object.assign(d[1], { brand: '@a', article: 'b;c' });
+  p.meta.customer = '+36 cég'; p.labor.push({ id: 'x', name: 'Kedvezmény', unit: 'db', qty: 1, price: -500, auto: null });
+  const csv = ET.bomCsv(p, S);
+  assert(csv.includes(';"\'=HYPERLINK(""http://x"";""y"")";1;db;'));
+  assert(csv.includes(';"\'@a b;c";1;db;') && csv.includes("Megrendelő;'+36 cég"));
+  assert(csv.includes('Kedvezmény;;1;db;-500;-500')); // a negatív szám szám marad
+});
+
 console.log(n + ' teszt rendben.');

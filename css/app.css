@@ -117,8 +117,10 @@ svg.i.sm { width: 18px; height: 18px; }
 .cab.st-ps.flush { border-radius: 10px; box-shadow: 0 0 0 8px #E7E5E0, 0 0 0 9px #CFCAC0, 0 4px 18px rgba(15, 23, 42, .18); }
 .cab-rowhead { display: flex; justify-content: space-between; font-size: 11px; color: #64748B; font-weight: 500; }
 .cab-row.over .cab-rowhead { color: #B42318; font-weight: 700; }
-.strip-top { display: grid; grid-template-columns: repeat(var(--m), minmax(0, 1fr)); gap: 2px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 3px; height: 18px; padding: 0 3px; container-type: inline-size; }
-.strip-top span { overflow: hidden; white-space: nowrap; text-overflow: clip; font-size: clamp(6px, calc(100cqw / var(--m) * .26), 10px); line-height: 16px; color: #334155; text-align: center; border-right: 1px solid #E2E8F0; }
+.strip-top { display: grid; grid-template-columns: repeat(var(--m), minmax(0, 1fr)); gap: 2px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 3px; height: 28px; padding: 1px 3px; container-type: inline-size; }
+/* két sor: egy modulon is több fér ki a feliratból */
+.strip-top span { overflow: hidden; overflow-wrap: anywhere; max-height: 24px; align-self: center; min-height: 24px; align-content: center; font-size: clamp(6px, calc(100cqw / var(--m) * .26), 10px); line-height: 12px; color: #334155; text-align: center; border-right: 1px solid #E2E8F0; }
+.strip-top .one { word-break: break-all; }
 .strip-top span:last-child { border-right: 0; }
 .rail { position: relative; display: grid; grid-template-columns: repeat(var(--m), minmax(0, 1fr)); gap: 1px; min-height: 124px; padding: 4px 3px; background: linear-gradient(180deg, #2A2F36, #3A4048 50%, #2A2F36); border-radius: 4px; box-shadow: inset 0 3px 8px rgba(0, 0, 0, .55); container-type: inline-size; }
 .rail::before { content: ""; position: absolute; left: 0; right: 0; top: calc(50% - 13px); height: 26px; background: repeating-linear-gradient(90deg, transparent 0 14px, rgba(0, 0, 0, .35) 14px 22px), linear-gradient(180deg, #E5E8EC, #A9B0B8 30%, #D2D6DB 55%, #8D949C); border-top: 1px solid #F4F6F8; border-bottom: 1px solid #6B7280; }
@@ -217,6 +219,7 @@ details.passed ul { margin: 0; padding: 0 0 0 20px; color: var(--text); font-siz
 .bom .ctl { min-height: 40px; padding: 0 8px; }
 .bom .ctl input { font-size: 15px; padding: 6px 0; text-align: right; }
 .bom .art { display: block; width: 100%; border: 0; border-bottom: 1px dashed var(--border2); background: transparent; font-size: 13px; color: var(--muted); padding: 4px 0; margin-top: 2px; outline: none; }
+.bom .art.own { border-bottom: 0; color: var(--text); overflow-wrap: anywhere; }
 .bom .art:focus { border-bottom-color: var(--accent); color: var(--text); }
 .bom .grp td { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; padding-top: 14px; }
 @media (max-width: 600px) {
@@ -287,6 +290,7 @@ dialog #toast { bottom: auto; top: max(12px, env(safe-area-inset-top)); width: m
 .doc table { width: 100%; border-collapse: collapse; }
 .doc th, .doc td { border-bottom: 1px solid #CBD5E1; padding: 1.4mm 1.5mm; text-align: left; font-size: 9pt; vertical-align: top; }
 .doc th { background: #F1F5F9; font-weight: 600; }
+.doc .own td { overflow-wrap: anywhere; } .doc .own td:first-child { white-space: nowrap; } .doc .pre { white-space: pre-line; }
 .doc .r { text-align: right; white-space: nowrap; }
 .doc .head { display: flex; justify-content: space-between; gap: 10mm; border-bottom: 2px solid #0F172A; padding-bottom: 4mm; }
 .doc .co { text-align: right; font-size: 9pt; line-height: 1.5; }

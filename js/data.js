@@ -141,7 +141,7 @@
     },
     egyeb: {
       name: 'Egyéb készülék', cat: 'egy',
-      fields: [{ key: 'name', label: 'Megnevezés', type: 'text' }, { key: 'short', label: 'Felirat a rajzon (rövid)', type: 'text' },
+      fields: [{ key: 'name', label: 'Megnevezés', type: 'text' }, { key: 'short', label: 'Rövid jel a készüléken', type: 'text' },
         sel('m', 'Szélesség (modul)', [1, 2, 3, 4, 6, 8], { num: true })],
       defaults: { name: 'Egyéb készülék', short: 'Egyéb', m: 1 },
       modules: function (p) { return p.m || 1; },

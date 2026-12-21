@@ -13,6 +13,8 @@ a telefon kezdőképernyőjére tehető, és első megnyitás után térerő né
 - Készülékek: főkapcsoló, túlfeszültség-levezető, FI-relé, FI/kismegszakító kombi, kismegszakító,
   fázisjelző, almérő, mágneskapcsoló, impulzusrelé, időkapcsoló, lépcsőházi automata,
   csengőtrafó, tápegység, vakfedél, egyéb
+- Készülékenként saját felirat (üresen a kör megnevezése kerül a rajzra és a feliratcsíkra), gyártó, típus/cikkszám és megjegyzés;
+  az anyagjegyzékben az eltérő gyártójú vagy cikkszámú készülékek külön sorba kerülnek, külön árral
 - Áramkörök táblázata: megnevezés, típus, fázis, kábel, hossz, teljesítmény, védő FI
 - Automatikus ellenőrzés (tájékoztató, MSZ HD 60364 alapján + saját szabályok):
   bekötetlen készülék, kismegszakító–kábel, feszültségesés, 30 mA-es FI, EV-töltő FI típusa, FI terhelése és

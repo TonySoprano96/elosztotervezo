@@ -132,7 +132,7 @@
     if (sheet && !typing) renderSheet();
     if (top) window.scrollTo(0, 0);
     if (key && !typing) {
-      var el = document.querySelector('[data-key="' + key.replace(/"/g, '\\"') + '"]');
+      var el = document.querySelector('[data-key="' + key.replace(/["\\]/g, '\\$&') + '"]');
       if (el) { el.focus({ preventScroll: true }); try { if (selStart !== null && el.setSelectionRange) el.setSelectionRange(selStart, selStart); } catch (e) { /* nem szövegmező */ } }
     }
     if (!typing) revealSel();
@@ -265,10 +265,11 @@
     return '<span class="term">' + screws + '</span><span class="face">' + inner + '</span><span class="term">' + screws + '</span>';
   }
   function stripText(p, d, nos) {
-    if (d.circuit) return nos[d.id] + ' ' + (d.circuit.name || '');
-    if (d.type === 'fi') return 'FI ' + (ET.rcds(p).indexOf(d) + 1);
-    if (d.type === 'vakfedel') return '';
-    return ET.typeOf(d).name;
+    var own = ET.labelOf(d);
+    if (d.circuit) return nos[d.id] + ' ' + own;
+    if (d.type === 'fi') return 'FI ' + (ET.rcds(p).indexOf(d) + 1) + (own ? ' ' + own : '');
+    if (d.type === 'vakfedel') return own;
+    return own || ET.typeOf(d).name;
   }
   function cabinetHTML(p, opts) {
     opts = opts || {};
@@ -281,9 +282,10 @@
         var t = ET.typeOf(d), lab = t.label(d.params), cat = ET.CATEGORIES[t.cat], m = ET.modulesOf(d);
         var title = t.bom(d.params) || t.name;
         if (d.circuit) title = nos[d.id] + '. kör · ' + (d.circuit.name || 'névtelen') + ' · ' + title;
+        if (ET.ownData(d).label) title = ET.ownData(d).label + ' · ' + title;
         var cls = 'dev k-' + d.type + (opts.interactive && sel === d.id ? ' sel' : '');
         var tag = opts.interactive ? 'button' : 'div';
-        strip += '<span style="grid-column: span ' + m + '" title="' + esc(stripText(p, d, nos)) + '">' + esc(stripText(p, d, nos)) + '</span>';
+        strip += '<span' + (m === 1 ? ' class="one"' : '') + ' style="grid-column: span ' + m + '" title="' + esc(stripText(p, d, nos)) + '">' + esc(stripText(p, d, nos)) + '</span>';
         return '<' + tag + ' class="' + cls + '" style="grid-column: span ' + m + '; --cat: ' + cat.color + '"' + (opts.interactive ? ' type="button" data-act="sel" data-id="' + d.id + '" draggable="true" aria-pressed="' + (sel === d.id) + '"' : '') +
           ' title="' + esc(title) + '" aria-label="' + esc(title) + '">' + faceHTML(d, lab, nos[d.id]) +
           (marks[d.id] ? '<span class="mark ' + marks[d.id] + '"></span>' : '') + '</' + tag + '>';
@@ -307,6 +309,7 @@
     if (f) {
       var d = f.dev, t = ET.typeOf(d), nos = circuitNos(P);
       var sub = d.circuit ? nos[d.id] + '. kör · ' + (d.circuit.name || 'nincs megnevezés') + ' · ' + (ET.CIRCUIT_TYPES[d.circuit.ctype] || {}).name : t.name;
+      sub = [ET.ownData(d).label, sub, ET.makerOf(d)].filter(Boolean).join(' · ');
       selbar = '<section class="card selbar" aria-label="Kiválasztott készülék"><div class="info"><span class="bar" style="background:' + ET.CATEGORIES[t.cat].color + '"></span><div style="flex:1;min-width:0"><b>' + esc(t.bom(d.params) || t.name) + '</b><div class="small muted">' + esc(sub) + '</div></div>' +
         '<button class="icon-btn" data-act="desel" aria-label="Kijelölés megszüntetése">' + ic('x') + '</button></div>' +
         '<div class="acts"><button class="btn" data-act="move" data-dir="-1" aria-label="Mozgatás balra">' + ic('left') + '</button>' +
@@ -372,8 +375,11 @@
     var b = ET.bom(P, settings), grp = '';
     var rows = b.items.map(function (i) {
       var g = i.group !== grp ? '<tr class="grp"><td colspan="4">' + esc(i.group) + '</td></tr>' : ''; grp = i.group;
-      return g + '<tr class="it"><td class="nm">' + esc(i.name) + '<input class="art" data-key="art:' + esc(i.name) + '" value="' + esc(i.article) + '" placeholder="+ gyártó / cikkszám" aria-label="Gyártó és cikkszám: ' + esc(i.name) + '"></td><td class="q">' + fmt(i.qty, 2) + ' ' + esc(i.unit) + '</td>' +
-        '<td class="pr"><span class="ctl"><input inputmode="decimal" data-key="price:' + esc(i.name) + '" value="' + (i.price ? i.price : '') + '" placeholder="ár" aria-label="Nettó egységár: ' + esc(i.name) + '"><span class="unit">Ft</span></span></td>' +
+      var full = i.name + (i.own ? ', ' + i.article : '');
+      var art = i.own ? '<span class="art own">' + esc(i.article) + '</span>' + (i.inherited ? '<span class="small muted">A gyártó nélküli tétel ára, átírható</span>' : '')
+        : '<input class="art" data-key="art:' + esc(i.key) + '" value="' + esc(i.article) + '" placeholder="+ gyártó / cikkszám" aria-label="Gyártó és cikkszám: ' + esc(i.name) + '">';
+      return g + '<tr class="it"><td class="nm">' + esc(i.name) + art + '</td><td class="q">' + fmt(i.qty, 2) + ' ' + esc(i.unit) + '</td>' +
+        '<td class="pr"><span class="ctl"><input inputmode="decimal" data-key="price:' + esc(i.key) + '" value="' + (i.price ? i.price : '') + '" placeholder="ár" aria-label="Nettó egységár: ' + esc(full) + '"><span class="unit">Ft</span></span></td>' +
         '<td class="tt">' + (i.price ? ET.money(i.total) : '–') + '</td></tr>';
     }).join('');
     var labor = P.labor.map(function (l) {
@@ -387,7 +393,8 @@
     var t = b.totals;
     var noCo = !settings.company.name ? '<p class="note" style="margin:0">A céges adataidat a <a href="#/beallitasok">Beállításokban</a> adhatod meg, ezek kerülnek a dokumentáció fejlécébe.</p>' : '';
     return '<section class="card"><div class="h2">Anyagjegyzék</div><table class="bom"><thead><tr><th>Megnevezés</th><th>Menny.</th><th>Nettó egységár</th><th class="tt">Összesen</th></tr></thead><tbody>' + rows + '</tbody></table>' +
-      '<p class="note" style="margin:0">Az árakat a saját árlistádba menti a program, a következő tervnél már magától kitölti. ' + (b.missingPrices ? b.missingPrices + ' tételnek még nincs ára.' : '') + '</p></section>' +
+      '<p class="note" style="margin:0">Az árakat a saját árlistádba menti a program, a következő tervnél már magától kitölti. ' + (b.missingPrices ? b.missingPrices + ' tételnek még nincs ára.' : '') +
+      (b.items.some(function (i) { return i.own; }) ? ' A készüléknél megadott gyártó és cikkszám a készülék szerkesztőjében írható át.' : '') + '</p></section>' +
       '<section class="card"><div class="h2">Munkadíj</div>' + labor + '<button class="btn" data-act="laboradd">' + ic('plus', 'sm') + ' Munkadíj sor</button>' +
       '<p class="note" style="margin:0">„Áramkör bekötése” mennyisége magától követi a körök számát, de átírhatod.</p></section>' +
       '<section class="card"><div class="h2">Összesítés</div><div class="totals"><div><span>Anyag</span><b>' + ET.money(t.material) + '</b></div><div><span>Munkadíj</span><b>' + ET.money(t.labor) + '</b></div>' +
@@ -457,6 +464,14 @@
         '<td>' + esc(ci.cable + ' ' + (ET.is3P(d) ? '5' : '3') + '×' + fmt(num(ci.cs))) + '</td><td class="r">' + (num(ci.length) ? fmt(num(ci.length), 0) + ' m' : '') + '</td><td class="r">' + (num(ci.power) ? fmt(num(ci.power)) + ' kW' : '') + '</td>' +
         '<td>' + esc(ET.rcdName(P, ET.rcdOf(P, d), d)) + '</td><td class="r">' + (vd !== null ? fmt(vd) + ' %' : '') + '</td></tr>';
     }).join('');
+    var nos = circuitNos(P), own = '';
+    P.rows.forEach(function (row, r) {
+      row.forEach(function (d, i) {
+        var o = ET.ownData(d); if (!o.label && !o.note && !ET.makerOf(d)) return;
+        var what = d.circuit ? nos[d.id] + '. kör' + (d.circuit.name ? ' · ' + d.circuit.name : '') : d.type === 'fi' ? 'FI ' + (ET.rcds(P).indexOf(d) + 1) : ET.typeOf(d).name;
+        own += '<tr><td>' + (r + 1) + '. sor, ' + (i + 1) + '.</td><td>' + esc(what) + '</td><td>' + esc(o.label) + '</td><td>' + esc(ET.makerOf(d)) + '</td><td class="pre">' + esc(o.note) + '</td></tr>';
+      });
+    });
     var fis = ET.rcds(P).map(function (f, i) { return '<tr><td>FI ' + (i + 1) + '</td><td>' + esc(ET.TYPES.fi.bom(f.params)) + '</td></tr>'; }).join('');
     var bomRows = b.items.map(function (i) { return '<tr><td>' + esc(i.name) + (i.article ? '<br><span style="color:#475569">' + esc(i.article) + '</span>' : '') + '</td><td class="r">' + fmt(i.qty, 2) + ' ' + esc(i.unit) + '</td><td class="r">' + (i.price ? ET.money(i.price) : '') + '</td><td class="r">' + (i.price ? ET.money(i.total) : '') + '</td></tr>'; }).join('') +
       b.labor.map(function (i) { return '<tr><td>Munkadíj: ' + esc(i.name) + '</td><td class="r">' + fmt(i.qty, 2) + ' ' + esc(i.unit) + '</td><td class="r">' + (i.price ? ET.money(i.price) : '') + '</td><td class="r">' + (i.price ? ET.money(i.total) : '') + '</td></tr>'; }).join('');
@@ -475,6 +490,7 @@
       '<h2>Szekrényrajz</h2>' + cabinetHTML(P) + '<div style="margin-top:3mm">' + legendHTML() + '</div>' +
       (fis ? '<h2>FI-relék</h2><table><tbody>' + fis + '</tbody></table>' : '') +
       '<h2>Áramkörök</h2><div class="doc-wide"><table><thead><tr><th>#</th><th>Megnevezés</th><th>Típus</th><th>Védelem</th><th>Fázis</th><th>Kábel (mm²)</th><th class="r">Hossz</th><th class="r">Telj.</th><th>FI</th><th class="r">ΔU</th></tr></thead><tbody>' + circs + '</tbody></table></div>' +
+      (own ? '<h2>Készülékek saját adatai</h2><div class="doc-wide"><table class="own"><thead><tr><th>Hely</th><th>Készülék</th><th>Felirat</th><th>Gyártó, cikkszám</th><th>Megjegyzés</th></tr></thead><tbody>' + own + '</tbody></table></div>' : '') +
       '<h2 class="pb">Anyagjegyzék</h2><table><thead><tr><th>Megnevezés</th><th class="r">Mennyiség</th><th class="r">Nettó egységár</th><th class="r">Nettó összesen</th></tr></thead><tbody>' + bomRows +
       '<tr class="sum"><td colspan="3">Nettó összesen</td><td class="r">' + ET.money(t.net) + '</td></tr><tr><td colspan="3">' + (t.vat ? 'ÁFA ' + t.vat + ' %' : 'Alanyi adómentes') + '</td><td class="r">' + ET.money(t.vatAmount) + '</td></tr>' +
       '<tr class="sum"><td colspan="3">Bruttó végösszeg</td><td class="r">' + ET.money(t.gross) + '</td></tr></tbody></table>' +
@@ -491,11 +507,11 @@
       row.forEach(function (d) { var m = ET.modulesOf(d); if (w + m > MAXM && chunks[chunks.length - 1].length) { chunks.push([]); w = 0; } chunks[chunks.length - 1].push(d); w += m; });
       chunks.forEach(function (ch, ci) {
         var cells = ch.map(function (d) {
-          var t = ET.typeOf(d), lab = t.label(d.params), m = ET.modulesOf(d), top, bottom;
-          if (d.circuit) { top = nos[d.id] + ' · ' + d.params.char + d.params.In; bottom = d.circuit.name || ''; }
-          else if (d.type === 'vakfedel') { top = ''; bottom = ''; }
-          else if (d.type === 'fi') { top = 'FI ' + (ET.rcds(P).indexOf(d) + 1); bottom = d.params.idn + ' mA ' + d.params.rtype; }
-          else { top = t.name; bottom = lab.c || ''; }
+          var t = ET.typeOf(d), lab = t.label(d.params), m = ET.modulesOf(d), own = ET.labelOf(d), top, bottom;
+          if (d.circuit) { top = nos[d.id] + ' · ' + d.params.char + d.params.In; bottom = own; }
+          else if (d.type === 'vakfedel') { top = own; bottom = ''; }
+          else if (d.type === 'fi') { top = 'FI ' + (ET.rcds(P).indexOf(d) + 1); bottom = d.params.idn + ' mA ' + d.params.rtype; if (own) { top += ' · ' + bottom; bottom = own; } }
+          else { top = t.name; bottom = own || lab.c || ''; }
           return '<div class="cell" style="width:' + (m * 17.5) + 'mm"><b>' + esc(top) + '</b><span>' + esc(bottom) + '</span></div>';
         }).join('');
         strips += '<div class="strip-cap">' + (r + 1) + '. sor' + (chunks.length > 1 ? ' (' + (ci + 1) + '. rész)' : '') + '</div><div class="strip">' + cells + '</div>';
@@ -563,6 +579,12 @@
           '<div class="calc"><div class="stat"><span>Számított áram</span><b>' + (I ? fmt(I) + ' A' : '–') + '</b></div><div class="stat"><span>Feszültségesés</span><b>' + (vd !== null ? fmt(vd) + ' %' : '–') + '</b></div></div>' +
           '<p class="note" style="margin:0">A kör típusának váltásakor a kismegszakító és a kábel a <a href="#/beallitasok">saját alapértékeid</a> szerint töltődik ki.</p></section>';
       }
+      body += '<section class="card"><div class="h2">Felirat, gyártó, megjegyzés</div>' +
+        inputF('Felirat a rajzon és a feliratcsíkon', 'dev:label', d.label || '', { ph: d.circuit ? d.circuit.name || 'a kör megnevezése' : d.type === 'vakfedel' ? 'pl. Tartalék' : d.type === 'fi' ? 'pl. Konyha és fürdő' : t.name }) +
+        (d.circuit ? '<p class="note" style="margin:0">Ha üres, a kör megnevezése kerül a rajzra és a feliratcsíkra. A körlistában mindig a megnevezés szerepel.</p>' : '') +
+        '<div class="grid2">' + inputF('Gyártó', 'dev:brand', d.brand || '', { attrs: ' autocomplete="off"' }) +
+        inputF('Típus / cikkszám', 'dev:article', d.article || '', { attrs: ' autocomplete="off" autocapitalize="off" spellcheck="false"' }) + '</div>' +
+        '<label class="field">Megjegyzés<span class="ctl"><textarea rows="2" data-key="dev:note">' + esc(d.note || '') + '</textarea></span></label></section>';
       var res = ET.analyze(P, settings), mine = res.issues.filter(function (i) { return i.id === d.id; });
       if (mine.length) body += mine.map(function (i) { return '<article class="issue ' + i.level + '"><span class="ii">' + ic({ error: 'xc', warn: 'alert', tip: 'info' }[i.level], 'sm') + '</span><div class="ib"><b>' + esc(i.title) + '</b><p>' + esc(i.text) + '</p></div></article>'; }).join('');
       var act = function (cls, name, attrs, icon, label) {
@@ -759,7 +781,7 @@
   // A szerkesztő szövegmezői már gépelés közben átírják a rajzot
   document.addEventListener('input', function (e) {
     var el = e.target, key = (el.getAttribute && el.getAttribute('data-key')) || '';
-    if (key.indexOf('dev:') !== 0 || el.tagName !== 'INPUT' || el.type === 'checkbox' || !sheet) return;
+    if (key.indexOf('dev:') !== 0 || (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA') || el.type === 'checkbox' || !sheet) return;
     setDeviceField(sheet.id, key.slice(4), fieldValue(el), sheet.id + '|' + key);
   });
   document.addEventListener('change', function (e) {

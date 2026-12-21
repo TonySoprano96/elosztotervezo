@@ -38,6 +38,17 @@
   ET.isCircuit = function (dev) { return !!ET.typeOf(dev).circuit; };
   ET.is3P = function (dev) { return dev.type === 'mcb' && dev.params.poles === '3P'; };
 
+  // Készülékenként megadható, nem kötelező adatok: dev.label (felirat), dev.brand (gyártó), dev.article (típus/cikkszám), dev.note
+  var OWN = ['label', 'brand', 'article', 'note'];
+  ET.ownData = function (dev) {
+    var o = {};
+    OWN.forEach(function (k) { o[k] = String(dev[k] === undefined || dev[k] === null ? '' : dev[k]).trim(); });
+    return o;
+  };
+  // A rajzra és a feliratcsíkra kerülő szöveg: a saját felirat, ennek hiányában a kör megnevezése
+  ET.labelOf = function (dev) { return ET.ownData(dev).label || (dev.circuit && dev.circuit.name) || ''; };
+  ET.makerOf = function (dev) { var o = ET.ownData(dev); return [o.brand, o.article].filter(Boolean).join(' '); };
+
   ET.applyCircuitDefaults = function (dev, ctype, settings) {
     var d = (settings.circuitDefaults || {})[ctype] || {};
     var c = dev.circuit;
@@ -102,6 +113,7 @@
     p.rows = p.rows.map(function (row) {
       return (row || []).filter(function (d) { return d && ET.TYPES[d.type]; }).map(function (d) {
         d.id = d.id || uid(); d.params = Object.assign(clone(ET.TYPES[d.type].defaults || {}), d.params || {});
+        OWN.forEach(function (k) { if (d[k] === null || typeof d[k] === 'object') delete d[k]; else if (d[k] !== undefined) d[k] = String(d[k]); });
         if (ET.TYPES[d.type].circuit) d.circuit = Object.assign({ name: '', ctype: 'egyeb', phase: 'L1', cable: 'NYM-J', cs: 2.5, length: 0, power: 0, rcd: 'auto', ev6: false }, d.circuit || {});
         return d;
       });
@@ -436,19 +448,37 @@
   };
 
   // ---- Anyagjegyzék ----
+  // Összehasonlításhoz: a kis- és nagybetű, a szóközök és az elválasztó jelek nem számítanak
+  function plain(s) { return String(s || '').toLowerCase().replace(/[\s,;·]+/g, ' ').trim(); }
+  // Az árlista általános gyártó/cikkszám szövege ugyanarra a termékre szól-e, mint a készüléknél megadott adat
+  function sameProduct(text, o) {
+    text = ' ' + plain(text) + ' ';
+    return [o.brand, o.article].every(function (x) { return text.indexOf(' ' + plain(x) + ' ') >= 0 || !plain(x); });
+  }
+
+  // Tétel kulcsa (key) az árlistában: gyártó és cikkszám nélkül a megnevezés, különben a három adat együtt.
+  // Az utóbbinál, amíg nincs saját ára, a megnevezés ára érvényes (inherited), kivéve ha az más gyártmányhoz tartozik.
   ET.bom = function (p, settings) {
-    var items = {}, orderList = [];
-    function add(name, qty, unit, group) {
+    var items = Object.create(null), orderList = [];
+    function add(name, qty, unit, group, dev) {
       if (!name || qty <= 0) return;
-      if (!items[name]) { items[name] = { name: name, qty: 0, unit: unit || 'db', group: group }; orderList.push(name); }
-      items[name].qty += qty;
+      var o = dev ? ET.ownData(dev) : {}, own = !!(o.brand || o.article);
+      var key = own ? JSON.stringify([name, plain(o.brand), plain(o.article)]) : name;
+      if (!items[key]) {
+        items[key] = { key: key, name: name, qty: 0, unit: unit || 'db', group: group, own: own, brand: o.brand || '', code: o.article || '' };
+        // az azonos megnevezésű, de más gyártójú tételek egymás alá kerülnek
+        var at = orderList.length;
+        while (at > 0 && items[orderList[at - 1]].name !== name) at--;
+        orderList.splice(at || orderList.length, 0, key);
+      }
+      items[key].qty += qty;
     }
     var devs = ET.allDevices(p);
     var order = ['fokapcsolo', 'spd', 'fi', 'kombi', 'mcb'];
     devs.slice().sort(function (a, b) {
       var ia = order.indexOf(a.type), ib = order.indexOf(b.type);
       return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
-    }).forEach(function (d) { add(ET.typeOf(d).bom(d.params), 1, 'db', 'Készülékek'); });
+    }).forEach(function (d) { add(ET.typeOf(d).bom(d.params), 1, 'db', 'Készülékek', d); });
 
     // Tartozékok
     var cab = p.cabinet, M = cab.modules, enc = cab.enclosure && ET.enclosure(cab.enclosure);
@@ -466,14 +496,25 @@
     var blank = 0;
     p.rows.forEach(function (row, r) {
       if (r < cab.rows) blank += Math.max(0, M - ET.rowUsed(row));
-      row.forEach(function (d) { if (d.type === 'vakfedel') blank += ET.modulesOf(d); });
+      row.forEach(function (d) { if (d.type === 'vakfedel' && !ET.makerOf(d)) blank += ET.modulesOf(d); });
     });
     add('Vakfedél', blank, 'modul', 'Tartozékok');
+    devs.forEach(function (d) { if (d.type === 'vakfedel' && ET.makerOf(d)) add('Vakfedél', ET.modulesOf(d), 'modul', 'Tartozékok', d); });
     add('Feliratcsík és jelölőanyag', 1, 'klt', 'Tartozékok');
 
     var prices = settings.prices || {};
     var arts = settings.articles || {};
-    var list = orderList.map(function (n) { var it = items[n]; it.price = num(prices[n], 0); it.total = it.price * it.qty; it.article = arts[n] || autoArt[n] || ''; return it; });
+    var list = orderList.map(function (k) {
+      var it = items[k], general = arts[it.name];
+      it.price = num(prices[k], 0);
+      it.article = it.own ? [it.brand, it.code].filter(Boolean).join(' ') : general || autoArt[k] || '';
+      if (it.own && (!general || sameProduct(general, { brand: it.brand, article: it.code }))) {
+        if (general) it.article = general;
+        if (!it.price) { it.price = num(prices[it.name], 0); it.inherited = !!it.price; }
+      }
+      it.total = it.price * it.qty;
+      return it;
+    });
     var labor = (p.labor || []).map(function (l) {
       var qty = l.auto === 'circuits' ? circs : l.auto === 'one' ? 1 : num(l.qty, 0);
       if (l.auto === 'circuits' || l.auto === 'one') qty = l.qtyOverride !== undefined && l.qtyOverride !== null && l.qtyOverride !== '' ? num(l.qtyOverride) : qty;
@@ -492,7 +533,8 @@
   // Excel-barát CSV (pontosvessző, UTF-8 BOM, magyar Excel így helyesen nyitja meg)
   ET.bomCsv = function (p, settings) {
     var b = ET.bom(p, settings);
-    function cell(v) { v = String(v === undefined || v === null ? '' : v); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+    // Képletnek látszó szöveg elé aposztróf kerül, hogy a táblázatkezelő ne futtassa le (a számok maradnak)
+    function cell(v) { v = String(v === undefined || v === null ? '' : v); if (/^[=+\-@\t\r]/.test(v) && !/^-?\d+(,\d+)?$/.test(v)) v = "'" + v; return /[;"\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
     function n(v) { return String(Math.round(v * 100) / 100).replace('.', ','); }
     var rows = [['Elosztószekrény anyagjegyzék'], ['Megrendelő', p.meta.customer], ['Cím', p.meta.address], ['Dátum', p.meta.date], [],
       ['Csoport', 'Megnevezés', 'Gyártó / cikkszám', 'Mennyiség', 'Egység', 'Nettó egységár (Ft)', 'Nettó összesen (Ft)']];

@@ -171,6 +171,58 @@ const DESKTOP = { viewport: { width: 1280, height: 800 } };
     for (const dir of ['balra', 'balra', 'jobbra', 'jobbra', 'jobbra']) { await h.press(h.btn('Mozgatás ' + dir)); await h.settle(); await h.visible(); }
   });
 
+  for (const [label, device] of [['telefon', PHONE], ['gép', DESKTOP]]) {
+    await t(label + ': saját felirat, gyártó, cikkszám és megjegyzés – rajz, újranyitás, anyagjegyzék, dokumentáció, feliratcsík', device, 'lakas1f', async (h, page) => {
+      const bad = '<img src=x onerror="throw 1">', B16 = 'Kismegszakító B16 1P 6 kA';
+      const strip = () => page.locator('.strip-top').allTextContents().then(x => x.join('|'));
+      const goTo = async tab => { await page.evaluate(x => { location.hash = location.hash.replace(/[^/]+$/, x); }, tab); await h.settle(); };
+      const fill = async (id, vals) => {
+        await h.tap(id);
+        for (const k in vals) { await page.fill('[data-key="dev:' + k + '"]', vals[k]); await h.settle(); }
+        assert(await page.$eval('.sheet-body', b => b.scrollWidth <= b.clientWidth), 'az ablak vízszintesen kilóg');
+      };
+      const devs = (await h.rows()).flat(), fi = devs.find(d => d.type === 'fi'), fk = devs.find(d => d.type === 'fokapcsolo');
+      const [a, b] = devs.filter(d => d.type === 'mcb' && d.params.In === 16 && d.params.char === 'B');
+      await fill(a.id, { label: 'Pult', brand: 'Alfa\\"' + bad, article: 'A-16', note: 'első\nmásodik ' + bad });
+      assert((await strip()).includes(' Pult'), 'a felirat gépelés közben nem látszik a rajzon');
+      assert(!(await strip()).includes(a.circuit.name));
+      await h.close();
+      await fill(b.id, { brand: 'Béta' }); await h.close();
+      await fill(fi.id, { label: 'Földszint' }); await h.close();
+      await fill(fk.id, { label: bad }); await h.close();
+
+      await page.reload(); await page.waitForSelector('.dev');
+      const drawn = await strip();
+      for (const x of ['Pult', 'FI 1 Földszint', bad, b.circuit.name]) assert(drawn.includes(x), x + ' nincs a rajzon: ' + drawn);
+      await h.tap(a.id);
+      const val = k => page.inputValue('[data-key="dev:' + k + '"]');
+      assert.deepStrictEqual([await val('label'), await val('brand'), await val('article'), await val('note')], ['Pult', 'Alfa\\"' + bad, 'A-16', 'első\nmásodik ' + bad]);
+      assert.strictEqual(await val('circuit.name'), a.circuit.name);
+      await page.fill('[data-key="dev:label"]', ''); await h.settle();
+      assert((await strip()).includes(a.circuit.name), 'üres feliratnál a megnevezés jelenik meg');
+      await h.close(); await page.click('[data-act="undo"]'); await h.settle();
+      assert((await strip()).includes('Pult'), 'a felirat törlése egy lépésben visszavonható');
+
+      await goTo('anyag');
+      const rows = page.locator('.bom tr.it').filter({ hasText: B16 });
+      assert.strictEqual(await rows.count(), 3);
+      const own = rows.filter({ hasText: 'A-16' }); assert((await own.innerText()).includes(bad));
+      const price = own.locator('input'); await price.fill('1500'); await price.press('Enter'); await h.settle();
+      assert.strictEqual(await own.locator('input').inputValue(), '1500');
+      assert.strictEqual(await rows.filter({ hasText: 'Béta' }).locator('input').inputValue(), '');
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'az Anyag fül vízszintesen kilóg');
+
+      await goTo('nyomtat');
+      const doc = await page.locator('.doc').innerText();
+      for (const x of ['Pult', 'Földszint', 'A-16', 'Béta', 'második ' + bad, a.circuit.name]) assert(doc.includes(x), x + ' nincs a dokumentációban');
+      await goTo('felirat');
+      const labels = await page.locator('.labels').innerText();
+      for (const x of ['Pult', 'Földszint', bad]) assert(labels.includes(x), x + ' nincs a feliratcsíkon');
+      assert(!labels.includes(a.circuit.name) && !labels.includes('A-16'));
+      assert.strictEqual(await page.locator('#app img, dialog img').count(), 0, 'a beírt szövegből HTML lett');
+    });
+  }
+
   await browser.close();
   console.log(n + ' képernyőteszt rendben.');
 })().catch(e => { console.error(e); process.exit(1); });

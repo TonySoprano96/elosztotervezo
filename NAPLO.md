@@ -15,3 +15,5 @@
 - 2026-12-21, 5. feladat kész: a rajzon egy koppintás megnyitja a szerkesztőt (alul dokkolt ablak, felette látszik a készülék), alján rögzített Törlés, Másolás, Balra, Jobbra, Kész gombokkal; a szöveg gépelés közben frissül a rajzon, és egy lépésben visszavonható. 37 számítási és 15 képernyőteszt rendben (`tests/screen.test.js`, Playwright nélkül üzenettel kimarad).
   - A 7. feladatnak: nyitott ablaknál a rajz készülékeit a `deviceAt` keresi meg, mert az ablak elfogja az érintést.
   - A 12. feladatnak: fektetett telefonon az ablak részben takarja a készüléket; valódi telefonon, képernyő-billentyűzettel még ki kell próbálni.
+- 2026-12-21, 6. feladat kész: minden készüléknek van felirat, gyártó, típus/cikkszám és megjegyzés mezője (`dev.label`, `brand`, `article`, `note`). Üres feliratnál a kör megnevezése látszik a rajzon és a feliratcsíkon. Az anyagjegyzékben az eltérő gyártó vagy cikkszám külön sor; saját ár híján a gyártó nélküli tétel ára érvényes, jelölve. 43 számítási és 17 képernyőteszt rendben.
+  - Nyitva: ha a cikkszám beírása után átírják a készülék adatait (például az áramerősséget), a régi cikkszám figyelmeztetés nélkül megmarad.

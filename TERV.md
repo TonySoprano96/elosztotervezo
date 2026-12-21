@@ -31,7 +31,7 @@ Teszt: `for f in tests/*.test.js; do node "$f" || exit 1; done`
   - Kész, ha: a kör áthelyezés után is az eredeti FI-hez tartozik; FI törlésekor a körei „nincs bekötve” állapotba kerülnek, és az ellenőrzés mindegyiket jelzi; visszavonásra a kötések is visszaállnak
 - [x] 5. Koppintásra azonnal nyíljon meg a szerkesztő ablak
   - Kész, ha: a rajzon bármelyik készülékre egyszer koppintva megnyílik az ablak, az átírt adat rögtön látszik a rajzon, és az ablakból a másolás, a törlés és a gombos mozgatás is elérhető
-- [ ] 6. Minden készülékhez saját felirat, gyártó, típus/cikkszám és megjegyzés
+- [x] 6. Minden készülékhez saját felirat, gyártó, típus/cikkszám és megjegyzés
   - Kész, ha: ezek mentés és újranyitás után is megvannak, a felirat a rajzon, a gyártó és a cikkszám az anyagjegyzékben is megjelenik, és az eltérő gyártójú azonos készülékek külön sorba kerülnek
 - [ ] 7. Mozgatás ujjal: hosszan nyomva megfogható, húzva áttehető
   - Kész, ha: soron belül és sorok között is működik, látszik, hová kerül a készülék, tele sorba nem engedi, a rövid koppintás továbbra is a szerkesztőt nyitja, és az oldal görgetése megmarad
