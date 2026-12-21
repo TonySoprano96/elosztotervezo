@@ -647,4 +647,20 @@ t('Vezetékek: közbeiktatott készülék, FI az FI után, kombi mint forrás, b
   assert.strictEqual(by()[a.id][1], '1'); assert(w.open.includes(fi1));
 });
 
+t('Kötés: a forrás önmagában is ellenőrizhető, az ok ugyanaz, mint kötéskor; a bekötetlen készülék hibája megmondja, hol köthető be', () => {
+  const p = lakas(), d = ET.circuits(p)[0].dev, vak = ET.newDevice('vakfedel', S, '1F');
+  p.rows[1].push(vak); vak.feed = null;
+  assert.strictEqual(ET.sourceProblem(p, 'main'), null);
+  ET.allDevices(p).filter(x => x !== vak).forEach(x => assert.strictEqual(ET.sourceProblem(p, x.id), null, x.type));
+  for (const bad of [vak.id, 'nincs']) {
+    const why = ET.sourceProblem(p, bad), feed = d.feed;
+    assert(why); assert.deepStrictEqual(ET.setFeed(p, d.id, bad), { ok: false, reason: why }); assert.strictEqual(d.feed, feed);
+  }
+  const fk = ET.allDevices(p).find(x => x.type === 'fokapcsolo');
+  [d, fk].forEach(x => ET.setFeed(p, x.id, null));
+  const open = ET.analyze(p, S).issues.filter(i => /nincs bekötve/.test(i.title));
+  assert.deepStrictEqual(open.map(i => i.id).sort(), [d.id, fk.id].sort());
+  open.forEach(i => assert(/Kötés módban/.test(i.text)));
+});
+
 console.log(n + ' teszt rendben.');

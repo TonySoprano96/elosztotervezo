@@ -183,6 +183,22 @@ body.grabbing .selbar { visibility: hidden; }
 .legend .nofeed { vertical-align: -2px; }
 .dev > .nofeed { position: absolute; bottom: 3px; margin-left: -7px; z-index: 2; }
 .wire-bar { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+/* Kötés mód: a sáv a rajz alján mindig látszik, a forrás kék, az innen kötött készülékek zöldek */
+.wire-bar .wire-on { min-height: 44px; }
+.wiring-bar { position: sticky; bottom: calc(var(--tabbar-h) + 8px + env(safe-area-inset-bottom)); z-index: 10; padding: 12px 14px; gap: 10px; border: 2px solid var(--accent); box-shadow: 0 6px 24px rgba(15, 23, 42, .2); }
+.wiring-bar .tx { flex: 1; min-width: 0; }
+.wiring-bar b { display: block; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wiring-bar .open { color: var(--err); font-weight: 600; white-space: nowrap; }
+.wiring-bar .acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.wiring-bar .btn { min-height: 48px; }
+@media (min-width: 900px) { .wiring-bar { bottom: 16px; } }
+@media (min-width: 640px) { .wiring-bar { flex-direction: row; align-items: center; } .wiring-bar .acts { width: 300px; } }
+@media (max-height: 500px) { .wiring-bar { padding: 6px 12px; } .wiring-bar .hint { display: none; } }
+.dev.src { box-shadow: 0 0 0 3px #2563EB, 0 0 0 5px #fff; z-index: 3; }
+.dev.linked { box-shadow: inset 0 0 0 3px #15803D, 0 3px 6px rgba(0, 0, 0, .45); }
+.dev .role { position: absolute; top: 1px; left: 50%; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: #15803D; color: #fff; font: 800 12px/18px Inter, Arial, sans-serif; text-align: center; box-shadow: 0 0 0 1.5px #fff; z-index: 2; }
+.dev.src .role { background: #2563EB; font-size: 9px; }
+body.wiring-src .cab .wire:not(.on) { opacity: .45; }
 .wire-legend .note { margin: 6px 0 0; }
 .toggle { min-height: 44px; }
 .toggle i { width: 34px; height: 20px; border-radius: 10px; background: var(--faint); position: relative; }
@@ -304,6 +320,8 @@ body.docked .selbar { visibility: hidden; }
 /* ---------- Értesítés ---------- */
 #toast { position: fixed; left: 50%; bottom: calc(var(--tabbar-h) + 20px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(20px); opacity: 0; background: #0F172A; color: #fff; padding: 12px 16px; border-radius: 12px; font-size: 14px; z-index: 100; max-width: calc(100% - 32px); transition: opacity .2s, transform .2s; pointer-events: none; }
 dialog #toast { bottom: auto; top: max(12px, env(safe-area-inset-top)); width: max-content; }
+/* kötés módban felül, hogy a sávot és a gombjait ne takarja */
+body.wiring > #toast { bottom: auto; top: calc(64px + env(safe-area-inset-top)); width: max-content; }
 #toast.on { opacity: 1; transform: translateX(-50%); }
 @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
 

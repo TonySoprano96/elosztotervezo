@@ -12,6 +12,8 @@ a telefon kezdőképernyőjére tehető, és első megnyitás után térerő né
   a szerkesztő ablak (adatok, mozgatás, másolás, törlés), a változás rögtön látszik a rajzon; mozgatás hosszan nyomva és ujjal húzva (telefon), egérrel húzva (gép) vagy gombokkal
 - Vezetékek a rajzon: minden kapcsolat vonalként látszik, FI-nként külön színnel és számmal (a szín csak azonosító, nem érszín),
   a bekötetlen készüléken ✕ jel; a „Vezetékek” kapcsolóval elrejthető, a nyomtatott rajz is ezt követi
+- Kötés mód: koppintás a forrásra (főbetáp, FI vagy más készülék), majd sorban arra, amit ellát; újabb koppintás bont.
+  Ugyanez a szerkesztő ablakban is állítható, minden készüléknél („Honnan kap betápot”)
 - Készülékek: főkapcsoló, túlfeszültség-levezető, FI-relé, FI/kismegszakító kombi, kismegszakító,
   fázisjelző, almérő, mágneskapcsoló, impulzusrelé, időkapcsoló, lépcsőházi automata,
   csengőtrafó, tápegység, vakfedél, egyéb

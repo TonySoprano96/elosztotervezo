@@ -37,7 +37,7 @@ Teszt: `for f in tests/*.test.js; do node "$f" || exit 1; done`
   - Kész, ha: soron belül és sorok között is működik, látszik, hová kerül a készülék, tele sorba nem engedi, a rövid koppintás továbbra is a szerkesztőt nyitja, és az oldal görgetése megmarad
 - [x] 8. Vezetékek kirajzolása a szekrényrajzon
   - Kész, ha: minden kapcsolat vonalként látszik, FI-nként külön színnel és számozással, mozgatás után követi a készüléket, ki-be kapcsolható, és a bekötetlen készülék jelölve van
-- [ ] 9. Kötés mód: koppintás a forrásra (például FI 1), majd sorban a körökre, amelyeket ellát
+- [x] 9. Kötés mód: koppintás a forrásra (például FI 1), majd sorban a körökre, amelyeket ellát
   - Kész, ha: így egy FI alá több kör egymás után beköthető, a kötés átköthető és bontható, a tiltott kötésnél magyar üzenet mondja meg az okot, és a szerkesztő ablakban is ugyanaz a kötés látszik
 - [ ] 10. Kötési lista a nyomtatott dokumentációban
   - Kész, ha: a dokumentáció FI-nként felsorolja a hozzá tartozó köröket, külön a bekötetleneket, és egyezik a rajzzal

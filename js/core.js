@@ -241,16 +241,23 @@
   // nem függ a helyétől, ezért későbbi mozgatás sem hozhat létre önmagába visszatérő kötést.
   function fixFeeds(p, dev) { [dev].concat(ET.upstream(p, dev)).forEach(function (d) { d.feed = ET.feedOf(p, d); }); }
 
+  // Miért nem adhat betápot az adott forrás? null, ha adhat; source: készülék azonosítója vagy 'main'
+  ET.sourceProblem = function (p, source) {
+    if (source === 'main') return null;
+    var s = ET.find(p, source);
+    if (!s) return 'A betápot adó készülék nem található.';
+    return s.dev.type === 'vakfedel' ? 'Vakfedélről nem lehet betápot adni.' : null;
+  };
+
   // Bekötés; source: készülék azonosítója, 'main' vagy null. Eredmény: { ok: true, dev } vagy { ok: false, reason }
   ET.setFeed = function (p, id, source) {
     function no(reason) { return { ok: false, reason: reason }; }
-    var f = ET.find(p, id), s = null;
+    var f = ET.find(p, id), s = null, bad = source === null ? null : ET.sourceProblem(p, source);
     if (!f) return no('A készülék nem található.');
     if (source !== null && f.dev.type === 'vakfedel') return no('A vakfedelet nem kell bekötni.');
+    if (bad) return no(bad);
     if (source !== null && source !== 'main') {
       s = ET.find(p, source);
-      if (!s) return no('A betápot adó készülék nem található.');
-      if (s.dev.type === 'vakfedel') return no('Vakfedélről nem lehet betápot adni.');
       if (s.dev === f.dev) return no('Egy készülék nem kaphat betápot önmagától.');
       if (ET.upstream(p, s.dev).indexOf(f.dev) >= 0) return no('Ez a kötés önmagába térne vissza: a kiválasztott forrás ettől a készüléktől kap betápot.');
       fixFeeds(p, s.dev);
@@ -394,7 +401,7 @@
     open.forEach(function (d) {
       var c = circs.filter(function (x) { return x.dev === d; })[0], n = ET.circuitsUnder(p, d).length;
       add('error', (c ? cname(c) : d.type === 'fi' ? 'FI ' + (fis.indexOf(d) + 1) : ET.typeOf(d).name) + ': nincs bekötve',
-        'Nincs megadva, honnan kap betápot.' + (n ? ' Rajta keresztül ' + n + ' kör kapna betápot.' : '') + (c && d.type !== 'kombi' ? ' A kör adatainál választható ki.' : ''), d.id);
+        'Nincs megadva, honnan kap betápot.' + (n ? ' Rajta keresztül ' + n + ' kör kapna betápot.' : '') + ' A készülék adatainál vagy a Szekrény fülön, Kötés módban adható meg.', d.id);
     });
     if (devs.length && !open.length) passed.push('Minden készülék be van kötve');
 
@@ -433,7 +440,7 @@
     ET.rcds(p).forEach(function (f, idx) {
       var under = ET.circuitsUnder(p, f), own = under.filter(function (c) { return ET.rcdOf(p, c.dev) === f; }); // own: ezeket ez az FI kapcsolja le
       var name = 'FI ' + (idx + 1);
-      if (!under.length) { add('tip', name + ' alatt nincs kör', 'Ehhez az FI-relához nem tartozik kör. Az FI-től jobbra, ugyanabba a sorba felvett új kör automatikusan alá kerül, a meglévő köröknél pedig a kör adatainál választható ki.', f.id); return; }
+      if (!under.length) { add('tip', name + ' alatt nincs kör', 'Ehhez az FI-relához nem tartozik kör. Az FI-től jobbra, ugyanabba a sorba felvett új kör automatikusan alá kerül, a meglévő körök pedig a kör adatainál vagy Kötés módban köthetők át.', f.id); return; }
       if (own.length > R.maxPerFi) { fiOk = false; add('tip', name + ' alatt ' + own.length + ' kör van', 'Egy hiba az összes kört lekapcsolja. Érdemes több FI-re bontani (saját határ: ' + R.maxPerFi + ' kör).', f.id); }
       var ph = ET.loadsUnder(p, f);
       var maxI = Math.max(ph.L1, ph.L2, ph.L3);

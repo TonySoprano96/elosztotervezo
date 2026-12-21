@@ -532,6 +532,124 @@ const DESKTOP = { viewport: { width: 1280, height: 800 } };
     const p = await end(); await page.touchscreen.tap(p[0], p[1]); assert(await h.open()); assert.strictEqual(await h.selected(), id);
   });
 
+  // ---- Kötés mód ----
+  const bar = page => page.locator('.wiring-bar');
+  const feeds = async h => Object.fromEntries((await h.rows()).flat().map(d => [d.id, d.feed]));
+  const enter = async (h, page) => { await h.press(page.getByRole('button', { name: 'Kötés mód' })); await bar(page).waitFor(); };
+  const inBar = (page, name) => bar(page).getByRole('button', { name, exact: true });
+  // Koppintás a rajzon kötés módban: a szerkesztő ilyenkor nem nyílhat meg, a sáv végig látszik
+  const hit = async (h, page, id) => {
+    await h.press(h.dev(id)); await h.settle();
+    assert(!(await h.open()), 'kötés módban kinyílt a szerkesztő');
+    const b = await bar(page).boundingBox(), v = page.viewportSize();
+    assert(b.x >= 0 && b.x + b.width <= v.width && b.y > 0 && b.y + b.height <= v.height, 'a kötés mód sávja nem látszik');
+    const t = await page.locator('#toast').boundingBox();
+    assert(t.y + t.height <= b.y, 'az üzenet a sávot takarja');
+  };
+  const said = page => page.locator('#toast.on').innerText();
+
+  for (const [label, device] of [['telefon', PHONE], ['gép', DESKTOP]]) {
+    await t('kötés mód, ' + label + ': egy FI alá több kör egymás után, átkötés, bontás, lépésenkénti visszavonás, ugyanaz a szerkesztőben', device, 'haz3f', async (h, page) => {
+      const start = await feeds(h), devs = (await h.rows()).flat(), fis = devs.filter(d => d.type === 'fi'), fi = fis[0], other = devs.filter(d => d.feed === fis[1].id).slice(0, 3), own = devs.find(d => d.feed === fi.id);
+      const want = Object.assign({}, start), steps = [start];
+      await enter(h, page);
+      assert(/1\. lépés/.test(await bar(page).innerText())); assert(await inBar(page, 'Kilépés').isVisible());
+      await hit(h, page, fi.id);
+      assert(/Forrás: FI 1/.test(await bar(page).innerText())); assert.deepStrictEqual(await feeds(h), start, 'a forrás kiválasztása nem módosíthat');
+      for (const d of other) {
+        await hit(h, page, d.id); want[d.id] = fi.id; steps.push({ ...want });
+        assert.deepStrictEqual(await feeds(h), want);
+        assert(/átkötve, FI 2 helyett FI 1/.test(await said(page)), await said(page));
+        assert(await h.dev(d.id).evaluate(x => x.classList.contains('linked')), 'nem látszik, hogy innen kötött');
+        await checkWires(h, page);
+      }
+      await hit(h, page, own.id); want[own.id] = null; steps.push({ ...want });
+      assert.deepStrictEqual(await feeds(h), want); assert(/bontva/.test(await said(page))); assert(/Nincs bekötve: 1/.test(await bar(page).innerText()));
+      await hit(h, page, own.id); want[own.id] = fi.id; steps.push({ ...want });
+      assert.deepStrictEqual(await feeds(h), want); assert(/bekötve, forrás: FI 1/.test(await said(page)));
+      // forrásváltás a mód elhagyása nélkül
+      await h.press(inBar(page, 'Másik forrás')); await hit(h, page, fis[2].id); assert(/Forrás: FI 3/.test(await bar(page).innerText()));
+      await hit(h, page, other[0].id); want[other[0].id] = fis[2].id; assert.deepStrictEqual(await feeds(h), want);
+      for (const s of steps.reverse()) { await page.click('[data-act="undo"]'); await h.settle(); assert.deepStrictEqual(await feeds(h), s); }
+      assert(await undoOff(page)); assert(await bar(page).isVisible(), 'a visszavonás kiléptetett');
+      await page.click('[data-act="redo"]'); await h.settle();
+      await h.press(inBar(page, 'Kilépés')); assert.strictEqual(await bar(page).count(), 0);
+      await h.tap(other[0].id);
+      const sel = page.locator('#sheet [data-key="dev:feed"]');
+      assert.strictEqual(await sel.inputValue(), fi.id);
+      await sel.selectOption(''); await h.settle(); assert.strictEqual((await feeds(h))[other[0].id], null);
+      await h.close(); await enter(h, page); await hit(h, page, fi.id);
+      assert(!(await h.dev(other[0].id).evaluate(x => x.classList.contains('linked')))); assert(await h.dev(own.id).evaluate(x => x.classList.contains('linked')));
+    });
+
+    await t('kötés mód, ' + label + ': főbetáp → főkapcsoló → FI → kombi, a szerkesztőben minden készüléknél látszik és állítható', device, 'lakas1f', async (h, page) => {
+      await rewrite(page, p => { p.rows[1].push({ type: 'kombi', id: 'kb', feed: 'main', params: {} }, { type: 'magneskapcsolo', id: 'mk', feed: null, params: {} }); p.rows[0].find(d => d.type === 'fokapcsolo').feed = null; });
+      const devs = (await h.rows()).flat(), fk = devs.find(d => d.type === 'fokapcsolo').id, [f1, f2] = devs.filter(d => d.type === 'fi').map(d => d.id);
+      await enter(h, page);
+      await h.press(inBar(page, 'Főbetáp')); assert(/Forrás: Főbetáp/.test(await bar(page).innerText())); await hit(h, page, fk);
+      await h.press(inBar(page, 'Másik forrás')); await hit(h, page, fk); await hit(h, page, f1); await hit(h, page, f2);
+      await h.press(inBar(page, 'Másik forrás')); await hit(h, page, f1); await hit(h, page, 'kb'); await hit(h, page, 'mk');
+      const now = await feeds(h);
+      assert.deepStrictEqual([fk, f1, f2, 'kb', 'mk'].map(x => now[x]), ['main', fk, fk, f1, f1]);
+      await h.press(inBar(page, 'Kilépés'));
+      const sel = page.locator('#sheet [data-key="dev:feed"]');
+      for (const d of (await h.rows()).flat()) { await h.tap(d.id); assert.strictEqual(await sel.inputValue(), d.feed, d.type); await h.close(); }
+      await h.tap(fk); assert(/Innen kap betápot: FI 1; FI 2/.test(await page.locator('#sheet .fed').innerText()));
+      assert(await sel.locator('option[value="' + f1 + '"]').evaluate(o => o.disabled), 'körbe érő kötés választható');
+      await h.close(); await h.tap(f2); await sel.selectOption('mk'); await h.settle();
+      assert.strictEqual((await feeds(h))[f2], 'mk'); await h.close(); await checkWires(h, page);
+    });
+
+    await t('kötés mód, ' + label + ': a tiltott kötés okát magyar üzenet mondja meg, a terv nem változik', device, 'lakas1f', async (h, page) => {
+      await rewrite(page, p => { p.rows[1].push({ type: 'vakfedel', id: 'vak', feed: null, params: {} }); });
+      const devs = (await h.rows()).flat(), fi = devs.find(d => d.type === 'fi').id, k = devs.find(d => d.feed === fi).id, start = await feeds(h);
+      await enter(h, page);
+      await hit(h, page, 'vak'); assert(/Vakfedélről nem lehet betápot adni/.test(await said(page))); assert(/1\. lépés/.test(await bar(page).innerText()));
+      await hit(h, page, k);
+      await hit(h, page, fi); assert(/önmagába térne vissza/.test(await said(page)));
+      await hit(h, page, k); assert(/nem kaphat betápot önmagától/.test(await said(page)));
+      await hit(h, page, 'vak'); assert(/vakfedelet nem kell bekötni/.test(await said(page)));
+      assert.deepStrictEqual(await feeds(h), start); assert(await undoOff(page));
+    });
+
+    await t('kötés mód, ' + label + ': kikapcsolt vezetékeknél is látszanak, kilépés után a kapcsoló és a koppintás a régi', device, 'lakas1f', async (h, page) => {
+      const id = (await h.ids())[0][0], fi = (await h.rows()).flat().find(d => d.type === 'fi').id, sw = page.locator('[data-act="wires"]'), wires = page.locator('.cab .wire');
+      await h.press(sw); assert.strictEqual(await wires.count(), 0);
+      const outs = [() => h.press(inBar(page, 'Kilépés')), () => page.keyboard.press('Escape'),
+        async () => { for (const x of ['korok', 'szekreny']) { await page.evaluate(x => { location.hash = location.hash.replace(/[^/]+$/, x); }, x); await h.settle(); } }];
+      for (const out of outs) {
+        await enter(h, page); await checkWires(h, page); await hit(h, page, fi); await checkWires(h, page);
+        await out(); await h.settle();
+        assert.strictEqual(await bar(page).count(), 0); assert.strictEqual(await wires.count(), 0); assert.strictEqual(await sw.getAttribute('aria-checked'), 'false');
+        assert.strictEqual(await page.locator('.dev.src, .dev.linked').count(), 0); assert.strictEqual(await page.$eval('body', b => b.className), '');
+        await h.tap(id); await h.close();
+      }
+      await page.reload(); await page.waitForSelector('.dev'); assert.strictEqual(await wires.count(), 0);
+    });
+  }
+
+  await t('kötés mód, telefon, ujjal: görgethető, a görgetés és a hosszú nyomás nem köt és nem mozgat, utána a mozgatás a régi', PHONE, 'haz3f', async (h, page) => {
+    const f = await finger(page), start = await h.rows(), id = start[1][1].id, fi = start[0].find(d => d.type === 'fi').id;
+    await enter(h, page); await page.evaluate(() => window.scrollTo(0, 0)); await hit(h, page, fi);
+    let p = await f.at(id);
+    await f.down(p); await f.to([p[0], p[1] - 200]); await f.up();
+    assert((await f.scroll())[0] > 100, 'nem görgethető'); await page.evaluate(() => window.scrollTo(0, 0)); await f.wait(100);
+    p = await f.at(id); await f.down(p); await f.to([p[0] - 90, p[1]]); await f.up(); assert((await f.scroll())[1] > 40, 'oldalra nem görgethető');
+    await page.evaluate(() => { document.querySelector('.cab-wrap').scrollLeft = 0; }); await f.wait(100);
+    p = await f.at(id); await f.down(p); await f.wait(HOLD); assert(!(await f.held()), 'kötés módban megemelkedett'); await f.to([p[0] + 60, p[1] + 60]); await f.up();
+    assert.deepStrictEqual(await h.rows(), start);
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'az oldal vízszintesen kilóg');
+    // a legalsó sor is elérhető a sáv felett, és kötés közben nem mozdul el az ujj alól
+    await page.evaluate(() => window.scrollTo(0, 9999)); await h.settle();
+    const last = start[3][1].id; assert((await h.dev(last).boundingBox()).y + 116 <= (await bar(page).boundingBox()).y, 'a sáv takarja az alsó sort');
+    await page.evaluate(() => window.scrollTo(0, 200)); await h.settle();
+    const y = (await h.dev(id).boundingBox()).y; await f.down(await f.at(id)); await f.wait(60); await f.up(); await h.settle();
+    assert.strictEqual((await feeds(h))[id], fi); assert(Math.abs((await h.dev(id).boundingBox()).y - y) < 2, 'elmozdult az ujj alól');
+    await page.click('[data-act="undo"]'); await h.press(inBar(page, 'Kilépés')); await page.evaluate(() => window.scrollTo(0, 0)); await f.wait(100);
+    const [a, b] = start[0].map(d => d.id);
+    await f.hold(await f.at(a)); await f.to(await f.at(b, 0.9)); await f.up(); assert.deepStrictEqual((await h.ids())[0].slice(0, 2), [b, a]);
+  });
+
   await browser.close();
   if (only.length && !n) { console.error('Nincs ilyen nevű teszt: ' + only.join(', ')); process.exit(1); }
   console.log(n + ' képernyőteszt rendben.');
