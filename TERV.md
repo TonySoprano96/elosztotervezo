@@ -39,7 +39,7 @@ Teszt: `for f in tests/*.test.js; do node "$f" || exit 1; done`
   - Kész, ha: minden kapcsolat vonalként látszik, FI-nként külön színnel és számozással, mozgatás után követi a készüléket, ki-be kapcsolható, és a bekötetlen készülék jelölve van
 - [x] 9. Kötés mód: koppintás a forrásra (például FI 1), majd sorban a körökre, amelyeket ellát
   - Kész, ha: így egy FI alá több kör egymás után beköthető, a kötés átköthető és bontható, a tiltott kötésnél magyar üzenet mondja meg az okot, és a szerkesztő ablakban is ugyanaz a kötés látszik
-- [ ] 9/b. Főelosztó kapocs: a szekrénybe tehető készülék, a betáp ide érkezik, és innen mennek a vezetékek az FI-relékhez
+- [x] 9/b. Főelosztó kapocs: a szekrénybe tehető készülék, a betáp ide érkezik, és innen mennek a vezetékek az FI-relékhez
   - A felhasználó szabálya (2026-12-21): 1 fázisnál 3 különálló kapocs (fázis, nulla, PE), 3 fázisnál 5 (3 fázis, 1 nulla, 1 PE)
   - Egy kapocs kb. 1,3 modul széles, a program kapcsonként 2 modullal számol (1F: 6, 3F: 10 modul), átállíthatóan (felhasználó, 2026-12-21)
   - Az 1F sablonban ehhez nagyobb szekrény kell, hogy maradjon tartalékhely

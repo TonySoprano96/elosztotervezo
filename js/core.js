@@ -68,7 +68,7 @@
     var dev = { id: uid(), type: type, params: clone(t.defaults || {}) };
     if (type === 'fokapcsolo' && supply === '3F') dev.params.poles = '4P';
     if (type === 'spd' && supply === '3F') dev.params.poles = '3P+N';
-    if (type === 'almero' && supply === '3F') dev.params.ph = '3F';
+    if ((type === 'almero' || type === 'fokapocs') && supply === '3F') dev.params.ph = '3F';
     if (t.circuit) {
       dev.circuit = { name: '', ctype: 'dugalj', phase: 'L1', cable: 'NYM-J', cs: 2.5, length: 0, power: 0, rcd: 'auto', ev6: false };
       ET.applyCircuitDefaults(dev, 'dugalj', settings);
@@ -84,6 +84,22 @@
     });
   }
 
+  // ---- Főelosztó kapocs ----
+  // Ide érkezik a betáp, és innen mennek a vezetékek az FI-relékhez. A kapcsok száma mindig a terv betápját követi.
+  ET.terminalBlocks = function (p) { return ET.allDevices(p).filter(function (d) { return d.type === 'fokapocs'; }); };
+  function syncTerminals(p) { ET.terminalBlocks(p).forEach(function (d) { d.params.ph = p.meta.supply === '3F' ? '3F' : '1F'; }); }
+
+  // Betáp váltása 1F és 3F között. over: azok a sorok, amelyek a szélesebb kapocs miatt teltek túl (készülék nem vész el)
+  ET.setSupply = function (p, supply) {
+    function full() { return p.rows.map(function (row) { return ET.rowUsed(row) > p.cabinet.modules; }); }
+    var before = full(), over = [];
+    p.meta.supply = supply;
+    syncTerminals(p);
+    if (supply === '1F') ET.allDevices(p).forEach(function (d) { if (d.circuit) d.circuit.phase = 'L1'; });
+    full().forEach(function (x, r) { if (x && !before[r]) over.push(r); });
+    return { ok: true, over: over };
+  };
+
   ET.newProject = function (settings, tpl) {
     var p = {
       v: 1, id: uid(), created: Date.now(), updated: Date.now(),
@@ -97,6 +113,7 @@
       p.cabinet = clone(tpl.cabinet);
       p.rows = withIds(tpl.rows);
       while (p.rows.length < p.cabinet.rows) p.rows.push([]);
+      syncTerminals(p);
       storeFeeds(p);
     }
     return p;
@@ -119,6 +136,7 @@
       });
     });
     while (p.rows.length < p.cabinet.rows) p.rows.push([]);
+    syncTerminals(p);
     storeFeeds(p);
     return p;
   };
@@ -140,7 +158,7 @@
   };
 
   // Új készülék az afterId készülék mögé, vagy ha ott nem fér el (vagy nincs ilyen): az első sor végére, ahol elfér.
-  // A betápja az új helye szerint adódik (kör: a balra eső FI), és rögtön el is tárolódik.
+  // A betápja a derivedFeed szabálya szerint adódik (kör: a balra eső FI; FI: a főelosztó kapocs), és rögtön el is tárolódik.
   ET.addDevice = function (p, dev, afterId) {
     var f = afterId ? ET.find(p, afterId) : null, r = 0;
     if (f && ET.fits(p, f.r, dev)) p.rows[f.r].splice(f.i + 1, 0, dev);
@@ -208,11 +226,13 @@
   // ---- Kapcsolatok: honnan kap betápot a készülék ----
   // dev.feed: egy másik készülék azonosítója, 'main' = főbetáp, null = nincs bekötve.
   // Ha nincs feed mező (régi terv, sablon, még el nem helyezett készülék), a betáp a régi szabályból adódik:
-  // kör adatainál választott FI, vagy „auto” = a sorban balra eső legközelebbi FI. Megnyitáskor és hozzáadáskor
+  // kör adatainál választott FI, vagy „auto” = a sorban balra eső legközelebbi FI; az FI és a kombi a főelosztó kapocsról
+  // kap betápot, ha van a tervben (több közül az elsőről), különben a főbetápról. Megnyitáskor és hozzáadáskor
   // ez el is tárolódik (storeFeeds, addDevice); onnantól csak a feed számít, a circuit.rcd nem.
   function derivedFeed(p, dev) {
     if (dev.type === 'vakfedel') return null;
-    if (!dev.circuit || dev.type === 'kombi' || dev.circuit.rcd === 'none') return 'main';
+    if (ET.typeOf(dev).rcd) return (ET.terminalBlocks(p)[0] || { id: 'main' }).id;
+    if (!dev.circuit || dev.circuit.rcd === 'none') return 'main';
     var id = dev.circuit.rcd, f;
     if (id && id !== 'auto') { f = ET.find(p, id); return f && f.dev.type === 'fi' ? id : null; }
     f = ET.find(p, dev.id);
@@ -301,21 +321,24 @@
   // A kirajzolandó vezetékek. links: { from: készülék azonosítója vagy 'main', to: készülék azonosítója, group: csoport kulcsa }.
   // Egy vezeték ahhoz az FI-hez (vagy kombihoz) tartozik, amelyik a forrás felől haladva a legközelebb védi; az FI saját
   // betápja ezért még az előtte lévő csoporté. groups: csak a használt csoportok; key: az FI azonosítója, 'main' = FI nélkül
-  // a főbetápról, 'open' = FI nélkül, bekötetlen készülék felől; label: a vezetékre írt jel; no: a szín sorszáma (FI 1 = 0).
+  // a főbetápról, a főelosztó kapocs azonosítója = FI nélkül a kapocsról (block: hányadik kapocs), 'open' = FI nélkül, bekötetlen készülék felől; label: a vezetékre írt jel; no: a sorrend, FI-nél a szín sorszáma (FI 1 = 0).
   // open: a bekötetlen készülékek.
   ET.wires = function (p) {
-    var fis = ET.rcds(p), kombis = ET.allDevices(p).filter(function (d) { return d.type === 'kombi'; });
+    var fis = ET.rcds(p), kombis = ET.allDevices(p).filter(function (d) { return d.type === 'kombi'; }), blocks = ET.terminalBlocks(p);
     var links = [], open = [], used = {}, groups = [];
     function use(key, g) { if (!used[key]) { used[key] = g; g.key = key; groups.push(g); } return key; }
     ET.allDevices(p).forEach(function (d) {
-      var from = ET.feedOf(p, d), key;
+      var from = ET.feedOf(p, d), key, block;
       if (d.type === 'vakfedel') return;
       if (!from) { open.push(d); return; }
       var up = ET.upstream(p, d), rcd = up.filter(function (x) { return ET.typeOf(x).rcd; })[0];
       if (rcd) {
         var fi = fis.indexOf(rcd), name = ET.rcdName(p, rcd, d);
         key = use(rcd.id, fi >= 0 ? { label: String(fi + 1), name: name, no: fi } : { label: 'K' + parseInt(name, 10), name: name, no: fis.length + kombis.indexOf(rcd) });
-      } else if (!up.length || ET.feedOf(p, up[up.length - 1]) === 'main') key = use('main', { label: 'B', name: 'Főbetápról, FI nélkül', no: -1 });
+      } else if ((block = up.filter(function (x) { return x.type === 'fokapocs'; })[0])) {
+        var b = blocks.indexOf(block), many = blocks.length > 1, at = ET.find(p, block.id);
+        key = use(block.id, { label: 'E' + (many ? b + 1 : ''), name: 'Főelosztó kapocsról' + (many ? ' (' + (at.r + 1) + '. sor, ' + (at.i + 1) + '.)' : '') + ', FI nélkül', no: b - blocks.length, block: b });
+      } else if (!up.length || ET.feedOf(p, up[up.length - 1]) === 'main') key = use('main', { label: 'B', name: 'Főbetápról, FI nélkül', no: -1 - blocks.length });
       else key = use('open', { label: '?', name: 'Bekötetlen készülékről', no: 1e6 });
       links.push({ from: from, to: d.id, group: key });
     });
@@ -404,6 +427,10 @@
         'Nincs megadva, honnan kap betápot.' + (n ? ' Rajta keresztül ' + n + ' kör kapna betápot.' : '') + ' A készülék adatainál vagy a Szekrény fülön, Kötés módban adható meg.', d.id);
     });
     if (devs.length && !open.length) passed.push('Minden készülék be van kötve');
+
+    // Egy szekrénybe egy főelosztó kapocs készlet való; a másodikat nem tiltjuk, csak jelezzük
+    var blocks = ET.terminalBlocks(p);
+    if (blocks.length > 1) add('tip', blocks.length + ' főelosztó kapocs van a tervben', 'A betáp egy főelosztó kapocsba érkezik. Ha a másikra nincs szükség, töröld. Az újonnan felvett FI-relék az elsőről kapnak betápot.', blocks[1].id);
 
     // Körönkénti ellenőrzések
     var cableOk = true, vdOk = true, rcdOk = true;
@@ -506,11 +533,11 @@
       items[key].qty += qty;
     }
     var devs = ET.allDevices(p);
-    var order = ['fokapcsolo', 'spd', 'fi', 'kombi', 'mcb'];
+    var order = ['fokapocs', 'fokapcsolo', 'spd', 'fi', 'kombi', 'mcb'];
     devs.slice().sort(function (a, b) {
       var ia = order.indexOf(a.type), ib = order.indexOf(b.type);
       return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
-    }).forEach(function (d) { add(ET.typeOf(d).bom(d.params), 1, 'db', 'Készülékek', d); });
+    }).forEach(function (d) { var t = ET.typeOf(d); add(t.bom(d.params), t.qty ? t.qty(d.params) : 1, 'db', 'Készülékek', d); });
 
     // Tartozékok
     var cab = p.cabinet, M = cab.modules, enc = cab.enclosure && ET.enclosure(cab.enclosure);

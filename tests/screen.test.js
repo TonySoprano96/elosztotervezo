@@ -269,7 +269,7 @@ const DESKTOP = { viewport: { width: 1280, height: 800 } };
     await markAt(0, (await f.at(first, 0))[0]); assert.strictEqual(await f.tip(), '1. sor');
     assert.deepStrictEqual(await h.ids(), ids, 'elengedés előtt már változott a terv');
     await f.up();
-    let want = [[id, ...ids[0].filter(x => x !== id)], ids[1]];
+    let want = [[id, ...ids[0].filter(x => x !== id)], ...ids.slice(1)];
     assert.deepStrictEqual(await h.ids(), want); assert.deepStrictEqual(await h.drawn(), want);
     assert(!(await h.open()), 'húzás után kinyílt a szerkesztő'); await f.clean();
     await page.click('[data-act="undo"]'); await h.settle();
@@ -278,7 +278,7 @@ const DESKTOP = { viewport: { width: 1280, height: 800 } };
     const [a, b] = ids[1];
     await f.hold(await f.at(id)); await f.to(await f.at(b, 0.2));
     await markAt(1, (await f.at(b, 0))[0]); assert.strictEqual(await f.tip(), '2. sor'); await f.up();
-    want = [ids[0].filter(x => x !== id), [a, id, ...ids[1].slice(1)]];
+    want = [ids[0].filter(x => x !== id), [a, id, ...ids[1].slice(1)], ids[2]];
     assert.deepStrictEqual(await h.ids(), want); assert.deepStrictEqual(await h.drawn(), want);
     const by = rows => Object.fromEntries(rows.flat().map(d => [d.id, d]));
     assert.deepStrictEqual(by(await h.rows()), by(start), 'a kötés vagy más adat megváltozott');
@@ -286,9 +286,10 @@ const DESKTOP = { viewport: { width: 1280, height: 800 } };
     assert.deepStrictEqual(await h.rows(), start); assert(await undoOff(page));
     // üres helyre: a sor végére
     const slot = await page.locator('.rail[data-row="1"] .slot').last().boundingBox();
-    await f.hold(await f.at(first)); await f.to([slot.x + slot.width / 2, slot.y + 50]);
+    const fk = ids[0][1]; // a kapocs ide szélesebb a szabad helynél
+    await f.hold(await f.at(fk)); await f.to([slot.x + slot.width / 2, slot.y + 50]);
     await markAt(1, (await f.at(ids[1][ids[1].length - 1], 1))[0]); await f.up();
-    assert.deepStrictEqual(await h.ids(), [ids[0].slice(1), [...ids[1], first]]);
+    assert.deepStrictEqual(await h.ids(), [ids[0].filter(x => x !== fk), [...ids[1], fk], ids[2]]);
   });
 
   await t('telefon, ujjal: tele sorba nem engedi, a helyén vagy a szekrényen kívül elengedve nem változik semmi', PHONE, 'haz3f', async (h, page) => {
@@ -303,7 +304,7 @@ const DESKTOP = { viewport: { width: 1280, height: 800 } };
     assert.deepStrictEqual(await h.rows(), start); assert(await undoOff(page)); await f.clean();
     // tele sorban belül viszont átrendezhető
     const [a, b] = start[0].map(d => d.id);
-    await f.hold(await f.at(a)); await f.to(await f.at(b, 0.9)); await f.up();
+    await f.hold(await f.at(a)); await f.to(await f.at(b, 0.6)); await f.up(); // jobb fele, de még nem a képernyő görgető széle
     assert.deepStrictEqual((await h.ids())[0].slice(0, 2), [b, a]);
     await page.click('[data-act="undo"]'); await h.settle();
     // mozdulatlanul, a saját helyén és a szekrény alatt elengedve
@@ -312,7 +313,7 @@ const DESKTOP = { viewport: { width: 1280, height: 800 } };
       assert.strictEqual(await f.tip(), 'Marad a helyén'); assert.strictEqual(await page.locator('.drop-mark').count(), 0); await f.up();
       assert.deepStrictEqual(await h.rows(), start); assert(await undoOff(page)); assert(!(await h.open())); await f.clean();
     }
-    await page.evaluate(() => window.scrollTo(0, 9999)); await h.settle();
+    await page.evaluate(() => { document.querySelector('.cab').scrollIntoView({ block: 'end' }); window.scrollBy(0, 250); }); await h.settle(); // a szekrény alja alatt is maradjon hely
     const last = start[3][0].id, cab = await page.locator('.cab').boundingBox();
     await f.hold(await f.at(last)); await f.to([200, cab.y + cab.height + 40]);
     assert.strictEqual(await f.tip(), 'Marad a helyén'); await f.up();
@@ -356,7 +357,7 @@ const DESKTOP = { viewport: { width: 1280, height: 800 } };
     await page.keyboard.press('Control+z'); await h.settle();
     assert.deepStrictEqual(await h.ids(), ids); assert(await f.held(), 'az újrarajzolás megszakította a húzást');
     await f.to(await f.at(ids[1][0], 0.1)); await f.up();
-    const want = [ids[0].filter(x => x !== c), [c, ...ids[1]]];
+    const want = [ids[0].filter(x => x !== c), [c, ...ids[1]], ids[2]];
     assert.deepStrictEqual(await h.ids(), want); assert.deepStrictEqual(await h.drawn(), want); await f.clean();
     // másik oldalra lépve a húzás megszűnik
     await f.hold(await f.at(a)); await page.evaluate(() => { location.hash = location.hash.replace('szekreny', 'korok'); }); await h.settle();
@@ -419,7 +420,7 @@ const DESKTOP = { viewport: { width: 1280, height: 800 } };
       cab.querySelectorAll('.dev[data-id]').forEach(d => { devs[d.dataset.id] = box(d); });
       return {
         devs, cab: box(cab), unfed: [...cab.querySelectorAll('.dev > .nofeed')].map(x => x.parentElement.dataset.id),
-        faces: [...cab.querySelectorAll('.face,.strip-top,.cab-rowhead span')].map(box), tags: [...cab.querySelectorAll('.wires .tag rect')].map(box),
+        faces: [...cab.querySelectorAll('.face,.k-fokapocs .t,.k-fokapocs .top,.strip-top,.cab-rowhead span')].map(box), tags: [...cab.querySelectorAll('.wires .tag rect')].map(box),
         ducts: [...cab.querySelectorAll('.wires .duct')].map(box), rails: [...cab.querySelectorAll('.rail')].map(box),
         wires: [...cab.querySelectorAll('.wire')].map(w => ({ from: w.dataset.from, to: w.dataset.to, group: w.dataset.group, look: w.getAttribute('stroke') + '/' + w.getAttribute('stroke-dasharray'), segs: [...w.querySelectorAll('line')].map(at) }))
       };
@@ -464,7 +465,8 @@ const DESKTOP = { viewport: { width: 1280, height: 800 } };
   }
   // Minden eset egyben: sorok közötti, közbeiktatott, FI utáni FI, kombi mint forrás, bekötetlen, túltöltött sor
   const tangled = p => {
-    const [r0, r1] = p.rows, m = (type, id, feed, params) => ({ type, id, feed, params: params || {} });
+    const [top, r0, r1] = p.rows; r0.unshift(...top.splice(1)); // főkapcsoló és levezető az FI 1 elé
+    const m = (type, id, feed, params) => ({ type, id, feed, params: params || {} });
     r0[3].feed = r1[0].id; r0[4].feed = 'k'; r1[1].feed = r0[2].id; r1[2].feed = 'kb'; r1[3].feed = null; r1[0].feed = r0[2].id;
     r0.push(m('kombi', 'kb', 'main')); r1.push(m('magneskapcsolo', 'k', r0[2].id), m('magneskapcsolo', 'nyitott', null), m('egyeb', 'utana', 'nyitott'));
   };
@@ -472,12 +474,12 @@ const DESKTOP = { viewport: { width: 1280, height: 800 } };
   for (const [label, device] of [['telefon', PHONE], ['gép', DESKTOP]]) {
     for (const tpl of ['lakas1f', 'haz3f']) await t('vezetékek, ' + label + ', ' + tpl + ': minden kapcsolat a helyén, számozva, jelmagyarázattal, a dokumentációban is', device, tpl, async (h, page) => {
       const r = await checkWires(h, page), fis = (await h.rows()).flat().filter(d => d.type === 'fi').length;
-      assert.strictEqual(new Set(r.wires.map(w => w.group)).size, fis + 1);
+      assert.strictEqual(new Set(r.wires.map(w => w.group)).size, fis + 2); // főbetáp, kapocs, FI-k
       const legend = await page.locator('.wire-legend').innerText();
       for (let i = 1; i <= fis; i++) assert(legend.includes('FI ' + i));
       assert(/csak azonosító/.test(legend) && /nem a bekötéshez használandó ér színét/.test(legend));
       const nums = await page.$$eval('.cab .tag:not(.src) text', x => x.map(y => y.textContent));
-      assert.strictEqual(nums.length, r.wires.length); assert.strictEqual(new Set(nums).size, fis + 1);
+      assert.strictEqual(nums.length, r.wires.length); assert.strictEqual(new Set(nums).size, fis + 2);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'az oldal vízszintesen kilóg');
       await page.evaluate(() => { location.hash = location.hash.replace('szekreny', 'nyomtat'); }); await page.waitForSelector('.doc');
       assert.strictEqual(await page.locator('.doc .cab .wire').count(), r.wires.length);
@@ -629,7 +631,7 @@ const DESKTOP = { viewport: { width: 1280, height: 800 } };
   }
 
   await t('kötés mód, telefon, ujjal: görgethető, a görgetés és a hosszú nyomás nem köt és nem mozgat, utána a mozgatás a régi', PHONE, 'haz3f', async (h, page) => {
-    const f = await finger(page), start = await h.rows(), id = start[1][1].id, fi = start[0].find(d => d.type === 'fi').id;
+    const f = await finger(page), start = await h.rows(), id = start[1][2].id, fi = start[2][0].id;
     await enter(h, page); await page.evaluate(() => window.scrollTo(0, 0)); await hit(h, page, fi);
     let p = await f.at(id);
     await f.down(p); await f.to([p[0], p[1] - 200]); await f.up();
@@ -647,8 +649,89 @@ const DESKTOP = { viewport: { width: 1280, height: 800 } };
     assert.strictEqual((await feeds(h))[id], fi); assert(Math.abs((await h.dev(id).boundingBox()).y - y) < 2, 'elmozdult az ujj alól');
     await page.click('[data-act="undo"]'); await h.press(inBar(page, 'Kilépés')); await page.evaluate(() => window.scrollTo(0, 0)); await f.wait(100);
     const [a, b] = start[0].map(d => d.id);
-    await f.hold(await f.at(a)); await f.to(await f.at(b, 0.9)); await f.up(); assert.deepStrictEqual((await h.ids())[0].slice(0, 2), [b, a]);
+    await f.hold(await f.at(a)); await f.to(await f.at(b, 0.6)); await f.up(); assert.deepStrictEqual((await h.ids())[0].slice(0, 2), [b, a]);
   });
+
+  // ---- Főelosztó kapocs ----
+  const goTab = async (h, page, tab) => { await page.evaluate(x => { location.hash = location.hash.replace(/[^/]+$/, x); }, tab); await h.settle(); };
+  const poles = page => page.$$eval('.cab .k-fokapocs .tb', x => x.map(y => y.innerText.trim()));
+  const L1F = ['L', 'N', 'PE'], L3F = ['L1', 'L2', 'L3', 'N', 'PE'];
+
+  for (const [label, device] of [['telefon', PHONE], ['gép', DESKTOP]]) {
+    for (const [tpl, want] of [['lakas1f', L1F], ['haz3f', L3F]]) await t('főelosztó kapocs, ' + label + ', ' + tpl + ': külön kapcsokként látszik mindenhol, az FI-k jele elkülönül a főbetápétól', device, tpl, async (h, page) => {
+      const devs = (await h.rows()).flat(), k = devs.find(d => d.type === 'fokapocs'), other = devs.find(d => d.type === 'fokapcsolo');
+      assert.deepStrictEqual(await poles(page), want);
+      const b = await page.$$eval('.k-fokapocs .tb', x => x.map(y => { const r = y.getBoundingClientRect(); return [r.left, r.right, y.scrollWidth <= y.clientWidth]; }));
+      b.forEach((x, i) => { assert(x[2], 'nem fér ki a jel'); if (i) assert(x[0] - b[i - 1][1] >= 3, 'összeérnek a kapcsok'); });
+      // kinézet: tetőnként két oszlopban négy-négy nyílás, alul egy nagyobb; a nulla kék, a PE zöld, a fázisok semleges szürkék; a jel nem lóg ki
+      const looks = async sel => page.$$eval(sel + ' .k-fokapocs .tb', x => x.map(y => {
+        const c = e => e.getBoundingClientRect(), h = [...y.querySelectorAll('.top i')].map(c), T = c(y.querySelector('.top')), t = c(y.querySelector('.t')), g = c(y.querySelector('.big')), B = c(y);
+        const [r, G, b] = getComputedStyle(y.querySelector('.top')).backgroundColor.match(/\d+/g).map(Number);
+        return { holes: h.length, cols: new Set(h.map(a => Math.round(a.left))).size, rows: new Set(h.map(a => Math.round(a.top))).size,
+          fits: h.every(a => a.left >= T.left && a.right <= T.right && a.top >= T.top && a.bottom <= T.bottom) && t.top >= T.bottom && t.bottom <= g.top && g.bottom <= B.bottom && t.left >= B.left && t.right <= B.right && g.width > h[0].width * 1.5,
+          color: Math.max(r, G, b) - Math.min(r, G, b) < 20 ? 'szürke' : b > r && b > G ? 'kék' : G > r && G > b ? 'zöld' : 'más' };
+      }));
+      const look = want.map(x => ({ holes: 8, cols: 2, rows: 4, fits: true, color: x === 'N' ? 'kék' : x === 'PE' ? 'zöld' : 'szürke' }));
+      assert.deepStrictEqual(await looks('.cab'), look);
+      const wires = page.locator('.cab .wire'), group = id => page.locator('.cab .wire[data-to="' + id + '"]').getAttribute('data-group');
+      for (const f of devs.filter(d => d.type === 'fi')) assert.strictEqual(await group(f.id), k.id);
+      assert.deepStrictEqual([await group(k.id), await group(other.id)], ['main', 'main']); assert(await wires.count() > 0);
+      const legend = (await page.locator('.wire-legend').innerText()).replace(/\s+/g, ' ');
+      assert(/B Főbetápról, FI nélkül/.test(legend) && /E Főelosztó kapocsról, FI nélkül/.test(legend), legend);
+      await h.tap(k.id);
+      assert((await page.locator('#sheet').innerText()).includes('Főelosztó kapocs (' + want.join(', ') + ') · ' + want.length * 2 + ' modul'));
+      await page.selectOption('[data-key="dev:params.w"]', '1.3'); await h.settle();
+      assert((await page.locator('#sheet').innerText()).includes(Math.ceil(want.length * 1.3) + ' modul')); await checkWires(h, page);
+      assert.deepStrictEqual(await looks('.cab'), look);
+      await page.selectOption('[data-key="dev:params.w"]', '1'); await h.settle(); await checkWires(h, page); assert.deepStrictEqual(await looks('.cab'), look);
+      await h.close(); await page.click('[data-act="undo"]'); await page.click('[data-act="undo"]'); await h.settle();
+      await goTab(h, page, 'anyag');
+      assert(new RegExp(want.length + ' db').test(await page.locator('.bom tr.it').filter({ hasText: 'Főelosztó kapocs' }).innerText()));
+      await goTab(h, page, 'nyomtat'); assert.deepStrictEqual(await poles(page), want); assert.deepStrictEqual(await looks('.doc'), look);
+      await goTab(h, page, 'felirat'); assert.deepStrictEqual(await page.locator('.labels .terms i').allTextContents(), want);
+      assert((await page.locator('.labels').innerText()).includes('Főelosztó kapocs'));
+    });
+
+    await t('főelosztó kapocs, ' + label + ': a betáp váltását követi, túltelt sornál szól, egy lépésben visszavonható', device, 'lakas1f', async (h, page) => {
+      const start = await h.rows(), ids = await h.ids();
+      await goTab(h, page, 'adatok');
+      await h.press(page.getByRole('button', { name: '3F', exact: true })); await h.settle();
+      assert(/1\. sorban így nem fér el/.test(await page.locator('#toast.on').innerText()));
+      await goTab(h, page, 'szekreny');
+      assert.deepStrictEqual(await poles(page), L3F); assert.deepStrictEqual(await h.ids(), ids); assert.deepStrictEqual(await h.drawn(), ids);
+      assert.strictEqual(await page.locator('.cab-row.over').count(), 1); await checkWires(h, page);
+      await page.reload(); await page.waitForSelector('.dev'); assert.deepStrictEqual(await poles(page), L3F);
+      // a sornál szélesebb kapocs sem lóg ki a rajzból
+      await resize(page, { modules: '8' }); await checkWires(h, page);
+      await page.click('[data-act="undo"]'); await h.settle();
+      await goTab(h, page, 'adatok'); await h.press(page.getByRole('button', { name: '1F', exact: true })); await h.settle(); assert.deepStrictEqual(await h.rows(), start);
+      await h.press(page.getByRole('button', { name: '3F', exact: true })); await h.settle(); await page.click('[data-act="undo"]'); await h.settle();
+      assert.deepStrictEqual(await h.rows(), start);
+      await goTab(h, page, 'szekreny'); assert.deepStrictEqual(await poles(page), L1F);
+    });
+
+    await t('főelosztó kapocs, ' + label + ': új terv kapoccsal indul; régi tervbe felvéve az FI-k kötés módban köthetők rá', device, 'lakas1f', async (h, page) => {
+      // régi terv: nincs benne kapocs, az FI-k a főbetápról mennek
+      await rewrite(page, p => { p.rows[0].shift(); p.rows.flat().forEach(d => { if (d.type === 'fi') d.feed = 'main'; }); });
+      const start = await feeds(h), fis = (await h.rows()).flat().filter(d => d.type === 'fi').map(d => d.id);
+      assert.strictEqual(await page.locator('.k-fokapocs').count(), 0);
+      await h.press(page.locator('[data-act="addmenu"]')); await h.press(page.locator('.type[data-type="fokapocs"]')); await h.settle();
+      assert(/Kötés mód/.test(await said(page)));
+      const k = (await h.rows()).flat().find(d => d.type === 'fokapocs').id;
+      assert.deepStrictEqual(await feeds(h), Object.assign({ [k]: 'main' }, start), 'a meglévő kötések megváltoztak');
+      await enter(h, page); await hit(h, page, k); for (const f of fis) await hit(h, page, f);
+      assert(/átkötve, Főbetáp helyett Főelosztó kapocs/.test(await said(page)));
+      assert.deepStrictEqual(await feeds(h), Object.assign({}, start, { [k]: 'main', [fis[0]]: k, [fis[1]]: k })); await checkWires(h, page);
+      await h.press(inBar(page, 'Kilépés'));
+      await h.tap(fis[0]); assert.strictEqual(await page.locator('#sheet [data-key="dev:feed"]').inputValue(), k); await h.close();
+      // új, üres terv
+      await page.evaluate(() => { location.hash = '#/'; }); await h.press(page.getByRole('button', { name: 'Új terv' })); await h.settle();
+      await h.press(page.getByRole('button', { name: '3F', exact: true })); await h.settle(); await goTab(h, page, 'szekreny');
+      assert.deepStrictEqual(await poles(page), L3F);
+      await h.press(page.locator('.chip[data-type="fi"]')); await h.settle();
+      const now = (await h.rows()).flat(); assert.deepStrictEqual(now.map(d => [d.type, d.feed]), [['fokapocs', 'main'], ['fi', now[0].id]]); await checkWires(h, page);
+    });
+  }
 
   await browser.close();
   if (only.length && !n) { console.error('Nincs ilyen nevű teszt: ' + only.join(', ')); process.exit(1); }

@@ -24,3 +24,8 @@
 - 2026-12-21, 9. feladat kész: „Kötés mód” gomb a rajz alatt: előbb a forrás (főbetáp vagy bármelyik készülék), utána sorban a célok; a már innen kötött célra koppintás bont. Tiltott kötésnél magyar üzenet mondja meg az okot (`ET.sourceProblem`, `ET.setFeed`). A szerkesztőben a vakfedélen kívül minden készüléknél állítható, honnan kap betápot. 46 számítási és 42 képernyőteszt rendben.
   - Szakmai kérdés, nem sürgős: a túlfeszültség-levezető, a fázisjelző, a csengőtrafó és a tápegység is választható forrásnak, mert erre nincs szabály.
   - A 12. feladatnak: a „javaslat” szintű jelzés pontja a rajzon színtelen, csak fehér karika látszik; fektetett telefonon a kötés mód sávja a készülékek alját takarja.
+- 2026-12-21, 9/b feladat kész: főelosztó kapocs készülék (`fokapocs`), 1F-nél 3 (L, N, PE), 3F-nél 5 kapocs, kapcsonként 2 modul, átállítható; a kinézet a felhasználó képe szerint (szürke ház, kék N, zöld PE). A sablonokban és az új tervben a betáp a kapocsba érkezik, az FI-k onnan kapnak betápot (vezetékjel: E). Az 1F sablon 3×12 modulos lett. Régi tervbe nem kerül kapocs, a kötése nem változik. 54 számítási és 50 képernyőteszt rendben.
+  - Az első alügynök futása a felhasználó új üzenete miatt megszakadt, egy új alügynök fejezte be.
+  - Meglévő tesztek várt sorai a sablonok új elrendezéséhez igazodtak, a kör–FI párosítások nem változtak.
+  - A sablonokban a főbetápon maradt: főkapcsoló, túlfeszültség-levezető, csengőtrafó, a 3F-ben a fázisjelző.
+  - Nyitott kérdés: a fázisok kapcsának színe (most szürke); a rajzon egy vonal a teljes betápot jelöli, 1F-nél az N kapocstól indul.
