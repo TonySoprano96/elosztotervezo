@@ -116,6 +116,53 @@
 
   ET.allDevices = function (p) { var a = []; p.rows.forEach(function (row) { a = a.concat(row); }); return a; };
 
+  // ---- Készülékek mozgatása, másolása, törlése ----
+  // Mindegyik { ok: true, dev } vagy { ok: false } eredményt ad; ha nem sikerül, a terv változatlan marad.
+  var FAIL = { ok: false };
+
+  // Elfér-e még a készülék a sorban? A szekrényen kívüli sorba semmi nem fér.
+  ET.fits = function (p, r, dev) {
+    return r >= 0 && r < p.cabinet.rows && ET.rowUsed(p.rows[r] || []) + ET.modulesOf(dev) <= p.cabinet.modules;
+  };
+
+  // Áthelyezés az r. sorba, a beforeId készülék elé (ha nincs ilyen a sorban: a sor végére)
+  ET.moveDevice = function (p, id, r, beforeId) {
+    var f = ET.find(p, id);
+    if (!f || (r !== f.r && !ET.fits(p, r, f.dev))) return FAIL;
+    if (beforeId === id) beforeId = (p.rows[f.r][f.i + 1] || {}).id;
+    p.rows[f.r].splice(f.i, 1);
+    var row = p.rows[r] = p.rows[r] || [];
+    var idx = row.findIndex(function (d) { return d.id === beforeId; });
+    row.splice(idx < 0 ? row.length : idx, 0, f.dev);
+    return { ok: true, dev: f.dev };
+  };
+
+  // Egy lépés balra (-1) vagy jobbra (1); a sor szélén átlép a szomszédos sorba
+  ET.moveStep = function (p, id, dir) {
+    var f = ET.find(p, id); if (!f) return FAIL;
+    var row = p.rows[f.r], next = p.rows[f.r + dir] || [];
+    if (dir < 0) return f.i > 0 ? ET.moveDevice(p, id, f.r, row[f.i - 1].id) : ET.moveDevice(p, id, f.r - 1, null);
+    if (f.i < row.length - 1) return ET.moveDevice(p, id, f.r, (row[f.i + 2] || {}).id);
+    return ET.moveDevice(p, id, f.r + 1, (next[0] || {}).id);
+  };
+
+  // Másolat közvetlenül az eredeti mellé, új azonosítóval
+  ET.duplicateDevice = function (p, id) {
+    var f = ET.find(p, id);
+    if (!f || !ET.fits(p, f.r, f.dev)) return FAIL;
+    var copy = clone(f.dev), base = uid(), n = 0;
+    copy.id = base;
+    while (ET.find(p, copy.id)) copy.id = base + '-' + (++n);
+    p.rows[f.r].splice(f.i + 1, 0, copy);
+    return { ok: true, dev: copy };
+  };
+
+  ET.removeDevice = function (p, id) {
+    var f = ET.find(p, id); if (!f) return FAIL;
+    p.rows[f.r].splice(f.i, 1);
+    return { ok: true, dev: f.dev };
+  };
+
   // Áramkörök sorrendben, sorszámmal (a szekrényben elfoglalt hely szerint)
   ET.circuits = function (p) {
     var list = [], n = 0;

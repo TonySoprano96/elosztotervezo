@@ -66,9 +66,14 @@
     index.sort(function (a, b) { return b.updated - a.updated; });
     LS.set('et.index', index);
   }
-  function commit(fn) {
-    hist.push(JSON.stringify(P)); if (hist.length > 100) hist.shift(); fut = [];
-    fn(P); saveProject(); scheduleRender();
+  function commit(fn) { commitOp(function (p) { fn(p); return { ok: true }; }); }
+  // Elutasítható művelet: ha az eredmény nem ok, a visszavonási előzmények is érintetlenek maradnak
+  function commitOp(fn) {
+    var before = JSON.stringify(P), res = fn(P);
+    if (!res.ok) return res;
+    hist.push(before); if (hist.length > 100) hist.shift(); fut = [];
+    saveProject(); scheduleRender();
+    return res;
   }
   function undo() { if (!hist.length) return; fut.push(JSON.stringify(P)); P = JSON.parse(hist.pop()); saveProject(); if (sel && !ET.find(P, sel)) sel = null; if (sheet && sheet.id && !ET.find(P, sheet.id)) closeSheet(); scheduleRender(); toast('Visszavonva'); }
   function redo() { if (!fut.length) return; hist.push(JSON.stringify(P)); P = JSON.parse(fut.pop()); saveProject(); scheduleRender(); }
@@ -538,43 +543,32 @@
 
   // ---------- Műveletek a szekrényben ----------
   function addDevice(type) {
-    var dev = ET.newDevice(type, settings, P.meta.supply), m = ET.modulesOf(dev), M = P.cabinet.modules;
-    var f = sel && ET.find(P, sel), placed = false;
-    commit(function (p) {
-      if (f && ET.rowUsed(p.rows[f.r]) + m <= M) { p.rows[f.r].splice(f.i + 1, 0, dev); placed = true; return; }
-      for (var r = 0; r < p.cabinet.rows; r++) { p.rows[r] = p.rows[r] || []; if (ET.rowUsed(p.rows[r]) + m <= M) { p.rows[r].push(dev); placed = true; return; } }
+    var dev = ET.newDevice(type, settings, P.meta.supply), f = sel && ET.find(P, sel);
+    var res = commitOp(function (p) {
+      if (f && ET.fits(p, f.r, dev)) { p.rows[f.r].splice(f.i + 1, 0, dev); return { ok: true }; }
+      for (var r = 0; r < p.cabinet.rows; r++) if (ET.fits(p, r, dev)) { (p.rows[r] = p.rows[r] || []).push(dev); return { ok: true }; }
+      return { ok: false };
     });
-    if (!placed) { hist.pop(); toast('Nincs elég hely. Növeld a sorok vagy modulok számát az Adatok fülön.'); return; }
+    if (!res.ok) { toast('Nincs elég hely. Növeld a sorok vagy modulok számát az Adatok fülön.'); return; }
     sel = dev.id;
     if (ET.isCircuit(dev)) openSheet({ kind: 'device', id: dev.id }); else closeSheet();
   }
   function moveSel(dir) {
-    var f = sel && ET.find(P, sel); if (!f) return;
-    var M = P.cabinet.modules, ok = true;
-    commit(function (p) {
-      var row = p.rows[f.r], j = f.i + dir;
-      if (j >= 0 && j < row.length) { var t = row[f.i]; row[f.i] = row[j]; row[j] = t; return; }
-      var nr = f.r + dir; if (nr < 0 || nr >= p.cabinet.rows) { ok = false; return; }
-      p.rows[nr] = p.rows[nr] || [];
-      if (ET.rowUsed(p.rows[nr]) + ET.modulesOf(f.dev) > M) { ok = false; return; }
-      row.splice(f.i, 1); if (dir > 0) p.rows[nr].unshift(f.dev); else p.rows[nr].push(f.dev);
-    });
-    if (!ok) { hist.pop(); scheduleRender(); toast(dir > 0 ? 'A következő sorban nincs elég hely.' : 'Az előző sorban nincs elég hely.'); }
+    if (!sel || !ET.find(P, sel)) return;
+    if (!commitOp(function (p) { return ET.moveStep(p, sel, dir); }).ok) toast(dir > 0 ? 'A következő sorban nincs elég hely.' : 'Az előző sorban nincs elég hely.');
   }
   function moveTo(id, r, beforeId) {
-    var f = ET.find(P, id); if (!f) return;
-    var M = P.cabinet.modules;
-    if (r !== f.r && ET.rowUsed(P.rows[r] || []) + ET.modulesOf(f.dev) > M) { toast('Ebben a sorban nincs elég hely.'); return; }
-    commit(function (p) {
-      var dev = p.rows[f.r].splice(f.i, 1)[0]; p.rows[r] = p.rows[r] || [];
-      var idx = beforeId ? p.rows[r].findIndex(function (x) { return x.id === beforeId; }) : -1;
-      if (idx < 0) p.rows[r].push(dev); else p.rows[r].splice(idx, 0, dev);
-    });
-    sel = id;
+    if (!ET.find(P, id)) return;
+    if (commitOp(function (p) { return ET.moveDevice(p, id, r, beforeId); }).ok) sel = id;
+    else toast('Ebben a sorban nincs elég hely.');
+  }
+  function dupSel() {
+    if (!sel || !ET.find(P, sel)) return;
+    var res = commitOp(function (p) { return ET.duplicateDevice(p, sel); });
+    if (res.ok) sel = res.dev.id; else toast('Ebben a sorban nincs hely a másolatnak.');
   }
   function delDev(id) {
-    var f = ET.find(P, id); if (!f) return;
-    commit(function (p) { p.rows[f.r].splice(f.i, 1); });
+    if (!commitOp(function (p) { return ET.removeDevice(p, id); }).ok) return;
     if (sel === id) sel = null; closeSheet(); toast('Törölve – a visszavonás gombbal visszahozhatod.');
   }
 
@@ -661,12 +655,7 @@
       case 'desel': sel = null; render(); break;
       case 'move': moveSel(parseInt(el.getAttribute('data-dir'), 10)); break;
       case 'edit': if (view.tab === 'szekreny' || view.tab === 'korok') sel = id; openSheet({ kind: 'device', id: id }); break;
-      case 'dup': {
-        var f = ET.find(P, sel); if (!f) break;
-        var copy = U.clone(f.dev); copy.id = U.uid();
-        if (ET.rowUsed(P.rows[f.r]) + ET.modulesOf(copy) > P.cabinet.modules) { toast('Ebben a sorban nincs hely a másolatnak.'); break; }
-        commit(function (p) { p.rows[f.r].splice(f.i + 1, 0, copy); }); sel = copy.id; break;
-      }
+      case 'dup': dupSel(); break;
       case 'del': delDev(id || sel); break;
       case 'add': addDevice(el.getAttribute('data-type')); break;
       case 'addmenu': openSheet({ kind: 'add' }); break;
