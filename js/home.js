@@ -76,11 +76,34 @@
     fixOpening(o, Object.create(null), walls); return o;
   };
 
+  // Másolat ugyanazokkal a méretekkel, saját azonosítókkal; a nyílások a másolat megfelelő falára kerülnek
+  ET.copyRoom = function (room) {
+    var r = ET.util.clone(room), ids = Object.create(null);
+    r.walls.forEach(function (w) { var id = uid(); ids[w.id] = id; w.id = id; });
+    r.openings.forEach(function (o) { delete o.id; o.wall = ids[o.wall] || null; });
+    delete r.id; if (r.name) r.name += ' (másolat)';
+    fixRoom(r, Object.create(null)); return r;
+  };
+
+  // Beírt hossz milliméterben. Mértékegység nélkül méter; vessző és pont is lehet. Üres: null. Amit nem ért biztosan: undefined
+  ET.readLength = function (input) {
+    var s = String(input).trim().toLowerCase(), m = /^(\d+(?:[.,]\d*)?|[.,]\d+)\s*(m|cm|mm)?$/.exec(s), mm;
+    if (!s) return null;
+    mm = m && whole(Number(m[1].replace(',', '.')) * { m: 1000, cm: 10, mm: 1 }[m[2] || 'm'], 1);
+    return mm || undefined;
+  };
+
   // ---- A szoba mértana ----
 
   // Téglalap szoba falai; az 1. fal a length hosszú
   ET.rectWalls = function (length, width) {
     return [length, width, length, width].map(function (len) { return { len: len, turn: 'jobb' }; });
+  };
+
+  // Hossz × szélesség méretű-e: négy szokásos sarok, a szemközti falak egyformák (vagy egyformán hiányoznak)
+  ET.isRect = function (room) {
+    var w = room.walls;
+    return w.length === 4 && w.every(function (x) { return x.turn === 'jobb'; }) && w[0].len === w[2].len && w[1].len === w[3].len;
   };
 
   // A négy irány az óramutató járása szerint; jobbra fordulva a következő jön
@@ -116,6 +139,18 @@
     return null;
   }
 
+  // A falak helye az elsőtől az első hiányzó adatig (félig felvett szobánál is rajzolható). to: az utolsó fal vége. A mezők: ET.roomShape
+  ET.wallPath = function (list) {
+    var at = { x: 0, y: 0 }, d = 0, out = { corners: [], walls: [], to: at };
+    for (var i = 0; i < list.length && list[i].len !== null; i++) {
+      var w = list[i], dir = vec(d), to = { x: at.x + dir.x * w.len, y: at.y + dir.y * w.len };
+      out.corners.push(at); out.walls.push({ id: w.id, len: w.len, from: at, to: to, dir: dir, inside: vec(d + 1) }); out.to = at = to;
+      if (w.turn === null) break;
+      d = (d + (w.turn === 'jobb' ? 1 : 3)) % 4;
+    }
+    return out;
+  };
+
   /* A szoba alakja a falhosszakból és a sarkokból. Nem módosítja a szobát.
      Felülnézet, mm-ben: az 1. fal a (0, 0) pontból indul x irányban, y lefelé nő, mint a képernyőn.
        corners: [{ x, y }]  – a falak kezdőpontjai sorban
@@ -135,14 +170,9 @@
       return fail('hianyos', 'Hiányzik ' + [noLen.length ? wallList(noLen) + ' hossza' : '', noTurn.length ? wallList(noTurn) + ' végén a sarok iránya' : ''].filter(Boolean).join(' és ') + '.');
     }
 
-    var at = { x: 0, y: 0 }, d = 0, turns = 0, twice = 0;
-    room.walls.forEach(function (w) {
-      var dir = vec(d), to = { x: at.x + dir.x * w.len, y: at.y + dir.y * w.len };
-      s.corners.push(at);
-      s.walls.push({ id: w.id, len: w.len, from: at, to: to, dir: dir, inside: vec(d + 1) });
-      twice += at.x * to.y - to.x * at.y;
-      turns += w.turn === 'jobb' ? 1 : -1; d = (d + (w.turn === 'jobb' ? 1 : 3)) % 4; at = to;
-    });
+    var path = ET.wallPath(room.walls), at = path.to, turns = 0, twice = 0;
+    s.corners = path.corners; s.walls = path.walls;
+    path.walls.forEach(function (w, i) { twice += w.from.x * w.to.y - w.to.x * w.from.y; turns += room.walls[i].turn === 'jobb' ? 1 : -1; });
     s.gap = at;
 
     // Nyitott alaknál a kereszteződés lehet puszta mérési hiba, ezért ott előbb a záró hibát kell javítani
@@ -153,5 +183,66 @@
     if (!closed) return fail('nyitott', 'A falak nem zárnak össze.' + (at.x ? gapText(s.walls, 'x', at.x) : '') + (at.y ? gapText(s.walls, 'y', at.y) : ''));
     s.area = twice / 2;
     return s;
+  };
+
+  /* Össze nem záró szobánál irányonként azok a falak, amelyek egyedül kijavíthatják az eltérést, a kiszámolt hosszukkal:
+     [{ axis: 'x' | 'y', walls: [{ id, no: sorszám, len: most, to: ezzel zár össze }] }]. Csak javaslat, a szobát nem módosítja.
+     Kimarad az a fal, amelynek a javított hosszával a falak kereszteznék egymást. Más hibánál üres lista. */
+  ET.closingFixes = function (room) {
+    var s = ET.roomShape(room); if (!s.error || s.error.code !== 'nyitott') return [];
+    var sides = ['x', 'y'].filter(function (k) { return s.gap[k]; }).map(function (k) {
+      return { axis: k, walls: s.walls.map(function (w, i) { return { id: w.id, no: i + 1, len: w.len, to: w.len - w.dir[k] * s.gap[k], on: !!w.dir[k] }; }).filter(function (w) { return w.on && w.to >= 1; }) };
+    });
+    function closes(fixes) {
+      var lens = {}; fixes.forEach(function (f) { lens[f.id] = f.to; });
+      return !ET.roomShape({ walls: room.walls.map(function (w) { return { id: w.id, len: lens[w.id] || w.len, turn: w.turn }; }) }).error;
+    }
+    return sides.map(function (side, i) {
+      var other = sides[1 - i];
+      return { axis: side.axis, walls: side.walls.filter(function (w) { return other ? other.walls.some(function (o) { return closes([w, o]); }) : closes([w]); })
+        .map(function (w) { return { id: w.id, no: w.no, len: w.len, to: w.to }; }) };
+    });
+  };
+
+  // A szoba legnagyobb belső téglalapja: ide fér a neve. { x, y, w, h } mm-ben; nem összezáró alaknál a befoglaló téglalap
+  ET.roomCore = function (shape) {
+    var pts = shape.walls.map(function (w) { return w.from; }).concat(shape.walls.map(function (w) { return w.to; }));
+    function marks(k) { return pts.map(function (c) { return c[k]; }).sort(function (a, b) { return a - b; }).filter(function (v, i, l) { return !i || v !== l[i - 1]; }); }
+    var xs = marks('x'), ys = marks('y'), best = null, X = xs.length - 1, Y = ys.length - 1;
+    if (shape.area === null) return { x: xs[0], y: ys[0], w: xs[X] - xs[0], h: ys[Y] - ys[0] };
+    // a függőleges falak közül balra páratlan sok van: a cella a szobában van
+    function inside(i, j) {
+      var x = (xs[i] + xs[i + 1]) / 2, y = (ys[j] + ys[j + 1]) / 2;
+      return shape.walls.filter(function (w) { return w.dir.y && w.from.x < x && (w.from.y - y) * (w.to.y - y) < 0; }).length % 2 === 1;
+    }
+    var cells = ys.slice(1).map(function (_, j) { return xs.slice(1).map(function (_, i) { return inside(i, j); }); });
+    for (var i = 0; i < X; i++) for (var j = 0; j < Y; j++) {
+      for (var end = X, k = j; k < Y; k++) {
+        for (var e = i; e < end && cells[k][e]; e++);
+        end = e; if (end === i) break;
+        var box = { x: xs[i], y: ys[j], w: xs[end] - xs[i], h: ys[k + 1] - ys[j] };
+        if (!best || box.w * box.h > best.w * best.h) best = box;
+      }
+    }
+    return best;
+  };
+
+  /* A szobák helye az alaprajzon: { rooms: [{ room, shape, x, y }], w, h }. Az x, y a szoba 1. falának kezdőpontja, mm-ben.
+     Amíg a szobák nincsenek egymáshoz illesztve, sorban egymás mellett, átfedés nélkül állnak. A még nem rajzolható szoba kimarad. */
+  ET.ROOM_GAP = 500; // csak a rajzon: két szoba közti üres hely, mm
+  ET.homeLayout = function (rooms) {
+    var out = { rooms: [], w: 0, h: 0 }, G = ET.ROOM_GAP, sum = 0, x = 0, y = 0, tall = 0;
+    var list = rooms.map(function (r) {
+      var s = ET.roomShape(r), l = 0, t = 0, R = 0, b = 0; if (!s.walls.length) return null;
+      s.walls.forEach(function (w) { l = Math.min(l, w.to.x); t = Math.min(t, w.to.y); R = Math.max(R, w.to.x); b = Math.max(b, w.to.y); });
+      sum += (R - l + G) * (b - t + G); return { room: r, shape: s, l: l, t: t, w: R - l, h: b - t };
+    }).filter(Boolean);
+    var width = list.reduce(function (m, b) { return Math.max(m, b.w); }, Math.sqrt(sum)); // nagyjából négyzetes elrendezés, telefonon így a legnagyobb
+    list.forEach(function (b) {
+      if (x && x + b.w > width) { x = 0; y += tall + G; tall = 0; }
+      out.rooms.push({ room: b.room, shape: b.shape, x: x - b.l, y: y - b.t });
+      out.w = Math.max(out.w, x + b.w); out.h = Math.max(out.h, y + b.h); tall = Math.max(tall, b.h); x += b.w + G;
+    });
+    return out;
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

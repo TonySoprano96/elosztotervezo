@@ -108,7 +108,7 @@ A darabszám minden csőszakaszon átírható.
   - Kész, ha: a fül 390 képpont szélesen is elfér a többi mellett; egy lakást tartalmazó terv mentés, fájlba mentés, újranyitás és másolás után is ugyanaz; hibás vagy hiányos `p.home` nem akadályozza meg a terv megnyitását; mindkét sablonnál az `ET.analyze` és az `ET.bom` eredménye megegyezik a mostanival
 - [x] 2. Szoba mértana: téglalap és derékszögű sokszög
   - Kész, ha: a 4,00 × 3,00 m-es szoba területe 12,00 m²; az 5,00 – 3,00 – 2,00 – 1,50 – 3,00 – 4,50 m falú L alakú szobáé 19,50 m²; ha a falak nem zárnak össze, a program megadja, melyik irányban hány centi az eltérés; önmagát metsző alakzatot érthető üzenettel elutasít
-- [ ] 3. Szoba felvétele kézzel és alaprajz
+- [x] 3. Szoba felvétele kézzel és alaprajz
   - Téglalapnál hossz, szélesség, magasság; más alaknál falanként hossz és „jobbra / balra fordul”
   - Kész, ha: telefonon felvehető, átírható, másolható és törölhető mindkét fajta szoba; a rajzon ott vannak a méretek; a záró hibánál a felhasználó dönt, melyik falat javítja, magától semmi nem változik; az alaprajz két ujjal nagyítható és mozgatható
 - [ ] 4. Diktált szöveg értelmezése, képernyő nélkül

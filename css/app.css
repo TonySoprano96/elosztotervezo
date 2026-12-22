@@ -83,8 +83,32 @@ svg.i.sm { width: 18px; height: 18px; }
 .home-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px 12px; }
 .home-empty .i { width: 40px; height: 40px; color: var(--accent); } .home-empty b { color: var(--text); font-size: 16px; }
 .rooms { list-style: none; margin: 0; padding: 0; }
-.room { display: flex; flex-direction: column; gap: 2px; padding: 12px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; } .room:first-child { border-top: 0; }
+.rooms li { border-top: 1px solid var(--border); } .rooms li:first-child { border-top: 0; }
+.room { display: flex; flex-direction: column; gap: 2px; width: 100%; min-height: 56px; padding: 12px 28px 12px 0; border: 0; text-align: left; overflow-wrap: anywhere; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='12'%3E%3Cpath d='M1 1l5 5-5 5' fill='none' stroke='%2394A3B8' stroke-width='2'/%3E%3C/svg%3E") right 4px center no-repeat; }
 .room b { font-size: 15px; } .room span { font-size: 13px; color: var(--muted); }
+.room-bad { margin: 0 0 12px; font-size: 13px; } .room-bad.error { color: var(--err); } .room-bad.warn { color: var(--warn); }
+.room-add { display: grid; grid-template-columns: 1.25fr 1fr; gap: 8px; } .room-add .btn { padding: 0 6px; min-height: 48px; }
+/* Alaprajz: a falak mm-ben, a feliratok képernyőpontban (js/home-ui.js: place) */
+.plan-head { display: flex; align-items: center; justify-content: space-between; margin: -6px 0 -4px; } .plan-card .note { margin: 0; }
+.plan { display: block; width: 100%; -webkit-user-select: none; user-select: none; }
+.home-plan { height: min(58vh, 440px); min-height: 220px; touch-action: pan-y; cursor: grab; border-radius: 10px; background: var(--bg); } .home-plan:active { cursor: grabbing; } .home-plan .pr { cursor: pointer; }
+.plan .floor { fill: var(--surface); } .plan .pr.bad .floor { fill: var(--err-soft); }
+.plan line { vector-effect: non-scaling-stroke; stroke-linecap: round; } .plan .wl { stroke: var(--text); stroke-width: 4px; } .plan .bad .wl { stroke: var(--err); } .plan .gap { stroke: var(--err); stroke-width: 2px; stroke-dasharray: 4 5; }
+.plan .wl.on { stroke: var(--accent); stroke-width: 7px; } .plan .labels { pointer-events: none; }
+.plan text { text-anchor: middle; fill: var(--text); font-size: 12px; } .plan .dim { dominant-baseline: central; font-weight: 500; } .plan .dim.on { fill: var(--accent); font-weight: 700; } .plan .no { font-weight: 700; fill: var(--accent); }
+.plan .n1 { font-size: 14px; font-weight: 700; } .plan .n2 { fill: var(--muted); }
+/* A szoba szerkesztője: a rajz a görgethető rész fölött áll */
+.room-pre { flex-shrink: 0; padding: 8px 16px; background: var(--bg); border-bottom: 1px solid var(--border); } .room-plan { height: clamp(130px, 24vh, 230px); }
+.room-plan.none { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 14px; }
+.room-sum { text-align: center; font-size: 14px; min-height: 20px; } .room-sum.error { color: var(--err); font-weight: 600; } .room-sum.warn { color: var(--warn); font-weight: 600; }
+button.room-sum { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 44px; border: 0; background: none; }
+@media (max-height: 560px) { .room-pre { display: none; } }
+.lenf .ctl { gap: 4px; } .lenf.need .ctl { border-color: var(--warn); } .lenf.bad .ctl { border-color: var(--err); background: var(--err-soft); }
+.sheet-body .card > .note, .sheet-body .card > .room-bad { margin: 0; } .sheet-body .grid3 .field { overflow-wrap: normal; } .sheet-foot.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.walls { display: flex; flex-direction: column; } .wall { display: grid; grid-template-columns: 52px minmax(0, 1fr) 44px 44px; gap: 8px 4px; align-items: center; padding: 12px 0; border-top: 1px solid var(--border); }
+.wall .lenf .field { font-size: 0; gap: 0; } .wall .turn { grid-column: 1 / -1; } .wall .turn.need .field { color: var(--warn); }
+.seg [data-key="room:mode"], .wall .seg button { min-height: 44px; } .wall .turn.need .seg { box-shadow: 0 0 0 1px var(--warn); }
+.room-fix .chip { min-height: 44px; } .room-fix .ib .fix-q { font-weight: 600; margin-top: 4px; }
 
 /* ---------- Terv képernyő ---------- */
 .proj { min-height: 100%; display: flex; flex-direction: column; }

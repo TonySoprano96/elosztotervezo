@@ -142,6 +142,64 @@ t('Rossz irányú sarok, kevés fal, hiányzó adat: érthető üzenet, terület
   assert.strictEqual(ET.roomShape(ET.newRoom({ walls: ET.rectWalls(4000, null) })).error.text, 'Hiányzik a 2. és a 4. fal hossza.');
 });
 
+t('Beírt hossz: méterben, vesszővel és ponttal, mértékegységgel is; amit nem ért, azt nem találja ki', () => {
+  [['4', 4000], ['4,2', 4200], ['4.20', 4200], [' 3,985 ', 3985], ['4,', 4000], [',9', 900], ['4,20 m', 4200], ['420cm', 4200], ['4200 mm', 4200], ['0,1', 100]].forEach(([s, mm]) => assert.strictEqual(ET.readLength(s), mm, s));
+  ['', '  '].forEach(s => assert.strictEqual(ET.readLength(s), null));
+  ['0', '0,0', '-4', 'öt', '4 20', '4,2,1', '1.234,5', '4 x 3', ',', 'm', '4 km', '1e3', '9'.repeat(30)].forEach(s => assert.strictEqual(ET.readLength(s), undefined, s));
+});
+
+t('Téglalapnak az számít, aminél hosszal és szélességgel minden fal megadható', () => {
+  const rect = walls => ET.isRect(ET.newRoom({ walls }));
+  assert(rect(ET.rectWalls(4000, 3000))); assert(rect(ET.rectWalls(null, null))); assert(rect(ET.rectWalls(4000, null)));
+  const odd = ET.rectWalls(4000, 3000); odd[2].len = 3950; assert(!rect(odd)); assert(!rect([])); assert(!ET.isRect(HOME().rooms[0]));
+  const turn = ET.rectWalls(4000, 3000); turn[1].turn = 'bal'; assert(!rect(turn));
+});
+
+t('Félig felvett szoba falai az első hiányzó adatig', () => {
+  const path = walls => ET.wallPath(ET.newRoom({ walls }).walls);
+  assert.deepStrictEqual(path([]), { corners: [], walls: [], to: { x: 0, y: 0 } });
+  let p = path([{ len: 5000, turn: 'jobb' }, { len: 3000, turn: 'jobb' }, { turn: 'bal' }, { len: 100, turn: 'jobb' }]); assert.deepStrictEqual([xy(p.corners), p.to], [[[0, 0], [5000, 0]], { x: 5000, y: 3000 }]);
+  p = path([{ len: 5000 }, { len: 3000, turn: 'jobb' }]); assert.deepStrictEqual([p.walls.length, p.to], [1, { x: 5000, y: 0 }]);
+});
+
+t('Záró hiba: irányonként a szóba jövő falak kiszámolt hossza; a szobát nem módosítja', () => {
+  const fixes = spec => { const r = ET.newRoom({ walls: spec.split(' ').map(x => ({ len: parseInt(x, 10), turn: x.endsWith('b') ? 'bal' : 'jobb' })) }), was = JSON.stringify(r), f = ET.closingFixes(r); assert.strictEqual(JSON.stringify(r), was);
+    // bármelyiket választva (két iránynál egyet-egyet) a szoba összezár
+    const pick = (i, set) => { if (i === f.length) { const c = copy(r); c.walls.forEach(w => { w.len = set[w.id] || w.len; }); return [ET.roomShape(c).error === null]; } return f[i].walls.flatMap(w => pick(i + 1, { ...set, [w.id]: w.to })); };
+    if (f.length === 1) assert(pick(0, {}).every(Boolean), spec); else if (f.length) assert(pick(0, {}).some(Boolean), spec);
+    return f.map(s => [s.axis, ...s.walls.map(w => [w.no, w.len, w.to])]); };
+  assert.deepStrictEqual(fixes('4000 3000 3950 3000'), [['x', [1, 4000, 3950], [3, 3950, 4000]]]);
+  assert.deepStrictEqual(fixes('4000 3000 4000 3012'), [['y', [2, 3000, 3012], [4, 3012, 3000]]]);
+  assert.deepStrictEqual(fixes('5000 3000 2000b 1500 3100 4480'), [['x', [1, 5000, 5100], [3, 2000, 1900], [5, 3100, 3000]], ['y', [2, 3000, 2980], [4, 1500, 1480], [6, 4480, 4500]]]);
+  assert.deepStrictEqual(fixes('5000 3000 50b 1500 5100 4500'), [['x', [1, 5000, 5150], [5, 5100, 4950]]]); // a 3. fal hossza nem lehetne pozitív
+  assert.deepStrictEqual(fixes('6000 4000 2000 4500b 2000b 3000 2000 4000'), [['y', [2, 4000, 5500], [4, 4500, 3000]]]); // a 6. vagy a 8. fallal a beugró átmetszené az 1. falat
+  ['4000 3000 4000 3000', '4000 3000', '4000 3000 4000 3000b'].forEach(spec => assert.deepStrictEqual(fixes(spec), []));
+});
+
+t('Másolat: ugyanazok a méretek, saját azonosítók, a nyílások a megfelelő falon', () => {
+  const src = HOME().rooms[0], was = copy(src), c = ET.copyRoom(src); assert.deepStrictEqual(src, was);
+  assert.strictEqual(c.name, 'Nappali (másolat)'); assert.strictEqual(ET.copyRoom({ ...src, name: '' }).name, '');
+  assert.deepStrictEqual(c.walls.map(w => [w.len, w.turn]), src.walls.map(w => [w.len, w.turn])); assert.strictEqual(c.height, src.height);
+  assert.deepStrictEqual(c.openings.map(o => [o.type, c.walls.findIndex(w => w.id === o.wall), o.left]), src.openings.map(o => [o.type, src.walls.findIndex(w => w.id === o.wall), o.left]));
+  const ids = r => [r.id, ...r.walls.map(w => w.id), ...r.openings.map(o => o.id)], all = [...ids(src), ...ids(c)]; assert.strictEqual(new Set(all).size, all.length);
+  const home = { rooms: [src, c] }; assert.deepStrictEqual(opened(home).home, home);
+});
+
+t('A szoba neve a legnagyobb belső téglalapba kerül', () => {
+  assert.deepStrictEqual(ET.roomCore(shape('4000 3000 4000 3000')), { x: 0, y: 0, w: 4000, h: 3000 });
+  assert.deepStrictEqual(ET.roomCore(ET.roomShape(HOME().rooms[0])), { x: 0, y: 0, w: 5000, h: 3000 });
+  assert.deepStrictEqual(ET.roomCore(shape('6000 4000 1000 3000b 4000b 3000 1000 4000')), { x: 0, y: 0, w: 6000, h: 1000 });
+  assert.deepStrictEqual(ET.roomCore(shape('4000 3000 3950 3000')), { x: 0, y: 0, w: 4000, h: 3000 }); // nem zár össze: befoglaló
+});
+
+t('Illesztés előtt a szobák egymás mellett, átfedés nélkül állnak; a hiányos kimarad', () => {
+  const rooms = ['4000 3000 4000 3000', '5000 3000 2000b 1500 3000 4500', '1000 1500 1000 1500', '3000b 2000 2000 5000 5000 3000', '9000 1200 9000 1200', '4000 3000 3950 3000', '3500 3500 3500 3500'].map((s, i) => ({ ...ET.newRoom({ walls: s.split(' ').map(x => ({ len: parseInt(x, 10), turn: x.endsWith('b') ? 'bal' : 'jobb' })) }), name: String(i) }));
+  const lay = ET.homeLayout([ET.newRoom(), ...rooms]); assert.deepStrictEqual(lay.rooms.map(r => r.room.name), rooms.map(r => r.name));
+  const boxes = lay.rooms.map(r => { const xs = r.shape.walls.flatMap(w => [w.from.x, w.to.x]).map(v => v + r.x), ys = r.shape.walls.flatMap(w => [w.from.y, w.to.y]).map(v => v + r.y); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; });
+  boxes.forEach((a, i) => { assert(a[0] >= 0 && a[1] >= 0 && a[2] <= lay.w && a[3] <= lay.h); boxes.slice(i + 1).forEach(b => assert(a[2] < b[0] || b[2] < a[0] || a[3] < b[1] || b[3] < a[1], i + '. szoba átfed')); });
+  assert.deepStrictEqual(ET.homeLayout([]), { rooms: [], w: 0, h: 0 });
+});
+
 // tests/home-baseline.json: a lakástervező előtti program eredménye. Csak akkor cserélhető, ha az elosztó számítása szándékosan változik.
 t('Mindkét sablonnál az ellenőrzés és az anyagjegyzék a lakástervező előttivel egyezik, lakással a tervben is', () => {
   const was = JSON.parse(fs.readFileSync(path.join(__dirname, 'home-baseline.json'), 'utf8'));
