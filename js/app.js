@@ -51,6 +51,7 @@
     xc: '<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>', check: '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>', pdf: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 13h6M9 17h4"/>',
     sheet: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 3v18"/>', tag: '<path d="M3 12V4h8l10 10-8 8z"/><path d="M7.5 7.5h.01"/>',
     link: '<circle cx="5" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 6h4a3 3 0 013 3v6a3 3 0 003 3"/>',
+    fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', help: '<path d="M8.5 9a3.5 3.5 0 116 2.4c-1.3 1-2.5 1.6-2.5 3.1M12 18.5h.01"/>',
     more: '<path d="M12 5h.01M12 12h.01M12 19h.01"/>', print: '<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>', open: '<path d="M4 20h16M12 4v12M7 11l5 5 5-5"/>'
   };
   function ic(n, cls) { return '<svg class="i ' + (cls || '') + '" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[n] + '</svg>'; }
@@ -253,7 +254,7 @@
       '<button class="icon-btn" data-act="undo" aria-label="Visszavonás"' + (hist.length ? '' : ' disabled') + '>' + ic('undo') + '</button>' +
       '<button class="icon-btn" data-act="redo" aria-label="Újra"' + (fut.length ? '' : ' disabled') + '>' + ic('redo') + '</button>' +
       '<button class="icon-btn" data-act="savefile" aria-label="Mentés fájlba">' + ic('save') + '</button></header>' +
-      '<div class="proj-body"><nav class="tabbar" aria-label="Terv részei">' + tabs + '</nav><main class="content">' + body + '</main></div></div>';
+      '<div class="proj-body"><nav class="tabbar" aria-label="Terv részei">' + tabs + '</nav><main class="content' + (view.tab === 'lakas' ? ' fill' : '') + '">' + body + '</main></div></div>';
   }
 
   // ---------- Lakás (js/home-ui.js) ----------
@@ -1144,7 +1145,10 @@
   // ---------- Szerkesztő lap (alulról felcsúszó ablak) ----------
   function openSheet(s) {
     sheet = s; typingKey = null; renderSheet(); paintPath();
-    if (!dlg.open) { try { dlg.showModal(); } catch (e) { dlg.setAttribute('open', ''); } }
+    var beside = HomeUI.docks(s); // a lakás lapjai mellett a rajz is használható marad
+    if (dlg.open && dlg.classList.contains('beside') !== beside) dlg.close();
+    dlg.classList.toggle('beside', beside);
+    if (!dlg.open) { try { if (beside) dlg.show(); else dlg.showModal(); } catch (e) { dlg.setAttribute('open', ''); } }
     HomeUI.paint(); // a rajz mérete csak a nyitott ablakban ismert
     revealSel();
   }
@@ -1225,10 +1229,10 @@
       '<p class="note" style="margin:0">Bekötni ' + (isDocked() ? 'a rajzon' : 'a Szekrény fülön, a rajzon') + ' lehet: nyomj meg egy csatlakozópontot, aztán a másikat.</p></section>';
   }
   function renderSheet() {
-    var title = '', sub = '', lead = '', body = '', foot = '';
+    var title = '', sub = '', head = '', body = '', foot = '';
     if (HomeUI.owns(sheet)) {
       var room = HomeUI.sheet(P, sheet); if (!room) { closeSheet(); return; }
-      title = room.title; lead = room.lead; body = room.body; foot = room.foot;
+      head = room.head; body = room.body; foot = room.foot || '';
     } else if (sheet.kind === 'device') {
       var f = ET.find(P, sheet.id); if (!f) { closeSheet(); return; }
       var d = f.dev, t = ET.typeOf(d), nos = circuitNos(P);
@@ -1330,8 +1334,8 @@
     }
     var old = dlg.querySelector('.sheet-body'), id = sheet.kind + ':' + (sheet.id || ''), scroll = old && dlg.getAttribute('data-shown') === id ? old.scrollTop : 0;
     var docked = isDocked(), hasToast = dlg.contains(toastEl);
-    dlg.classList.toggle('dock', docked); document.body.classList.toggle('docked', docked); dlg.setAttribute('data-shown', id);
-    dlg.innerHTML = '<div class="sheet-in"><div class="sheet-head"><h2>' + esc(title) + (sub ? '<span>' + esc(sub) + '</span>' : '') + '</h2><button class="icon-btn" data-act="close" aria-label="Bezárás">' + ic('x') + '</button></div>' + lead + '<div class="sheet-body">' + body + '</div>' + foot + '</div>';
+    dlg.classList.toggle('dock', docked); dlg.classList.toggle('hs', !!head); if (dlg.getAttribute('data-shown') !== id) dlg.classList.remove('tall'); document.body.classList.toggle('docked', docked); dlg.setAttribute('data-shown', id);
+    dlg.innerHTML = '<div class="sheet-in"' + (head ? ' tabindex="-1" autofocus' : '') + '><div class="sheet-head">' + (head || '<h2>' + esc(title) + (sub ? '<span>' + esc(sub) + '</span>' : '') + '</h2><button class="icon-btn" data-act="close" aria-label="Bezárás">' + ic('x') + '</button>') + '</div><div class="sheet-body">' + body + '</div>' + foot + '</div>';
     if (hasToast) dlg.appendChild(toastEl);
     if (scroll) dlg.querySelector('.sheet-body').scrollTop = scroll;
     HomeUI.paint();
@@ -2045,7 +2049,7 @@
   });
 
   dlg.addEventListener('click', function (e) {
-    if (e.target !== dlg) return;
+    if (e.target !== dlg || dlg.classList.contains('beside')) return;
     var other = deviceAt(e.clientX, e.clientY);
     var bb = other && other.closest('.bb');
     if (bb) { if (other.classList.contains('bb-h')) editBusbar(bb.getAttribute('data-busbar')); else { closeSheet(); cabTap(other, e.clientX, e.clientY); } }
