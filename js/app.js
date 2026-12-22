@@ -123,7 +123,7 @@
   function route() {
     if (sheet && HomeUI.owns(sheet)) leaveField();
     var h = location.hash.replace(/^#\/?/, '').split('/');
-    V3.close(); closeSheet(); dropGrab(); dropPull(); wiring = noWiring(); if (h[2] !== 'szekreny') aim = null;
+    V3.close(); window.Home3D.close(); closeSheet(); dropGrab(); dropPull(); wiring = noWiring(); if (h[2] !== 'szekreny') aim = null;
     if (h[0] === 'p' && h[1]) {
       if (!P || P.id !== h[1]) { if (!openProject(h[1])) { toast('A terv nem található.'); go('#/'); return; } }
       var tab = h[2] || 'szekreny';

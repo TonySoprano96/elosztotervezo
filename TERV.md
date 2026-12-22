@@ -123,7 +123,7 @@ A darabszám minden csőszakaszon átírható.
 - [x] 7. Szobák egymáshoz illesztése
   - A közös ajtó a két szobát összeköti: a két oldalon mért helyéből és a falvastagságból adódik a szobák egymáshoz képesti helye. Közös ajtó nélkül kézzel is falhoz igazítható
   - Kész, ha: egy négyszobás, kézzel kiszámolt mintalakás minden sarka a helyére kerül; ha két szoba egymásba lóg, vagy a körbeért ajtók nem adnak ki közös helyet, a program jelzi és megadja az eltérést; a közös ajtó csak egyszer számít
-- [ ] 8. 3D nézet a lakásról
+- [x] 8. 3D nézet a lakásról
   - Kész, ha: ujjal forgatható és nagyítható; a falak, ajtók és ablakok az alaprajz szerinti helyen vannak; a néző felőli falak nem takarják el a belsőt; a kiválasztott szoba külön is nézhető; csak változáskor rajzol; WebGL nélkül érthető üzenet jön; a készülékek 3D rajza a szekrényben nem változik
 
 **Megálló: a felhasználó telefonon kipróbálja, a 2. szakasz az ő jelzésére indul.**

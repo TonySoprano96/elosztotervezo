@@ -233,7 +233,7 @@
   function planCard(p) {
     var lay = layout(p), groups = {}, n; if (!lay.rooms.length) return '';
     lay.rooms.forEach(function (o) { groups[o.group] = true; }); n = Object.keys(groups).length;
-    return '<section class="card plan-card"><div class="plan-head"><div class="h2">Alaprajz</div><button class="btn" data-act="planfit">Egész lakás</button></div>' +
+    return '<section class="card plan-card"><div class="plan-head"><div class="h2">Alaprajz</div><span class="plan-btns"><button class="btn" data-act="planfit">Egész lakás</button><button class="btn" data-act="home3d" data-key="act:home3d" aria-label="3D nézet">' + ui.ic('box', 'sm') + ' 3D</button></span></div>' +
       drawing(layoutSVG(lay), { x: 0, y: 0, w: lay.w, h: lay.h }, 'home-plan', 'Alaprajz: ' + lay.rooms.map(function (o) { return roomName(o.room); }).join(', ')) +
       (lay.issues.length ? '<div class="fit-list">' + linkIssues(lay.issues) + '</div>' : '') +
       '<p class="note">A méretek méterben. Két ujjal, gépen görgővel nagyítható és húzással mozgatható. A szoba közepére koppintva a szoba szerkeszthető, a falára koppintva ajtó, ablak vagy átjáró vehető fel. A meglévő ujjal nyomva tartva, egérrel rögtön arrébb húzható.<span class="plan-more" hidden> A ki nem férő méretek nagyítva látszanak.</span>' +
@@ -836,6 +836,11 @@
     var at = pick(svg, e.clientX, e.clientY); if (!at) return;
     ui.openSheet(at.op ? { kind: 'opening', id: at.room.id, op: at.op.id } : at.wall ? { kind: 'opening', id: at.room.id, wall: at.wall.id, at: at.at } : { kind: 'room', id: at.room.id });
   }
+  // A 3D nézetben megnyomott jelzés: ott nyílik meg, ahol az adat pótolható
+  function fixFrom3d(e) {
+    if (e.link) { var b = document.createElement('button'); b.setAttribute('data-link', e.link); b.setAttribute('data-id', e.room); fitClick('fit', b); }
+    else ui.openSheet(e.opening ? { kind: 'opening', id: e.room, op: e.opening } : { kind: 'room', id: e.room });
+  }
   // e: a kattintás
   function click(act, el, e) {
     var s = ui.sheet(), id = el.getAttribute('data-id'), wall = el.getAttribute('data-wall');
@@ -845,6 +850,7 @@
     switch (act) {
       case 'planfit': { cam = null; var svg = planSVG(); if (svg) place(svg); break; }
       case 'plan': planClick(el, e); break;
+      case 'home3d': root.Home3D.open(ui.plan().home, { fix: fixFrom3d }); break;
       case 'room': ui.openSheet({ kind: 'room', id: id }); break;
       case 'roomgo': document.querySelector('#sheet .room-fix').scrollIntoView({ block: 'start' }); break;
       case 'roomadd': {
