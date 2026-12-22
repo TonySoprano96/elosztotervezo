@@ -27,7 +27,8 @@
   var wiring = noWiring();
   // Az Ellenőrzés lapról megmutatott pont: { dev, pt (üres: csak a készülék), jump: a következő kirajzolás görgessen oda }
   var aim = null;
-  var grab = null; // ujjal megfogott készülék
+  var grab = null; // ujjal vagy tollal megfogott készülék
+  var stroke = null; // a toll mostani mozdulata a rajzon
   var mouseDrag = !(window.matchMedia && matchMedia('(pointer: coarse)').matches);
   var app = document.getElementById('app');
   var dlg = document.getElementById('sheet');
@@ -124,7 +125,7 @@
   function route() {
     if (sheet && HomeUI.owns(sheet)) leaveField();
     var h = location.hash.replace(/^#\/?/, '').split('/');
-    V3.close(); window.Home3D.close(); closeSheet(); dropGrab(); dropPull(); wiring = noWiring(); if (h[2] !== 'szekreny') aim = null;
+    V3.close(); window.Home3D.close(); closeSheet(); dropAll(); wiring = noWiring(); if (h[2] !== 'szekreny') aim = null;
     if (h[0] === 'p' && h[1]) {
       if (!P || P.id !== h[1]) { if (!openProject(h[1])) { toast('A terv nem található.'); go('#/'); return; } }
       var tab = h[2] || 'szekreny';
@@ -142,13 +143,13 @@
   function scheduleRender() { if (renderQueued) return; renderQueued = true; setTimeout(flushRender, 0); }
   // Lenyomott gombot nem cserélünk ki, különben elveszne a kattintás (pl. szövegmezőből egyből a „Kész” gombra)
   function flushRender() { if (!renderQueued || pressing) return; renderQueued = false; render(); }
-  // Érintésnél a kattintás külön, az ujj felemelése után érkezik: addig (legfeljebb TAP_MS ideig) a rajz is vár.
+  // Érintésnél (ujjal és tollal is) a kattintás külön, a felemelés után érkezik: addig (legfeljebb TAP_MS ideig) a rajz is vár.
   var TAP_MS = 350, tapTimer = null;
   function release() { clearTimeout(tapTimer); pressing = false; if (renderQueued) setTimeout(flushRender, 0); }
   // Az Android a kattintást a szomszédos gombra igazíthatja, ha az közelebb van: a rajzon a megnyomás valódi helye számít
   var press = null;
   document.addEventListener('pointerdown', function (e) { press = { x: e.clientX, y: e.clientY, target: e.target }; clearTimeout(tapTimer); pressing = !!(e.target.closest && e.target.closest('button, .cab.tap, .hd-pen')); }, true);
-  document.addEventListener('pointerup', function (e) { if (pressing && e.pointerType === 'touch') tapTimer = setTimeout(release, TAP_MS); else release(); }, true);
+  document.addEventListener('pointerup', function (e) { if (pressing && e.pointerType !== 'mouse') tapTimer = setTimeout(release, TAP_MS); else release(); }, true);
   document.addEventListener('pointercancel', release, true); document.addEventListener('click', release, true);
   function render(top) {
     if ((grab && grab.on) || (pull && pull.on)) { renderQueued = true; return; } // húzás közben a rajz marad, a letétel után frissül
@@ -1729,17 +1730,17 @@
     return null;
   }
 
-  // Az iPhone a draggable elemet hosszú nyomásra maga kezdené húzni, ezért az csak egérnél (tollnál) él
+  // Az iPhone a draggable elemet hosszú nyomásra maga kezdené húzni, az iPad tollnál is, ezért az csak egérnél él
   function setMouseDrag(on) {
     if (on === mouseDrag) return; mouseDrag = on;
     app.querySelectorAll('.cab.tap .dev[data-id], .cab.tap .bb').forEach(function (d) { d.setAttribute('draggable', on); });
   }
   ['pointerover', 'pointerdown'].forEach(function (n) {
-    document.addEventListener(n, function (e) { setMouseDrag(e.pointerType !== 'touch'); }, true);
+    document.addEventListener(n, function (e) { setMouseDrag(e.pointerType === 'mouse'); }, true);
   });
 
   // Húzás ujjal: hosszú nyomásra megemelkedik, a rajz közben nem rajzolódik újra
-  var HOLD_MS = 400, SLOP = 10, EDGE = 56;
+  var HOLD_MS = 400, SLOP = 10, PEN_SLOP = 6, EDGE = 56;
   function touchOf(list) { return Array.prototype.filter.call(list, function (t) { return t.identifier === grab.touch; })[0]; }
   function clearTarget() {
     app.querySelectorAll('.drop,.full').forEach(function (x) { x.classList.remove('drop', 'full'); });
@@ -1813,9 +1814,10 @@
 
   app.addEventListener('touchstart', function (e) {
     setMouseDrag(false);
-    if (e.touches.length > 1) { if (pull) { var was = pull.on; dropPull(); if (was) { dropGrab(); grab = { dead: true }; return; } } if (grab && !grab.dead) abortGrab(); return; }
+    var on = Pen.fingers(e.touches), t = Pen.fingers(e.changedTouches)[0]; if (!t) return; // a tollat a pointer események viszik
+    if (on.length > 1) { if (pull) { var was = pull.on; dropPull(); if (was) { dropGrab(); grab = { dead: true }; return; } } if (grab && !grab.dead) abortGrab(); return; }
     dropGrab(); dropPull();
-    var el = e.target.closest && e.target.closest('.dev[data-id], .bb'), t = e.changedTouches[0], bus = el && el.getAttribute('data-busbar');
+    var el = e.target.closest && e.target.closest('.dev[data-id], .bb'), bus = el && el.getAttribute('data-busbar');
     startPull(e.target, t.clientX, t.clientY, t.identifier, e.timeStamp); if (pull && pull.picked) return; // a kijelölt pontról mindig kötés indul, a készülék marad
     if (!el || dlg.open) return;
     grab = { id: bus || el.getAttribute('data-id'), bus: !!bus, el: el, touch: t.identifier, x: t.clientX, y: t.clientY, x0: t.clientX, y0: t.clientY, t0: e.timeStamp, timer: setTimeout(pickUp, HOLD_MS) };
@@ -1833,13 +1835,16 @@
   app.addEventListener('touchend', function (e) {
     if (pull && pullEnd(e)) return;
     if (!grab) return;
-    if (grab.dead) { if (e.cancelable) e.preventDefault(); if (!e.touches.length) grab = null; return; }
+    if (grab.dead) { if (e.cancelable) e.preventDefault(); if (!Pen.fingers(e.touches).length) grab = null; return; }
     var t = touchOf(e.changedTouches); if (!t) return;
     if (!grab.on) { dropGrab(); return; } // rövid koppintás: a kattintás köt vagy nyitja a szerkesztőt
     if (e.cancelable) e.preventDefault();
     // Ha a böngésző közben elakadt, a rövid koppintás vége is csak HOLD_MS után ér ide: az érintés valódi hossza dönt, különben elveszne
     if (e.timeStamp - grab.t0 < HOLD_MS && Math.max(Math.abs(t.clientX - grab.x0), Math.abs(t.clientY - grab.y0)) <= SLOP) { dropGrab(); cabTap(e.target, t.clientX, t.clientY); return; }
-    grab.x = t.clientX; grab.y = t.clientY;
+    grab.x = t.clientX; grab.y = t.clientY; finishGrab();
+  }, { passive: false });
+  // Letétel: a készülék vagy a sín a célhelyre kerül
+  function finishGrab() {
     var id = grab.id, to = grabTarget();
     dropGrab(); if (!to) return;
     if (!moveTo(id, to)) return;
@@ -1850,11 +1855,13 @@
     revealX(dev);
     var over = dev.getBoundingClientRect().bottom + 12 - bar.getBoundingClientRect().top;
     if (over > 0) window.scrollBy(0, over);
-  }, { passive: false });
-  app.addEventListener('touchcancel', function () { dropGrab(); dropPull(); });
-  document.addEventListener('visibilitychange', function () { if (document.hidden) { dropGrab(); dropPull(); } });
+  }
+  // Minden folyamatban lévő mozdulat megszakítása
+  function dropAll() { stroke = null; dropGrab(); dropPull(); }
+  app.addEventListener('touchcancel', dropAll);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) dropAll(); });
   // Hosszú nyomásra a rendszer menüje se jelenjen meg
-  document.addEventListener('contextmenu', function (e) { if (grab || (e.pointerType === 'touch' && e.target.closest('.cab.tap'))) e.preventDefault(); });
+  document.addEventListener('contextmenu', function (e) { if (grab || (/^(touch|pen)$/.test(e.pointerType) && e.target.closest('.cab.tap'))) e.preventDefault(); });
 
   // ---------- Sorba kötés húzással ----------
   // Egy csatlakozópontról indulva a mozdulat végighalad a többi ponton, és felengedéskor mind a kiindulóponthoz kötődik: mindegyik külön vezetékkel,
@@ -1987,7 +1994,7 @@
     var g = pull;
     if (t) { g.x = t.clientX; g.y = t.clientY; }
     if (!g.on) {
-      var far = Math.max(Math.abs(g.x - g.x0), Math.abs(g.y - g.y0)) > (g.touch === null ? 4 : SLOP);
+      var far = Math.max(Math.abs(g.x - g.x0), Math.abs(g.y - g.y0)) > (g.touch === null ? 4 : g.touch === 'pen' ? PEN_SLOP : SLOP);
       if (!pullReady(g, e.timeStamp)) { if (far) dropPull(); return false; } // ez görgetés vagy a készülék húzása
       if (far) beginPull();
     }
@@ -2020,12 +2027,47 @@
   document.addEventListener('pointermove', function (e) { if (pull && pull.touch === null && e.pointerType === 'mouse') { if (e.buttons & 1) pullMove(e, e); else dropPull(); } });
   document.addEventListener('pointerup', function (e) { if (!pull || pull.touch !== null) return; if (pull.on) { pull.x = e.clientX; pull.y = e.clientY; finishPull(); } else dropPull(); });
   document.addEventListener('pointercancel', function () { if (pull && (pull.on || pull.touch === null)) dropPull(); });
-  window.addEventListener('blur', dropPull);
+  window.addEventListener('blur', function () { if (stroke) dropAll(); else dropPull(); });
   window.addEventListener('resize', function () { if (pull && pull.on) pull.map = pullMap(); });
+
+  // ---------- Toll ----------
+  // A rajzon a toll azonnal fog: a készülék és a sín tartás nélkül húzható, a kijelölt pontról (vagy PULL_MS tartás után más pontról) sorba kötés indul,
+  // a rövid koppintás ugyanaz, mint ujjal. A tenyeret és a toll touch eseményeit a js/pen.js kiszűri, ezért minden mozdulat egyszer ér ide.
+  // used: a mozdulatból már húzás lett, vagy üres helyről indult; megszakítás után sem lesz belőle másik húzás vagy koppintás
+  Pen.use({
+    active: function () { return view.name === 'proj' && view.tab === 'szekreny'; },
+    owns: function (el) { return !dlg.open && !!el.closest && !!el.closest('#app .cab.tap'); } // nyitott ablak mellett a kattintás dönt: a mező értéke így nem vész el
+  });
+  function penTrack(e) {
+    var s = stroke; if (pull && pull.on) s.used = true;
+    if (pull && pullMove(e, e)) { if (pull.on) s.used = true; return; }
+    if (grab && grab.on) { grab.x = e.clientX; grab.y = e.clientY; grab.moved = true; return; }
+    if (s.used || Math.max(Math.abs(e.clientX - s.x), Math.abs(e.clientY - s.y)) <= PEN_SLOP) return;
+    s.used = true; var el = s.target.closest('.dev[data-id], .bb'), bus = el && el.getAttribute('data-busbar'); if (!el) return;
+    grab = { id: bus || el.getAttribute('data-id'), bus: !!bus, el: el, touch: 'pen', x: s.x, y: s.y }; pickUp(); // ott fogja, ahol a toll leért
+    if (grab) { grab.x = e.clientX; grab.y = e.clientY; }
+  }
+  document.addEventListener('pointerdown', function (e) {
+    if (e.pointerType !== 'pen') return;
+    dropAll(); if (!Pen.owned() || e.button !== 0) return;
+    stroke = { id: e.pointerId, target: e.target, x: e.clientX, y: e.clientY }; startPull(e.target, e.clientX, e.clientY, 'pen', e.timeStamp);
+  });
+  document.addEventListener('pointermove', function (e) { if (!stroke || e.pointerId !== stroke.id) return; if (Pen.down()) penTrack(e); else dropAll(); });
+  document.addEventListener('pointerup', function (e) {
+    var s = stroke; if (!s || e.pointerId !== s.id) return;
+    penTrack(e); stroke = null;
+    if (pull && pull.on) { finishPull(); return; }
+    dropPull(); if (grab && grab.on) { finishGrab(); return; }
+    release(); press = null; if (s.used) return;
+    var ae = document.activeElement; if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) ae.blur(); // mint a kattintásnál: az éppen írt érték elmentődik
+    cabTap(s.target.isConnected ? s.target : document.elementFromPoint(s.x, s.y) || app, s.x, s.y);
+  });
+  document.addEventListener('pointercancel', function (e) { if (stroke && e.pointerId === stroke.id) dropAll(); });
 
   // Húzás egérrel (gépen)
   var dragId = null, dragDx = 0;
   document.addEventListener('dragstart', function (e) {
+    if (Pen.owned()) { e.preventDefault(); return; }
     if (pull && (pull.on || pullReady(pull, e.timeStamp))) { e.preventDefault(); return; }
     dropPull();
     var d = e.target.closest && e.target.closest('.dev[data-id], .bb'); if (!d) return;

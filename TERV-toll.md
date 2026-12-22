@@ -20,7 +20,7 @@ Napló: `NAPLO-toll.md`. A lakástervező terve külön van: `TERV.md`; azt egy 
 
 ### 1. lépés: megbízható toll
 
-- [ ] 1. A toll, az ujj és a tenyér megkülönböztetése, közös modulban, és használata a Szekrény fülön
+- [x] 1. A toll, az ujj és a tenyér megkülönböztetése, közös modulban, és használata a Szekrény fülön
   - Kész, ha: tollal a készülék és a sín nyomva tartás nélkül, azonnal húzható; húzás és kötés közben vagy előtte letett tenyér nem szakítja meg és nem módosítja a mozdulatot; a tenyér egyedül, közvetlenül tollhasználat után, nem köt, nem nyit meg és nem mozdít semmit; a toll rövid koppintása ugyanazt teszi, mint az ujjé, pontosan egyszer; a kijelölt pontról tollal is húzható sorba kötés; ujjal és egérrel a mostani tesztek változatlanul sikeresek
 - [ ] 2. Ugyanez a Lakás fülön (a lakástervező mostani futásának lezárása után, a `ralph/lakastervezo` friss állapotával)
   - Kész, ha: minden rajzeszköznél (szoba, falak, nyílások, szerelvények, nyomvonal) a tenyér sem eltüntetni, sem létrehozni nem tud semmit; tollal az ujj közben is mozgathatja a rajzot, ha a toll nincs lent; Kijelölésnél a toll azonnal megfogja a szobát, falat, nyílást, szerelvényt; ujjal minden a mostani
