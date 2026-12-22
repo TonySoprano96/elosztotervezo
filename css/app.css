@@ -109,6 +109,21 @@ button.room-sum { display: flex; align-items: center; justify-content: center; g
 .wall .lenf .field { font-size: 0; gap: 0; } .wall .turn { grid-column: 1 / -1; } .wall .turn.need .field { color: var(--warn); }
 .seg [data-key="room:mode"], .wall .seg button { min-height: 44px; } .wall .turn.need .seg { box-shadow: 0 0 0 1px var(--warn); }
 .room-fix .chip { min-height: 44px; } .room-fix .ib .fix-q { font-weight: 600; margin-top: 4px; }
+/* Diktálás */
+.dict-in .field .ctl { padding: 0 12px; } #dict-text { min-height: 112px; max-height: 34vh; resize: vertical; line-height: 1.45; } .dict-in .clear { align-self: flex-start; padding: 0 8px; margin: -4px 0 -8px -8px; border-color: transparent; background: transparent; color: var(--muted); font-size: 14px; }
+.dict-in [hidden] { display: none; } .dict-left { margin: 0; text-align: center; overflow-wrap: anywhere; }
+.dict-out { display: flex; flex-direction: column; gap: 14px; overflow-wrap: anywhere; } .dict-out:empty { display: none; } .dict-out .room-bad { margin: 0; }
+.dict-sum { display: flex; flex-direction: column; font-size: 13px; color: var(--muted); } .dict-sum b { font-size: 16px; color: var(--text); } .dict-sum.warn b { color: var(--warn); }
+.dict-room h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 17px; } .dict-room h3 span { font-size: 14px; font-weight: 500; color: var(--muted); white-space: nowrap; }
+.dict-room .room-plan { height: 140px; } .dict-op { border-top: 1px solid var(--border); padding-top: 12px; display: flex; flex-direction: column; gap: 8px; } .dict-op h4 { margin: 0; font-size: 15px; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.fact { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0 6px; min-height: 36px; padding: 4px 12px; border: 1px solid transparent; border-radius: 10px; background: var(--surface2); font-size: 14px; text-align: left; } .fact i { font-style: normal; color: var(--muted); }
+button.fact { min-height: 44px; } .fact.fixed { background: var(--accent-soft); border-color: var(--accent); } .fact.fixed .i { color: var(--accent); } .fact em { font-style: normal; font-weight: 600; color: var(--warn); }
+.fact.quiet { background: transparent; border: 1px dashed var(--border2); color: var(--muted); } .fact.quiet b { font-weight: 500; }
+.ask { flex: 1 0 100%; min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--warn); border-radius: 12px; background: var(--warn-soft); } .ask.quiet { border: 1px dashed var(--border2); background: transparent; }
+.ask p { margin: 0; font-size: 14px; } .ask q { color: var(--warn); font-weight: 600; quotes: '„' '”'; } .ask .chip { min-height: 44px; min-width: 64px; justify-content: center; } .ask .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); } .ask .chip.more { color: var(--muted); }
+.dict-odd { border-color: var(--warn); } .dict-odd > b, .dict-lost > b { font-size: 14px; } .unknown { min-height: 44px; padding: 8px 12px; border: 0; border-radius: 10px; background: var(--surface2); text-align: left; font-size: 14px; } .unknown mark { background: var(--warn-soft); color: var(--warn); font-weight: 700; padding: 1px 3px; border-radius: 4px; box-shadow: 0 0 0 1px var(--warn); }
+.dict-lost { border-color: var(--err); } .dict-lost ul { margin: 0; padding-left: 20px; font-size: 14px; }
 
 /* ---------- Terv képernyő ---------- */
 .proj { min-height: 100%; display: flex; flex-direction: column; }

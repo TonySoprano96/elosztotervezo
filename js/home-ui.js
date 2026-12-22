@@ -122,8 +122,10 @@
     return '<li><button type="button" class="room" data-act="room" data-id="' + ui.esc(r.id) + '"><b>' + ui.esc(roomName(r)) + '</b><span>' + ui.esc(parts.join(' · ')) + '</span></button>' +
       (bad ? '<p class="room-bad ' + bad.level + '">' + ui.esc(bad.text) + '</p>' : '') + '</li>';
   }
-  var ADD = function (first) {
-    return '<div class="room-add"><button class="btn ' + (first ? 'primary' : '') + '" data-act="roomadd" data-shape="rect">' + ui.ic('plus', 'sm') + ' Téglalap szoba</button>' +
+  var ADD = function (p) {
+    var text = draftOf(p.id).text.trim();
+    return '<button class="btn primary big" data-act="dict">' + ui.ic('mic') + (text ? ' Diktálás folytatása' : ' Diktálás') + '</button>' + (text ? '<p class="note dict-left">Félbehagyott szöveg: „' + ui.esc(text.length > 70 ? text.slice(0, 70).trim() + '…' : text) + '”</p>' : '') +
+      '<div class="room-add"><button class="btn" data-act="roomadd" data-shape="rect">' + ui.ic('plus', 'sm') + ' Téglalap szoba</button>' +
       '<button class="btn" data-act="roomadd" data-shape="walls">' + ui.ic('plus', 'sm') + ' Más alakú</button></div>';
   };
   function planCard(list) {
@@ -139,7 +141,7 @@
     return planCard(list) + '<section class="card home-card"><div class="h2">' + (list.length ? 'Szobák' : 'Lakás') + '</div>' + (list.length
       ? '<ul class="rooms">' + list.map(roomRow).join('') + '</ul>'
       : '<div class="empty-state home-empty">' + ui.ic('home') + '<b>Még nincs szoba ebben a tervben</b>' +
-        '<span>Vedd fel az elsőt: téglalapnál elég a hossz, a szélesség és a belmagasság, más alaknál falanként add meg a méreteket.</span></div>') + ADD(!list.length) + '</section>';
+        '<span>Diktáld be a méreteket, vagy írd be kézzel: téglalapnál elég a hossz, a szélesség és a belmagasság, más alaknál falanként add meg.</span></div>') + ADD(p) + '</section>';
   }
 
   // ---------- A szoba szerkesztője ----------
@@ -171,14 +173,18 @@
       '<button class="icon-btn" data-act="walldel" data-wall="' + ui.esc(w.id) + '" aria-label="' + no + ' törlése">' + ui.ic('trash', 'sm') + '</button>' +
       '<div class="turn' + (w.turn === null ? ' need' : '') + '">' + ui.segF((i === n - 1 && n > 3 ? 'A végén, az 1. fal felé' : 'A végén') + (w.turn === null ? ' – melyik irányba?' : ''), 'room:turn:' + w.id, w.turn, [{ v: 'bal', t: 'Balra fordul' }, { v: 'jobb', t: 'Jobbra fordul' }]) + '</div></div>';
   }
+  // Egy szoba rajza a falak sorszámával; üres, ha még nincs mit rajzolni
+  function miniPlan(r, bad) {
+    var path = ET.wallPath(r.walls); if (!path.walls.length) return '';
+    var xs = [0].concat(path.walls.map(function (w) { return w.to.x; })), ys = [0].concat(path.walls.map(function (w) { return w.to.y; })), x = Math.min.apply(null, xs), y = Math.min.apply(null, ys);
+    return drawing([roomSVG({ shape: path, x: 0, y: 0, problem: bad, numbers: true })], { x: x, y: y, w: Math.max.apply(null, xs) - x, h: Math.max.apply(null, ys) - y }, 'room-plan', 'A szoba rajza');
+  }
   function sheetView(p, s) {
+    if (s.kind === 'dict') return dictView(p);
     var r = find(p, s.id); if (!r) return null;
     if (!s.mode) s.mode = ET.isRect(r) ? 'rect' : 'walls'; // írás közben a szerkesztő fajtája nem vált át magától
-    var shape = ET.roomShape(r), bad = problem(r, shape), rect = ET.isRect(r), byWall = !rect || s.mode === 'walls', path = ET.wallPath(r.walls), pre;
-    if (path.walls.length) {
-      var xs = [0].concat(path.walls.map(function (w) { return w.to.x; })), ys = [0].concat(path.walls.map(function (w) { return w.to.y; })), x = Math.min.apply(null, xs), y = Math.min.apply(null, ys);
-      pre = drawing([roomSVG({ shape: path, x: 0, y: 0, problem: bad, numbers: true })], { x: x, y: y, w: Math.max.apply(null, xs) - x, h: Math.max.apply(null, ys) - y }, 'room-plan', 'A szoba rajza');
-    } else pre = '<div class="room-plan none">Az első méret után itt látszik a rajz.</div>';
+    var shape = ET.roomShape(r), bad = problem(r, shape), rect = ET.isRect(r), byWall = !rect || s.mode === 'walls';
+    var pre = miniPlan(r, bad) || '<div class="room-plan none">Az első méret után itt látszik a rajz.</div>';
     var size = byWall
       ? '<p class="note">A szobából a falra nézve haladj sorban jobbra. A szokásos sarok jobbra fordul, a szobába beugró sarok balra.</p>' + badText(s) +
         '<div class="walls">' + r.walls.map(function (w, i) { return wallRow(s, w, i, r.walls.length); }).join('') + '</div><button class="btn big" data-act="walladd">' + ui.ic('plus') + ' Következő fal</button>'
@@ -195,6 +201,197 @@
         '<button class="btn" data-act="roomcopy" data-key="act:Másolás">' + ui.ic('copy', 'sm') + '<span>Másolás</span></button>' +
         '<button class="btn primary" data-act="close" data-key="act:Kész">' + ui.ic('check', 'sm') + '<span>Kész</span></button></div>'
     };
+  }
+
+  // ---------- Diktálás ----------
+  /* A piszkozat: { text, fixes: javítások (js/home-speech.js), prev: az utoljára felvett vagy törölt { text, fixes } }. Tervenként, a terven kívül
+     tárolódik, minden leütés után, még az értelmezés előtt: így bezárás, újratöltés vagy hiba után is megmarad. A tervbe csak a „Rendben” ír. */
+  var drafts = {}; // ha a böngésző nem tud menteni, amíg a program nyitva van, innen folytatható
+  function draftOf(id) {
+    var d = drafts[id] || ui.store.get('et.dict.' + id) || {};
+    return (drafts[id] = { text: typeof d.text === 'string' ? d.text : '', fixes: Array.isArray(d.fixes) ? d.fixes : [], prev: d.prev && d.prev.text ? d.prev : null });
+  }
+  function keepDraft(id, d) { drafts[id] = d; if (d.text || d.prev) ui.store.set('et.dict.' + id, d); else ui.store.del('et.dict.' + id); }
+  function forgetDraft(id) { delete drafts[id]; ui.store.del('et.dict.' + id); }
+  // A képernyőn lévő előnézet: { said: ET.readSpeech, now: ET.applyFixes, open: kézzel megnyitott, bad: nem értett beírás, kérdésenként }
+  var dict = null;
+
+  var FACT = { name: 'Név', height: 'Magasság', left: 'Bal saroktól', width: 'Szélesség', sill: 'Parapet', type: 'Fajta', wall: 'Fal', walls: 'Méret' };
+  var DIM = { height: 1, sill: 1 }; // ha nem hangzott el, csak halványan látszik
+  function isLength(key) { return /^(len|height|left|width|sill)$/.test(key); }
+  function quiet(q) { return q.code === 'hianyzik' && DIM[q.key] === 1; }
+  function answered(i) { var f = dict.now.answers[i]; return !!f && (f.key !== 'walls' || f.value.indexOf(null) < 0); }
+  function valueText(key, v) {
+    return v === null || v === '' ? '?' : isLength(key) ? metres(v) : key === 'wall' ? v + 1 + '. fal' : key === 'type' ? ET.OPENINGS[v].name : key === 'turn' ? v + 'ra' :
+      key === 'walls' ? v.map(function (x) { return x === null ? '?' : num(x); }).join(' × ') + ' m' : String(v);
+  }
+  // A választható értékek; fal helyett a sorszáma, mert az azonosítója minden értelmezéskor más
+  function choices(q) {
+    if (q.key !== 'wall') return q.options;
+    var room = dict.said.rooms.map(function (r) { return r.id; }).indexOf(q.room), was = dict.said.rooms[room].walls.map(function (w) { return w.id; });
+    return q.options.length ? q.options.map(function (o) { return { value: was.indexOf(o.value), text: o.text }; }) : dict.now.rooms[room].walls.map(function (_, i) { return { value: i, text: i + 1 + '. fal' }; });
+  }
+  // A gépelt méretre is rákérdez, ha hihetetlen; amit a felajánlottak közül választott, arra nem
+  function odd(q, v) {
+    if (q.key === 'walls') return v.some(function (x) { return odd({ key: 'len', options: [] }, x); });
+    if (q.options.some(function (o) { return o.value === v; })) return false;
+    var L = ET.DICT_LIMITS, lim = q.key === 'len' ? L.wall : q.key === 'height' && q.items[0] === q.room ? L.height : q.key === 'width' ? L.width : null; return !!lim && (v < lim.min || v > lim.max);
+  }
+
+  // Egy adat: rendben lévő (szöveg), megválaszolt vagy halvány (gomb), kérdéses (nyitott doboz a válaszokkal)
+  function fact(label, value, i) {
+    var q = dict.said.questions[i], f = q && dict.now.answers[i]; if (q) dict.shown[i] = true;
+    if (!q) return '<span class="fact"><i>' + ui.esc(label) + '</i> <b>' + ui.esc(value) + '</b></span>';
+    if (!dict.open[i] && (answered(i) || quiet(q))) {
+      return '<button type="button" class="fact ' + (f ? 'fixed' : 'quiet') + '" data-act="dictopen" data-q="' + i + '"><i>' + ui.esc(label) + '</i> <b>' + (f ? ui.esc(valueText(f.key, f.value)) + '</b>' + (odd(q, f.value) ? ' <em>Biztosan ennyi? Méterben írd.</em>' : '') + ui.ic('edit', 'sm') : 'nem hangzott el</b>') + '</button>';
+    }
+    var list = choices(q), typed = f && !list.some(function (o) { return o.value === f.value; }), sizes = q.key === 'walls' && q.code === 'hianyzik' && !dict.said.rooms.filter(function (r) { return r.id === q.room; })[0].walls.length;
+    var free = isLength(q.key) || q.key === 'name', html = '<div class="ask' + (quiet(q) ? ' quiet' : '') + '" data-ask="' + i + '"><p><b>' + ui.esc(q.text) + '</b>' + (q.code !== 'hianyzik' ? ' <q>' + ui.esc(q.quote) + '</q>' : '') + '</p>';
+    function input(name, k, v, unit) {
+      var bad = dict.bad[i + ':' + k];
+      return '<div class="lenf' + (bad !== undefined ? ' bad' : '') + '">' + ui.inputF(name, 'dict:' + i + ':' + k, bad !== undefined ? bad : v, unit ? { mode: 'decimal', unit: 'm', ph: '?', attrs: ' autocomplete="off"' } : { ph: 'pl. Nappali', attrs: ' autocomplete="off"' }) + '</div>';
+    }
+    if (list.length) {
+      html += '<div class="chips">' + list.map(function (o, k) { return '<button type="button" class="chip" data-act="dictpick" data-q="' + i + '" data-o="' + k + '" aria-pressed="' + !!(f && f.value === o.value) + '">' + ui.esc(o.text) + '</button>'; }).join('') +
+        (free && !typed && !dict.open[i] ? '<button type="button" class="chip more" data-act="dictopen" data-q="' + i + '">Más…</button>' : '') + '</div>';
+    }
+    if (sizes) html += '<div class="grid2">' + ['Hossz', 'Szélesség'].map(function (n, k) { return input(n, k, f && f.value[k] !== null ? num(f.value[k]) : '', true); }).join('') + '</div>';
+    else if (free && (!list.length || typed || dict.open[i])) html += input(q.key === 'name' ? 'Szoba neve' : list.length ? 'Más méret' : 'Méret', 0, typed ? (isLength(q.key) ? num(f.value) : f.value) : '', isLength(q.key));
+    else if (!list.length) html += '<p class="note">' + (q.key === 'wall' ? 'Előbb a szoba mérete kell.' : 'Folytasd a szöveget, vagy a felvétel után add meg a szoba szerkesztőjében.') + '</p>';
+    if (Object.keys(dict.bad).some(function (k) { return k.split(':')[0] === String(i); })) html += '<p class="room-bad error" role="alert">Ezt a méretet nem értem. Írd méterben, például 4,20.</p>';
+    return html + '</div>';
+  }
+  function facts(list) { return '<div class="facts">' + list.join('') + '</div>'; }
+  function roomCard(r, n) {
+    var qs = dict.said.questions, raw = dict.said.rooms[n], list = [];
+    // a kérdés sorszáma; rel: a szoba, a nyílás vagy a fal
+    function ask(id, key) { for (var i = 0; i < qs.length; i++) if (qs[i].key === key && qs[i].items.indexOf(id) >= 0) return i; return -1; }
+    function add(id, key, label, v) { var i = ask(id, key); if (i < 0 || !dict.shown[i]) list.push(fact(label, valueText(key, v), i)); }
+    if (ask(raw.id, 'name') >= 0) add(raw.id, 'name', 'Név', r.name);
+    var rect = ET.isRect(raw) && !raw.walls.some(function (w) { var q = qs[ask(w.id, 'len')]; return q && q.items.length === 1; });
+    if (ask(raw.id, 'walls') >= 0) add(raw.id, 'walls', 'Méret', null);
+    if (rect) { add(raw.walls[0].id, 'len', 'Hossz', r.walls[0].len); add(raw.walls[1].id, 'len', 'Szélesség', r.walls[1].len); }
+    else raw.walls.forEach(function (w, i) {
+      var turn = ask(w.id, 'turn') < 0 ? ', ' + r.walls[i].turn + 'ra' : '';
+      if (ask(w.id, 'len') < 0) list.push(fact(i + 1 + '. fal', metres(r.walls[i].len) + turn, -1)); else add(w.id, 'len', i + 1 + '. fal' + turn, r.walls[i].len);
+      if (!turn) add(w.id, 'turn', qs[ask(w.id, 'turn')].items.length > 1 ? 'Sarkok' : i + 1 + '. fal vége', r.walls[i].turn);
+    });
+    add(raw.id, 'height', 'Belmagasság', r.height);
+    var shape = ET.roomShape(r), bad = shape.walls.length ? problem(r, shape) : null, html = '<article class="card dict-room"><h3>' + ui.esc(roomName(r)) + (shape.area ? '<span>' + sqm(shape.area) + '</span>' : '') + '</h3>' +
+      (shape.walls.length ? miniPlan(r, bad) : '') + (bad ? '<p class="room-bad ' + bad.level + '">' + ui.esc(bad.text) + ' A felvétel után a szoba szerkesztőjében javítható.</p>' : '') + facts(list);
+    r.openings.forEach(function (o, k) {
+      var id = raw.openings[k].id, at = r.walls.map(function (w) { return w.id; }).indexOf(o.wall); list = [];
+      ['type', 'wall', 'left', 'width', 'height', 'sill'].forEach(function (key) {
+        if (key === 'type' && ask(id, 'type') < 0 || key === 'sill' && raw.openings[k].type !== 'ablak') return;
+        add(id, key, FACT[key], key === 'wall' ? (at < 0 ? null : at) : o[key]);
+      });
+      html += '<div class="dict-op"><h4>' + (o.type ? ET.OPENINGS[o.type].name : 'Nyílás') + '</h4>' + facts(list) + '</div>';
+    });
+    return html + '</article>';
+  }
+  // A nem értett rész a környezetével; megnyomva a szövegmezőben kijelölődik
+  function unknown(q, i, text) {
+    var a = Math.max(0, q.from - 24), b = Math.min(text.length, q.to + 24); if (a) a = text.indexOf(' ', a) + 1 || a; if (a > q.from) a = q.from; if (b < text.length) b = Math.max(q.to, text.lastIndexOf(' ', b));
+    dict.shown[i] = true;
+    return '<button type="button" class="unknown" data-act="dictfind" data-q="' + i + '">' + (a ? '…' : '') + ui.esc(text.slice(a, q.from)) + '<mark>' + ui.esc(q.quote) + '</mark>' + ui.esc(text.slice(q.to, b)) + (b < text.length ? '…' : '') + '</button>';
+  }
+  function dictHTML(d) {
+    if (!d.text.trim()) return d.prev ? '<button type="button" class="btn" data-act="dictback">' + ui.ic('undo', 'sm') + ' Az előző szöveg visszahozása</button>' : '';
+    if (!dict.said) return '<p class="room-bad error" role="alert">Ezt a szöveget most nem sikerült értelmezni. A szöveg megmaradt: írd át, vagy folytasd.</p>';
+    var qs = dict.said.questions, rooms = dict.now.rooms, odds = [], lost = dict.now.lost, parts; dict.shown = {};
+    qs.forEach(function (q, i) { if (q.code === 'nemertett') odds.push(unknown(q, i, d.text)); });
+    var cards = rooms.map(roomCard).join(''), open = qs.filter(function (q, i) { return q.code !== 'nemertett' && !quiet(q) && !answered(i); }).length;
+    parts = [rooms.length + ' szoba', open ? open + ' kérdés' : '', odds.length ? odds.length + ' nem értett rész' : ''].filter(Boolean).join(' · ');
+    return (rooms.length || !odds.length ? '<div class="dict-sum' + (open || odds.length ? ' warn' : '') + '"><b>' + (rooms.length ? parts : 'Ebben még nincs szoba') + '</b><span>' + (!rooms.length ? 'Kezdd a szoba nevével, utána a hossza és a szélessége.' : open ? 'Ha most nem tudod, hagyd nyitva: üresen kerül a tervbe, később pótolhatod.' : 'A tervbe csak a „Rendben” után kerül.') + '</span></div>' : '') +
+      (lost.length ? '<section class="card dict-lost" role="status"><b>A szöveg megváltozott, ezek a javításaid már nem érvényesek:</b><ul>' + lost.map(function (f) { return '<li>' + ui.esc(f.label) + '</li>'; }).join('') + '</ul><button type="button" class="btn" data-act="dictlost">Értem</button></section>' : '') +
+      (odds.length ? '<section class="card dict-odd"><b>Ezt nem értettem, kimarad a tervből:</b>' + odds.join('') + '<p class="note">Rákoppintva a szövegben kijelölődik, és átírhatod.</p></section>' : '') + cards;
+  }
+  function dictFoot() {
+    var n = dict.said ? dict.now.rooms.length : 0;
+    return '<button class="btn" data-act="close" data-key="act:Később">' + ui.ic('x', 'sm') + '<span>Később</span></button><button class="btn primary" data-act="dictok" data-key="act:Rendben"' + (n ? '' : ' disabled') + '>' + ui.ic('check', 'sm') + '<span>Rendben' + (n ? ', ' + n + ' szoba a tervbe' : '') + '</span></button>';
+  }
+  // Értelmezés és a javítások alkalmazása. fresh: a szöveg változott
+  function readDict(d, fresh) {
+    try {
+      if (fresh || !dict || !dict.said) dict = { said: ET.readSpeech(d.text), open: {}, bad: {} };
+      dict.now = ET.applyFixes(dict.said, d.fixes);
+    } catch (e) { dict = { said: null, open: {}, bad: {} }; }
+  }
+  function dictView(p) {
+    var d = draftOf(p.id); readDict(d, true);
+    return {
+      title: 'Diktálás', lead: '',
+      body: '<section class="card dict-in"><label class="field" for="dict-text">Szobák és méretek<span class="ctl"><textarea id="dict-text" data-key="dict-text" rows="4" lang="hu" placeholder="Ide koppints">' + ui.esc(d.text) + '</textarea></span></label>' +
+        '<p class="note">Koppints a mezőbe, és a telefon billentyűzetének mikrofonjával diktálj. Írhatod is.</p>' +
+        '<p class="note say"' + (d.text.trim() ? ' hidden' : '') + '>Például: „Nappali, öt méter húsz szer négy tíz, belmagasság kettő hetven. Ajtó az első falon, a bal saroktól nyolcvan centire, kilencven széles.” Utána mondhatod a következő szobát.</p>' +
+        '<button type="button" class="btn clear" data-act="dictclear"' + (d.text ? '' : ' hidden') + '>' + ui.ic('trash', 'sm') + ' Szöveg törlése</button></section><div class="dict-out">' + dictHTML(d) + '</div>',
+      foot: '<div class="sheet-foot two">' + dictFoot() + '</div>'
+    };
+  }
+  // Csak az előnézet cserélődik: a szövegmezőt kicserélve megszakadna a diktálás
+  function paintDict(fresh) {
+    var out = document.querySelector('#sheet .dict-out'); if (!out) return;
+    var d = draftOf(ui.plan().id), ae = document.activeElement, key = out.contains(ae) ? ae.getAttribute('data-key') : null, q = key === null && out.contains(ae) ? ae.getAttribute('data-q') : null;
+    readDict(d, fresh);
+    document.querySelector('#sheet .dict-in .say').hidden = !!d.text.trim(); document.querySelector('#sheet [data-act="dictclear"]').hidden = !d.text;
+    out.innerHTML = dictHTML(d); document.querySelector('#sheet .sheet-foot').innerHTML = dictFoot(); paint();
+    if (key || q) { var el = out.querySelector(key ? '[data-key="' + key + '"]' : '[data-q="' + q + '"]'); if (el) el.focus({ preventScroll: true }); }
+  }
+  function dictText(el) {
+    var id = ui.plan().id, d = draftOf(id), was = d.text; d.text = el.value;
+    keepDraft(id, d); // előbb a szöveg, hogy semmilyen hiba ne vihesse el
+    if (d.fixes.length) { d.fixes = ET.shiftFixes(d.fixes, was, d.text, el.selectionStart); keepDraft(id, d); }
+    paintDict(true);
+  }
+  function putText(text, fixes) {
+    var id = ui.plan().id, d = draftOf(id), el = document.getElementById('dict-text'), old = { text: d.text, fixes: d.fixes };
+    d.text = text; d.fixes = fixes; d.prev = text ? null : old; keepDraft(id, d); el.value = text; paintDict(true);
+  }
+  // A felhasználó válasza egy kérdésre; undefined: a válasz visszavonása
+  function answer(i, value) {
+    var id = ui.plan().id, d = draftOf(id), q = dict.said.questions[i], f = ET.speechFix(dict.said, q, value), slot = function (x) { return JSON.stringify([x.key, x.place, x.opening, x.walls]); };
+    d.fixes = d.fixes.filter(function (x) { return slot(x) !== slot(f); });
+    if (value !== undefined) {
+      var room = dict.now.rooms[dict.said.rooms.map(function (r) { return r.id; }).indexOf(q.room)], what = q.key === 'height' && !f.opening ? 'belmagasság' : q.key === 'len' ? (f.walls.length > 1 ? (f.walls[0] ? 'szélesség' : 'hossz') : f.walls[0] + 1 + '. fal') : q.key === 'turn' ? 'sarok iránya' : FACT[q.key].toLowerCase();
+      f.label = roomName(room) + ', ' + (f.opening ? q.text.split(/[,:]/)[0].toLowerCase() + ', ' : '') + what + ': ' + valueText(q.key, value); d.fixes.push(f);
+    }
+    keepDraft(id, d); readDict(d, false); // a kirajzolás várhat, a „Rendben” addig is a friss adatot veszi fel
+  }
+  function dictField(parts, v) {
+    var i = Number(parts[1]), k = Number(parts[2]), q = dict && dict.said && dict.said.questions[i], f = q && dict.now.answers[i], to; if (!q) return;
+    v = v.trim(); delete dict.bad[i + ':' + k];
+    if (q.key === 'name') to = v || undefined;
+    else {
+      to = /^(left|sill)$/.test(q.key) && /^0([.,]0*)?\s*(m|cm|mm)?$/i.test(v) ? 0 : ET.readLength(v);
+      if (to === undefined) dict.bad[i + ':' + k] = v;
+      else if (q.key === 'walls') { var two = f ? f.value.slice() : [null, null]; two[k] = to; to = two[0] === null && two[1] === null ? undefined : two; }
+      else if (to === null) to = undefined;
+    }
+    if (dict.bad[i + ':' + k] === undefined) {
+      answer(i, to); if (to !== undefined) dict.open[i] = false;
+    }
+    // a lenyomott gombot nem cseréljük ki, különben elveszne a koppintás
+    setTimeout(function go() { if (ui.pressing()) setTimeout(go, 30); else paintDict(false); }, 0);
+  }
+  function dictClick(act, el) {
+    var id = ui.plan().id, d = draftOf(id), i = Number(el.getAttribute('data-q')), q = dict && dict.said && dict.said.questions[i];
+    switch (act) {
+      case 'dict': { ui.openSheet({ kind: 'dict' }); var t0 = document.getElementById('dict-text'); t0.setSelectionRange(t0.value.length, t0.value.length); break; } // a végén folytatódik
+      case 'dictclear': putText('', []); document.getElementById('dict-text').focus(); break;
+      case 'dictback': putText(d.prev.text, d.prev.fixes || []); break;
+      case 'dictlost': d.fixes = d.fixes.filter(function (f) { return dict.now.lost.indexOf(f) < 0; }); keepDraft(id, d); paintDict(false); break;
+      case 'dictfind': { var t = document.getElementById('dict-text'); t.focus(); t.setSelectionRange(q.from, q.to); t.closest('.card').scrollIntoView({ block: 'start' }); break; }
+      case 'dictopen': { dict.open[i] = true; paintDict(false); var x = document.querySelector('#sheet [data-ask="' + i + '"] ' + (el.classList.contains('fixed') && choices(q).length ? '.chip' : 'input')); if (x) x.focus({ preventScroll: true }); break; }
+      case 'dictpick': {
+        var o = choices(q)[Number(el.getAttribute('data-o'))]; dict.bad = {};
+        answer(i, el.getAttribute('aria-pressed') === 'true' ? undefined : o.value); dict.open[i] = false; paintDict(false); break;
+      }
+      case 'dictok': {
+        var list = ET.util.clone(dict.now.rooms); if (!list.length) break;
+        ui.commitOp(function (p) { p.home = p.home || { rooms: [] }; p.home.rooms = p.home.rooms.concat(list); return { ok: true }; });
+        putText('', []); cam = null; ui.closeSheet(); ui.toast(list.length + ' szoba felkerült a tervbe. Visszavonható.'); break;
+      }
+    }
   }
 
   // ---------- Módosítások ----------
@@ -221,6 +418,7 @@
   function newWall() { return { id: ET.util.uid(), len: null, turn: null }; }
   function click(act, el) {
     var s = ui.sheet(), id = el.getAttribute('data-id'), wall = el.getAttribute('data-wall');
+    if (act.indexOf('dict') === 0) { dictClick(act, el); return; }
     switch (act) {
       case 'planfit': { cam = null; var svg = planSVG(); if (svg) place(svg); break; }
       case 'room': ui.openSheet({ kind: 'room', id: id }); break;
@@ -305,9 +503,14 @@
     document.addEventListener('pointerup', function () { eat = !!drag && drag.on; drag = null; });
     document.addEventListener('click', function (e) { if (eat && e.detail) { e.stopPropagation(); e.preventDefault(); } eat = false; }, true); // húzás után nem nyílik meg a szoba
     window.addEventListener('resize', paint);
+    document.addEventListener('input', function (e) { if (e.target.id === 'dict-text') dictText(e.target); });
+    document.addEventListener('change', function (e) { var k = e.target.getAttribute('data-key') || ''; if (k.indexOf('dict:') === 0) dictField(k.split(':'), e.target.value); });
     document.getElementById('sheet').addEventListener('focusin', markWall);
   }
-  function paint() { document.querySelectorAll('svg.plan').forEach(place); markWall(); }
+  function paint() {
+    var box = document.getElementById('dict-text'); if (box && box.scrollHeight > box.clientHeight) box.style.height = box.scrollHeight + 'px'; // a hosszabb szöveg is látszódjon, a max-height-ig
+    document.querySelectorAll('svg.plan').forEach(place); markWall();
+  }
 
-  root.HomeUI = { init: function (helpers) { ui = helpers; listen(); }, tab: tab, sheet: sheetView, field: field, click: click, find: find, paint: paint };
+  root.HomeUI = { init: function (helpers) { ui = helpers; listen(); }, tab: tab, sheet: sheetView, field: field, click: click, find: find, paint: paint, forget: forgetDraft };
 })(window);

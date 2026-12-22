@@ -114,7 +114,7 @@ A darabszám minden csőszakaszon átírható.
 - [x] 4. Diktált szöveg értelmezése, képernyő nélkül
   - Példa: „Nappali, öt méter húsz szer négy tíz, belmagasság kettő hetven. Ajtó az első falon, a bal saroktól nyolcvan centire, kilencven széles.”
   - Kész, ha: érti a számokat számjeggyel és betűvel, méterben és centiben, a „szor/szer/szorozva/x” alakot, több szobát egymás után, ajtót, ablakot, átjárót; legalább 40 különböző mondat van tesztként; kétértelmű vagy nem értett résznél nem tippel, hanem visszaadja a szövegrészt; hihetetlen méretnél (például 52 m-es fal) rákérdez
-- [ ] 5. Diktálás a képernyőn
+- [x] 5. Diktálás a képernyőn
   - Kész, ha: a szövegmezőbe bediktált vagy beírt szövegből előnézet készül a szobákkal és méretekkel; a kérdéses adat kiemelve, egy koppintással javítható; a tervbe csak a „Rendben” után kerül; a szöveg hiba esetén sem vész el; hálózat nélkül is működik
   - A felhasználó 3–5 valódi, bediktált mondata tesztként bekerül, ha addig megadja. Ha nem, a feladat elkészülhet, de a zárójelentésben szerepeljen
 - [ ] 6. Ajtó, ablak, átjáró

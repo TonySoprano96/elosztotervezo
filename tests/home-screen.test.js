@@ -253,6 +253,95 @@ const HOME = { rooms: [
     await page.mouse.wheel(0, 3000); await page.mouse.wheel(0, 3000); await page.mouse.wheel(0, 3000); await h.settle(); assert(Math.abs((await h.view()).w - a.w) < 1); await page.setViewportSize({ width: 700, height: 700 }); await page.waitForTimeout(100); assert.deepStrictEqual((await h.labels('.home-plan')).bad, []); await tidy(page, 'keskeny ablak');
   });
 
+  // ---- Diktálás ----
+  const GOOD = 'Nappali, öt méter húsz szer négy tíz, belmagasság kettő hetven. Ajtó az első falon, a bal saroktól nyolcvan centire, kilencven széles.';
+  const ASK = 'Nappali öt öt szer négy, belmagasság 27 méter. Ajtó a szemközti falon, 90 széles. Fürdő, belmagasság 2,60. Kivéve a beugrót.';
+  const dictate = async (h, page, text) => { await h.tab('Lakás'); await h.act('dict'); if (text) { await page.fill('#dict-text', text); await h.settle(); } };
+  const pick = async (h, page, text) => { await h.press(page.locator('.ask .chip').getByText(text, { exact: true })); await h.settle(); };
+  const sum = page => page.locator('.dict-sum b').innerText(), key = page => page.evaluate(() => 'et.dict.' + location.hash.split('/')[2]);
+
+  for (const [label, device] of SIZES) await t('diktálás, ' + label + ': a szövegből előnézet készül, a tervbe csak a „Rendben” után kerül, a meglévő szobák mellé, egy visszavonható lépésben', device, 'lakas1f', async (h, page) => {
+    await h.put(HOME); const start = await h.plan(); await h.tab('Lakás'); assert(await page.locator('.home-card .btn.primary').innerText() === 'Diktálás' && await page.locator('.home-card .btn.primary').count() === 1);
+    await h.act('dict'); const help = await page.locator('.dict-in').innerText(); assert(help.includes('mikrofonjával diktálj') && help.includes('Például: „Nappali')); assert(await page.locator('[data-act="dictok"]').isDisabled()); await tidy(page, 'üres');
+    await page.locator('#dict-text').pressSequentially(GOOD.slice(0, 40)); assert(await page.locator('#dict-text').evaluate(e => e === document.activeElement && e.selectionStart === 40), 'írás közben a mező nem cserélődik ki');
+    await page.fill('#dict-text', GOOD); await h.settle(); assert.strictEqual(await sum(page), '1 szoba');
+    const card = await page.locator('.dict-room').innerText(); for (const x of ['Nappali', '21,32 m²', 'Hossz 5,20 m', 'Szélesség 4,10 m', 'Belmagasság 2,70 m', 'Ajtó', 'Fal 1. fal', 'Bal saroktól 0,80 m', 'Szélesség 0,90 m', 'Magasság nem hangzott el']) assert(card.replace(/\s+/g, ' ').includes(x), x + ' – ' + card);
+    assert.strictEqual(await page.locator('.ask').count(), 0); assert.strictEqual(await page.locator('.fact.quiet').count(), 1); const l = await h.labels('.dict-room .room-plan'); assert.deepStrictEqual([l.dims.length, l.bad], [4, []]); await tidy(page, 'hibátlan szöveg');
+    assert.deepStrictEqual(await h.plan(), start, 'a „Rendben” előtt a terv nem változik');
+    await h.act('dictok'); assert(!await h.sheet()); const p = await h.plan(); assert.deepStrictEqual(p.home.rooms.slice(0, 2), HOME.rooms); assert.strictEqual(p.home.rooms.length, 3);
+    const r = p.home.rooms[2]; assert.deepStrictEqual([r.name, r.height, r.walls.map(w => w.len)], ['Nappali', 2700, [5200, 4100, 5200, 4100]]); assert.deepStrictEqual(r.openings.map(({ id, ...o }) => o), [{ type: 'ajto', wall: r.walls[0].id, left: 800, width: 900, height: null }]);
+    await tidy(page, 'felvétel után'); await h.act('undo'); assert.deepStrictEqual(await h.plan(), start); assert(await page.locator('[data-act="undo"]').isDisabled());
+    // a felvett szöveg nem kerül be újra magától, de visszahozható
+    await h.act('dict'); assert.strictEqual(await page.inputValue('#dict-text'), ''); await h.act('dictback'); assert.strictEqual(await page.inputValue('#dict-text'), GOOD); assert.strictEqual(await sum(page), '1 szoba');
+    await h.act('dictclear'); assert.strictEqual(await page.locator('.dict-room').count(), 0); await h.act('dictback'); assert.strictEqual(await page.inputValue('#dict-text'), GOOD);
+  });
+
+  for (const [label, device] of SIZES) await t('diktálás kérdésekkel, ' + label + ': a kérdéses adat kiemelve, egy koppintással javítható; a hiányzó méret beírható; a nem értett rész látszik', device, 'lakas1f', async (h, page) => {
+    await dictate(h, page, ASK); assert.strictEqual(await sum(page), '2 szoba · 5 kérdés · 1 nem értett rész'); assert.strictEqual(await page.locator('.unknown mark').innerText(), 'Kivéve a beugrót'); await tidy(page, 'kérdések');
+    await h.act('dictfind'); assert.strictEqual(await page.evaluate(() => { const t = document.activeElement; return t.value.slice(t.selectionStart, t.selectionEnd); }), 'Kivéve a beugrót');
+    await pick(h, page, '5,05 m'); await pick(h, page, '2,70 m'); await pick(h, page, '3. fal'); assert.strictEqual(await sum(page), '2 szoba · 2 kérdés · 1 nem értett rész'); assert.strictEqual(await page.locator('.fact.fixed').count(), 3);
+    // a már megválaszolt átírható, a felajánlottak helyett más is beírható
+    await h.press(page.locator('.fact.fixed').first()); await h.settle(); await h.fill('Más méret', '5,15'); assert((await page.locator('.dict-room').first().innerText()).includes('20,60 m²'));
+    // közvetlenül a mezőből a „Rendben”-re koppintva sem vész el; a nem értett méret jelölve marad
+    const len = page.locator('.dict-room').nth(1).getByLabel('Hossz'), wid = page.locator('.dict-room').nth(1).getByLabel('Szélesség');
+    await len.fill('kettő'); await len.blur(); await page.waitForTimeout(80); assert.strictEqual(await len.inputValue(), 'kettő'); assert.strictEqual(await page.locator('.ask .room-bad').count(), 1); await len.fill('240'); await len.blur(); await page.waitForTimeout(80);
+    await wid.fill('1,8'); await wid.blur(); await page.waitForTimeout(80); assert((await page.locator('.dict-room').nth(1).innerText()).includes('Biztosan ennyi?')); await h.press(page.locator('.dict-room').nth(1).locator('.fact.fixed')); await h.settle(); await len.fill('2,4'); await h.act('dictok');
+    assert.deepStrictEqual((await h.rooms()).map(r => [r.name, r.height, r.walls.map(w => w[0])]), [['Nappali', 2700, [5150, 4000, 5150, 4000]], ['Fürdő', 2600, [2400, 1800, 2400, 1800]]]);
+    const o = (await h.plan()).home.rooms[0]; assert.deepStrictEqual([o.openings[0].wall, o.openings[0].left, o.openings[0].height], [o.walls[2].id, null, null]);
+  });
+
+  await t('diktálás, telefon: nyitott kérdéssel is felvehető, a hiányzó adat a szobaszerkesztőben is hiányzik; a halvány adat megnyitva kitölthető', PHONE, 'lakas1f', async (h, page) => {
+    await dictate(h, page, 'Nappali öt öt szer négy. Ablak az 1. falon a bal saroktól nulla méterre 120 széles'); assert.strictEqual(await sum(page), '1 szoba · 1 kérdés'); assert.strictEqual(await page.locator('.fact.quiet').count(), 3);
+    await h.press(page.locator('.fact.quiet').last()); await h.settle(); assert(await page.locator('.ask.quiet input').evaluate(e => e === document.activeElement)); await page.keyboard.type('0'); await page.keyboard.press('Enter'); await page.waitForTimeout(80); assert((await page.locator('.fact.fixed').innerText()).includes('0,00 m'));
+    await h.act('dictok'); assert.deepStrictEqual((await h.rooms())[0], { name: 'Nappali', height: null, walls: [[null, 'jobb'], [4000, 'jobb'], [null, 'jobb'], [4000, 'jobb']] }); assert.strictEqual((await h.plan()).home.rooms[0].openings[0].sill, 0);
+    await h.press(page.locator('.room')); await h.settle(); assert.strictEqual(await h.input('Hossz').inputValue(), ''); assert.strictEqual(await h.input('Belmagasság').inputValue(), ''); assert.strictEqual(await page.locator('.lenf.need').count(), 2);
+  });
+
+  await t('diktálás, telefon: a szöveg és a javítás bezárás, Vissza, fülváltás, újratöltés és értelmezési hiba után is megvan, tervenként külön', PHONE, 'lakas1f', async (h, page) => {
+    const kept = async why => { assert.strictEqual(await page.inputValue('#dict-text'), ASK, why); assert.strictEqual(await page.locator('.fact.fixed').count(), 1, why); };
+    await dictate(h, page, ASK); await pick(h, page, '5,05 m'); await kept('javítás');
+    await h.press(page.getByRole('button', { name: 'Bezárás' })); await h.settle(); assert((await page.locator('.dict-left').innerText()).includes('Nappali öt öt')); await tidy(page, 'félbehagyva'); await h.act('dict'); await kept('bezárás');
+    await page.keyboard.press('Escape'); await h.settle(); await h.act('dict'); await kept('Escape');
+    await page.evaluate(() => { location.hash = location.hash.replace('lakas', 'adatok'); }); await h.settle(); await h.tab('Lakás'); await h.act('dict'); await kept('fülváltás');
+    await page.reload(); await page.waitForSelector('.home-card'); await h.act('dict'); await kept('újratöltés'); assert.deepStrictEqual(await h.rooms(), []);
+    // az értelmező hibája: a szöveg marad, a folytatás is mentődik
+    await page.evaluate(() => { window.was = ET.readSpeech; ET.readSpeech = () => { throw new Error('próba'); }; }); await page.locator('#dict-text').pressSequentially(' x'); assert.strictEqual(await page.inputValue('#dict-text'), ASK + ' x'); assert((await page.locator('.dict-out').innerText()).includes('A szöveg megmaradt')); assert(await page.locator('[data-act="dictok"]').isDisabled());
+    await page.reload(); await page.waitForSelector('.home-card'); await h.act('dict'); assert.strictEqual(await page.inputValue('#dict-text'), ASK + ' x'); assert.strictEqual(await page.locator('.fact.fixed').count(), 1);
+    // ha a böngésző nem tud menteni, a nyitott programban akkor is megmarad
+    await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('tele'); }; }); await page.fill('#dict-text', 'Konyha 4x3'); await h.settle(); await page.keyboard.press('Escape'); await h.settle(); await h.act('dict'); assert.strictEqual(await page.inputValue('#dict-text'), 'Konyha 4x3');
+    // másik terv: üres; a terv törlésével a szövege is törlődik
+    await page.reload(); await page.waitForSelector('.home-card'); const k = await key(page), stored = () => page.evaluate(x => localStorage.getItem(x), k); assert(await stored());
+    await h.list(); await h.press(page.locator('[data-tpl="haz3f"]')); await page.waitForSelector('.dev'); await dictate(h, page); assert.strictEqual(await page.inputValue('#dict-text'), ''); await page.keyboard.press('Escape'); await h.settle();
+    await h.list(); await h.press(page.locator('[data-act="pmenu"]').last()); page.once('dialog', d => d.accept()); await h.press(page.locator('[data-act="pdel"]')); await h.settle(); assert.strictEqual(await stored(), null);
+  });
+
+  await t('diktálás, telefon: a szöveg folytatása megtartja a javításokat; ami érvényét veszti, azt kiírja', PHONE, 'lakas1f', async (h, page) => {
+    await dictate(h, page, 'Nappali öt öt szer négy.'); await pick(h, page, '5,50 m'); await page.locator('#dict-text').press('End'); await page.locator('#dict-text').pressSequentially(' Konyha 4x3, belmagasság 2,60.');
+    assert.strictEqual(await sum(page), '2 szoba'); assert((await page.locator('.fact.fixed').innerText()).includes('5,50 m')); assert.strictEqual(await page.locator('.dict-lost').count(), 0);
+    await page.evaluate(() => document.getElementById('dict-text').setSelectionRange(8, 14)); await page.keyboard.type('hat'); await h.settle();
+    assert((await page.locator('.dict-lost').innerText()).includes('Nappali, hossz: 5,50 m')); assert((await page.locator('.dict-room').first().innerText()).includes('24,00 m²')); await tidy(page, 'elveszett javítás');
+    await h.act('dictlost'); assert.strictEqual(await page.locator('.dict-lost').count(), 0); await h.act('dictok'); assert.deepStrictEqual((await h.rooms()).map(r => r.walls[0][0]), [6000, 4000]);
+  });
+
+  await t('diktálás, telefon: L alakú szoba falanként, sarokkérdés; minden kérdés látszik; a programhoz írt jelek nem zavarják', PHONE, 'lakas1f', async (h, page) => {
+    await dictate(h, page, 'Nappali falai: 5 méter, 3 méter, 2 méter, 1,5 méter, 3 méter, 4,5 méter'); assert.strictEqual(await sum(page), '1 szoba · 6 kérdés'); await tidy(page, 'L alak');
+    for (const x of ['jobbra', 'jobbra', 'balra', 'jobbra', 'jobbra', 'jobbra']) { await h.press(page.locator('.ask .chip').getByText(x, { exact: true }).first()); await h.settle(); }
+    assert((await page.locator('.dict-room').innerText()).includes('19,50 m²')); await h.act('dictok'); assert.deepStrictEqual((await h.rooms())[0].walls, LW);
+    await h.act('dict'); for (const x of ['<b>Szoba</b> & "x" 5x4 <img src=x onerror=alert(1)>', 'Nappali 1. fal 5 m, 2. fal 3 m, 3. fal 5 m, 4. fal 3 m.', 'Nappali L alakú, 5x4. Ajtó', 'Ajtó', 'Nappali 0 m x 4', 'Nyílás. szoba nyílás nyílás 5x4 5x3', 'Nappali 1. fal öt öt jobbra 2. fal 3 jobbra']) {
+      await page.fill('#dict-text', x); await h.settle(); assert.strictEqual(await page.locator('.dict-out img, .dict-out .room-bad[role]').count(), 0); await tidy(page, x);
+      const want = await page.evaluate(v => ET.readSpeech(v).questions.length, x); assert.strictEqual(await page.locator('.ask, .fact.quiet, .unknown').count(), want, x);
+    }
+  });
+
+  if (!only.length || only.some(s => 'diktálás, telefon: hálózat nélkül is működik'.includes(s))) if (seen++ % parts === part - 1) {
+    const http = require('http'), root = path.join(__dirname, '..'), TYPE = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', png: 'image/png', webmanifest: 'application/json' };
+    const server = http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : decodeURIComponent(q.url.split('?')[0])); fs.readFile(f, (e, b) => { r.writeHead(e ? 404 : 200, { 'Content-Type': TYPE[f.split('.').pop()] || 'text/plain' }); r.end(b); }); }); await new Promise(r => server.listen(0, '127.0.0.1', r));
+    const ctx = await browser.newContext(PHONE), page = await ctx.newPage(), h = helpers(page, true); page.setDefaultTimeout(5000); await page.goto('http://127.0.0.1:' + server.address().port + '/');
+    await page.evaluate(() => navigator.serviceWorker.ready); await page.waitForFunction(() => navigator.serviceWorker.controller); server.closeAllConnections(); server.close(); await ctx.setOffline(true);
+    await page.reload(); await page.click('[data-tpl="lakas1f"]'); await page.waitForSelector('.dev'); await dictate(h, page, GOOD); await page.reload(); await h.act('dict'); assert.strictEqual(await page.inputValue('#dict-text'), GOOD); await h.act('dictok'); assert.strictEqual((await h.rooms()).length, 1);
+    await ctx.close(); n++; console.log('✓ diktálás, telefon: hálózat nélkül is működik');
+  }
+
   await browser.close();
   if (only.length && !seen) { console.error('Nincs ilyen nevű teszt: ' + only.join(', ')); process.exit(1); }
   console.log(n + ' képernyőteszt rendben' + (parts > 1 ? ' (' + part + '/' + parts + '. rész, összesen ' + seen + ' teszt).' : '.'));

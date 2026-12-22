@@ -1,6 +1,6 @@
 /* Lakástervező – bediktált vagy beírt szöveg értelmezése. Nincs benne képernyőkezelés, hálózat sem kell hozzá (tests/home.test.js).
 
-   ET.readSpeech(szöveg) = { rooms: [szoba], questions: [kérdés] }     A tervet (p) nem ismeri és nem módosítja.
+   ET.readSpeech(szöveg) = { rooms: [szoba], questions: [kérdés], places }     A tervet (p) nem ismeri és nem módosítja.
 
    szoba  = a js/home.js fejlécében leírt adatmodell (ET.newRoom, ET.newOpening), saját azonosítókkal. Ami nem hangzott el vagy
             nem biztos, az null (a hiányzó név üres szöveg), és mindegyikhez tartozik kérdés.
@@ -17,6 +17,13 @@
      text:    a kérdés magyarul
      options: [{ value: a key mezőbe írható érték, text }]; üres, ha nincs mit felajánlani. Csak ajánlat, a felhasználó dönt.
      from, to, quote: a szövegrész kezdete, vége (szöveg.slice(from, to)) és maga a szövegrész; hiányzó adatnál a szoba vagy a nyílás neve
+
+   places = { a szoba vagy a nyílás azonosítója: { from, to } }: a neve hol van a szövegben
+
+   Javítás: a felhasználó válasza egy kérdésre (ET.speechFix, ET.shiftFixes, ET.applyFixes). A szöveg minden változáskor újraértelmeződik, új
+   azonosítókkal, ezért a javítás a szövegbeli helyéhez kötődik, nem azonosítóhoz:
+     { key, place: a szoba vagy a nyílás helye a szövegben (null: azt a részt törölték), opening: nyílásé-e, walls: a falak sorszáma 0-tól,
+       code, quote: a megválaszolt kérdésé, value: az érték, 'wall' kulcsnál a fal sorszáma 0-tól, 'walls' kulcsnál [hossz, szélesség] }
 
    Hogyan érti:
    - Téglalapnál az első szám az 1. és 3. fal, a második a 2. és 4. fal. Nyílásnál a „120x150” szélesség × magasság.
@@ -551,19 +558,19 @@
       r.model = m;
       if (!r.name) ask('hianyzik', m, [m.id], 'name', 'Mi a szoba neve?', [], r);
       else if (r.doubt) ask('ketertelmu', m, [m.id], 'name', '„' + r.name + '”: ez egy új szoba neve?', [{ value: r.name, text: r.name }], r);
-      if (r.shape && r.shape.instead) ask('ketertelmu', m, [m.id], 'walls', 'Az L alakú szobát falanként add meg: hossz, aztán jobbra vagy balra fordul.', [], { from: Math.min(r.shape.from, (r.size[0] || r.shape).from), to: Math.max(r.shape.to, (r.size[0] || r.shape).to) });
+      if (r.shape && !m.walls.length) ask('ketertelmu', m, [m.id], 'walls', 'Az L alakú szobát falanként add meg: hossz, aztán jobbra vagy balra fordul.', [], { from: Math.min(r.shape.from, (r.size[0] || r.shape).from), to: Math.max(r.shape.to, (r.size[0] || r.shape).to) });
       else if (rect) ['hossza', 'szélessége'].forEach(function (name, i) {
-        k = [m.walls[i], m.walls[i + 2]]; k[0].len = k[1].len = measure(sides[i], { room: m, items: [k[0].id, k[1].id], key: 'len', name: 'A szoba ' + name, at: r, lim: L });
+        k = [m.walls[i], m.walls[i + 2]]; k[0].len = k[1].len = measure(sides[i], { room: m, items: [k[0].id, k[1].id], key: 'len', name: 'A szoba ' + name, at: r, lim: L }) || null;
       });
       else {
-        r.walls.forEach(function (w, i) { m.walls[i].len = measure(w.len, { room: m, items: [m.walls[i].id], key: 'len', name: i + 1 + '. fal hossza', at: w, lim: L }); });
+        r.walls.forEach(function (w, i) { m.walls[i].len = measure(w.len, { room: m, items: [m.walls[i].id], key: 'len', name: i + 1 + '. fal hossza', at: w, lim: L }) || null; });
         turns(m, r);
         if (m.walls.length < 4) ask('hianyzik', m, [m.id], 'walls', m.walls.length ? 'Legalább négy fal kell a szobához.' : 'A szoba mérete nem hangzott el.', [], r);
       }
       // „5 x 4 x 2,70”: a harmadik szám csak ajánlat
       k = r.height.length ? [] : part(2).map(function (e) { e.doubt = true; return e; });
       if (r.height.length) part(2).forEach(function (e) { e.len.left = true; e.len.room = r; built.left.push(e.len); });
-      m.height = measure(r.height.concat(k), { room: m, items: [m.id], key: 'height', name: 'Belmagasság', at: r, lim: LIM.height });
+      m.height = measure(r.height.concat(k), { room: m, items: [m.id], key: 'height', name: 'Belmagasság', at: r, lim: LIM.height }) || null;
       r.ops.forEach(function (o) { opening(m, r, o); });
       return m;
     }
@@ -603,6 +610,11 @@
     }
 
     models = built.rooms.map(roomModel);
+    var places = {};
+    built.rooms.forEach(function (r) {
+      places[r.model.id] = { from: r.from, to: r.to };
+      r.ops.forEach(function (o, i) { places[r.model.openings[i].id] = { from: o.from, to: o.to }; });
+    });
     // Ami kimaradt, egybefüggő szövegrészenként
     var spare = uniq(built.left).filter(function (e) { return e.left || !/^[CBD]$/.test(e.k); }).sort(function (a, b) { return a.from - b.from; }), run = null;
     var stops = built.left.filter(function (e) { return e.k === 'D' || e.k === 'C'; });
@@ -614,11 +626,70 @@
     });
     flush();
     questions = questions.map(function (q, i) { return { q: q, i: i }; }).sort(function (a, b) { return a.q.from - b.q.from || a.i - b.i; }).map(function (x) { return x.q; });
-    return { rooms: models, questions: questions };
+    return { rooms: models, questions: questions, places: places };
   }
 
   ET.readSpeech = function (input) {
     var text = String(input === undefined || input === null ? '' : input);
     return answer(build(bind(group(reader(text))), text), text);
+  };
+
+  // ---------- Javítások ----------
+  // Amire a kérdés vagy a javítás vonatkozik: { room: a szoba sorszáma, opening: a nyílásé vagy -1, walls: a falak sorszáma }
+  function target(said, q) {
+    var room = said.rooms.map(function (r) { return r.id; }).indexOf(q.room), r = said.rooms[room];
+    function at(list) { return list.map(function (x, i) { return q.items.indexOf(x.id) >= 0 ? i : -1; }).filter(function (i) { return i >= 0; }); }
+    var op = at(r.openings); return { room: room, opening: op.length ? op[0] : -1, walls: at(r.walls) };
+  }
+  function owner(said, fix) {
+    var got = null; if (!fix.place) return null;
+    said.rooms.forEach(function (r, room) {
+      (fix.opening ? r.openings : [r]).forEach(function (x, i) {
+        var p = said.places[x.id]; if (!got && p.from < fix.place.to && fix.place.from < p.to) got = { room: room, opening: fix.opening ? i : -1, walls: fix.walls };
+      });
+    });
+    return got;
+  }
+  ET.speechFix = function (said, q, value) {
+    var t = target(said, q), r = said.rooms[t.room], p = said.places[t.opening < 0 ? r.id : r.openings[t.opening].id];
+    return { key: q.key, place: { from: p.from, to: p.to }, opening: t.opening >= 0, walls: t.walls, code: q.code, quote: q.quote, value: value };
+  };
+  // A szöveg egy szerkesztése után a javítások helye. caret: a kurzor helye az új szövegben, ebből biztos, hogy két egyforma rész közül melyik változott
+  ET.shiftFixes = function (fixes, was, now, caret) {
+    var tail = now.length - caret, s = 0, d = now.length - was.length;
+    if (!(tail >= 0 && tail <= was.length && was.slice(was.length - tail) === now.slice(caret))) tail = 0;
+    while (s < Math.min(was.length, now.length) - tail && was[s] === now[s]) s++;
+    if (now.length - tail > s) while (tail < Math.min(was.length, now.length) - s && was[was.length - 1 - tail] === now[now.length - 1 - tail]) tail++; // „nappali” helyett „Nappali”
+    var e = was.length - tail;
+    return fixes.map(function (f) {
+      var x = ET.util.clone(f), p = x.place; if (!p) return x;
+      p.from = p.from < s ? p.from : p.from >= e ? p.from + d : e + d; p.to = p.to <= s ? p.to : p.to >= e ? p.to + d : s;
+      if (p.from >= p.to) x.place = null;
+      return x;
+    });
+  };
+  /* { rooms: a szobák a javításokkal, answers: kérdésenként a rá adott javítás vagy null, lost: javítások, amelyek a szöveg változása miatt nem érvényesek }.
+     A javítás addig él, amíg ugyanarra a kérdésre felel. Ha a szöveg azóta mást mond, az új szöveg számít, a javítás a lost listába kerül. */
+  ET.applyFixes = function (said, fixes) {
+    var rooms = ET.util.clone(said.rooms), answers = said.questions.map(function () { return null; }), lost = [];
+    fixes.slice().sort(function (a, b) { return (b.key === 'walls') - (a.key === 'walls'); }).forEach(function (f) {
+      var t = owner(said, f), i = -1, r = t && rooms[t.room], o = t && (t.opening < 0 ? r : r.openings[t.opening]), now;
+      if (t) said.questions.forEach(function (q, k) { if (q.key === f.key && JSON.stringify(target(said, q)) === JSON.stringify(t)) i = k; });
+      var q = said.questions[i], list = t ? t.walls.map(function (w) { return r.walls[w]; }) : [], bad = !t || list.indexOf(undefined) >= 0 || f.key === 'wall' && !r.walls[f.value] ||
+        f.key === 'walls' && said.rooms[t.room].walls.length > 0 && !!q; // az azóta elkezdett falakat nem írja felül
+      if (!bad && q && q.code === f.code && (q.code === 'hianyzik' || q.quote === f.quote)) {
+        answers[i] = f;
+        if (f.key === 'walls') r.walls = ET.newRoom({ walls: ET.rectWalls(f.value[0], f.value[1]) }).walls;
+        else if (f.key === 'wall') o.wall = r.walls[f.value].id;
+        else (list.length ? list : [o]).forEach(function (x) { x[f.key] = f.value; });
+        return;
+      }
+      if (!bad && !q) { // azóta a szövegben is elhangzott: ha ugyanaz, nincs mit jelezni
+        now = f.key === 'walls' ? (ET.isRect(r) ? [r.walls[0].len, r.walls[1].len] : null) : f.key === 'wall' ? r.walls.map(function (w) { return w.id; }).indexOf(o.wall) : (list[0] || o)[f.key];
+        if (JSON.stringify(now) === JSON.stringify(f.value)) return;
+      }
+      lost.push(f);
+    });
+    return { rooms: rooms, answers: answers, lost: lost };
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

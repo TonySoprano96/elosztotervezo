@@ -40,6 +40,7 @@
     back: '<path d="M15 18l-6-6 6-6"/>', undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/>',
     redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 000 10h3"/>', save: '<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3"/><path d="M8 21v-7h8v7"/>',
     doc: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/>', grid: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h18M9 4v16M15 4v16"/>',
+    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>',
     home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
     list: '<path d="M8 6h13M8 12h13M8 18h13"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>', shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
     box: '<path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/>', plus: '<path d="M12 5v14M5 12h14"/>',
@@ -120,7 +121,7 @@
   ];
   function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
   function route() {
-    if (sheet && sheet.kind === 'room') leaveField();
+    if (sheet && (sheet.kind === 'room' || sheet.kind === 'dict')) leaveField();
     var h = location.hash.replace(/^#\/?/, '').split('/');
     V3.close(); closeSheet(); dropGrab(); dropPull(); wiring = noWiring(); if (h[2] !== 'szekreny') aim = null;
     if (h[0] === 'p' && h[1]) {
@@ -259,6 +260,7 @@
   var HomeUI = window.HomeUI;
   HomeUI.init({
     esc: esc, ic: ic, inputF: inputF, segF: segF, toast: toast, commitOp: commitOp, openSheet: openSheet, closeSheet: closeSheet, render: scheduleRender,
+    store: LS, pressing: function () { return pressing; },
     now: flushRender, // azonnali kirajzolás: a kattintás közben kapott fókusztól jelenik meg a telefon billentyűzete
     plan: function () { return P; }, sheet: function () { return sheet; }
   });
@@ -1224,7 +1226,7 @@
   }
   function renderSheet() {
     var title = '', sub = '', lead = '', body = '', foot = '';
-    if (sheet.kind === 'room') {
+    if (sheet.kind === 'room' || sheet.kind === 'dict') {
       var room = HomeUI.sheet(P, sheet); if (!room) { closeSheet(); return; }
       title = room.title; lead = room.lead; body = room.body; foot = room.foot;
     } else if (sheet.kind === 'device') {
@@ -1482,7 +1484,7 @@
       }
       case 'pdel':
         if (!confirm('Biztosan törlöd ezt a tervet erről a készülékről? Ha fájlba mentetted, onnan visszanyitható.')) break;
-        LS.del('et.p.' + id); index = index.filter(function (x) { return x.id !== id; }); LS.set('et.index', index); closeSheet(); render(); break;
+        LS.del('et.p.' + id); HomeUI.forget(id); index = index.filter(function (x) { return x.id !== id; }); LS.set('et.index', index); closeSheet(); render(); break;
       case 'savefile': saveFile(id); break;
       case 'backup': backup(); break;
       case 'clearprices': if (confirm('Törlöd a teljes saját árlistát?')) { settings.prices = {}; saveSettings(); render(); } break;
@@ -2054,7 +2056,7 @@
   });
   // Az éppen írt mező értéke sem veszhet el, ha az ablak a telefon Vissza gombjával vagy Escape-pel záródik
   function leaveField() { var el = document.activeElement; if (el && dlg.contains(el)) el.blur(); }
-  dlg.addEventListener('cancel', function () { if (sheet && sheet.kind === 'room') leaveField(); sheet = null; setTimeout(render, 0); });
+  dlg.addEventListener('cancel', function () { if (sheet && (sheet.kind === 'room' || sheet.kind === 'dict')) leaveField(); sheet = null; setTimeout(render, 0); });
   dlg.addEventListener('close', sheetClosed);
 
   window.addEventListener('hashchange', route);

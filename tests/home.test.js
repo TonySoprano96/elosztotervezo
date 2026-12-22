@@ -341,6 +341,59 @@ t('Diktálás: bármilyen szósorrendnél minden hiányzó adathoz van kérdés,
   }
 });
 
+// A szöveg szerkesztése: at helyen del karakter helyett ins; a kurzor az új rész végén áll
+const edit = (fixes, was, at, del, ins) => { const now = was.slice(0, at) + ins + was.slice(at + del); return [ET.shiftFixes(fixes, was, now, at + ins.length), now]; };
+const fixOf = (said, key, value, n = 0) => ET.speechFix(said, said.questions.filter(q => q.key === key)[n], value);
+const state = (text, fixes) => { const r = ET.applyFixes(ET.readSpeech(text), fixes); return [r.rooms.map(m => [m.name, m.height, ...m.walls.slice(0, 2).map(w => w.len)].join(' ')), r.answers.filter(Boolean).length, r.lost.length]; };
+
+t('Javítás: a szöveg folytatása és más helyen írása után is megmarad; ha a szöveg mást mond, nem dobja el szó nélkül', () => {
+  const A = 'Nappali öt öt szer négy', said = ET.readSpeech(A), was = copy(said), fixes = [fixOf(said, 'len', 5500), fixOf(said, 'height', 2700)];
+  assert.deepStrictEqual(state(A, fixes), [['Nappali 2700 5500 4000'], 2, 0]); assert.deepStrictEqual(copy(said), was); // az értelmezés eredményét nem írja át
+  let [f, x] = edit(fixes, A, A.length, 0, '. Konyha 4x3'); assert.deepStrictEqual(state(x, f), [['Nappali 2700 5500 4000', 'Konyha  4000 3000'], 2, 0]);
+  [f, x] = edit(f, x, 0, 0, 'Háló 3x3. '); assert.deepStrictEqual(state(x, f), [['Háló  3000 3000', 'Nappali 2700 5500 4000', 'Konyha  4000 3000'], 2, 0]);
+  [f, x] = edit(fixes, A, 0, 7, 'nappali'); assert.deepStrictEqual(state(x, f), [['Nappali 2700 5500 4000'], 2, 0]); // a telefon kijavítja a nagybetűt
+  // elhangzott a hiányzó adat: ugyanaz → nincs mit jelezni; más → az új szöveg számít, a javítás a listában
+  [f, x] = edit(fixes, A, A.length, 0, ', belmagasság 2,70'); assert.deepStrictEqual(state(x, f), [['Nappali 2700 5500 4000'], 1, 0]);
+  [f, x] = edit(fixes, A, A.length, 0, ', belmagasság 2,80'); assert.deepStrictEqual(state(x, f), [['Nappali 2800 5500 4000'], 1, 1]);
+  [f, x] = edit(f, x, x.length - 18, 18, ''); assert.deepStrictEqual(state(x, f), [['Nappali 2700 5500 4000'], 2, 0]); // visszaírva megint él
+  [f, x] = edit(fixes, A, 8, 6, 'öt hat'); assert.deepStrictEqual(state(x, f), [['Nappali 2700  4000'], 1, 1]);
+  assert.deepStrictEqual(state('', edit(fixes, A, 0, A.length, '')[0]), [[], 0, 2]);
+});
+
+t('Javítás: két egyforma szoba közül az elsőt törölve a javítása nem kerül át a másikra', () => {
+  const A = 'Szoba 3x4. Szoba 3x4.', said = ET.readSpeech(A), first = [fixOf(said, 'height', 2700, 0)], second = [fixOf(said, 'height', 2600, 1)];
+  assert.deepStrictEqual(state(A, second)[0], ['Szoba  3000 4000', 'Szoba 2600 3000 4000']);
+  let [f, x] = edit(first, A, 0, 11, ''); assert.deepStrictEqual(state(x, f), [['Szoba  3000 4000'], 0, 1]);
+  [f, x] = edit(second, A, 0, 11, ''); assert.deepStrictEqual(state(x, f), [['Szoba 2600 3000 4000'], 1, 0]);
+});
+
+t('Javítás: a nyílás falát, helyét és a szoba hiányzó méretét is kitölti, falanként csak a kérdezett falat', () => {
+  let A = 'Nappali 5x4. Ajtó a szemközti falon, 90 széles. Ajtó a 2. falon', said = ET.readSpeech(A), r = ET.applyFixes(said, [fixOf(said, 'wall', 2), fixOf(said, 'left', 0, 1)]), [m] = r.rooms;
+  assert.deepStrictEqual(m.openings.map(o => [m.walls.findIndex(w => w.id === o.wall), o.left]), [[2, null], [1, 0]]);
+  A = 'Nappali. Ajtó 90 széles'; said = ET.readSpeech(A); r = ET.applyFixes(said, [fixOf(said, 'wall', 3), fixOf(said, 'walls', [5000, null])]); [m] = r.rooms;
+  assert.deepStrictEqual([m.walls.map(w => w.len), m.openings[0].wall], [[5000, null, 5000, null], m.walls[3].id]);
+  A = 'Nappali falai: 5 méter jobbra, 3 méter jobbra, 5 méter jobbra, öt öt jobbra'; said = ET.readSpeech(A);
+  assert.deepStrictEqual(ET.applyFixes(said, [fixOf(said, 'len', 5050)]).rooms[0].walls.map(w => w.len), [5000, 3000, 5000, 5050]);
+  assert.strictEqual(ET.readSpeech('Nappali L alakú').questions.find(q => q.key === 'walls').text, 'Az L alakú szobát falanként add meg: hossz, aztán jobbra vagy balra fordul.');
+});
+
+t('Javítás: bármilyen szerkesztés után minden javítás vagy érvényes, vagy a listában van, vagy a szöveg is azt mondja', () => {
+  const words = 'nappali|konyha|szoba|ajtó|ablak|a szemközti falon|a 2. falon|80 centire|öt öt|5 20|4x3|52x4|90 széles|2,10 magas|belmagasság 2,70|parapet|jobbra|falanként|.|,|bla'.split('|');
+  let seed = 11; const next = k => { seed = Math.imul(seed, 48271) >>> 0; return (seed >>> 8) % k; };
+  const say = k => Array.from({ length: k }, () => words[next(words.length)]).join(' ');
+  for (let i = 0; i < 1500; i++) {
+    let text = say(3 + next(9)), said = ET.readSpeech(text), qs = said.questions.filter(q => q.key && (q.options.length || q.code === 'hianyzik') && !(q.key === 'walls' && said.rooms.find(r => r.id === q.room).walls.length));
+    let fixes = qs.map(q => ET.speechFix(said, q, q.key === 'wall' ? 0 : q.key === 'walls' ? [4000, 3000] : q.options.length ? q.options[0].value : q.key === 'name' ? 'Név' : 1234));
+    assert.strictEqual(ET.applyFixes(said, fixes).lost.length, 0, text);
+    for (let k = 0; k < 3; k++) {
+      const at = next(text.length + 1); [fixes, text] = edit(fixes, text, at, next(Math.min(20, text.length - at) + 1), next(2) ? ' ' + say(1 + next(3)) + ' ' : '');
+      const r = ET.applyFixes(ET.readSpeech(text), fixes), live = r.answers.filter(Boolean); r.lost.forEach(f => assert(!live.includes(f)));
+      fixes.forEach(f => assert(!f.place && r.lost.includes(f) || f.place && f.place.from < f.place.to && f.place.to <= text.length, text));
+      assert.deepStrictEqual(opened({ rooms: copy(r.rooms) }).home, copy({ rooms: r.rooms }), text);
+    }
+  }
+});
+
 // tests/home-baseline.json: a lakástervező előtti program eredménye. Csak akkor cserélhető, ha az elosztó számítása szándékosan változik.
 t('Mindkét sablonnál az ellenőrzés és az anyagjegyzék a lakástervező előttivel egyezik, lakással a tervben is', () => {
   const was = JSON.parse(fs.readFileSync(path.join(__dirname, 'home-baseline.json'), 'utf8'));
