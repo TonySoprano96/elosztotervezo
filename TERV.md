@@ -1,123 +1,197 @@
-# Terv
+# Terv: lakástervező
 
-Cél: az elosztószekrényben minden készülék rákattintással szerkeszthető, ujjal mozgatható, és a felhasználó maga köti össze, hogy mi honnan kap betápot, pontos és tesztelt számításokkal.
+Állapot: **jóváhagyásra vár**. Fejlesztés csak a felhasználó jóváhagyása után indulhat.
+
+Cél: a felhasználó a helyszínen lemért lakásból alaprajzot és 3D nézetet kap, bejelöli az elosztót, a szerelvényeket és a csövek útját, a program pedig kiszámolja, mennyi gégecső és vezeték kell, és ezt összeköti az elosztó köreivel.
 Teszt: `for f in tests/*.test.js; do node "$f" || exit 1; done`
+
+A bekötés kész terve és a korábban jóváhagyott számpéldák: `TERV-bekotes.md`.
+
+## Mikor sikeres
+
+1. Egy szoba telefonon, a méretek bediktálásával rajzzá alakul, és a program jelzi, ha a mért falak nem zárnak össze.
+2. A teljes lakás ajtókkal, ablakokkal 3D-ben forgatható.
+3. Minden dugalj, kapcsoló, lámpahely és egyéb kiállás a helyére tehető, és körhöz rendelhető.
+4. A csövek falban, aljzatban és födémben is vezethetők, egy útvonalon belül váltva is.
+5. A gégecső és a vezeték mennyisége egyezik a kézzel kiszámolt, jóváhagyott példákkal, és bekerül az anyagjegyzékbe.
+6. A kör kábelhossza a valós útvonalból jön, így a feszültségesés ellenőrzése is ebből számol.
+7. Mindez térerő nélkül is működik, és a régi tervek változatlanul megnyílnak.
+
+## A felhasználó döntései (2026-12-22)
+
+- A lakástervező ebbe a programba kerül, nem külön alkalmazásba.
+- A csövek falban, aljzatban és födémben is mehetnek, mindhárom kell. Általában falban és aljzatban mennek.
+- A ráhagyás 20%.
+
+## Feltételezések
+
+Ezek a terv készítőjének javaslatai. A terv jóváhagyásával érvényesek, amíg a felhasználó mást nem mond.
+
+- A jelölés alaprajzon és falnézeten történik, a 3D nézet ebből épül, és csak megmutatja az eredményt. Telefonon 3D-ben nehéz pontosan jelölni.
+- A 20% a gégecsőre és a vezetékre is vonatkozik. A dobozonkénti és a szekrénynél hagyott külön vezetékráhagyás alapból 0, de beállítható.
+- Egy lakás egy szint és egy elosztószekrény. Az adatmodellben a szobáknak már van szintje, hogy az emelet később hozzáadható legyen.
+- A falak derékszögben találkoznak; L alakú és beugrós szoba is lehet. Ferde fal és tetőtér most nincs.
+- A diktálás a telefon billentyűzetének mikrofonjával megy, egy szövegmezőbe. Így nem kell fizetős szolgáltatás. A szöveget a program saját szabályai értelmezik, térerő nélkül is.
+- A lézeres mérő nem csatlakozik közvetlenül a programhoz.
+
+## Kérdések, amelyekre a számolás előtt válasz kell
+
+Az 1. szakaszt egyik sem akadályozza. Az „Előtte” oszlop mutatja, melyik feladatig kell a válasz.
+
+| # | Kérdés | Javaslat | Előtte |
+| --- | --- | --- | --- |
+| K1 | A gégecsőbe egyerű vezetéket húzol, vagy kábelt (például NYM-J)? Melyik típust? | Körönként választható legyen, új körnél az, amit többször használsz | 14. |
+| K2 | Milyen magasra teszed a szerelvényeket a kész padlótól, a közepükig mérve? | Dugalj 30 cm, konyhapult fölött 110 cm, kapcsoló 110 cm, elosztó közepe 150 cm | 9. |
+| K3 | Milyen mélyen megy a cső az aljzatban és a födémben? | Aljzatban 8 cm-rel a kész padló alatt, födémben 5 cm-rel a mennyezet fölött | 11. |
+| K4 | Melyik csőméreteket használod, és melyikbe mennyi vezeték fér? | A csőméretet te választod szakaszonként. Telítettséget csak a te táblázatod alapján jelez a program | 14. |
+| K5 | Hány vezeték megy a kapcsolókhoz és a lámpákhoz? | Lásd a „Vezetékek száma” táblázatot | 14. |
+| K6 | A feszültségeséshez a 20%-kal növelt hosszal számoljunk? | Igen, ez a biztonságosabb | 17. |
+
+### Vezetékek száma (K5, jóváhagyandó)
+
+| Hová megy | Vezetékek | Darab |
+| --- | --- | --- |
+| Dugalj, egyfázisú kiállás | L, N, PE | 3 |
+| Háromfázisú kiállás | L1, L2, L3, N, PE | 5 |
+| Egypólusú kapcsoló | L, kapcsolt | 2 |
+| Csillárkapcsoló | L, 2 kapcsolt | 3 |
+| Váltókapcsoló (alternatív) | L vagy kapcsolt, 2 váltó | 3 |
+| Keresztkapcsoló | 2 bejövő és 2 kimenő váltó | 4 |
+| Lámpa | kapcsolt, N, PE | 3 |
+| Lámpa két áramkörrel (csillár) | 2 kapcsolt, N, PE | 4 |
+
+A darabszám minden csőszakaszon átírható.
 
 ## Alapelvek
 
-- 2D-s rajz marad, 3D nincs.
-- Elsősorban telefonon használják: minden művelet menjen érintéssel is.
-- Nincs külső függőség és fordítási lépés. A számítás a `js/core.js`-ben van, a képernyő a `js/app.js`-ben.
-- A korábban mentett terveknek és fájloknak továbbra is meg kell nyílniuk.
-- Minden módosítás visszavonható.
-- Szabványértéket, táblázatot, határértéket csak a felhasználó jóváhagyásával szabad beírni vagy átírni.
+- Elsősorban telefonon használják: minden művelet menjen ujjal, 390 képpont széles képernyőn. Gépen egérrel is.
+- Nincs külső függőség, nincs fordítási lépés, nincs szerver és nincs hálózati hívás.
+- Minden módosítás visszavonható, és a tervvel együtt mentődik.
+- Nem talál ki adatot: amit a diktálásból nem ért biztosan, azt megjelöli és rákérdez.
+- Szakmai érték, táblázat vagy határérték csak a felhasználó jóváhagyásával írható be. Mind egy helyen van, forrással: „felhasználó, dátum”.
+- A mostani funkciók nem változnak. Lakás nélküli tervnél az anyagjegyzék, az ellenőrzés és a nyomtatás ugyanaz marad, mint előtte.
+- A felület magyar, a villanyszerelő szavaival, nem programozói nyelven.
 
-## Ami már megvan (nem kell újraírni)
+## Ami most nem készül
 
-- Szerkesztő ablak a készülék és a kör adataival (most a ceruza gombbal nyílik)
-- Mozgatás gombokkal, gépen egérrel
-- FI kiválasztása a kör adatainál, listából
-- Ellenőrzések, anyagjegyzék, nyomtatás, visszavonás
+- automatikus csőtervezés az egész lakásra, falhorony számítása
+- fürdőszobai védőtávolságok és szerelési zónák ellenőrzése (ezt a program ki is írja)
+- berendezés, burkolat, fénykép vagy szkennelés beolvasása
+- több szint, több elosztó, ferde fal
+- fiók, felhő, közös szerkesztés
+
+## Felépítés és adatok
+
+| Fájl | Mi kerül bele |
+| --- | --- |
+| `js/home-data.js` | szerelvénylista, alapértékek, a felhasználó szakmai értékei |
+| `js/home.js` | számítások képernyő nélkül: mértan, diktálás értelmezése, útvonal, mennyiségek |
+| `js/home-ui.js` | a „Lakás” fül: alaprajz, falnézet, szerkesztők |
+| `js/home3d.js` | a lakás 3D nézete |
+| `tests/home.test.js` | a számítások tesztjei |
+| `tests/home-screen.test.js` | képernyőtesztek, a `tests/screen.test.js` mintájára, ugyanazokkal a méretekkel |
+
+- A lakás a terven belül, a `p.home` mezőben van. Ha nincs ilyen mező, a program nem hoz létre magától. A `p.v` marad 3; az `ET.normalize` megőrzi és kijavítja a `p.home` tartalmát.
+- Minden méret egész milliméterben tárolódik. A képernyőn méter vagy centiméter látszik, tizedesvesszővel.
+- A magasság a kész padlótól, a helyzet a fal bal sarkától a szerelvény közepéig értendő, a szobából a falra nézve.
+- Amit ki lehet számolni (fal helye, csőhossz, mennyiség), az nem tárolódik.
+- A módosítás a meglévő `commit` / `commitOp` úton megy, hogy a mentés és a visszavonás magától működjön.
+- Új fájl felvételekor ugyanabban a feladatban frissüljön az `index.html` és az `sw.js` `FILES` listája, különben térerő nélkül hiányozna.
+- A meglévő fájlokban csak a bekötéshez szükséges módosítás legyen.
 
 ## Feladatok
 
-- [x] 1. Mozgatás, törlés és másolás átemelése a `js/core.js`-be, tesztekkel
-  - Kész, ha: a mostani 12 teszt mellett 1000 véletlenszerű mozgatás, másolás és törlés után sem vész el vagy duplázódik készülék, nincs azonos azonosító, és egy művelet sem tölt túl egy sort
-- [x] 2. Kapcsolatok az adatmodellben: minden készüléknek legyen „honnan kap betápot” adata (egy másik készülék, a főbetáp, vagy nincs bekötve)
-  - Kész, ha: egy kör FI-je a kapcsolatokon felfelé haladva található meg, közbeiktatott készüléken át is; önmagába visszatérő kötés nem hozható létre; az FI-ellenőrzések és a terhelésszámítás ezt használják
-- [x] 3. Régi tervek átalakítása az új kapcsolatokra
-  - Kész, ha: mindkét sablonnál és egy régi formátumú fájlnál minden kör ugyanahhoz az FI-hez tartozik, mint az átalakítás előtt, és a kétszeri megnyitás sem változtat rajta
-- [x] 4. Mozgatáskor és törléskor ne változzon meg észrevétlenül a bekötés (hiba: most másik sorba téve a kör az ottani FI alá kerül, törölt FI-nél pedig érvénytelen hivatkozás marad)
-  - Kész, ha: a kör áthelyezés után is az eredeti FI-hez tartozik; FI törlésekor a körei „nincs bekötve” állapotba kerülnek, és az ellenőrzés mindegyiket jelzi; visszavonásra a kötések is visszaállnak
-- [x] 5. Koppintásra azonnal nyíljon meg a szerkesztő ablak
-  - Kész, ha: a rajzon bármelyik készülékre egyszer koppintva megnyílik az ablak, az átírt adat rögtön látszik a rajzon, és az ablakból a másolás, a törlés és a gombos mozgatás is elérhető
-- [x] 6. Minden készülékhez saját felirat, gyártó, típus/cikkszám és megjegyzés
-  - Kész, ha: ezek mentés és újranyitás után is megvannak, a felirat a rajzon, a gyártó és a cikkszám az anyagjegyzékben is megjelenik, és az eltérő gyártójú azonos készülékek külön sorba kerülnek
-- [x] 7. Mozgatás ujjal: hosszan nyomva megfogható, húzva áttehető
-  - Kész, ha: soron belül és sorok között is működik, látszik, hová kerül a készülék, tele sorba nem engedi, a rövid koppintás továbbra is a szerkesztőt nyitja, és az oldal görgetése megmarad
-- [x] 8. Vezetékek kirajzolása a szekrényrajzon
-  - Kész, ha: minden kapcsolat vonalként látszik, FI-nként külön színnel és számozással, mozgatás után követi a készüléket, ki-be kapcsolható, és a bekötetlen készülék jelölve van
-- [x] 9. Kötés mód: koppintás a forrásra (például FI 1), majd sorban a körökre, amelyeket ellát
-  - Kész, ha: így egy FI alá több kör egymás után beköthető, a kötés átköthető és bontható, a tiltott kötésnél magyar üzenet mondja meg az okot, és a szerkesztő ablakban is ugyanaz a kötés látszik
-- [x] 9/b. Főelosztó kapocs: a szekrénybe tehető készülék, a betáp ide érkezik, és innen mennek a vezetékek az FI-relékhez
-  - A felhasználó szabálya (2026-12-21): 1 fázisnál 3 különálló kapocs (fázis, nulla, PE), 3 fázisnál 5 (3 fázis, 1 nulla, 1 PE)
-  - Egy kapocs kb. 1,3 modul széles, a program kapcsonként 2 modullal számol (1F: 6, 3F: 10 modul), átállíthatóan (felhasználó, 2026-12-21)
-  - Az 1F sablonban ehhez nagyobb szekrény kell, hogy maradjon tartalékhely
-  - Az új terv a betáp, kapocs, FI-relék sorrenddel indul; a főkapcsolót tervenként a felhasználó köti be (felhasználó, 2026-12-21)
-  - Kész, ha: a kapcsok száma követi a betápot (1F: 3, 3F: 5), a rajzon külön kapcsokként látszanak, az FI-k innen köthetők, az új tervek és a sablonok e szerint indulnak, a korábban mentett tervek kötése nem változik, és az anyagjegyzékben is szerepel
-- [x] 10. Kötési lista a nyomtatott dokumentációban
-  - Kész, ha: a dokumentáció FI-nként felsorolja a hozzá tartozó köröket, külön a bekötetleneket, és egyezik a rajzzal
-- [x] 11. Pontosság: a felhasználó által jóváhagyott, kézzel kiszámolt példák tesztként
-  - Kész, ha: áram, feszültségesés, fázisterhelés, FI-terhelés és anyagösszesítő mindegyikére van legalább egy 1F-es és egy 3F-es jóváhagyott példa, és a program mindet adja
-- [x] 12. Kiadás előtti végső ellenőrzés
-  - Kész, ha: az összes teszt sikeres, a teljes folyamat (új terv, hozzáadás, szerkesztés, mozgatás, bekötés, mentés, újranyitás, nyomtatás) telefon méretű képernyőn hiba nélkül végigmegy, az `sw.js` VERSION értéke és a README frissült
+### 1. szakasz: szobák, alaprajz, 3D
 
-### Kézi bekötés pontról pontra (a felhasználó jóváhagyta, 2026-12-22)
+- [ ] 1. A lakás adatmodellje és a „Lakás” fül üres állapottal
+  - Szobák: név, belmagasság, falhosszak sorban, sarkok iránya, szint. Nyílások: ajtó, ablak, átjáró
+  - Kész, ha: a fül 390 képpont szélesen is elfér a többi mellett; egy lakást tartalmazó terv mentés, fájlba mentés, újranyitás és másolás után is ugyanaz; hibás vagy hiányos `p.home` nem akadályozza meg a terv megnyitását; mindkét sablonnál az `ET.analyze` és az `ET.bom` eredménye megegyezik a mostanival
+- [ ] 2. Szoba mértana: téglalap és derékszögű sokszög
+  - Kész, ha: a 4,00 × 3,00 m-es szoba területe 12,00 m²; az 5,00 – 3,00 – 2,00 – 1,50 – 3,00 – 4,50 m falú L alakú szobáé 19,50 m²; ha a falak nem zárnak össze, a program megadja, melyik irányban hány centi az eltérés; önmagát metsző alakzatot érthető üzenettel elutasít
+- [ ] 3. Szoba felvétele kézzel és alaprajz
+  - Téglalapnál hossz, szélesség, magasság; más alaknál falanként hossz és „jobbra / balra fordul”
+  - Kész, ha: telefonon felvehető, átírható, másolható és törölhető mindkét fajta szoba; a rajzon ott vannak a méretek; a záró hibánál a felhasználó dönt, melyik falat javítja, magától semmi nem változik; az alaprajz két ujjal nagyítható és mozgatható
+- [ ] 4. Diktált szöveg értelmezése, képernyő nélkül
+  - Példa: „Nappali, öt méter húsz szer négy tíz, belmagasság kettő hetven. Ajtó az első falon, a bal saroktól nyolcvan centire, kilencven széles.”
+  - Kész, ha: érti a számokat számjeggyel és betűvel, méterben és centiben, a „szor/szer/szorozva/x” alakot, több szobát egymás után, ajtót, ablakot, átjárót; legalább 40 különböző mondat van tesztként; kétértelmű vagy nem értett résznél nem tippel, hanem visszaadja a szövegrészt; hihetetlen méretnél (például 52 m-es fal) rákérdez
+- [ ] 5. Diktálás a képernyőn
+  - Kész, ha: a szövegmezőbe bediktált vagy beírt szövegből előnézet készül a szobákkal és méretekkel; a kérdéses adat kiemelve, egy koppintással javítható; a tervbe csak a „Rendben” után kerül; a szöveg hiba esetén sem vész el; hálózat nélkül is működik
+  - A felhasználó 3–5 valódi, bediktált mondata tesztként bekerül, ha addig megadja. Ha nem, a feladat elkészülhet, de a zárójelentésben szerepeljen
+- [ ] 6. Ajtó, ablak, átjáró
+  - Ajtó: helye a falon, szélesség, magasság, nyitásirány. Ablaknál parapetmagasság is
+  - Kész, ha: falra koppintva felvehető, ujjal arrébb húzható, számmal is átírható; két nyílás nem lóghat egymásba és a falról sem lóghat le; az alaprajzon az ajtó nyitása is látszik
+- [ ] 7. Szobák egymáshoz illesztése
+  - A közös ajtó a két szobát összeköti: a két oldalon mért helyéből és a falvastagságból adódik a szobák egymáshoz képesti helye. Közös ajtó nélkül kézzel is falhoz igazítható
+  - Kész, ha: egy négyszobás, kézzel kiszámolt mintalakás minden sarka a helyére kerül; ha két szoba egymásba lóg, vagy a körbeért ajtók nem adnak ki közös helyet, a program jelzi és megadja az eltérést; a közös ajtó csak egyszer számít
+- [ ] 8. 3D nézet a lakásról
+  - Kész, ha: ujjal forgatható és nagyítható; a falak, ajtók és ablakok az alaprajz szerinti helyen vannak; a néző felőli falak nem takarják el a belsőt; a kiválasztott szoba külön is nézhető; csak változáskor rajzol; WebGL nélkül érthető üzenet jön; a készülékek 3D rajza a szekrényben nem változik
 
-A felhasználó szabályai:
-- Nincs automata kötés: a készülékek a helyükön vannak, a vezetékeket ő köti két csatlakozópont megnyomásával. Egy pontra több vezeték is mehet.
-- Jelölés: L (3 fázisnál L1, L2, L3), N, PE; az N kék, a PE zöld. A „B” jel megszűnik.
-- A betáp PEN-ként vagy szétválasztva, N + PE-ként érkezik; tervenként választható. PEN-nél a szétválasztást is ő köti be.
-- Levezető: 3P+N felül L, L, L, föld, alul a 2. modulnál N; 1P+N felül L és föld, alul N.
-- Az ő bekötése: a kapcsokról a levezető tetejére L és PE, az aljára N; a levezető tetejéről tovább az L az FI tetejére; az N is az FI tetejére; az FI aljáról a fázis a kismegszakító aljára, a kismegszakító felül adja tovább a kör felé.
-- A kismegszakítónál csak a fázist kell bekötni, a körök N és PE vezetője nem kerül a rajzra.
-- Bármelyik készülék bármelyik szabad modulhelyre tehető, az üres hely megmarad.
+**Megálló: a felhasználó telefonon kipróbálja, a 2. szakasz az ő jelzésére indul.**
 
-- [x] 13. Szabad elhelyezés: a készülékek bármelyik szabad modulhelyre tehetők, a köztük lévő üres hely megmarad
-  - Adat: minden készüléknek kezdő modulhelye van; a régi terveknél ez a mostani, balra tömörített hely
-  - Kész, ha: húzással (ujj, egér) és gombokkal is üres sor közepére és végére tehető a készülék, ott is marad mentés és újranyitás után; két készülék nem kerülhet egymásra; törlés után a többi nem csúszik el; a feliratcsík, a nyomtatás és a tartalék számítása az üres helyekkel is helyes
-- [x] 14. Külön kapcsok és a betáp módja
-  - Kész, ha: az L (3F: L1, L2, L3), N és PE kapocs külön, egyenként mozgatható készülék (2 modul, átállítható, a mostani kinézettel); a korábbi egybefüggő kapocs megnyitáskor külön kapcsokra bomlik; az Adatok lapon választható a PEN vagy az N + PE betáp; az anyagjegyzékben helyes a darabszám
-- [x] 14/b. A készülékek szélessége a felhasználó táblázata szerint (2026-12-22), és a hiányzó készülékek
-  - Milliméterben, zárójelben a modul (17,5 mm-rel, a legközelebbi egészre): kismegszakító 1P / 2P / 3P / 4P 18 / 36 / 54 / 72 (1 / 2 / 3 / 4); FI-kismegszakító 1P+N 36 (2), 3P+N 72 (4); FI 2P 36 (2), 4P 72 (4); levezető 1P+N 70 (4), 3P+N 140 (8); főkapcsoló 1P / 2P / 3P / 4P 18 / 36 / 54 / 72; impulzusrelé 18 (1); fázisjelző, jelzőlámpa 18 (1); mágneskapcsoló 2P 25 A 36 (2), 4P 25–63 A 72 (4); csengőtrafó 72 (4); kapcsolóóra 54 (3); DIN dugalj 54 (3); fogyasztásmérő 1F 18 (1), 3F 63 A 90 (5), 3F 125 A 105 (6); kézi átkapcsoló 4P 63 A 105 (6)
-  - Sorkapcsok: főelosztó sorkapocs 4P 125 A 176 (10; Legrand, 16 csatlakozós); fővezeték leágazó sorkapocs pólusonként 36,5 (2; Tracon FLECU); N/PE sorkapocs-blokk 276 (16; Legrand, 33 csatlakozós)
-  - A listában a csillag jelentésével nem kell foglalkozni (felhasználó). Az egyenkénti kapocs marad 2 modul (korábbi döntése)
-  - Kész, ha: az új készülékek ezzel a szélességgel kerülnek a szekrénybe, a hiányzó készülékek hozzáadhatók, a szélesség készülékenként átállítható, a mentett tervek készülékei nem változnak meg, és a sablonok elférnek a szekrényükben
-- [x] 15. Csatlakozópontok és vezetékek az adatmodellben
-  - Kész, ha: minden készüléknek megvannak a felső és alsó pontjai a vezető nevével; két pont közé vezeték tehető és levehető; a fáziskötésekből a program kiszámolja, mi honnan kap betápot, és a terhelések, az ellenőrzések és a jóváhagyott számpéldák ebből ugyanazt adják; a régi tervek „honnan kap betápot” adata fázisvezetékké alakul, a számításuk nem változik; különböző vezetők (például L és N) összekötését érthető üzenettel elutasítja
-- [x] 16. Pontok és vezetékek a rajzon
-  - Kész, ha: a pontok a készülékek tetején és alján a helyükön látszanak, az L, N, PE vezetékek a megfelelő pontból indulnak és külön színűek, a levezető pontjai a szabály szerintiek, a betáp L, N, PE vagy L, PEN jelekkel érkezik
-  - A felhasználó hibajelzése (2026-12-22): a kijelölt készülék kék kerete rálóg a szomszédra, és eltakarja a jelző pontját. Semmilyen keret, jel vagy pont ne lógjon át a szomszédos készülékre
-- [x] 17. Kötés mód pontról pontra
-  - Kész, ha: telefonon két pont megnyomása összeköti őket, a vezeték megnyomása után törölhető, van visszavonás, a pontok ujjal biztosan eltalálhatók; az új tervek, a sablonok és az új készülékek vezeték nélkül indulnak; a felhasználó fenti bekötése 1F és 3F tervben is végigköthető
-- [x] 17/b. Villás elosztósín (a felhasználó kérése, 2026-12-22, a képe alapján)
-  - Négyféle: 1P (L, L, L…), 2P (L1, L2 váltakozva), 3P (L1, L2, L3 váltakozva), 3P+N (N, L1, L2, L3 váltakozva); modulonként egy villa, darabolható; a képen lévő 2P-s: Schneider Easy9 R9XFH218, 18 modul, 320 mm, 63 A
-  - Kész, ha: a négy sín hozzáadható a szekrényhez, egy sorban több készülék azonos oldali pontjait köti össze egyszerre, a hossza modulban állítható, a rajzon sínként látszik, törölhető, a számítás ugyanúgy kezeli, mint a vezetéket, és az anyagjegyzékben szerepel
-- [x] 18. Ellenőrzés, kötési lista és nyomtatás az új kötéshez
-  - Kész, ha: az Ellenőrzés lap jelzi, melyik pont nincs bekötve, a kötési lista pontonként írja le a vezetékeket, és a nyomtatott rajz ugyanezt mutatja
-- [x] 19. Végső ellenőrzés
-  - Kész, ha: az összes teszt sikeres, a teljes folyamat telefonon és táblagépen végigmegy, az `sw.js` VERSION értéke és a README frissült
-- [x] 20. Folyamatos kötés gomb nélkül (a felhasználó kérése, 2026-12-22: „a kötéseket egymás után tudjam csinálni, ne kelljen mindig rámenni a kötésre”)
-  - Kész, ha: a Szekrény lapon külön mód bekapcsolása nélkül, a pontokra nyomva lehet kötni, pont–pont, pont–pont egymás után, köztes gomb nélkül; a készülék közepére nyomva továbbra is a szerkesztő nyílik, hosszan nyomva húzható
-- [x] 21. Nulla- és PE-gyűjtősín, bárhová tehető (a felhasználó kérése, 2026-12-22; a kinézethez képet küld)
-  - Kész, ha: a kinézet a képe szerinti, a helye szabadon választható, a pontjaira köthetők az N és PE vezetékek, és az anyagjegyzékben szerepel
+### 2. szakasz: szerelvények és nyomvonalak
 
+- [ ] 9. Szerelvények és az elosztó elhelyezése (előtte: K2)
+  - Dugalj (1–5-ös sorolva), kapcsolók a K5 táblázat szerint, lámpahely falon és mennyezeten, egyfázisú és háromfázisú kiállás, kötődoboz, elosztószekrény, egyéb saját névvel
+  - Kész, ha: alaprajzon falra vagy mennyezetre koppintva letehető, az alapmagassággal; a helye és magassága számmal is átírható; ujjal húzható; elosztóból csak egy lehet; nyílásba tett szerelvényt jelez
+- [ ] 10. Falnézet
+  - Kész, ha: bármelyik fal szemből megnyitható, a nyílások és szerelvények mérethelyesen, a saroktól és padlótól mért méretekkel látszanak; itt is letehető és húzható szerelvény; a falak között lapozni lehet; az alaprajz és a falnézet mindig ugyanazt mutatja
+- [ ] 11. Nyomvonal adatmodellje és hossza (előtte: K3)
+  - Csőszakasz két pont között, töréspontokkal, felület szerint: fal, aljzat, födém. Szerelvény, doboz és elosztó a csomópont; csőből csak csomópontban lehet elágazni
+  - Kész, ha: a „Számpéldák” 1–4. nyers hosszai kijönnek; egy szakasz a felületek között is válthat, a függőleges részekkel együtt; nincs lebegő vagy nulla hosszú szakasz; szerelvény mozgatásakor a cső vége követi, törlésekor a program megmondja, mely szakaszok szűnnek meg
+- [ ] 12. Nyomvonal rajzolása
+  - Két pont kijelölése után a felület kiválasztása: falban a két pont közt, aljzaton át vagy födémen át. A töréspontok ujjal húzhatók
+  - Kész, ha: telefonon, aljzaton át, három érintéssel köthető össze egy dugalj az elosztóval; sorban több szerelvény is felfűzhető; a három felület színben és vonalfajtában is eltér, fekete-fehérben is megkülönböztethető; felületenként ki-be kapcsolható; nyíláson átmenő fali csövet jelez
+- [ ] 13. Körök hozzárendelése és nyomvonal 3D-ben
+  - Kész, ha: szerelvényhez a terv meglévő köre rendelhető, vagy innen új kör vehető fel; a kör törlésekor a szerelvény megmarad „nincs körhöz rendelve” jellel; egy kör kiválasztásakor az összes szerelvénye és csöve kiemelődik alaprajzon, falnézeten és 3D-ben; 3D-ben az aljzatban és födémben futó cső is látszik
 
-## Szakmai döntések a 11. feladat előtt
+**Megálló: a felhasználó kipróbálja, és jóváhagyja a számpéldákat. A 3. szakasz enélkül nem indulhat.**
 
-A felhasználó válaszol, addig ezek nem módosíthatók:
+### 3. szakasz: mennyiségek és összekötés az elosztóval
 
-1. A kábelterhelhetőségi táblázat (`ET.IZ` a `js/data.js`-ben) most ezt tartalmazza, amperben, 2 / 3 terhelt érre:
-   1,5 mm²: 16,5 / 15; 2,5 mm²: 23 / 20; 4 mm²: 30 / 27; 6 mm²: 38 / 34; 10 mm²: 52 / 46; 16 mm²: 69 / 62; 25 mm²: 90 / 80.
-   Melyik szerelési módra érvényes? Hőszigetelt vagy gipszkarton falhoz kell-e külön, alacsonyabb értéksor?
-2. Rendben van-e a feszültségesés határa: világítás 3 %, egyéb 5 %?
-3. Rendben van-e a réz számításhoz használt fajlagos ellenállása: 0,0225 Ω·mm²/m?
+- [ ] 14. Mi megy a csőben (előtte: K1, K4, K5)
+  - A program az elosztótól minden szerelvényig végigköveti az utat, és szakaszonként összegyűjti, melyik kör hány vezetéke vagy kábele megy benne. Közös szakaszon egy kör betápja egyszer számít
+  - Kész, ha: a K5 táblázat minden sora tesztelve van; két kör közös csövében mindkettő vezetékei benne vannak; a szakasz darabszáma átírható, és az átírt érték jelölve van; az elosztótól el nem érhető szerelvényt jelez; körbeérő nyomvonalnál a rövidebb utat veszi, és nem számol duplán
+- [ ] 15. Gégecső és vezeték mennyisége
+  - Mennyiség = nyers hossz × (1 + ráhagyás), vezetéknél plusz a dobozonkénti és szekrénynél hagyott hossz. A ráhagyás alapból 20%, a másik kettő 0. Kerekítés csak a végén, tételenként, felfelé egész méterre
+  - Kész, ha: a „Számpéldák” mind kijön; gégecső méretenként, egyerű vezeték keresztmetszet és szerep (fázis, nulla, védőföld, kapcsolt) szerint, kábel típus szerint összesítve; cső nélküli kábel is választható; a ráhagyás átírása azonnal látszik
+- [ ] 16. Anyagjegyzék és árak
+  - Kész, ha: a gégecső, vezeték, doboz és szerelvény külön „Lakás” csoportban szerepel, saját árral és cikkszámmal, az Excel exportban és a végösszegben is; semmi nem számolódik duplán az elosztó tételeivel; a 0 mennyiség nem jelenik meg
+- [ ] 17. Kör kábelhossza a nyomvonalból (előtte: K6)
+  - A feszültségeséshez a kör elosztótól legtávolabbi pontjáig vezető út számít, nem az összes elágazás összege
+  - Kész, ha: a „Számpéldák” 4. sora kijön; a körnél látszik, hogy a hossz a nyomvonalból jön vagy kézi; a kézzel beírt hosszt a program nem írja felül, csak felajánlja a cserét; nyomvonal módosításakor a hossz és az ellenőrzés is frissül
+- [ ] 18. Ellenőrzés a „Lakás” részhez
+  - Kész, ha: jelzi a körhöz nem rendelt, a be nem kötött és a nyílásba tett szerelvényt, valamint a szerelvény nélküli kört; a jelzésre koppintva a rajzon oda ugrik; kiírja, hogy a fürdőszobai védőtávolságot nem vizsgálja; csőtelítettséget csak a felhasználó táblázata alapján jelez
+- [ ] 19. Nyomtatás
+  - Kész, ha: a dokumentációba kapcsolhatóan bekerül az alaprajz a nyomvonalakkal, a jelmagyarázat, a szerelvényes falak nézete és a „Lakás” anyaglista; A4-en olvasható, fekete-fehérben is érthető; lakás nélkül a dokumentáció változatlan
+- [ ] 20. Végső ellenőrzés
+  - Kész, ha: az összes teszt sikeres; a teljes folyamat (diktálás, illesztés, szerelvények, nyomvonal, körök, mennyiség, mentés, újranyitás, nyomtatás) telefon- és táblagépméretben végigmegy; egy 8 szobás, 80 szerelvényes lakásnál sem akad a húzás; hálózat nélkül elindul; az `sw.js` `VERSION` értéke és a README frissült
 
-Döntés (2026-12-21, felhasználó): egyelőre minden szakmai érték és szabály marad úgy, ahogy eddig volt. Ez vonatkozik a fenti három pontra, a bekötetlen kör beszámítására a főbiztosítónál (beleszámít) és a más köröket is tápláló kismegszakítóra vagy kombira (a továbbvitt terhelést nem ellenőrzi). Ez ideiglenes: a 11. feladat példáit továbbra is a felhasználónak kell jóváhagynia.
+## Számpéldák (a felhasználó jóváhagyására várnak)
 
-## Számpéldák a 11. feladathoz (a felhasználó jóváhagyta, 2026-12-21)
+Kézzel számolva. Alapok: belmagasság 2,70 m; elosztó közepe 1,50 m; dugalj 0,30 m; cső az aljzatban 0,08 m mélyen, a födémben 0,05 m-rel a mennyezet fölött; ráhagyás 20%, más ráhagyás nincs; egyerű vezeték.
 
-Kézzel, a programtól függetlenül kiszámolva, a jelenlegi szakmai értékekkel (230 / 400 V, cos φ = 1, réz 0,0225 Ω·mm²/m).
+| # | Mit | Nyers hossz | 20%-kal |
+| --- | --- | --- | --- |
+| 1 | Elosztó → dugalj aljzaton át, köztük 4,00 m | 1,50 + 0,08 + 4,00 + 0,08 + 0,30 = 5,96 m | 7,152 m |
+| 2 | Elosztó → mennyezeti lámpa födémen át, köztük 3,00 m | 1,20 + 0,05 + 3,00 + 0,05 = 4,30 m | 5,16 m |
+| 3 | Dugalj → szomszéd dugalj falban, azonos magasságban, 2,00 m | 2,00 m | 2,40 m |
+| 4 | Egy kör: az 1. dugaljtól két ág indul, egy 2,00 m-es és egy 1,50 m-es | összesen 9,46 m, a legtávolabbi pontig 7,96 m | összesen 11,352 m, a legtávolabbi pontig 9,552 m |
 
-| Mit | 1F | 3F |
-| --- | --- | --- |
-| Áram | bojler 2,3 kW: 10 A | tűzhely 11 kW: 15,9 A |
-| Feszültségesés | ugyanez, 20 m, 2,5 mm²: 1,6 % | ugyanez, 25 m, 4 mm²: 1,0 % |
-| Fázisterhelés, egyidejűség 0,5 | bojler 2,3 kW + egyéb 4,6 kW: 15 A | tűzhely 11 kW (3F), bojler 2,3 kW (L1), egyéb 4,6 kW (L2): L1 12,9 A, L2 17,9 A, L3 7,9 A |
-| FI-terhelés, egyidejűség 0,5 | csak a bojler van az FI alatt: 5 A | tűzhely és bojler az FI alatt: L1 12,9 A, L2 7,9 A, L3 7,9 A |
-| Anyagösszesítő (kitalált árak, 27 % ÁFA) | 1 FI × 12 000 + 3 kismegszakító × 1 500 + 3 kör × 5 000 munkadíj: nettó 31 500, bruttó 40 005 Ft | 2 FI × 18 000 + 5 db 1P × 1 500 + 1 db 3P × 6 000 + 6 kör × 5 000 munkadíj: nettó 79 500, bruttó 100 965 Ft |
+A 4. példa anyaga: 12 m gégecső, valamint 12 m fázis-, 12 m nulla- és 12 m védőföldvezeték. A feszültségeséshez 9,552 m számít: 2 kW, 2,5 mm² esetén 0,65%.
 
-A felhasználó szabályai a jóváhagyáshoz (2026-12-21):
+## A Ralph-ciklus szabályai
 
-- Az egyidejűség csak a fázis- és az FI-terhelés becslésére való. A kábelt és a kismegszakítót a kör valós, teljes áramára kell méretezni, nem a csökkentettre.
-- A réz fajlagos ellenállása 0,0225 Ω·mm²/m (üzemi hőmérsékletű réz) marad, mert a 20 °C-os 0,0175 kisebb esést adna; a 0,0225 a biztonságosabb.
+- Ág: `ralph/lakastervezo`. A fő ágra semmi nem kerül a felhasználó jóváhagyása nélkül.
+- Egy indítás egy szakasz: 1. szakasz legfeljebb 10, a 2. legfeljebb 7, a 3. legfeljebb 9 kör. A megállónál akkor is meg kell állni, ha maradt kör.
+- Ha egy kérdésre (K1–K6) nincs válasz, az érintett feladat előtt meg kell állni. Értéket kitalálni tilos.
+- Fejlesztés közben elég az érintett teszteket futtatni, a feladat végén kell a teljes. A képernyőtesztek részekre bonthatók (`--resz=1/6`).
+- A képernyőt érintő feladat csak akkor kész, ha a telefonméretű képernyőképet a vezénylő meg is nézte: semmi nem lóg ki, nem takar, és ujjal eltalálható.
+- A megállónál a felhasználó próbaverziót kap, és rövid listát arról, mit nézzen meg.
+
+## Indító szöveg
+
+> Indítsd el a friss-ralph skillt a TonySoprano96/elosztotervezo tárolón, a TERV.md alapján, az 1. szakasszal (1–8. feladat), legfeljebb 10 körben. Az ág: ralph/lakastervezo, a TERV.md-t tartalmazó claude/project-thread-xwj6kz ágból indítva.
+>
+> Olvasd el a TERV.md-t, a TERV-bekotes.md-t és a NAPLO.md-t. A célok, a döntések és az alapelvek minden feladatra érvényesek. Feladatonként új alügynök dolgozzon, egyszerre csak egy. Kész az, amit a teszt és a telefonméretű képernyőkép is igazol.
+>
+> Szakmai értéket ne találj ki. Ha hiányzik, állj meg, és kérdezz. A meglévő funkciók és a régi tervek nem romolhatnak el. A 8. feladat után állj meg, adj próbaverziót, és írd le röviden, mit nézzek meg. A fő ágra ne ments.

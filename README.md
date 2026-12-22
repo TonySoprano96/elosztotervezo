@@ -72,7 +72,8 @@ Nincs külső függőség és nincs fordítási lépés, sima HTML/CSS/JavaScrip
 | `sw.js`, `manifest.webmanifest`, `icons/` | telepíthetőség és offline működés |
 | `tests/core.test.js` | a számítások tesztjei, köztük a kézzel kiszámolt, jóváhagyott számpéldák |
 | `tests/screen.test.js` | a képernyő tesztjei igazi böngészőben, telefon-, iPad- és gépméretben, köztük az egész munkamenet üres tervtől a dokumentációig |
-| `TERV.md`, `NAPLO.md` | feladatlista, szakmai döntések, munkanapló |
+| `TERV.md` | a lakástervező feladatlistája (jóváhagyásra vár) |
+| `TERV-bekotes.md`, `NAPLO.md` | a bekötés kész feladatlistája és szakmai döntései, munkanapló |
 
 A tervek fájlformátuma JSON (`*.elosztoterv.json`).
 

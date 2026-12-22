@@ -1017,7 +1017,7 @@ const takesFeed = d => d.type !== 'vakfedel' && d.type !== 'npeblokk' && !(d.typ
     await jam(await spot(page, id, 'bL')); assert.strictEqual(await cls(page, id, 'bL'), 'src'); assert(!(await h.open())); assert.deepStrictEqual(await h.rows(), start);
   });
 
-  // ---- Bekötés tisztán érintésekkel, vezeték nélküli sablonból (a felhasználó szabályai, TERV.md) ----
+  // ---- Bekötés tisztán érintésekkel, vezeték nélküli sablonból (a felhasználó szabályai, TERV-bekotes.md) ----
   for (const [label, device] of [['telefon', PHONE], ['iPad', IPAD]]) for (const [tpl, mode] of [['lakas1f', 'N+PE'], ['lakas1f', 'PEN'], ['haz3f', 'N+PE'], ['haz3f', 'PEN']])
     await t('kötés pontról pontra, ' + label + ', ' + tpl + ', ' + mode + ': a felhasználó bekötése érintésekkel végigköthető, pontosan a megnyomott pontok között', device, tpl, async (h, page) => {
       const three = tpl === 'haz3f', Ls = three ? ['L1', 'L2', 'L3'] : ['L1'], pt = l => three ? l : 'L', devs = (await h.rows()).flat(), kap = x => devs.find(d => d.type === 'fokapocs' && d.params.pole === x).id, spd = devs.find(d => d.type === 'spd').id, fis = devs.filter(d => d.type === 'fi').map(d => d.id), N = kap('N'), PE = kap('PE');
