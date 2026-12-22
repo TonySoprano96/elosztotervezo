@@ -8,3 +8,4 @@
 - 2026-12-22: a felhasználó rajza a cső útjáról a TERV-3d.md döntései közé és a 10. feladatba került.
 - KÖVETKEZIK: az 1. feladat, amikor a tollas munka 2. lépése és a lakástervező következő köre (12/b, 12/c, 13., 10.) lezárult; akkor ezek ágát előbb be kell olvasztani.
 - 2026-12-22: a lakástervező ága a tollas kezelés 1. lépésével (dffbbe2) beolvasztva; a teszt-ütközésnél mindkét oldal tesztje megmaradt. Teljes teszt rendben: 145 + 105 számítási, 152 lakás- és 188 szekrény-képernyőteszt.
+- 2026-12-22: a felhasználó négy Planimity-képe mintaként a TERV-3d.md döntései közé, a 10. és a 12. feladatba került (értelmezésünk, a megerősítésére vár).

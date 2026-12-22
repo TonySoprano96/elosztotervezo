@@ -46,6 +46,7 @@ Egyesítés után a teljes teszt fut, és csak utána indul az 1. feladat. A nyo
 - Új méret beírásakor a rajz rögtön ahhoz igazodik. Ha emiatt valami nem fér el, a program megmutatja, és a felhasználó dönt.
 - A grafika mintája a finomított 3D kismegszakító, és szabálykönyv készül hozzá.
 - A cső szokásos útja a saját rajzán (2026-12-22, `/mnt/project-files/kepek/minta/cso-utja-mennyezet-alatt.jpg`): a dugaljtól függőlegesen fel, a mennyezet alatt végig a falban, majd függőlegesen le az elosztóba. 3D-ben ezt könnyen lehessen berajzolni és húzni. A program ettől még nem vezet útvonalat magától. A mennyezet alatti távolságot a lakástervező munka tisztázza, itt ne találj ki értéket.
+- Minta a kinézethez (2026-12-22, négy Planimity-kép szöveg nélkül: `/mnt/project-files/kepek/minta/planimity-1` … `planimity-4`). A mi értelmezésünk, nem az ő szavai: áttetsző falak, amelyeken át a teljes csőhálózat látszik; körönként más színű cső; a függőleges szakaszok a szerelvényig lefutnak; alaprajz és 3D egymás mellett; elemlista balra, adatlap jobbra. A Planimity nevét, logóját, ikonjait és kódját nem vesszük át. A csövek magassága a felhasználó saját döntése szerint marad, nem a képek szerint. A fénykúpok és az esti nézet nem része a tervnek.
 - Korábbról: mindent kézzel rajzol be, a program magától semmit nem helyez el és nem vezet útvonalat. A legfontosabb a könnyű szerkesztés iPaden, Apple Pencil Próval.
 
 Ez felülírja a `TERV.md` egyik feltételezését, amely szerint a 3D csak megmutatja az eredményt.
@@ -142,13 +143,13 @@ Amíg a toll a képernyőn van, a tenyér nem számít (`TERV-toll.md`). A megk�
 - [ ] 9. Fal, szoba, belmagasság 3D-ben
   - Kész, ha: a fal a felületénél fogva tolható; a szoba a padlójánál fogva arrébb húzható; a fal felső élével a szoba belmagassága állítható; a fal egy pontján kettéosztható, így beugró készíthető, és a rajta lévő elemek a helyükön maradnak; húzás közben látszanak a változó hosszak és a terület, beírt méretnél a régi is; F1 átváltható; a két oldalról is elérhető falnál egyértelmű, melyik szoba falát fogja
 - [ ] 10. Cső 3D-ben
-  - „Röntgen” kapcsoló: a falak, a padló és a mennyezet áttetsző, a csövek teljes hosszban látszanak
+  - „Röntgen” kapcsoló: a falak, a padló és a mennyezet áttetsző, a csövek teljes hosszban, a kör színével látszanak, a függőleges szakaszok a szerelvényig és az elosztóig követhetők (minta: `planimity-3`, `planimity-4`)
   - Kész, ha: a csőpont a saját felületén húzható; két pont közé új pont tehető a cső megfogásával; pont törölhető; a pont átvihető falból aljzatba vagy födémbe, és a függőleges rész magától rendeződik; szerelvényhez húzva ráköthető, onnan leválasztható; húzás közben látszik a szakasz és a teljes cső nyers hossza; a felhasználó rajza szerinti út (dugaljtól fel, a mennyezet alatt a falban, le az elosztóba) 3D-ben berajzolható, és a vízszintes szakasza egyben is feljebb-lejjebb húzható, miközben a két függőleges vele nyúlik; a csőpont húzása is teljesíti a 6. feladat sebességét; a felületek külön kikapcsolhatók; a `TERV.md` „Számpéldák” 1–4. nyers hosszai 3D-ben összerakva is kijönnek
 - [ ] 11. Új elem letétele 3D-ben
   - Ugyanaz az eszközsáv, mint az alaprajzon
   - Kész, ha: minden szerelvény, nyílás és cső 3D-ben is letehető, a letétel előtt halványan látszik, hová kerül; szoba a padló síkján kihúzható; a magasság onnan jön, ahová tették, és utána számmal átírható; az eszközök állása nézetváltáskor megmarad
 - [ ] 12. A nézetek együtt
-  - Kész, ha: alaprajz, falnézet és 3D között váltva a kijelölés megmarad, és a kép az elemre áll; iPaden fektetve az alaprajz és a 3D egymás mellett is látható, és az egyikben húzott elem elengedéskor a másikban is ott van; kijelölt falra a 3D egy gombbal szemből ráfordul
+  - Kész, ha: alaprajz, falnézet és 3D között váltva a kijelölés megmarad, és a kép az elemre áll; iPaden fektetve az alaprajz és a 3D egymás mellett is látható (minta: `planimity-2`), a csövek színe a kettőn azonos, és az egyikben húzott elem elengedéskor a másikban is ott van; kijelölt falra a 3D egy gombbal szemből ráfordul
 
 **Megálló: próbaverzió. A felhasználó egy valódi lakást szerkeszt végig 3D-ben.**
 
