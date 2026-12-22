@@ -13,13 +13,13 @@ tervekben nem szerepelt, ezeket az Ellenőrzés hiányként jelzi, amíg be nem 
 
 - Projektadatok: megrendelő, cím, dátum, betáp (1F/3F) és módja (PEN vagy szétválasztva, N + PE), főbiztosító, egyidejűségi tényező
 - Szekrény: sorok × modulok, falon kívüli / süllyesztett, IP védettség
-- Szekrényrajz DIN-sínnel, valós modulszélességgel; egy készülékre koppintva megnyílik
+- Szekrényrajz DIN-sínnel, valós modulszélességgel; egy készülék közepére koppintva megnyílik
   a szerkesztő ablak (adatok, mozgatás, másolás, törlés), a változás rögtön látszik a rajzon; mozgatás hosszan nyomva és ujjal húzva (telefon), egérrel húzva (gép) vagy gombokkal.
   Fektetett telefonon a szerkesztő a rajz mellett, jobb oldalt nyílik. A készülék sarkában pont jelzi az ellenőrzés eredményét: piros = hiba, narancs = figyelmeztetés, kék = javaslat
 - Szabad elhelyezés: a készülék bármelyik szabad modulhelyre tehető, az üres hely megmarad (a feliratcsíkon is). A nyilak egy modult lépnek,
   foglalt szomszédnál helyet cserélnek; foglalt helyre húzva a szomszédok csak annyira mozdulnak, amennyire kell
-- Bekötés két ponttal: Kötés módban nyomj meg egy csatlakozópontot, aztán a másikat, és a kettő össze van kötve; a kiindulás megmarad,
-  így egy pontról több is köthető. Egy vezetéket megnyomva törölhető. Magától semmi nem kötődik be, hibás kötésnél (például L és N között) üzenet mondja meg az okot
+- Bekötés két ponttal, a Szekrény lapon: nyomj meg egy csatlakozópontot (a készülék felső vagy alsó sávját), aztán a másikat, és a kettő össze van kötve;
+  rögtön jöhet a következő pár. Az „Innen többet is” gombbal a kiindulás megmarad, így egy pontról sorban több is köthető. Egy vezetéket megnyomva törölhető. Magától semmi nem kötődik be, hibás kötésnél (például L és N között) üzenet mondja meg az okot
 - Csatlakozópontok a készülékek tetején és alján: L (3 fázisnál L1, L2, L3), N és PE; az N kék, a PE zöld, a fázisok sötétek, eltérő vonallal.
   Az FI-k és a köreik azonos színű, számozott jelet kapnak. A bekötetlen készüléken ✕ van. A „Vezetékek” kapcsoló a nyomtatott rajzra is hat
 - PEN betáp: az Adatok lapon választható; ilyenkor a szétválasztást a kapcsoknál te kötöd be

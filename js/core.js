@@ -384,7 +384,7 @@
   // Az 1P kör fázisának átállítása, amíg nincs fázisra kötve; utána a vezetéke adja meg a fázisát (ET.wiredPhase)
   ET.setPhase = function (p, id, phase) {
     var f = ET.find(p, id), ph = f && f.dev.circuit && ET.wiredPhase(p, f.dev); if (!f || !f.dev.circuit) return FAIL;
-    if (ph && ph !== phase) return { ok: false, error: 'A kör a vezetéke szerint az ' + ph + ' fázison van. Másik fázishoz a Szekrény fülön, Kötés módban kösd át.' };
+    if (ph && ph !== phase) return { ok: false, error: 'A kör a vezetéke szerint az ' + ph + ' fázison van. Másik fázishoz a Szekrény fülön kösd át.' };
     f.dev.circuit.phase = phase;
     return { ok: true, dev: f.dev };
   };
@@ -1144,7 +1144,7 @@
     return { wires: list, kinds: kinds };
   };
 
-  // Mi honnan kap betápot (készülékenként egy kapcsolat, a kötés mód, a kötési lista és az FI-jelek alapja). links: { from: készülék azonosítója vagy 'main', to: készülék azonosítója, group: csoport kulcsa }.
+  // Mi honnan kap betápot (készülékenként egy kapcsolat, a rajz, a kötési lista és az FI-jelek alapja). links: { from: készülék azonosítója vagy 'main', to: készülék azonosítója, group: csoport kulcsa }.
   // Egy vezeték ahhoz az FI-hez (vagy kombihoz) tartozik, amelyik a forrás felől haladva a legközelebb védi; az FI saját
   // betápja ezért még az előtte lévő csoporté. groups: csak a használt csoportok; key: az FI azonosítója, 'main' = FI nélkül
   // a főbetápról, a főelosztó kapocs azonosítója (ET.sourceId) = FI nélkül a kapocsról (block: hányadik készlet), 'open' = FI nélkül, bekötetlen készülék felől; label: a csoport jele (FI-nél a száma, FI nélkül L); fi: FI vagy kombi csoportja; no: a sorrend, FI-nél a szín sorszáma (FI 1 = 0).
@@ -1381,7 +1381,7 @@
 
     // Bekötetlen pontok (ET.wiringGaps), készülékenként egy jelzés. Amíg egyetlen vezeték sincs, egy összefoglaló jelzés szól az egészről,
     // és a bekötéstől függő ellenőrzések (FI-védelem, az FI-k körei) kimaradnak
-    var gaps = ET.wiringGaps(p), open = gaps.filter(function (g) { return g.level === 'error'; }), HOW = ' A Szekrény fülön, Kötés módban köthető be.';
+    var gaps = ET.wiringGaps(p), open = gaps.filter(function (g) { return g.level === 'error'; }), HOW = ' A Szekrény fülön köthető be.';
     var blank = open.length > 0 && !(p.wires || []).length && devs.every(function (d) { return !ET.feedOf(p, d); });
     function first(g) { return (g.open[0] || g.dead[0] || { id: g.at }).id; }
     // Több készülék közös jelzése: items: [{ id, pt, name }]
@@ -1391,7 +1391,7 @@
     }
     function through(n) { return n ? ' Rajta keresztül ' + n + ' kör kapna betápot.' : ''; }
     function bare(g) { return g.none && !g.old && !g.dead.length; }
-    if (blank) add('error', 'Még nincs bekötve semmi', open.length + ' készülék vár bekötésre. A Szekrény fülön, Kötés módban nyomd meg az egyik csatlakozópontot, utána a másikat. Az FI-védelmet a program a bekötés után ellenőrzi.');
+    if (blank) add('error', 'Még nincs bekötve semmi', open.length + ' készülék vár bekötésre. A Szekrény fülön nyomd meg az egyik csatlakozópontot, utána a másikat. Az FI-védelmet a program a bekötés után ellenőrzi.');
     else {
       // az egyforma, teljesen bekötetlen kapcsok, illetve soronként a kismegszakítók egy jelzésben
       var bunch = [open.filter(function (g) { return g.dev.type === 'fokapocs' && !g.old; })].concat(p.rows.map(function (row) { return open.filter(function (g) { return g.dev.type === 'mcb' && bare(g) && row.indexOf(g.dev) >= 0; }); })), done = [];
@@ -1407,7 +1407,7 @@
         if (g.old) {
           var from = g.old === 'main' ? 'a betápról' : 'innen: ' + ET.devName(p, ET.find(p, g.old).dev), why = oldReason(p, g.old, d);
           add('error', name + ': a régi kötése vezetékkel nem valósítható meg', 'A terv korábbi változatában ' + from + ' kapott betápot, de ehhez nincs vezeték a rajzon.' + (why ? ' Az ok: ' + why : '') + ' A számítás még a régi kötéssel készült.' + (circ ? ' Válassz a fázisához illő forrást, és kösd be újra.' : ' Kösd be újra.'), d.id);
-        } else if (g.phase) add('error', name + ': a vezetéke az ' + g.phase + ' fázisra köti, de ' + d.circuit.phase + ' van beállítva', 'A terv régi változatából maradt eltérés: a számítás az ' + d.circuit.phase + ' fázissal készült, a rajz viszont az ' + g.phase + '-et mutatja. Kötés módban vedd le a vezetékét, és kösd a megfelelő fázisra' + (g.open.length ? '; még nincs bekötve ' + ET.pointList(g.open) : '') + '.', d.id);
+        } else if (g.phase) add('error', name + ': a vezetéke az ' + g.phase + ' fázisra köti, de ' + d.circuit.phase + ' van beállítva', 'A terv régi változatából maradt eltérés: a számítás az ' + d.circuit.phase + ' fázissal készült, a rajz viszont az ' + g.phase + '-et mutatja. A rajzon vedd le a vezetékét, és kösd a megfelelő fázisra' + (g.open.length ? '; még nincs bekötve ' + ET.pointList(g.open) : '') + '.', d.id);
         else {
           if (d.type === 'fokapocs') text = 'A betáp vezetője nem érkezik meg a kapocshoz.';
           else if (g.none) text = ET.takesFeed(d) ? 'Nem érkezik hozzá fázisvezeték.' : 'Nem érkezik hozzá vezeték.';
@@ -1419,7 +1419,7 @@
         issues[issues.length - 1].pt = first(g);
       });
       var noN = gaps.filter(function (g) { return g.level === 'tip'; });
-      if (noN.length) together('tip', 'N nélkül: ' + noN.map(function (g) { return ET.devName(p, g.dev); }).join(', '), 'Ezekhez a készülékekhez csak fázis érkezik. Ha kell nekik nulla, a Szekrény fülön, Kötés módban köthető be.', noN);
+      if (noN.length) together('tip', 'N nélkül: ' + noN.map(function (g) { return ET.devName(p, g.dev); }).join(', '), 'Ezekhez a készülékekhez csak fázis érkezik. Ha kell nekik nulla, a Szekrény fülön köthető be.', noN);
     }
     if (devs.length && !gaps.some(function (g) { return g.level !== 'tip'; })) passed.push('Minden készülék be van kötve');
 
@@ -1479,7 +1479,7 @@
       var under = ET.circuitsUnder(p, f), own = under.filter(function (c) { return ET.rcdOf(p, c.dev) === f; }); // own: ezeket ez az FI kapcsolja le
       var name = 'FI ' + (idx + 1);
       if (blank) { fiOk = false; return; }
-      if (!under.length) { add('tip', name + ' alatt nincs kör', 'Ehhez az FI-relához nem tartozik kör. A Szekrény fülön, Kötés módban kösd az FI alsó pontját a kismegszakítókhoz.', f.id); return; }
+      if (!under.length) { add('tip', name + ' alatt nincs kör', 'Ehhez az FI-relához nem tartozik kör. A Szekrény fülön kösd az FI alsó pontját a kismegszakítókhoz.', f.id); return; }
       if (own.length > R.maxPerFi) { fiOk = false; add('tip', name + ' alatt ' + own.length + ' kör van', 'Egy hiba az összes kört lekapcsolja. Érdemes több FI-re bontani (saját határ: ' + R.maxPerFi + ' kör).', f.id); }
       var ph = ET.loadsUnder(p, f);
       var maxI = Math.max(ph.L1, ph.L2, ph.L3);

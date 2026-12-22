@@ -700,7 +700,7 @@ t('Kötés: a forrás önmagában is ellenőrizhető, az ok ugyanaz, mint köté
   [d, fk].forEach(x => ET.setFeed(p, x.id, null));
   const open = ET.analyze(p, S).issues.filter(i => /nincs bekötve/.test(i.title));
   assert.deepStrictEqual(open.map(i => i.id).sort(), [d.id, fk.id].sort());
-  open.forEach(i => assert(/Kötés módban/.test(i.text)));
+  open.forEach(i => assert(/A Szekrény fülön köthető be/.test(i.text)));
 });
 
 // ---- Főelosztó kapocs ----
