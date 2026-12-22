@@ -1,6 +1,6 @@
 # Terv: szabad szerkesztés 3D-ben
 
-Állapot: a szöveg kész, a fejlesztést a felhasználó még nem indította el. Írva: 2026-12-22.
+Állapot: a felhasználó 2026-12-22-én elindította. Előre készül az 5. és a 6. feladat, mert csak a `js/home3d.js`-t érinti; a többi az „Előfeltétel” teljesülésére vár. Addig az ág: `claude/project-thread-015j33`.
 
 Cél: a felhasználó a lakást 3D-ben is szabadon alakítja: megfogja a falat, ajtót, dugaljat vagy csövet, és oda húzza, ahová akarja, a beírt adatai pedig megmaradnak.
 Teszt: `for f in tests/*.test.js; do node "$f" || exit 1; done` (a képernyőtesztek `--resz=1/4` … `--resz=4/4` kapcsolóval párhuzamosan is futtathatók)
