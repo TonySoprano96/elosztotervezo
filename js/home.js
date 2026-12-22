@@ -17,7 +17,7 @@
               on: 'fal':       wall: a fal azonosítója, at: a fal bal sarkától a szerelvény közepéig (a szobából nézve), height: a kész padlótól a közepéig
               on: 'mennyezet': x, y: a helye a szobában: x az 1. fal mentén annak bal sarkától, y az 1. faltól befelé (a szoba elforgatásától független) }
               A szobához és a falhoz képest van megadva, ezért velük együtt mozog és fordul.
-   cső    = { id, a, b: két szerelvény azonosítója (csomópont), runs: [{ on: 'fal' | 'aljzat' | 'fodem', pts: [töréspont] }] }
+   cső    = { id, a, b: két szerelvény azonosítója (csomópont), runs: [{ on: 'fal' | 'aljzat' | 'fodem', pts: [töréspont] }], size: a cső mérete, egész mm; nincs ilyen mező, ha még nincs megadva }
             – p.home.pipes, csak ha a felhasználó rajzolt csövet; depths: { aljzat, fodem } a tervben átírt mélység; below: a tervben átírt ET.PIPE_BELOW, csak új csőhöz. Elágazni csak csomópontban lehet: ott új cső indul.
             A runs az a-tól a b-ig sorban a felületek, mindegyiken a letett töréspontok; pont nélkül egyenesen megy. A falban:
               { id, room, wall, at: a fal bal sarkától, height: a kész padlótól }, az aljzatban és a födémben { id, room, x, y }, mint a mennyezeti szerelvénynél.
@@ -126,12 +126,14 @@
     return nodes;
   }
 
+  // Egy tárolt csőméret javítva: egész mm, vagy null, ha nem lehet az
+  ET.pipeSizeOf = function (v) { var mm = whole(v, ET.PIPE_SIZE_LIMITS.min); return mm === null || mm > ET.PIPE_SIZE_LIMITS.max ? null : mm; };
   function samePlace(a, b) { return a.room === b.room && a.wall === b.wall && a.at === b.at && a.height === b.height && a.x === b.x && a.y === b.y; }
   /* Egy cső javítása, helyben. nodes: mint a fixFittings eredménye. false: lebeg, vagyis nincs meg a két külön csomópontja, így nem menthető.
      Az ismeretlen felület és hely null marad; az egymás utáni azonos pont, az üres falrész és a kettévágott azonos felület összevonva. */
   ET.fixPipe = function (c, ids, where, nodes) {
     c.a = nodes[text(c.a)]; c.b = nodes[text(c.b)]; if (!c.a || !c.b || c.a === c.b) return false;
-    fixId(c, ids); var runs = objects(c.runs);
+    fixId(c, ids); if (c.size !== undefined && (c.size = ET.pipeSizeOf(c.size)) === null) delete c.size; var runs = objects(c.runs);
     runs.forEach(function (r) {
       if (r.on !== 'fal' && !has(ET.PIPE_DEPTHS, r.on)) r.on = null;
       r.pts = objects(r.pts); r.pts.forEach(function (q) {

@@ -387,6 +387,29 @@
     if (to === null) delete home.below; else home.below = to; return true;
   };
 
+  // Mennyivel vastagabb vagy vékonyabb a rajzolt vonala a 20-asénál; méret nélkül a szokásos. Csak rajzi érték
+  ET.pipeWeight = function (size) { return size ? Math.min(1.8, Math.max(.7, size / 20)) : 1; };
+  // A csövek mérete, egész mm; null: nincs megadva. A megváltozott csövek számát adja vissza
+  ET.setPipeSize = function (home, ids, mm) {
+    return (home.pipes || []).filter(function (c) {
+      if (ids.indexOf(c.id) < 0 || (c.size === undefined ? null : c.size) === mm) return false; if (mm === null) delete c.size; else c.size = mm; return true;
+    }).length;
+  };
+  /* A csőhöz szerelvényeken, dobozokon át kapcsolódó, méret nélküli csövek azonosítói. Az elosztón és a már megadott méretű csövön nem megy tovább:
+     ott a többi kör csövei találkoznak */
+  ET.pipesUnsized = function (home, id) {
+    var out = [], seen = {}, todo = [id], c;
+    function open(f) { return f && !ET.FITTINGS[f.kind].single; }
+    while (todo.length) {
+      c = pipeAt(home, todo.pop()); if (!c) continue;
+      [c.a, c.b].forEach(function (n) {
+        if (seen[n] || !open(ET.fittingById(home, n))) return; seen[n] = true;
+        home.pipes.forEach(function (x) { if (x.id !== id && x.size === undefined && (x.a === n || x.b === n) && out.indexOf(x.id) < 0) { out.push(x.id); todo.push(x.id); } });
+      });
+    }
+    return out;
+  };
+
   // ---- Törlés más miatt ----
 
   // Azok a csövek, amelyek megszűnnének, ha a test szerinti szerelvények és töréspontok (id, room, wall) eltűnnek
