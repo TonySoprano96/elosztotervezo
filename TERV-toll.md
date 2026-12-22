@@ -30,11 +30,21 @@ Napló: `NAPLO-toll.md`. A lakástervező terve külön van: `TERV.md`; azt egy 
 
 ### 2. lépés: könnyű szerkesztés
 
-- [ ] 4. Megfogható pontok a kijelölt szobán, falon, nyíláson; a lebegő toll előre jelzi, mit fog meg
-- [ ] 5. A rajzon lévő méretszám megnyomható, és helyben, nagy számbillentyűkkel átírható
-- [ ] 6. Kis menü a kijelölt elem mellett: méret, másolás, törlés
+Szilveszter 2026-12-22-én („Következő lépés”) elindította.
+
+- A beírt vagy bediktált adatot a program magától nem írja át; amit a felhasználó maga húz vagy ír át, az változik. Nem tilt, csak figyelmeztet, ahogy ma is.
+- Minden új művelet egy lépésben visszavonható. Ujjal, egérrel és telefonon is használható, de a mostani mozdulatok megmaradnak.
+
+- [ ] 4. Megfogható pontok a kijelölt elemen
+  - Kész, ha: Kijelölésnél egy koppintás kijelöli a szobát (vagy a falat, nyílást, szerelvényt), és ezen megfogható pontok jelennek meg: a szoba minden falának közepén a fal tolásához, a nyílás két végén a szélességéhez; a pont tollal és egérrel azonnal, ujjal is tartás nélkül húzható; látható mérete legalább 14, a megfogható területe legalább 44 képpont, és kis elemnél sem takarják egymást úgy, hogy valamelyik ne lenne elérhető; húzás közben élőben látszik a méret; a nyílás szélessége nem lóghat le a falról és nem lóghat a szomszéd nyílásba; tollal lebegtetve előre kiemelődik, amit a toll megfogna, és ez a tervet nem módosítja
+- [ ] 5. A rajzon lévő méretszám megnyomható, és helyben átírható
+  - Kész, ha: Kijelölésnél a falak és a kijelölt nyílás méretszámára koppintva a szám mellett kis ablak nyílik nagy (legalább 48 képpontos) számbillentyűkkel, vesszővel, törléssel, Mégse és Kész gombbal, iPaden a rendszer billentyűzete nélkül; a 4,2, a 4,20 és a 420 cm-ben is megadható; ugyanazt az utat járja, mint az adatlap mezője (szomszéd szobák, záró hiba, figyelmeztetés); érvénytelen értéknél a terv nem változik, és érthető szöveg jön; az ablak a képernyőn belül marad, a számot nem takarja; gépen billentyűzettel is írható
+- [ ] 6. Kis menü a kijelölt elem mellett: adatok, másolás, törlés
+  - Kész, ha: szobánál, nyílásnál, szerelvénynél és csőnél a hozzá illő gombok jelennek meg, legalább 44 képponttal, a képernyőn belül, az elem és a megfogható pontok takarása nélkül; húzás közben eltűnik; a törlés visszavonható, és ezt a program kiírja
 - [ ] 7. Két ujjal koppintva visszavonás, hárommal újra
-- [ ] 8. iPaden összecsukható bal menü, az eszközök kézközelben
+  - Kész, ha: a Lakás és a Szekrény rajzán is működik; két ujjas nagyítás vagy tolás soha nem von vissza; tenyér és toll nem váltja ki; rövid szöveg jelzi, mi történt; félkész falnál és csőnél az utolsó pontot veszi vissza, mint a gomb
+- [ ] 8. iPaden több hely a rajznak
+  - Kész, ha: 900 képponttól szélesebb képernyőn a bal menü egy gombbal ikonsávvá csukható, és ez megmarad; a Lakás fülön visszavonás és újra gomb a rajz mellett, kézközelben is van; a rajz a felszabadult helyet kitölti; telefonon nincs változás
 - [ ] 9. Próbaverzió iPadre, teljes teszt
 
-A 4–9. feladat részletes „Kész, ha” feltétele az 1. lépés próbája után kerül ide.
+**Megálló: a felhasználó az iPadjén kipróbálja a 2. lépést.**
