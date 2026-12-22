@@ -1818,19 +1818,19 @@ placed: ends.every(t => pts.some(d => d.key === t.key && t.x > d.b.left && t.x <
 
   // ---------- 3D FI-relé (próba) ----------
   // A 3D képek a rajzon: a készülék helye, a kép helye és a képpontok (kitöltött arány a szélen, különböző színek száma)
-  const pics = (page, kind = 'fi') => page.$$eval('.cab.tap .dev.k-' + kind, x => x.map(d => {
+  const pics = (page, kind = 'fi', inset = 2) => page.$$eval('.cab.tap .dev.k-' + kind, (x, inset) => x.map(d => {
     const c = d.querySelector('.v3'), D = d.getBoundingClientRect(); if (!c || !c.offsetWidth) return null;
     const b = c.getBoundingClientRect(), px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, seen = new Set(); let edge = 0;
     for (let i = 0; i < px.length; i += 4) seen.add(px[i] >> 4 << 8 | px[i + 1] >> 4 << 4 | px[i + 2] >> 4);
-    for (let y = 0; y < c.height; y++) [2, c.width - 3].forEach(q => { if (px[(y * c.width + q) * 4 + 3] > 200) edge++; });
-    return { fits: Math.abs(b.left - D.left) < 1 && Math.abs(b.right - D.right) < 1 && Math.abs(b.top - D.top) < 1 && Math.abs(b.bottom - D.bottom) < 1, sharp: c.width >= 1.9 * D.width, edge: edge / c.height / 2, colors: seen.size, flat: d.querySelector('.face').offsetHeight };
-  }));
+    for (let y = 0; y < c.height; y++) [inset, c.width - 1 - inset].forEach(q => { if (px[(y * c.width + q) * 4 + 3] > 200) edge++; });
+    return { fits: Math.abs(b.left - D.left) < 1 && Math.abs(b.right - D.right) < 1 && Math.abs(b.top - D.top) < 1 && Math.abs(b.bottom - D.bottom) < 1, sharp: c.width >= 1.9 * D.width, edge: edge / c.height / 2, colors: seen.size, flat: (d.querySelector('.face') || d.querySelector('.top, .bar i')).offsetHeight };
+  }), inset);
   for (const [label, device, tpl] of [['telefon', PHONE, 'lakas1f'], ['iPad', IPAD, 'haz3f']]) {
     await t('3D FI, ' + label + ': a kép kitölti az FI helyét, egyetlen WebGL-környezettel; a pontok a helyükön maradnak és köthetők; ki- és bekapcsolható, a tervet nem érinti', device, tpl, async (h, page) => {
       const fi = (await h.rows()).flat().find(d => d.type === 'fi').id, plan = await h.rows(), n = await page.locator('.cab .dev.k-fi').count(), sw = page.locator('[data-act="fi3d"]');
       const good = async () => { const p = await pics(page); assert.strictEqual(p.length, n); p.forEach(x => assert(x && x.fits && x.sharp && x.edge > .97 && x.colors > 40 && !x.flat, JSON.stringify(x))); };
       const pts = () => page.$$eval('.dev.k-fi .pt', x => x.map(e => { const b = e.getBoundingClientRect(), d = e.closest('.dev').getBoundingClientRect(); return [e.textContent, Math.round(b.left - d.left), Math.round(b.top - d.top), Math.round(b.width), Math.round(b.height)]; }));
-      await good(); const at = await pts(), st = await page.evaluate(() => View3D.stat); assert.strictEqual(st.contexts, 1); assert(st.draws <= n + await page.evaluate(() => new Set([...document.querySelectorAll('.dev.d3:not(.k-fi)')].map(d => d.className.split(' ')[1] + d.offsetWidth + '/' + d.querySelectorAll('.pt').length)).size)); // a többi készülék fajtánként és méretenként egy képet kap
+      await good(); const at = await pts(), st = await page.evaluate(() => View3D.stat); assert.strictEqual(st.contexts, 1); assert(st.draws <= n + await page.evaluate(() => new Set([...document.querySelectorAll('.dev.d3:not(.k-fi)')].map(d => d.className.split(' ')[1] + d.offsetWidth + '/' + d.querySelectorAll('.pt').length + (d.matches('.k-fokapocs') ? d.querySelector('.tb').className : ''))).size)); // a többi készülék fajtánként és méretenként egy képet kap, a főelosztó kapocs színenként is
       assert.strictEqual(await page.locator('.dev.k-fi > .fib').count(), n); await checkPoints(h, page);
       await h.press(sw); assert.strictEqual(await sw.getAttribute('aria-checked'), 'false'); assert((await pics(page)).every(x => x === null)); assert(await page.locator('.dev.k-fi .face').first().isVisible()); assert.deepStrictEqual(await pts(), at);
       await page.reload(); await page.waitForSelector('.dev'); assert((await pics(page)).every(x => x === null)); await h.press(sw); await good(); assert.deepStrictEqual(await h.rows(), plan);
@@ -1950,18 +1950,18 @@ placed: ends.every(t => pts.some(d => d.key === t.key && t.x > d.b.left && t.x <
   // Minden kivitel FI alatt és bekötetlenül is; a végén néhány kézzel átállított szélesség
   const TURN = { style: 'forgókaros' }, KINDS = [['spd', { poles: '1P+N' }], ['spd', { poles: '3P+N' }], ['kombi', { poles: '1P+N', idn: 100, In: 32 }], ['kombi', { poles: '3P+N', idn: 100 }], ...['1P', '2P', '3P', '4P'].flatMap(poles => [['fokapcsolo', { poles }], ['fokapcsolo', { poles, ...TURN }]]), ['almero', { ph: '1F' }], ['almero', { ph: '3F', In: 63 }], ['almero', { ph: '3F', In: 125 }],
     ['spd', { poles: '3P+N' }, 4], ['spd', { poles: '1P+N' }, 2], ['kombi', { poles: '3P+N' }, 3], ['almero', { ph: '1F' }, 2]];
-  const kindPlan = (page, list = KINDS) => page.evaluate(kinds => {
-    const k = 'et.p.' + location.hash.split('/')[2], q = JSON.parse(localStorage.getItem(k)), S = ET.mergeSettings(null); q.cabinet.modules = 12; q.rows = [[]]; q.wires = [];
-    const mk = (type, o, w) => { const d = ET.newDevice(type, S, '3F'); Object.assign(d.params, o); if (w) d.width = w; d.feed = null; let r = q.rows.length - 1; if (ET.rowUsed(q.rows[r]) + ET.modulesOf(d) > 12) { q.rows.push([]); r++; } d.pos = ET.rowUsed(q.rows[r]); q.rows[r].push(d); return d; };
-    const f = mk('fi', { poles: '4P' }); for (const x of kinds) { const d = mk(...x), y = ET.connect(q, { dev: f.id, pt: 'bL1' }, { dev: d.id, pt: ET.pointsOf(q, d)[0].id }); if (!y.ok) throw new Error(y.error); mk(...x); }
+  const kindPlan = (page, list = KINDS, modules = 12) => page.evaluate(([kinds, M]) => {
+    const k = 'et.p.' + location.hash.split('/')[2], q = JSON.parse(localStorage.getItem(k)), S = ET.mergeSettings(null); q.cabinet.modules = M; q.rows = [[]]; q.wires = [];
+    const mk = (type, o, w) => { const d = ET.newDevice(type, S, '3F'); Object.assign(d.params, o); if (w) d.width = w; d.feed = null; let r = q.rows.length - 1; if (ET.rowUsed(q.rows[r]) + ET.modulesOf(d) > M) { q.rows.push([]); r++; } d.pos = ET.rowUsed(q.rows[r]); q.rows[r].push(d); return d; };
+    const f = mk('fi', { poles: '4P' }); for (const x of kinds) { const d = mk(...x), pt = ET.pointsOf(q, d)[0]; if (pt && /^L/.test(pt.wire)) { const y = ET.connect(q, { dev: f.id, pt: 'bL1' }, { dev: d.id, pt: pt.id }); if (!y.ok) throw new Error(y.error); } mk(...x); }
     q.cabinet.rows = q.rows.length; localStorage.setItem(k, JSON.stringify(q));
-  }, list).then(() => page.reload()).then(() => page.waitForSelector('.dev'));
+  }, [list, modules]).then(() => page.reload()).then(() => page.waitForSelector('.dev'));
   const NEW = ['spd', 'kombi', 'fokapcsolo', 'almero'];
   // A szövegek és jelek alatt a kép egyszínű: nincs ott kar, gomb, kijelző, csavar (az árnyalat és a két oszlop közti vékony rés nem számít)
   const busy = page => page.$$eval('.cab.tap .dev.d3:not(.k-fi):not(.k-mcb)', x => x.flatMap(d => {
     const c = d.querySelector('.v3'), D = c.getBoundingClientRect(), k = c.width / D.width, g = c.getContext('2d');
     return [...d.querySelectorAll('.t, .c, .no, .fib, .nofeed')].filter(e => e.offsetHeight && !(d.matches('.one') && e.matches('.nofeed'))).map(e => {
-      const R = document.createRange(); R.selectNodeContents(e); const b = (e.matches('.t, .c') ? R : e).getBoundingClientRect(), p = g.getImageData(Math.round((b.left - D.left) * k), Math.round((b.top - D.top + 2) * k), Math.round(b.width * k), Math.round((b.height - 4) * k)).data, v = []; for (let i = 0; i < p.length; i += 4) v.push(p[i] + p[i + 1] + p[i + 2]);
+      const R = document.createRange(); R.selectNodeContents(e); const o = e.getBoundingClientRect(), q = (e.matches('.t, .c') ? R : e).getBoundingClientRect(), b = { left: Math.max(o.left, q.left), width: Math.min(o.width, q.width), top: q.top, height: q.height }, p = g.getImageData(Math.round((b.left - D.left) * k), Math.round((b.top - D.top + 2) * k), Math.round(b.width * k), Math.round((b.height - 4) * k)).data, v = []; for (let i = 0; i < p.length; i += 4) v.push(p[i] + p[i + 1] + p[i + 2]);
       const mid = [...v].sort((a, b) => a - b)[v.length >> 1], n = v.filter(q => Math.abs(q - mid) > 120).length / v.length; return n > .12 ? d.className + ' ' + e.className + ' ' + n.toFixed(2) : '';
     }).filter(Boolean);
   }));
@@ -2022,6 +2022,65 @@ placed: ends.every(t => pts.some(d => d.key === t.key && t.x > d.b.left && t.x <
     await look(one('alkonykapcsolo'), 'Alkonykapcsoló, asztronómiai, 10 A', 'alkonykapcsoló: 10 A'); await look(one('idokapcsolo', 'analóg'), 'Időkapcsoló, analóg', 'időkapcsoló: analóg'); await look(one('idokapcsolo', ONE.kind), 'Időkapcsoló, digitális, 1 modulos', 'időkapcsoló: digitális, 1 modulos');
     const ido = one('idokapcsolo', 'digitális'), span = async () => +(await h.dev(ido.id).getAttribute('style')).match(/span (\d+)/)[1]; await look(ido, 'Időkapcsoló, digitális', 'időkapcsoló: digitális'); assert.strictEqual(await span(), 3);
     await h.tap(ido.id); await page.selectOption('[data-key="dev:params.kind"]', ONE.kind); await h.settle(); await h.close(); assert.strictEqual(await span(), 1); assert(await h.dev(ido.id).locator('.v3').isVisible()); assert.strictEqual(await page.evaluate(() => View3D.stat.contexts), 1);
+  });
+
+  // ---------- 3D kapcsok, mágneskapcsoló, trafó, dugalj, átkapcsoló, tápegység, lámpák, vakfedél, egyéb ----------
+  const REST = [['fokapocs', { pole: 'L1' }], ['fokapocs', { pole: 'N' }], ['fokapocs', { pole: 'PE' }], ['fosorkapocs', {}], ['npeblokk', {}], ['magneskapcsolo', { In: 25, contacts: '2 záró' }], ['magneskapcsolo', { In: 63, contacts: '2 záró + 2 bontó' }], ['csengotrafo', {}], ['dindugalj', {}], ['atkapcsolo', {}], ['tapegyseg', { v: '12 V DC', w: 60 }], ['fazisjelzo', {}], ['jelzolampa', {}], ['vakfedel', { m: 1 }], ['vakfedel', { m: 3 }], ['egyeb', { name: 'Hőmérő', short: 'Hőm' }],
+    ['fokapocs', { pole: 'L1', w: 1 }], ['fokapocs', { pole: 'L1', w: 3 }], ['magneskapcsolo', { In: 20, contacts: '2 záró' }], ['csengotrafo', {}, 2], ['csengotrafo', {}, 1], ['dindugalj', {}, 2], ['dindugalj', {}, 1], ['atkapcsolo', {}, 4], ['atkapcsolo', {}, 2], ['tapegyseg', { w: 15 }], ['tapegyseg', { w: 100 }], ['tapegyseg', { w: 15 }, 1], ['fazisjelzo', {}, 2], ['jelzolampa', {}, 2], ['fosorkapocs', {}, 6], ['npeblokk', {}, 8], ['egyeb', { short: 'Vezérlőegység', m: 4 }], ['egyeb', { short: 'Vezérlőegység', m: 1 }]], RKINDS = [...new Set(REST.map(x => x[0]))];
+  const NAMES = 'főelosztó kapocs és sorkapcsok, mágneskapcsoló, csengőtrafó, dugalj, átkapcsoló, tápegység, lámpák, vakfedél, egyéb';
+  for (const [label, device] of [['telefon', PHONE], ['iPad', IPAD], ['gép', DESKTOP]]) await t('3D ' + NAMES + ', ' + label + ': minden kivitel és szélesség a helyét kitölti; a feliratok és jelek olvashatók, nem fedik egymást; a „3D” kapcsoló és a nyomtatás 2D rajzot ad', device, 'haz3f', async (h, page) => {
+    await kindPlan(page, REST, 16); const n = 2 * REST.length, all = async () => (await Promise.all(RKINDS.map(async k => (await pics(page, k, k === 'fokapocs' ? 6 : 2)).map(x => x && { k, ...x })))).flat(), a = await all(); assert.strictEqual(a.length, n); a.forEach(x => assert(x && x.fits && x.sharp && x.edge > .97 && x.colors > (x.k === 'vakfedel' ? 8 : 25), JSON.stringify(x))); // a különálló kapcsok közt a sín látszik
+    const st = await page.evaluate(() => View3D.stat); assert.strictEqual(st.contexts, 1); assert(!st.full && st.draws <= REST.length + 1, JSON.stringify(st)); await checkPoints(h, page);
+    const wired = REST.filter(([k, o]) => k !== 'npeblokk' && k !== 'vakfedel' && !/^(N|PE)$/.test(o.pole)).length; assert.strictEqual(await page.locator('.dev.d3:not(.k-fi) > .nofeed:visible').count(), wired); assert.strictEqual(await page.locator('.dev.d3:not(.k-fi) > .fib:visible').count(), REST.filter(([k]) => !/kapocs|blokk|vakfedel/.test(k)).length);
+    const o = await overlaps(page); assert(o.n > 300, String(o.n)); assert.deepStrictEqual(o.bad, []); assert.deepStrictEqual(await busy(page), []);
+    // a kapcsok színe a képen: a fázis szürke, a nulla kék, a PE zöld
+    const tint = await page.$$eval('.dev.k-fokapocs', x => x.map(d => { const c = d.querySelector('.v3'), p = c.getContext('2d').getImageData(c.width >> 1, Math.round(c.height * .42), 1, 1).data; return d.querySelector('.t').textContent + (p[2] > p[0] + 60 && p[2] > p[1] + 40 ? ' kék' : p[1] > p[0] + 40 && p[1] > p[2] + 40 ? ' zöld' : Math.max(p[0], p[1], p[2]) - Math.min(p[0], p[1], p[2]) < 25 ? ' szürke' : ' más ' + p.join()); })); assert.deepStrictEqual([...new Set(tint)], ['L1 szürke', 'N kék', 'PE zöld']);
+    const text = () => page.$$eval('.dev:not(.k-fi) .t', x => x.map(t => ({ k: t.closest('.dev').className, t: t.innerText, size: parseFloat(getComputedStyle(t).fontSize), whole: t.scrollWidth <= t.clientWidth + 1 }))), d3 = await text();
+    const flat = async () => { assert((await all()).every(x => x === null)); for (const [q, m] of [['.top', 'fokapocs|fosorkapocs'], ['.bar i', 'npeblokk'], ['.lamp', 'jelzolampa'], ['.leds', 'fazisjelzo'], ['.sock', 'dindugalj'], ['.knob', 'atkapcsolo'], ['.led', 'magneskapcsolo|csengotrafo|tapegyseg|egyeb'], ['.blank', 'vakfedel']]) assert(await page.$$eval('.cab .dev', (x, [q, m]) => x.filter(d => new RegExp('k-(' + m + ')\\b').test(d.className)).every(d => { const e = d.querySelector(q); return e.offsetHeight > 3 && getComputedStyle(e).opacity === '1'; }), [q, m]), q); };
+    await page.emulateMedia({ media: 'print' }); await flat(); assert(await page.$$eval('.cab .dev:not(.k-fi) .t', x => x.every(t => getComputedStyle(t).position === 'static'))); await page.emulateMedia({ media: null });
+    await h.press(page.locator('[data-act="fi3d"]')); await flat(); const d2 = await text(); assert.deepStrictEqual((await overlaps(page)).bad.filter(x => !/k-fi/.test(x) && !/two|k-dindugalj|k-atkapcsolo/.test(x)), []);
+    d3.forEach((x, i) => { const long = /Vezérlő/.test(x.t) && /one/.test(x.k); assert((long || x.whole) && x.t === d2[i].t && (long || x.size >= d2[i].size), JSON.stringify([x, d2[i]])); }); await h.press(page.locator('[data-act="fi3d"]')); assert((await all()).every(x => x && x.fits));
+    // kötés a képen, kijelölve is látszik
+    const plan = (await h.rows()).flat(), fi = plan.find(d => d.type === 'fi').id, k = plan.filter(d => d.type === 'magneskapcsolo')[1].id, was = await wiresOf(page); await pair(h, page, fi + '.bL2', k + '.tL'); assert.deepStrictEqual(await wiresOf(page), was.concat(key(fi + '.bL2', k + '.tL')).sort());
+    if (await page.locator('[data-act="desel"]').count()) await h.press(page.locator('[data-act="desel"]')); await h.tap(k); assert(await page.locator('.dev.k-magneskapcsolo.sel .v3').isVisible());
+  });
+
+  await t('3D ' + NAMES + ', telefon: a forgatható nézet a terv adataival nyílik, forog; kar nélkül nincs kapcsoló gomb, az átkapcsoló mindhárom állásba fordítható', PHONE, 'haz3f', async (h, page) => {
+    await kindPlan(page, REST.slice(0, 16), 16); const plan = (await h.rows()).flat(), cv = page.locator('.v3-dlg canvas'), sum = () => cv.evaluate(c => { const x = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = 0; for (let i = 0; i < x.length; i += 4) s = (s * 31 + x[i] + x[i + 3]) >>> 0; return s; });
+    const until = async (ok, msg) => { for (let i = 0; i < 80; i++) { if (ok(await sum())) return; await page.waitForTimeout(50); } assert.fail(msg); }, lever = page.locator('.v3-dlg [data-v3="lever"]');
+    for (const [type, q, title, about] of [['fokapocs', { pole: 'N' }, 'Főelosztó kapocs N', 'főelosztó kapocs: N'], ['fosorkapocs', {}, 'Főelosztó sorkapocs 4P 125 A', 'főelosztó sorkapocs: 4P, 125 A'], ['npeblokk', {}, 'N/PE sorkapocs-blokk', 'N/PE sorkapocs-blokk'], ['magneskapcsolo', { In: 63 }, 'Mágneskapcsoló 63 A 2 záró + 2 bontó', 'mágneskapcsoló: 63 A, 2 záró + 2 bontó'], ['csengotrafo', {}, 'Csengőtrafó 8/12 V', 'csengőtrafó: 8/12 V'], ['dindugalj', {}, 'DIN sínre szerelhető dugalj', 'DIN dugalj: 230 V'],
+      ['tapegyseg', {}, 'Tápegység 12 V DC 60 W', 'tápegység: 12 V DC, 60 W'], ['fazisjelzo', {}, 'Fázisjelző lámpa', 'fázisjelző: L1, L2, L3'], ['jelzolampa', {}, 'Jelzőlámpa', 'jelzőlámpa'], ['vakfedel', { m: 3 }, 'Vakfedél (tartalék)', 'vakfedél: 3 modul'], ['egyeb', {}, 'Hőmérő', 'egyéb készülék: Hőm'], ['atkapcsolo', {}, 'Kézi átkapcsoló 4P 63 A', 'kézi átkapcsoló: 4P, 63 A, 0 állás']]) {
+      const d = plan.find(d => d.type === type && Object.keys(q).every(k => d.params[k] === q[k])); await h.tap(d.id); await h.press(page.locator('[data-act="rotate3d"]')); await until(s => s, 'nincs kép'); await page.waitForTimeout(150);
+      assert.strictEqual((await page.locator('.v3-dlg h2').innerText()).split('\n').pop(), title); assert.strictEqual(await cv.getAttribute('aria-label'), '3D ' + about);
+      // az egész készülék látszik: a kép széle üres
+      assert(await cv.evaluate(c => { const g = c.getContext('2d'), e = (x, y, w, h) => g.getImageData(x, y, w, h).data.every(v => !v); return e(0, 0, 2, c.height) && e(c.width - 2, 0, 2, c.height); }), type + ' kilóg a képből');
+      let a = await sum(); if (type === 'atkapcsolo') for (const [to, next] of [['I', '0'], ['0', 'II'], ['II', '0'], ['0', 'I']]) { assert.strictEqual(await lever.innerText(), 'Kapcsolás: ' + to); await h.press(lever); await until(s => s !== a, 'nem fordul a kar'); await page.waitForTimeout(400); a = await sum(); assert((await cv.getAttribute('aria-label')).endsWith(', ' + to + ' állás')); assert.strictEqual(await lever.innerText(), 'Kapcsolás: ' + next); }
+      else { assert.strictEqual(await lever.count(), 0); await cv.focus(); await page.keyboard.press('ArrowRight'); await until(s => s !== a, 'nem forog'); }
+      await h.press(page.locator('.v3-dlg [data-v3="close"]')); await h.close();
+    }
+    const st = await page.evaluate(() => View3D.stat); assert.strictEqual(st.contexts, 1); assert(!st.full); assert.deepStrictEqual((await h.rows()).flat(), plan);
+  });
+
+  // ---------- Minden készüléktípus ----------
+  // A katalógus összes típusa, a kivitelekkel együtt; új típusnál magától bővül
+  const EACH = page => page.evaluate(() => Object.keys(ET.TYPES).map(k => [k, {}]).concat([['fokapcsolo', { style: 'forgókaros' }], ['idokapcsolo', { kind: 'analóg' }]]));
+  await t('3D, telefon: a katalógus minden készüléktípusának van 3D modellje: képe van a szekrényben és forgatható', PHONE, 'haz3f', async (h, page) => {
+    const list = await EACH(page); assert(list.length > 20); assert.deepStrictEqual(await page.evaluate(() => Object.keys(ET.TYPES).filter(k => !View3D.has(k))), [], 'nincs 3D modellje'); await kindPlan(page, list, 24);
+    for (const [k] of list) (await pics(page, k)).forEach(x => assert(x && x.fits && x.colors > 8, k)); assert.strictEqual(await page.locator('.cab .dev:not(.d3)').count(), 0);
+    const plan = (await h.rows()).flat(); for (const type of new Set(list.map(x => x[0]))) { await h.tap(plan.find(d => d.type === type).id); await h.press(page.locator('[data-act="rotate3d"]')); await page.waitForFunction(() => { const c = document.querySelector('.v3-dlg canvas'); return c && c.width && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(Boolean); }); await h.press(page.locator('.v3-dlg [data-v3="close"]')); await h.close(); }
+    const st = await page.evaluate(() => View3D.stat); assert.strictEqual(st.contexts, 1); assert(!st.full);
+  });
+
+  await t('3D, WebGL nélkül: minden készüléktípusnál a 2D rajz látszik, a 3D gombok nem', PHONE, 'haz3f', async (h, page) => {
+    const list = await EACH(page); await page.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k) { return /webgl/.test(k) ? null : g.apply(this, arguments); }; });
+    await kindPlan(page, list, 24); const none = async () => assert.strictEqual(await page.locator('.v3, .d3, .v3at, .v3sw, [data-act="fi3d"], [data-act="rotate3d"]').count(), 0); await none();
+    const plan = (await h.rows()).flat(), shown = await page.$$eval('.cab .dev', x => x.map(d => [...d.querySelectorAll('.face, .tb .top, .bar')].filter(e => e.offsetHeight > 20 && getComputedStyle(e).opacity === '1').length)); assert.strictEqual(shown.length, plan.length); assert(shown.every(Boolean));
+    for (const type of new Set(list.map(x => x[0]))) { assert(plan.some(d => d.type === type)); await h.tap(plan.find(d => d.type === type).id); await none(); await h.close(); }
+  });
+
+  await t('3D, telefon: 60 vegyes készüléknél készülékfajtánként egy kép készül; a görgetés és az újrarajzolás nem számol újat', PHONE, 'haz3f', async (h, page) => {
+    const list = await EACH(page); await kindPlan(page, list.concat(list.slice(0, 60)).slice(0, 30), 24); const n = await page.locator('.cab .dev').count(), st = () => page.evaluate(() => ({ ...View3D.stat, first: 0 })), a = await st(); assert(n >= 60, String(n)); assert.strictEqual(await page.locator('.cab .dev .v3').count(), n); assert.strictEqual(a.contexts, 1); assert(a.draws <= list.length + 1, JSON.stringify(a));
+    await page.evaluate(async () => { const w = document.querySelector('.cab-wrap'); for (let i = 0; i < 20; i++) { w.scrollLeft += 40; scrollBy(0, 60); await new Promise(requestAnimationFrame); } }); await h.press(page.locator('[data-act="wires"]')); await h.press(page.locator('[data-act="wires"]')); assert.deepStrictEqual(await st(), a);
   });
 
   await browser.close();

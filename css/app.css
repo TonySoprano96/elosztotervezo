@@ -506,10 +506,17 @@ body.wiring > #toast { bottom: auto; top: calc(64px + env(safe-area-inset-top));
   /* A többi: a view3d.js TYPES place adata adja meg a szövegek és jelek helyét (…x: a közepe, …y: a teteje, …z: betűméret) */
   .dev.d3.v3at > .face { display: block; position: absolute; inset: 0; padding: 0; border: 0; background: none; } .dev.d3.v3at .face > * { display: none; }
   .dev.d3.v3at.v3at.v3at :is(.t, .c, .no, .fib, .nofeed) { display: block; position: absolute; left: var(--at-x); top: var(--at-y); bottom: auto; right: auto; margin: 0; max-width: none; transform: translateX(-50%); }
-  .dev.d3.v3at.v3at.v3at .t { --at-x: var(--at-t-x); --at-y: var(--at-t-y); font-size: var(--at-t-z); line-height: 14px; } .dev.d3.v3at.v3at.v3at .c { --at-x: var(--at-c-x); --at-y: var(--at-c-y); font-size: var(--at-c-z); line-height: 12px; }
+  .dev.d3.v3at.v3at.v3at .t { --at-x: var(--at-t-x); --at-y: var(--at-t-y); font-size: var(--at-t-z); line-height: 14px; padding-bottom: 3px; } .dev.d3.v3at.v3at.v3at .c { --at-x: var(--at-c-x); --at-y: var(--at-c-y); font-size: var(--at-c-z); line-height: 12px; }
   .dev.d3.v3at .no { --at-x: var(--at-no-x); --at-y: var(--at-no-y); } .dev.d3.v3at > .fib { --at-x: var(--at-fib-x); --at-y: var(--at-fib-y); } .dev.d3.v3at > .nofeed { --at-x: var(--at-nofeed-x); --at-y: var(--at-nofeed-y); }
   .dev.d3.v3at.v3at.v3at.no-c .c, .dev.d3.v3at.v3at.v3at.no-no .no { display: none; } .dev.d3.v3at.v3at.dev .mark { top: 34px; }
   .dev.d3.v3dark .t { color: #fff; }
+  /* a lámpa, az aljzat és a forgókar láthatatlanul, a képen lévő helyén marad, így a jelek nem kerülhetnek rá */
+  .dev.d3.v3at.v3at.v3at :is(.lamp, .sock, .knob) { display: block; position: absolute; left: var(--at-body-x); top: var(--at-body-y); width: var(--at-body-z); max-width: none; margin: 0; transform: translateX(-50%); opacity: 0; }
+  .dev.d3.v3at.v3at.v3at.no-body :is(.lamp, .sock, .knob), .dev.d3.v3at.v3at.v3at.no-t .t { display: none; }
+  .dev.d3.k-egyeb.v3at.v3at.v3at .t { max-width: 88%; } /* a hosszú rövid jel a készüléken belül marad */
+  /* Sorkapcsok: a jel a lapé, a nyílások és a színes rész a képen vannak */
+  .dev.d3.k-fokapocs { background: none; } .dev.d3 > .tb, .dev.d3 > .bar { position: relative; background: none; box-shadow: none; } .dev.d3 .tb :is(.top, .big), .dev.d3 .bar i { opacity: 0; }
+  .dev.d3 .tb .t { position: relative; top: -5px; } .dev.d3.k-fokapocs.dev .mark { top: 97px; }
 }
 @media print { .dev > .v3, .v3-dlg { display: none; } }
 .v3-dlg { border: 0; padding: 0; margin: auto; width: 100%; max-width: 760px; height: 100%; max-height: min(100%, 860px); background: var(--bg); color: var(--text); overflow: hidden; }
