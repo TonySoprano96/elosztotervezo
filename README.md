@@ -29,7 +29,7 @@ tervekben nem szerepelt, ezeket az Ellenőrzés hiányként jelzi, amíg be nem 
   A furatszám (alapból 16), a hossz és a felirat állítható; egy furatba egy vezeték köthető, foglalt furat helyett a legközelebbi szabad választódik ki
 - Készülékek: főelosztó kapocs, főelosztó sorkapocs 4P, N/PE sorkapocs-blokk, főkapcsoló, kézi átkapcsoló, túlfeszültség-levezető,
   FI-relé, FI/kismegszakító kombi (1P+N, 3P+N), kismegszakító (1P–4P), fázisjelző, jelzőlámpa, fogyasztásmérő, mágneskapcsoló,
-  impulzusrelé, időkapcsoló, lépcsőházi automata, csengőtrafó, DIN dugalj, tápegység, vakfedél, egyéb
+  impulzusrelé, időkapcsoló, alkonykapcsoló, lépcsőházi automata, csengőtrafó, moduláris csengő, DIN dugalj, tápegység, vakfedél, egyéb
 - Készülékszélességek: a felhasználó milliméteres táblázata szerint (`js/data.js`, `ET.WIDTH_MM`), készülékenként átállítható;
   a korábban mentett tervek készülékei a régi szélességüket tartják meg
 - Készülékenként saját felirat (üresen a kör megnevezése kerül a rajzra és a feliratcsíkra), gyártó, típus/cikkszám és megjegyzés;

@@ -1204,7 +1204,7 @@ const WIDTHS = [
   ['fokapcsolo', { poles: '1P' }, 18, 1], ['fokapcsolo', { poles: '2P' }, 36, 2], ['fokapcsolo', { poles: '3P' }, 54, 3], ['fokapcsolo', { poles: '4P' }, 72, 4],
   ['impulzusrele', {}, 18, 1], ['fazisjelzo', {}, 18, 1], ['jelzolampa', {}, 18, 1],
   ['magneskapcsolo', { contacts: '2 záró', In: 25 }, 36, 2], ...['4 záró', '2 záró + 2 bontó'].flatMap(contacts => [25, 40, 63].map(In => ['magneskapcsolo', { contacts, In }, 72, 4])),
-  ['csengotrafo', {}, 72, 4], ['idokapcsolo', { kind: 'digitális' }, 54, 3], ['idokapcsolo', { kind: 'analóg' }, 54, 3], ['dindugalj', {}, 54, 3],
+  ['csengotrafo', {}, 72, 4], ['idokapcsolo', { kind: 'digitális' }, 54, 3], ['idokapcsolo', { kind: 'analóg' }, 54, 3], ['idokapcsolo', { kind: 'digitális, 1 modulos' }, 18, 1], ['csengo', {}, 18, 1], ['alkonykapcsolo', {}, 45, 3], ['dindugalj', {}, 54, 3],
   ['almero', { ph: '1F' }, 18, 1], ['almero', { ph: '3F', In: 63 }, 90, 5], ['almero', { ph: '3F', In: 125 }, 105, 6], ['atkapcsolo', {}, 105, 6],
   ['fosorkapocs', {}, 176, 10], ['fokapocs', {}, 36.5, 2], ['npeblokk', {}, 276, 16]
 ];
@@ -1356,6 +1356,7 @@ t('Pontok: minden készüléktípusnak megvannak a felső és alsó pontjai a ve
   [['mcb', { poles: '1P' }, one], ['mcb', { poles: '2P' }, two(2)], ['mcb', { poles: '1P+N' }, two(2)], ['mcb', { poles: '3P' }, four(3, ['L1', 'L2', 'L3'])], ['mcb', { poles: '4P' }, four(4)], ['kombi', { poles: '1P+N' }, two(2)], ['kombi', { poles: '3P+N' }, four(4)],
     ['fi', { poles: '2P' }, two(2)], ['fi', { poles: '4P' }, four(4)], ['fokapcsolo', { poles: '1P' }, one], ['fokapcsolo', { poles: '2P' }, two(2)], ['fokapcsolo', { poles: '3P' }, four(3, ['L1', 'L2', 'L3'])], ['fokapcsolo', { poles: '4P' }, four(4)],
     ['almero', { ph: '1F' }, two(1)], ['almero', { ph: '3F', In: 63 }, four(5)], ['magneskapcsolo', { contacts: '2 záró', In: 25 }, two(2)], ['magneskapcsolo', { contacts: '4 záró', In: 25 }, four(4)], ['atkapcsolo', {}, four(6)], ['vakfedel', {}, ''],
+    ['csengo', {}, 'bL:L@0.25↓ bN:N@0.75↓'], ['alkonykapcsolo', {}, two(3)], ['idokapcsolo', { kind: 'digitális, 1 modulos' }, two(1)],
     ...['fazisjelzo', 'jelzolampa', 'impulzusrele', 'idokapcsolo', 'lepcsohazi', 'csengotrafo', 'dindugalj', 'tapegyseg', 'egyeb'].map(x => [x, {}, two(ET.defaultModules(ET.newDevice(x, S, '3F')))])
   ].forEach(([type, params, want]) => assert.strictEqual(at(type, params), want, type + JSON.stringify(params)));
   ET.TYPE_ORDER.forEach(type => ['1F', '3F'].forEach(supply => { const d = ET.newDevice(type, S, supply), l = ET.pointsOf(p3, d); assert.strictEqual(new Set(l.map(x => x.id)).size, l.length); l.forEach(x => assert(x.at > 0 && x.at < ET.modulesOf(d) && /^(L[123]?|N|PE)$/.test(x.wire))); }));
@@ -1394,6 +1395,21 @@ t('Pontok: minden készüléktípusnak megvannak a felső és alsó pontjai a ve
   const w = JSON.stringify(p.wires); assert.strictEqual(ET.placeDevice(p, fi.id, 2, 30).cut, 0); assert.strictEqual(ET.moveStep(p, bojler.id, 1).cut, 0); assert.strictEqual(JSON.stringify(p.wires), w);
   Ls.forEach((l, i) => assert(ET.disconnect(p, end(L[i], l), end('main', l)).ok)); assert.deepStrictEqual(L.map(d => d.feed), L.map(() => null)); assert.strictEqual(bojler.feed, fi.id); assert.strictEqual(fi.feed, spd.id);
 }));
+
+t('Moduláris csengő, alkonykapcsoló és 1 modulos digitális időkapcsoló: modulszám, anyagjegyzék, bekötés, mentés és visszanyitás; a régi időkapcsoló nem változik', () => {
+  const p = ET.newProject(S), add = type => { const d = ET.newDevice(type, S, '1F'); assert(ET.addDevice(p, d, null).ok); return d; }, bom = q => ET.bom(q, S).items.filter(x => /csengő|Alkony|Időkapcs/i.test(x.name)).map(x => [x.name, x.qty]);
+  p.cabinet.modules = 18; const cs = add('csengo'), al = add('alkonykapcsolo'), ido = add('idokapcsolo'), all = [cs, al, ido], m = q => all.map(d => ET.modulesOf(ET.find(q, d.id).dev));
+  assert.deepStrictEqual(m(p), [1, 3, 3]); assert.strictEqual(ido.params.kind, 'digitális'); assert(ET.setParam(p, ido.id, 'kind', 'digitális, 1 modulos').ok); assert.deepStrictEqual(m(p), [1, 3, 1]);
+  assert.deepStrictEqual(bom(p).sort(), [['Alkonykapcsoló, asztronómiai, 10 A', 1], ['Időkapcsoló, digitális, 1 modulos', 1], ['Moduláris csengő 230 V', 1]]);
+  // a csengő az alján kap betápot; bekötés előtt az alsó L hiányzik, utána az N csak javaslat
+  const kap = pole => { const d = ET.newDevice('fokapocs', S, '1F'); d.params.pole = pole; assert(ET.addDevice(p, d, null).ok); return d; }, L = kap('L1'), N = kap('N'); link(p, ['main', 'L1', L, 'L1'], ['main', 'N', N, 'N']);
+  const gap = () => ET.wiringGaps(p).filter(g => g.dev.id === cs.id).map(g => [g.level, g.open.map(x => x.id)]); assert.deepStrictEqual(gap(), [['error', ['bL']]]);
+  link(p, [L, 'L1', cs, 'bL']); assert.strictEqual(cs.feed, L.id); assert.deepStrictEqual(gap(), [['tip', ['bN']]]); link(p, [N, 'N', cs, 'bN']); assert.deepStrictEqual(gap(), []);
+  const q = reopen(p); assert.strictEqual(JSON.stringify(q), JSON.stringify(p)); assert.deepStrictEqual(m(q), [1, 3, 1]); assert.deepStrictEqual(bom(q), bom(p));
+  ET.setParam(p, ido.id, 'kind', 'analóg'); assert.deepStrictEqual(m(p), [1, 3, 3]);
+  // régi terv: a kivitel, a méret és a megnevezés marad
+  [[1, 2, 1], [2, 3, 3]].forEach(([v, a, b]) => { const r = ET.normalize(widthPlan(v, [[{ id: 'a', type: 'idokapcsolo', params: { kind: 'digitális' } }, { id: 'b', type: 'idokapcsolo', params: { kind: 'analóg' } }]]), S).rows[0]; assert.deepStrictEqual(r.map(d => [d.params.kind, ET.modulesOf(d)]), [['digitális', a], ['analóg', b]]); });
+});
 
 t('Nincs automata kötés: az új terv, a sablon, a felvett és a másolt készülék, a pólus-, vezető- és betápváltás egyetlen vezetéket sem tesz be', () => {
   [ET.newProject(S), ET.newProject(S, ET.NEW_PLAN), ...ET.TEMPLATES.map(x => ET.newProject(S, x))].forEach(p => {

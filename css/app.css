@@ -176,9 +176,10 @@ svg.i.sm { width: 18px; height: 18px; }
 .dev .bar { flex: 1; display: flex; align-items: center; gap: 4px; padding: 0 5px; border-radius: 3px; background: #2F74D0; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .35); } .dev .bar.pe { background: #4FA62B; }
 .dev .bar .t { font-size: 12px; color: #fff; width: 20px; flex-shrink: 0; text-align: left; } .dev .bar span { flex: 1; min-width: 0; display: flex; justify-content: space-around; overflow: hidden; }
 .dev .bar i { width: 11px; height: 11px; flex: 0 1 11px; border-radius: 50%; background: radial-gradient(circle at 50% 62%, #8A9097 0 18%, #2B3036 45%, #15181C); box-shadow: 0 0 0 1px rgba(255, 255, 255, .45); }
-/* Jelzőlámpa, dugalj, kézi átkapcsoló */
+/* Jelzőlámpa, csengő hangrései, dugalj, kézi átkapcsoló */
 .dev .lamp { width: 16px; max-width: 80%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #BBF7D0, #16A34A 70%); box-shadow: 0 0 0 2px #475569; margin: 6px 0; }
 .dev.k-fokapcsolo.one .c { display: none; } /* a jeleknek így a kar alatt is marad hely */
+.dev .horn { width: 70%; max-width: 26px; height: 18px; margin-top: 2px; background: repeating-linear-gradient(135deg, #23272D 0 1.5px, transparent 1.5px 4.5px); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .dev .sock { width: 46px; max-width: 92%; aspect-ratio: 1; border-radius: 50%; margin: 0 auto auto; display: flex; justify-content: center; align-items: center; gap: 28%; background: radial-gradient(circle, #D9DAD5 60%, #F4F4F0 62%); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .3), inset 0 2px 5px rgba(0, 0, 0, .25); }
 .dev .sock i { width: 6px; height: 6px; border-radius: 50%; background: #1E2228; }
 .dev .knob { margin-top: 3px; width: 30px; max-width: 80%; aspect-ratio: 1; border-radius: 50%; position: relative; background: radial-gradient(circle, #3A4048, #1E2228); } .dev .knob::after { content: ""; position: absolute; left: calc(50% - 3px); top: 1px; width: 6px; height: calc(100% - 2px); border-radius: 3px; background: #E35D4F; }

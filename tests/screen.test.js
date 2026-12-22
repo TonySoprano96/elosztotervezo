@@ -1126,7 +1126,7 @@ const takesFeed = d => d.type !== 'vakfedel' && d.type !== 'npeblokk' && !(d.typ
       assert(/16 modul, nem fér egy sorba/.test(no.text)); assert.strictEqual(no.dev, undefined); assert(/16 modul széles.*csak 12 modul fér/.test(await said(page)), await said(page)); assert.deepStrictEqual(await h.rows(), start);
       if (await h.open()) await h.press(page.locator('#sheet .sheet-head [data-act="close"]'));
       await resize(page, { rows: '8', modules: '24' });
-      const want = { fosorkapocs: 10, npeblokk: 16, atkapcsolo: 6, dindugalj: 3, jelzolampa: 1, almero: 1, spd: 4, csengotrafo: 4, idokapcsolo: 3, magneskapcsolo: 2 };
+      const want = { fosorkapocs: 10, npeblokk: 16, atkapcsolo: 6, dindugalj: 3, jelzolampa: 1, almero: 1, spd: 4, csengotrafo: 4, idokapcsolo: 3, magneskapcsolo: 2, csengo: 1, alkonykapcsolo: 3 };
       for (const type in want) {
         const { text, dev } = await pick(type); assert(text.includes(want[type] + ' modul') && !/nem fér/.test(text), text); if (type === 'almero') assert(/Fogyasztásmérő/.test(text));
         assert((await h.dev(dev.id).getAttribute('style')).includes('span ' + want[type] + ';'), type);
@@ -1134,7 +1134,7 @@ const takesFeed = d => d.type !== 'vakfedel' && d.type !== 'npeblokk' && !(d.typ
         assert.deepStrictEqual(bad, [], type + ' rajza kilóg');
       }
       await checkSpots(h, page); await checkWires(h, page);
-      await goTab(h, page, 'anyag'); const bom = await page.locator('.bom').innerText(); for (const x of ['Főelosztó sorkapocs 4P 125 A', 'N/PE sorkapocs-blokk', 'Kézi átkapcsoló 4P 63 A', 'DIN sínre szerelhető dugalj', 'Jelzőlámpa']) assert(bom.includes(x), x);
+      await goTab(h, page, 'anyag'); const bom = await page.locator('.bom').innerText(); for (const x of ['Főelosztó sorkapocs 4P 125 A', 'N/PE sorkapocs-blokk', 'Kézi átkapcsoló 4P 63 A', 'DIN sínre szerelhető dugalj', 'Jelzőlámpa', 'Moduláris csengő 230 V', 'Alkonykapcsoló, asztronómiai, 10 A']) assert(bom.includes(x), x);
       // a feliratcsíkon a papírnál szélesebb készülék két darabban
       await goTab(h, page, 'felirat'); assert.deepStrictEqual((await page.locator('.labels .cell b').allTextContents()).filter(x => /blokk/.test(x)), ['N/PE sorkapocs-blokk 1/2', 'N/PE sorkapocs-blokk 2/2']);
     });
@@ -1522,7 +1522,7 @@ placed: ends.every(t => pts.some(d => d.key === t.key && t.x > d.b.left && t.x <
   // ---- Egymásra lógó jelek: minden készüléktípus és kivitel, FI alatt hiányzó N-nel és bekötetlenül is ----
   const EVERY = `(()=>{const k='et.p.'+location.hash.split('/')[2],q=JSON.parse(localStorage.getItem(k)),S=ET.mergeSettings(null),three=q.meta.supply==='3F';q.cabinet.modules=24;q.rows=[[]];q.wires=[];
  const mk=(t,o)=>{const d=ET.newDevice(t,S,q.meta.supply);Object.assign(d.params,o);if(d.circuit)d.circuit.name='Konyha';d.feed=null;let r=q.rows.findIndex(x=>ET.rowUsed(x)+ET.modulesOf(d)<=24);if(r<0){q.rows.push([]);r=q.rows.length-1}d.pos=ET.rowUsed(q.rows[r]);q.rows[r].push(d);return d};
- const list=()=>[['mcb',{poles:'1P'}],['mcb',{poles:'2P'}],['mcb',{poles:'3P'}],['mcb',{poles:'4P'}],['kombi',{poles:'1P+N'}],['kombi',{poles:'3P+N'}],['fi',{poles:'2P'}],['fi',{poles:'4P'}],['fokapcsolo',{poles:'1P'}],['fokapcsolo',{poles:'2P'}],['fokapcsolo',{poles:'4P'}],['spd',{poles:'1P+N'}],['spd',{poles:'3P+N'}],...['fazisjelzo','jelzolampa','almero','magneskapcsolo','impulzusrele','idokapcsolo','lepcsohazi','csengotrafo','dindugalj','atkapcsolo','tapegyseg','fosorkapocs','npeblokk','egyeb'].map(x=>[x,{}]),['idokapcsolo',{kind:'analóg'}]];
+ const list=()=>[['mcb',{poles:'1P'}],['mcb',{poles:'2P'}],['mcb',{poles:'3P'}],['mcb',{poles:'4P'}],['kombi',{poles:'1P+N'}],['kombi',{poles:'3P+N'}],['fi',{poles:'2P'}],['fi',{poles:'4P'}],['fokapcsolo',{poles:'1P'}],['fokapcsolo',{poles:'2P'}],['fokapcsolo',{poles:'4P'}],['spd',{poles:'1P+N'}],['spd',{poles:'3P+N'}],...['fazisjelzo','jelzolampa','almero','magneskapcsolo','impulzusrele','idokapcsolo','lepcsohazi','csengotrafo','csengo','alkonykapcsolo','dindugalj','atkapcsolo','tapegyseg','fosorkapocs','npeblokk','egyeb'].map(x=>[x,{}]),['idokapcsolo',{kind:'analóg'}],['idokapcsolo',{kind:'digitális, 1 modulos'}]];
  ['L1','L2','L3','N','PE'].forEach(x=>mk('fokapocs',{pole:x}));
  const f=mk('fi',{poles:'4P'});for(let i=0;i<2;i++)list().forEach(x=>{const d=mk(...x);if(!i)d.want=1});
  q.cabinet.rows=q.rows.length;const L=(a,x,b,y)=>ET.connect(q,{dev:a.id||a,pt:x},{dev:b.id,pt:y});
@@ -1950,12 +1950,12 @@ placed: ends.every(t => pts.some(d => d.key === t.key && t.x > d.b.left && t.x <
   // Minden kivitel FI alatt és bekötetlenül is; a végén néhány kézzel átállított szélesség
   const TURN = { style: 'forgókaros' }, KINDS = [['spd', { poles: '1P+N' }], ['spd', { poles: '3P+N' }], ['kombi', { poles: '1P+N', idn: 100, In: 32 }], ['kombi', { poles: '3P+N', idn: 100 }], ...['1P', '2P', '3P', '4P'].flatMap(poles => [['fokapcsolo', { poles }], ['fokapcsolo', { poles, ...TURN }]]), ['almero', { ph: '1F' }], ['almero', { ph: '3F', In: 63 }], ['almero', { ph: '3F', In: 125 }],
     ['spd', { poles: '3P+N' }, 4], ['spd', { poles: '1P+N' }, 2], ['kombi', { poles: '3P+N' }, 3], ['almero', { ph: '1F' }, 2]];
-  const kindPlan = page => page.evaluate(kinds => {
+  const kindPlan = (page, list = KINDS) => page.evaluate(kinds => {
     const k = 'et.p.' + location.hash.split('/')[2], q = JSON.parse(localStorage.getItem(k)), S = ET.mergeSettings(null); q.cabinet.modules = 12; q.rows = [[]]; q.wires = [];
     const mk = (type, o, w) => { const d = ET.newDevice(type, S, '3F'); Object.assign(d.params, o); if (w) d.width = w; d.feed = null; let r = q.rows.length - 1; if (ET.rowUsed(q.rows[r]) + ET.modulesOf(d) > 12) { q.rows.push([]); r++; } d.pos = ET.rowUsed(q.rows[r]); q.rows[r].push(d); return d; };
     const f = mk('fi', { poles: '4P' }); for (const x of kinds) { const d = mk(...x), y = ET.connect(q, { dev: f.id, pt: 'bL1' }, { dev: d.id, pt: ET.pointsOf(q, d)[0].id }); if (!y.ok) throw new Error(y.error); mk(...x); }
     q.cabinet.rows = q.rows.length; localStorage.setItem(k, JSON.stringify(q));
-  }, KINDS).then(() => page.reload()).then(() => page.waitForSelector('.dev'));
+  }, list).then(() => page.reload()).then(() => page.waitForSelector('.dev'));
   const NEW = ['spd', 'kombi', 'fokapcsolo', 'almero'];
   // A szövegek és jelek alatt a kép egyszínű: nincs ott kar, gomb, kijelző, csavar (az árnyalat és a két oszlop közti vékony rés nem számít)
   const busy = page => page.$$eval('.cab.tap .dev.d3:not(.k-fi):not(.k-mcb)', x => x.flatMap(d => {
@@ -1991,6 +1991,37 @@ placed: ends.every(t => pts.some(d => d.key === t.key && t.x > d.b.left && t.x <
     const fk = one('fokapcsolo', { poles: '3P' }), style = page.locator('[data-key="dev:params.style"]'); assert.strictEqual(fk.params.style, undefined); await look(fk, 'Főkapcsoló 3P 40 A', 'főkapcsoló: 3P, 40 A', true);
     await h.tap(fk.id); assert.strictEqual(await style.inputValue(), 'billenőkaros'); await style.selectOption('forgókaros'); await h.settle(); await h.close(); const now = (await h.rows()).flat().find(d => d.id === fk.id); assert.strictEqual(now.params.style, 'forgókaros'); assert(await page.locator('.dev[data-id="' + fk.id + '"].v3dark .v3').isVisible());
     await look(now, 'Főkapcsoló 3P 40 A forgókaros', 'forgókaros főkapcsoló: 3P, 40 A', true); assert.strictEqual(await page.evaluate(() => View3D.stat.contexts), 1);
+  });
+
+  // ---------- 3D impulzusrelé, időkapcsoló, lépcsőházi automata, csengő, alkonykapcsoló ----------
+  const ONE = { kind: 'digitális, 1 modulos' }, SMALL = [['impulzusrele', {}], ['idokapcsolo', ONE], ['lepcsohazi', {}], ['csengo', {}], ['idokapcsolo', { kind: 'digitális' }], ['idokapcsolo', { kind: 'analóg' }], ['alkonykapcsolo', {}],
+    ['impulzusrele', {}, 2], ['idokapcsolo', { kind: 'analóg' }, 2], ['idokapcsolo', { kind: 'digitális' }, 2], ['lepcsohazi', {}, 2], ['csengo', {}, 2], ['alkonykapcsolo', {}, 2], ['alkonykapcsolo', {}, 5]], SKINDS = ['impulzusrele', 'idokapcsolo', 'lepcsohazi', 'csengo', 'alkonykapcsolo'];
+  for (const [label, device] of [['telefon', PHONE], ['iPad', IPAD], ['gép', DESKTOP]]) await t('3D impulzusrelé, időkapcsoló, lépcsőházi automata, csengő, alkonykapcsoló, ' + label + ': minden kivitel és szélesség a helyét kitölti; a feliratok és jelek olvashatók, nem fedik egymást; a „3D” kapcsoló és a nyomtatás 2D rajzot ad', device, 'haz3f', async (h, page) => {
+    await kindPlan(page, SMALL); const n = 2 * SMALL.length, all = async () => (await Promise.all(SKINDS.map(k => pics(page, k)))).flat(), a = await all(); assert.strictEqual(a.length, n); a.forEach(x => assert(x && x.fits && x.sharp && x.edge > .97 && x.colors > 25, JSON.stringify(x)));
+    const st = await page.evaluate(() => View3D.stat); assert.strictEqual(st.contexts, 1); assert(!st.full && st.draws <= SMALL.length + 1, JSON.stringify(st)); await checkPoints(h, page);
+    assert.strictEqual(await page.locator('.dev.d3:not(.k-fi) > .fib').count(), SMALL.length); assert.strictEqual(await page.locator('.dev.d3:not(.k-fi) > .nofeed').count(), SMALL.length); assert.strictEqual(await page.locator('.dev.k-csengo .pts.top .pt').count(), 0);
+    const o = await overlaps(page); assert(o.n > 150, String(o.n)); assert.deepStrictEqual(o.bad, []); assert.deepStrictEqual(await busy(page), []);
+    const text = () => page.$$eval('.dev:not(.k-fi) .t', x => x.map(t => ({ t: t.innerText, size: parseFloat(getComputedStyle(t).fontSize), whole: t.scrollWidth <= t.clientWidth + 1 }))), d3 = await text();
+    await page.emulateMedia({ media: 'print' }); assert((await all()).every(x => x === null)); assert(await page.$$eval('.cab .dev:not(.k-fi) .t', x => x.every(t => getComputedStyle(t).position === 'static'))); await page.emulateMedia({ media: null });
+    await h.press(page.locator('[data-act="fi3d"]')); assert((await all()).every(x => x === null)); assert.strictEqual(await page.locator('.dev .dial:visible').count(), 4); assert.strictEqual(await page.locator('.dev .lcd:visible').count(), 12); assert.strictEqual(await page.locator('.dev .horn:visible').count(), 4); assert.deepStrictEqual((await overlaps(page)).bad.filter(x => !/k-fi/.test(x)), []);
+    const d2 = await text(); d3.forEach((x, i) => assert(x.whole && x.t === d2[i].t && x.size >= d2[i].size, JSON.stringify([x, d2[i]]))); await h.press(page.locator('[data-act="fi3d"]')); assert((await all()).every(x => x && x.fits));
+    // a csengő az alsó pontjáról köthető a képen; kijelölve is a képe látszik
+    const plan = (await h.rows()).flat(), fi = plan.find(d => d.type === 'fi').id, bell = plan.filter(d => d.type === 'csengo')[1].id, was = await wiresOf(page); await pair(h, page, fi + '.bL2', bell + '.bL'); assert.deepStrictEqual(await wiresOf(page), was.concat(key(fi + '.bL2', bell + '.bL')).sort());
+    if (await page.locator('[data-act="desel"]').count()) await h.press(page.locator('[data-act="desel"]')); await h.tap(bell); assert(await page.locator('.dev.k-csengo.sel .v3').isVisible());
+  });
+
+  await t('3D impulzusrelé, időkapcsoló, lépcsőházi automata, csengő, alkonykapcsoló, telefon: a forgatható nézet a készülék nevével nyílik, forog; az impulzusrelé kapcsolható; az időkapcsoló kivitele átállítható', PHONE, 'haz3f', async (h, page) => {
+    await kindPlan(page, SMALL.slice(0, 7)); const plan = (await h.rows()).flat(), cv = page.locator('.v3-dlg canvas'), btn = n => page.locator('.v3-dlg').getByRole('button', { name: n, exact: true }), sum = () => cv.evaluate(c => { const x = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = 0; for (let i = 0; i < x.length; i += 4) s = (s * 31 + x[i] + x[i + 3]) >>> 0; return s; });
+    const until = async (ok, msg) => { for (let i = 0; i < 80; i++) { if (ok(await sum())) return; await page.waitForTimeout(50); } assert.fail(msg); };
+    const look = async (d, title, about, lever) => {
+      await h.tap(d.id); await h.press(page.locator('[data-act="rotate3d"]')); await until(s => s, 'nincs kép'); await page.waitForTimeout(150); assert.strictEqual((await page.locator('.v3-dlg h2').innerText()).split('\n').pop(), title); assert.strictEqual(await cv.getAttribute('aria-label'), '3D ' + about + (lever ? ', bekapcsolva' : ''));
+      const a = await sum(); if (lever) { await h.press(btn('Lekapcsolás')); await until(s => s !== a, 'nem mozdul a kar'); assert.match(await cv.getAttribute('aria-label'), /kikapcsolva/); } else { assert.strictEqual(await btn('Lekapcsolás').count(), 0); await cv.focus(); await page.keyboard.press('ArrowRight'); await until(s => s !== a, 'nem forog'); }
+      await h.press(btn('Bezárás')); await h.close();
+    }, one = (type, kind) => plan.find(d => d.type === type && d.params.kind === kind);
+    await look(one('impulzusrele'), 'Impulzusrelé 16 A', 'impulzusrelé: 16 A', true); await look(one('lepcsohazi'), 'Lépcsőházi automata', 'lépcsőházi automata'); await look(one('csengo'), 'Moduláris csengő 230 V', 'moduláris csengő: 230 V');
+    await look(one('alkonykapcsolo'), 'Alkonykapcsoló, asztronómiai, 10 A', 'alkonykapcsoló: 10 A'); await look(one('idokapcsolo', 'analóg'), 'Időkapcsoló, analóg', 'időkapcsoló: analóg'); await look(one('idokapcsolo', ONE.kind), 'Időkapcsoló, digitális, 1 modulos', 'időkapcsoló: digitális, 1 modulos');
+    const ido = one('idokapcsolo', 'digitális'), span = async () => +(await h.dev(ido.id).getAttribute('style')).match(/span (\d+)/)[1]; await look(ido, 'Időkapcsoló, digitális', 'időkapcsoló: digitális'); assert.strictEqual(await span(), 3);
+    await h.tap(ido.id); await page.selectOption('[data-key="dev:params.kind"]', ONE.kind); await h.settle(); await h.close(); assert.strictEqual(await span(), 1); assert(await h.dev(ido.id).locator('.v3').isVisible()); assert.strictEqual(await page.evaluate(() => View3D.stat.contexts), 1);
   });
 
   await browser.close();

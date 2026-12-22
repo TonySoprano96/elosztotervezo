@@ -312,6 +312,8 @@
       case 'spd': var w = ''; for (var i = 0; i < poles; i++) w += '<i></i>'; inner = txt(P_.cls, 'SPD') + '<span class="wins">' + w + '</span>'; break;
       case 'almero': inner = '<span class="lcd">0000.0</span>' + txt('kWh', P_.ph) + '<span class="led"></span>'; break;
       case 'idokapcsolo': inner = (P_.kind === 'analóg' ? '<span class="dial"></span>' : '<span class="lcd sm">12:00</span>') + txt('Idő', ''); break;
+      case 'alkonykapcsolo': inner = '<span class="lcd sm">12:00</span>' + txt(lab.t, ''); break;
+      case 'csengo': inner = txt(lab.t, '') + '<span class="horn"></span>'; break;
       case 'fazisjelzo': inner = '<span class="leds"><i class="l1"></i><i class="l2"></i><i class="l3"></i></span>' + txt('L1-3', ''); break;
       case 'jelzolampa': inner = '<span class="lamp"></span>'; break;
       case 'dindugalj': inner = '<span class="sock"><i></i><i></i></span>'; break;

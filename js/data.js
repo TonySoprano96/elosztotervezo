@@ -29,7 +29,9 @@
     jelzolampa: 18,
     magneskapcsolo: { '2P 25': 36, '4P 25': 72, '4P 40': 72, '4P 63': 72 }, // pólus és névleges áram (A)
     csengotrafo: 72,
-    idokapcsolo: 54,
+    csengo: 18, // a felhasználó fotóján lévő termék
+    idokapcsolo: { 'digitális': 54, 'analóg': 54, 'digitális, 1 modulos': 18 }, // az 1 modulos a felhasználó fotóján lévő termék
+    alkonykapcsolo: 45, // a felhasználó fotóján lévő termék
     dindugalj: 54,
     almero: { '1F': 18, '3F 63': 90, '3F 125': 105 },
     atkapcsolo: 105,
@@ -188,10 +190,10 @@
     },
     idokapcsolo: {
       name: 'Időkapcsoló', cat: 'egy', menu: 'Időkapcsoló (kapcsolóóra)',
-      fields: [sel('kind', 'Kivitel', ['analóg', 'digitális'])],
+      fields: [sel('kind', 'Kivitel', ['analóg', 'digitális', 'digitális, 1 modulos'])],
       defaults: { kind: 'digitális' },
-      modules: function () { return wide('idokapcsolo'); },
-      oldModules: function (p) { return p.kind === 'analóg' ? 1 : 2; },
+      modules: function (p) { return wide('idokapcsolo', p.kind, wide('idokapcsolo', 'digitális')); },
+      oldModules: function (p) { return p.kind === 'digitális' ? 2 : 1; },
       label: function () { return { t: 'Idő', c: 'kapcs.' }; },
       bom: function (p) { return 'Időkapcsoló, ' + p.kind; }
     },
@@ -201,6 +203,12 @@
       label: function () { return { t: 'Lépcs', c: 'aut.' }; },
       bom: function () { return 'Lépcsőházi automata'; }
     },
+    alkonykapcsolo: {
+      name: 'Alkonykapcsoló', cat: 'egy', hint: 'Asztronómiai, programozható, 10 A.', fields: [], defaults: {},
+      modules: function () { return wide('alkonykapcsolo'); },
+      label: function () { return { t: 'Alkony', c: '' }; },
+      bom: function () { return 'Alkonykapcsoló, asztronómiai, 10 A'; }
+    },
     csengotrafo: {
       name: 'Csengőtrafó', cat: 'egy',
       fields: [sel('v', 'Feszültség', ['8 V', '12 V', '8/12 V'])],
@@ -209,6 +217,12 @@
       oldModules: function () { return 2; },
       label: function (p) { return { t: 'Trafó', c: p.v }; },
       bom: function (p) { return 'Csengőtrafó ' + p.v; }
+    },
+    csengo: {
+      name: 'Moduláris csengő', cat: 'egy', hint: '230 V AC, 80 dB, 5 VA.', fields: [], defaults: {},
+      modules: function () { return wide('csengo'); },
+      label: function () { return { t: 'Cseng', c: '' }; },
+      bom: function () { return 'Moduláris csengő 230 V'; }
     },
     dindugalj: {
       name: 'DIN dugalj', cat: 'egy', fields: [], defaults: {},
@@ -272,6 +286,7 @@
     almero: { poles: function (p) { return p.ph === '3F' ? LLLN : LN; } },
     magneskapcsolo: { poles: function (p) { return p.contacts === '2 záró' ? LN : LLLN; } },
     atkapcsolo: { poles: LLLN },
+    csengo: { bottom: LN, input: 'bottom' }, // a felhasználó fotóján csak alul van kapcsa
     vakfedel: { poles: [] }
   };
   ET.pointSpec = function (type) { return ET.POINTS[type] || { poles: LN }; };
@@ -317,7 +332,7 @@
 
   // A „Készülék hozzáadása” lista sorrendje
   ET.TYPE_ORDER = ['mcb', 'fi', 'kombi', 'fokapocs', 'fosorkapocs', 'npeblokk', 'fokapcsolo', 'atkapcsolo', 'spd', 'fazisjelzo', 'jelzolampa', 'almero',
-    'magneskapcsolo', 'impulzusrele', 'idokapcsolo', 'lepcsohazi', 'csengotrafo', 'dindugalj', 'tapegyseg', 'vakfedel', 'egyeb'];
+    'magneskapcsolo', 'impulzusrele', 'idokapcsolo', 'alkonykapcsolo', 'lepcsohazi', 'csengotrafo', 'csengo', 'dindugalj', 'tapegyseg', 'vakfedel', 'egyeb'];
 
   // ---- Áramkör-típusok ----
   // rcd30: kötelező 30 mA-es FI; lightRcd: lakásban világításra is előírt (figyelmeztetés)
