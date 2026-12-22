@@ -45,6 +45,7 @@ Egyesítés után a teljes teszt fut, és csak utána indul az 1. feladat. A nyo
 - Az adatok megmaradnak. Fal húzásakor a rajta lévő ajtó és dugalj vele megy, a cső követi, a hosszak újraszámolódnak. Minden azonnal mentődik és visszavonható.
 - Új méret beírásakor a rajz rögtön ahhoz igazodik. Ha emiatt valami nem fér el, a program megmutatja, és a felhasználó dönt.
 - A grafika mintája a finomított 3D kismegszakító, és szabálykönyv készül hozzá.
+- A cső szokásos útja a saját rajzán (2026-12-22, `/mnt/project-files/kepek/minta/cso-utja-mennyezet-alatt.jpg`): a dugaljtól függőlegesen fel, a mennyezet alatt végig a falban, majd függőlegesen le az elosztóba. 3D-ben ezt könnyen lehessen berajzolni és húzni. A program ettől még nem vezet útvonalat magától. A mennyezet alatti távolságot a lakástervező munka tisztázza, itt ne találj ki értéket.
 - Korábbról: mindent kézzel rajzol be, a program magától semmit nem helyez el és nem vezet útvonalat. A legfontosabb a könnyű szerkesztés iPaden, Apple Pencil Próval.
 
 Ez felülírja a `TERV.md` egyik feltételezését, amely szerint a 3D csak megmutatja az eredményt.
@@ -124,7 +125,7 @@ Amíg a toll a képernyőn van, a tenyér nem számít (`TERV-toll.md`). A megk�
 - [x] 5. Mi van az ujj alatt: találat a 3D képen
   - A kamera számítása kikerül a `js/home3d.js` `open` függvényéből, hogy képernyő nélkül tesztelhető legyen. Új: képpontból sugár, sugárból elem és mm-ben megadott hely falon, padlón, mennyezeten
   - Kész, ha: 1000 véletlen kameraállásnál a pont → képpont → pont út 1 mm-en belül visszaér; a látható elem nyer a takarttal szemben; az áttetsző fal nem fogja el a mögötte lévő elemet; a kis elemek 22 képpontos körben is eltalálhatók; egymáshoz közeli elemeknél a legközelebbi nyer; a kép maga változatlan
-- [ ] 6. Folyamatos mozgás húzás közben
+- [x] 6. Folyamatos mozgás húzás közben (a csőpont kivételével; az a 10. feladatban készül el)
   - Az álló rész és a mozgó rész külön rajzolódik (szabálykönyv, 5. fejezet)
   - Kész, ha: a 8 szobás, 80 szerelvényes lakásnál egy szerelvény, egy ajtó, egy fal és egy csőpont mozgatásának programideje képkockánként legfeljebb 8 ms, négyszer lassított processzoron 16 ms; 200 képkocka alatt nem jön létre új WebGL-tároló; álló képnél nem rajzol; a `?meres` címmel megnyitott próbaverzió a képernyőn kiírja a képkockaszámot és a programidőt, hogy a felhasználó iPaden leolvashassa
 - [ ] 7. Kijelölés, és szerelvény húzása 3D-ben
@@ -142,7 +143,7 @@ Amíg a toll a képernyőn van, a tenyér nem számít (`TERV-toll.md`). A megk�
   - Kész, ha: a fal a felületénél fogva tolható; a szoba a padlójánál fogva arrébb húzható; a fal felső élével a szoba belmagassága állítható; a fal egy pontján kettéosztható, így beugró készíthető, és a rajta lévő elemek a helyükön maradnak; húzás közben látszanak a változó hosszak és a terület, beírt méretnél a régi is; F1 átváltható; a két oldalról is elérhető falnál egyértelmű, melyik szoba falát fogja
 - [ ] 10. Cső 3D-ben
   - „Röntgen” kapcsoló: a falak, a padló és a mennyezet áttetsző, a csövek teljes hosszban látszanak
-  - Kész, ha: a csőpont a saját felületén húzható; két pont közé új pont tehető a cső megfogásával; pont törölhető; a pont átvihető falból aljzatba vagy födémbe, és a függőleges rész magától rendeződik; szerelvényhez húzva ráköthető, onnan leválasztható; húzás közben látszik a szakasz és a teljes cső nyers hossza; a felületek külön kikapcsolhatók; a `TERV.md` „Számpéldák” 1–4. nyers hosszai 3D-ben összerakva is kijönnek
+  - Kész, ha: a csőpont a saját felületén húzható; két pont közé új pont tehető a cső megfogásával; pont törölhető; a pont átvihető falból aljzatba vagy födémbe, és a függőleges rész magától rendeződik; szerelvényhez húzva ráköthető, onnan leválasztható; húzás közben látszik a szakasz és a teljes cső nyers hossza; a felhasználó rajza szerinti út (dugaljtól fel, a mennyezet alatt a falban, le az elosztóba) 3D-ben berajzolható, és a vízszintes szakasza egyben is feljebb-lejjebb húzható, miközben a két függőleges vele nyúlik; a csőpont húzása is teljesíti a 6. feladat sebességét; a felületek külön kikapcsolhatók; a `TERV.md` „Számpéldák” 1–4. nyers hosszai 3D-ben összerakva is kijönnek
 - [ ] 11. Új elem letétele 3D-ben
   - Ugyanaz az eszközsáv, mint az alaprajzon
   - Kész, ha: minden szerelvény, nyílás és cső 3D-ben is letehető, a letétel előtt halványan látszik, hová kerül; szoba a padló síkján kihúzható; a magasság onnan jön, ahová tették, és utána számmal átírható; az eszközök állása nézetváltáskor megmarad

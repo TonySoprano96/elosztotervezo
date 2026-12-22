@@ -102,6 +102,18 @@ Mért kiindulás a fejlesztői gépen, 8 szobás, 80 szerelvényes lakással, 20
 
 Ez 19 892 háromszög. **Ezért húzás közben tilos az egész lakást újraszámolni**: egy képkockára 16 ms jut. A finom kismegszakító önmagában legfeljebb 4 290 háromszög.
 
+Ez volt a kiindulás. A 6. feladat után, 2026-12-22-én, ugyanazon a gépen, ugyanekkora lakással (a kép képpontra ugyanaz):
+
+| Programidő, medián | Teljes sebesség | Négyszer lassított processzor |
+| --- | --- | --- |
+| Szerelvény mozgatása, egy képkocka | 0,6 ms | 2,6 ms |
+| Közös ajtó mozgatása | 2,0 ms | 10,4 ms |
+| Külső fal mozgatása | 2,5 ms | 10,3 ms |
+| Közös fal, három szobával együtt | 2,4 ms | 11,9 ms |
+| Elengedés, a teljes kép elkészültéig | 41 ms | 81 ms |
+
+Így működik: `Home3D.move` → `ET.home3dMove` (új modell) → `ET.home3dChange` (mi más) → csak az készül újra, ami más. Ami csak arrébb került, annak a kész háromszögei eltolva rajzolódnak. Falnál és nyílásnál a falak rácsa egészben készül újra (225 cella, 1 ms alatt); a szerelvények, a többi nyílás és ajtónál az árnyék nem. A leírás a `js/home3d.js` fejlécében van. Valódi iPaden a `?meres` címmel megnyitott program írja ki a képkockaszámot és a programidőt.
+
 Célértékek:
 
 - Húzás közben a program saját munkája képkockánként legfeljebb 8 ms, négyszer lassított processzoron 16 ms.

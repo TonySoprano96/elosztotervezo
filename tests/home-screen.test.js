@@ -616,6 +616,79 @@ const HOME = { rooms: [
     const ms = await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('et.p.' + location.hash.split('/')[2])), C = {}; 'wall cap floor slab temp frame leaf metal glass'.split(' ').forEach(k => { C[k] = [1, 1, 1]; }); const t = performance.now(); ET.home3dMesh(ET.home3d(p.home.rooms, p.home.links), C); return performance.now() - t; }); assert(ms < 400, ms + ' ms');
   });
 
+  // ---- 3D: folyamatos mozgás húzás közben ---- a felületet közvetlenül hívja, kézmozdulat nélkül
+  // Nyolc szoba rögzített hellyel, közös ajtókkal, ablakokkal és 80 szerelvénnyel
+  const BIG = () => {
+    const D = (i, k) => ({ id: 'o' + i + k, type: 'ajto', wall: 'r' + i + k, left: k === 1 ? 1000 : 1100, width: 900, height: 2100, hinge: k === 1 ? 'bal' : 'jobb', swing: k === 1 ? 'be' : 'ki' }), home = { rooms: [], links: [], fittings: [] };
+    for (let i = 0; i < 8; i++) {
+      const x = i % 4, up = i < 4, r = 'r' + i; home.rooms.push({ id: r, name: 'Szoba ' + (i + 1), height: 2700, level: 0, at: { x: x * 4100, y: up ? 0 : 3200, rot: 0 }, walls: [4000, 3000, 4000, 3000].map((len, k) => ({ id: r + k, len, turn: 'jobb' })), openings: [...(x < 3 ? [D(i, 1)] : []), ...(x ? [D(i, 3)] : []), { id: 'w' + i, type: 'ablak', wall: r + (up ? 0 : 2), left: 1000, width: 1500, height: 1500, sill: 900 }] });
+      if (x < 3) home.links.push({ id: 'l' + i, type: 'ajto', a: 'o' + i + '1', b: 'o' + (i + 1) + '3', thick: 100 });
+      for (let k = 0; k < 9; k++) home.fittings.push({ id: 's' + i + k, kind: k % 3 === 2 ? 'kapcsolo' : 'dugalj', ...(k % 3 === 2 ? {} : { count: 1 + k % 3 }), room: r, name: '', circuit: null, on: 'fal', wall: r + (k % 2 ? 0 : 2), at: 300 + k * 400, height: k % 3 === 2 ? 1100 : 300 });
+      home.fittings.push({ id: 's' + i + 9, kind: 'lampa', room: r, name: '', circuit: null, on: 'mennyezet', x: 2000, y: 1500 });
+    }
+    return home;
+  };
+  // A böngészőben: mit mozgatunk, és hol tart a k. képkockában
+  const mover = page => page.evaluate(() => {
+    const plan = () => JSON.parse(localStorage.getItem('et.p.' + location.hash.split('/')[2])).home, slide = (g, r, id, d) => { g.rooms[r].openings.find(o => o.id === id).left += d; };
+    window.moves = {
+      'szerelvény': [{ kind: 'szerelveny', id: 's13' }, (g, d) => { const f = g.fittings.find(x => x.id === 's13'); f.at += d; f.height += d; }],
+      'ajtó': [{ kind: 'nyilas', id: 'o01' }, (g, d) => { slide(g, 0, 'o01', d); slide(g, 1, 'o13', -d); }],
+      'külső fal': [{ kind: 'fal', id: 'r00', room: 'r0' }, (g, d) => { ET.moveWall(g, 'r0', 'r00', d); }],
+      'közös fal': [{ kind: 'fal', id: 'r01', room: 'r0' }, (g, d) => { ET.moveWall(g, 'r0', 'r01', d); }]
+    };
+    window.moved = (name, d) => { const g = plan(); moves[name][1](g, d); return [g, moves[name][0]]; };
+    window.tick = () => new Promise(r => requestAnimationFrame(() => setTimeout(r)));
+    window.picture = () => { const v = document.querySelector('.h3-view canvas'), c = document.createElement('canvas'); c.width = v.width; c.height = v.height; const x = c.getContext('2d'); x.drawImage(v, 0, 0); return x.getImageData(0, 0, c.width, c.height).data; };
+    // Kirajzolás után, ugyanabban a képkockában, amíg a vászon tartalma megvan
+    window.shot = () => new Promise(r => requestAnimationFrame(() => r(picture())));
+    window.differ = (a, b) => { let n = 0, most = 0; for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); if (d) { n++; most = Math.max(most, d); } } return [n, most]; };
+  });
+  const big3 = async (h, page) => { await h.put(BIG()); await h.tab('Lakás'); await open3(h, page); await mover(page); };
+
+  for (const [label, device] of [['telefon', PHONE], ['iPad', IPAD]]) await t('3D mozgatás, ' + label + ': húzás közben a kép ugyanaz, mint elengedés után; elvetve az eredeti; a terv nem változik', device, 'lakas1f', async (h, page) => {
+    await big3(h, page); const was = await h.plan();
+    for (const name of ['szerelvény', 'ajtó', 'külső fal', 'közös fal']) {
+      const r = await page.evaluate(async name => {
+        // a kép kérése a kirajzolás elé kerül a sorban, ezért a shot már az új képet látja
+        const look = async fn => { const ok = fn(), p = await shot(); return [ok, p]; }, zero = (await look(() => Home3D.move(...moved(name, 0))))[1]; Home3D.cancel(); await tick(); const cam = JSON.stringify(Home3D.view().camera), out = {};
+        for (let i = 1; i < 6; i++) { Home3D.move(...moved(name, i * 30)); await tick(); } const [ok, live] = await look(() => Home3D.move(...moved(name, 200))); out.ok = ok; out.moving = Home3D.view().moving; out.cam = JSON.stringify(Home3D.view().camera) === cam;
+        const [, back] = await look(() => Home3D.cancel()); out.back = differ(zero, back); out.still = Home3D.view().moving; out.moved = differ(zero, live)[0];
+        Home3D.move(...moved(name, 200)); await tick(); const [done, full] = await look(() => Home3D.drop()); out.done = done; out.full = differ(live, full); out.after = [Home3D.view().moving, JSON.stringify(Home3D.view().camera) === cam, Home3D.drop()]; return out;
+      }, name);
+      assert(r.ok && r.moving && r.cam && !r.still && r.done, name + ' ' + JSON.stringify(r)); assert(r.moved > 20, name + ': nem mozdult'); assert.deepStrictEqual(r.back, [0, 0], name + ': elvetve nem az eredeti'); assert(r.full[1] <= 2, name + ': elengedve más a kép ' + r.full); assert.deepStrictEqual(r.after, [false, true, false], name);
+      assert.deepStrictEqual(await h.plan(), was); await h.go('plan'); await open3(h, page);
+    }
+  });
+
+  await t('3D mozgatás, iPad: 200 képkocka alatt nem készül új WebGL-tároló, a programidő kicsi, és megálláskor nem rajzol', IPAD, 'lakas1f', async (h, page) => {
+    await big3(h, page); const cdp = await page.context().newCDPSession(page);
+    const run = (name, frames) => page.evaluate(async ([name, frames]) => {
+      const P = WebGLRenderingContext.prototype, make = P.createBuffer, ms = [], n = Home3D.stat.draws; let made = 0; P.createBuffer = function () { made++; return make.apply(this, arguments); };
+      for (let i = 0; i < frames; i++) { const m = moved(name, 1 + i % 100 * 4); Home3D.move(...m); Home3D.move(...m); await tick(); ms.push(Home3D.stat.ms); } P.createBuffer = make; const draws = Home3D.stat.draws - n;
+      await new Promise(r => setTimeout(r, 300)); const rest = Home3D.stat.draws - n - draws; Home3D.cancel(); await tick(); return { made, draws, rest, ms: ms.sort((a, b) => a - b)[frames >> 1] };
+    }, [name, frames]);
+    // A célérték 8, lassítva 16 ms; itt háromszoros a tartalék, mert a teszt terhelt gépen is fut
+    for (const [slow, most] of [[1, 24], [4, 48]]) { await cdp.send('Emulation.setCPUThrottlingRate', { rate: slow }); for (const name of ['szerelvény', 'ajtó', 'külső fal', 'közös fal']) { const r = await run(name, slow > 1 ? 40 : 200); if (process.env.MERES) console.log('  ' + slow + '× ' + name + ': ' + r.ms.toFixed(2) + ' ms'); assert.deepStrictEqual([r.made, r.draws, r.rest], [0, slow > 1 ? 40 : 200, 0], name); assert(r.ms < most, slow + '× ' + name + ': ' + r.ms + ' ms'); } }
+  });
+
+  await t('3D mozgatás, telefon: ha közben elveszik a rajzfelület, az eredeti kép áll vissza, és az elengedés nem számít', PHONE, 'lakas1f', async (h, page) => {
+    await page.evaluate(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k) { const x = g.apply(this, arguments); if (/webgl/.test(k)) window.lastGL = x.getExtension('WEBGL_lose_context'); return x; }; }); const p = await h.plan(); p.home = BIG(); await h.list(); page.once('dialog', d => d.accept()); await h.open(JSON.stringify({ kind: 'project', project: p }));
+    await h.tab('Lakás'); await open3(h, page); await mover(page); const spot = () => page.evaluate(() => { const v = Home3D.view(), f = v.model.fittings.find(x => x.id === 's13'); return [v.moving, f.x, f.z]; }), was = await spot(), off = page.locator('.h3-off');
+    assert.strictEqual(await page.evaluate(async () => { const ok = Home3D.move(...moved('szerelvény', 300)); await tick(); return ok && Home3D.view().moving; }), true); assert.notDeepStrictEqual(await spot(), was);
+    await page.evaluate(() => lastGL.loseContext()); await off.waitFor({ state: 'visible' }); assert.strictEqual(await page.evaluate(() => Home3D.move(...moved('szerelvény', 310))), false); await page.evaluate(() => lastGL.restoreContext()); await off.waitFor({ state: 'hidden' }); await rest(page);
+    assert.deepStrictEqual(await page.evaluate(() => [Home3D.move(...moved('szerelvény', 320)), Home3D.drop()]), [false, false]); await rest(page); assert.deepStrictEqual(await spot(), was);
+    assert.strictEqual(await page.evaluate(async () => { const ok = Home3D.move(...moved('szerelvény', 330)); await tick(); Home3D.cancel(); await tick(); return ok; }), true); assert.deepStrictEqual(await spot(), was);
+    await h.press(page.locator('.h3-rooms .chip').nth(2)); await rest(page); assert.strictEqual(await page.evaluate(() => Home3D.move(...moved('szerelvény', 40))), true); await h.go('plan'); assert.deepStrictEqual(await page.evaluate(() => [Home3D.move({}, {}), Home3D.drop()]), [false, false]);
+  });
+
+  await t('3D mérés, iPad: a ?meres címmel megnyitva a kép kiírja a képkockaszámot és a programidőt, magától nem rajzol; nélküle nincs kiírás', IPAD, 'lakas1f', async (h, page) => {
+    await big3(h, page); assert.strictEqual(await page.locator('.h3-meres').count(), 0);
+    await page.goto(await page.evaluate(() => location.href.replace(/#.*/, '') + '?meres' + location.hash)); await page.waitForSelector('.tabbar'); await h.tab('Lakás'); if (!await page.locator('.h3-dlg').count()) await open3(h, page); await rest(page); await mover(page); const box = page.locator('.h3-meres'); assert((await box.innerText()).startsWith('Mérés'));
+    await page.evaluate(async () => { for (let i = 0; i < 30; i++) { Home3D.move(...moved('ajtó', i * 5)); await tick(); } }); await page.waitForTimeout(400); const text = await box.innerText(); assert(/^\d+ kép\/mp · program \d+,\d ms, legtöbb \d+,\d ms · \d+ kép$/.test(text), text); await tidy3(page, 'méréssel');
+    const [V, b] = await page.$$eval('.h3-view, .h3-meres', l => l.map(e => e.getBoundingClientRect().toJSON())); assert(b.left >= V.left && b.right <= V.right && b.top >= V.top && b.bottom <= V.bottom); const n = (await three(page)).draws; await page.waitForTimeout(500); assert.strictEqual((await three(page)).draws, n); assert.strictEqual(await box.innerText(), text);
+  });
+
   // ---- Az új elrendezés: nézetváltó, alaprajz, teendők, alulról nyíló lapok ----
   const FLAT4 = () => { const h = HOUSE3(); h.rooms[2].height = null; return h; }; // a mintalakás, a fürdő belmagassága hiányzik
   const SMALL = { viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true }, SIDE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };

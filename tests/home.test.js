@@ -1043,6 +1043,57 @@ t('3D találat: a kis elem 22 képpontos körben is eltalálható, közeli eleme
   const deep = model3(FH([FT('t', 'dugalj', { room: 'b', wall: 'b4', at: 1500 }), FT('u', 'dugalj', { wall: 'a4', at: 1500 })])), up = cam3(deep, 0, Math.PI / 2); let g = pick3(deep, up, [4132, 1500, 300]); assert.deepStrictEqual([g.kind, g.wall], ['fal', 'a2']); for (let i = 0; i < 12; i++) assert.notStrictEqual(pick3(deep, up, [4132, 1500, 300], Math.cos(i * 30 * DEG) * 15, Math.sin(i * 30 * DEG) * 15).id, 't'); assert.strictEqual(pick3(deep, up, [12, 1500, 300], 0, 15).id, 'u', 'ami látszik, az igen');
 });
 
+// ---- 3D: mozgatás húzás közben ----
+const MC = Object.fromEntries('wall cap floor slab temp frame leaf metal glass board dark lamp'.split(' ').map((k, i) => [k, [i / 13, i / 7, .5]]));
+// Négy szoba egymás mellett, közös ajtókkal, két ablakkal, szerelvényekkel; a helyük rögzített
+const MOVE3 = () => {
+  const O = (id, type, wall, left, m) => ({ id, type, wall, left, width: 900, height: 2100, ...m }), R = (id, x, ops, m) => D(id, x, 0, 4000, 3000, { openings: ops, ...m });
+  return { rooms: [R('a', 0, [O('ab', 'ajto', 'a2', 1000, { hinge: 'bal', swing: 'be' }), O('aw', 'ablak', 'a1', 1000, { height: 1500, sill: 900 })]), R('b', 4100, [O('ba', 'ajto', 'b4', 1100, { hinge: 'jobb', swing: 'ki' }), O('bk', 'ajto', 'b3', 500, { hinge: 'bal', swing: 'be' })]), R('c', 8300, [O('cw', 'ablak', 'c1', 1000, { height: 1500, sill: null })], { height: null })],
+    links: [{ id: 'l', type: 'ajto', a: 'ab', b: 'ba', thick: 100 }], fittings: [FT('d', 'dugalj', { at: 3000, count: 2 }), FT('k', 'kapcsolo', { wall: 'a2', at: 500, height: 1100 }), CL('l', 'lampa', 2000, 1500), FT('m', 'dugalj', { room: 'b', wall: 'b1' }), FT('n', 'doboz', { room: 'c', wall: 'c3', height: null })] };
+};
+// Egy háromszöghalmaz elemenként: { 'réteg kulcs elem': számok }, a kihagyott elemek nélkül, az arrébb toltak a helyükön
+const byOwn3 = (M, c = { skip: {}, shift: {} }) => {
+  const S = ET.HOME3D_STRIDE, out = {}, take = (name, list, own, size) => own.forEach(o => { if (c.skip[o.id]) return; const l = Array.from(list.subarray(o.from, o.to)), d = c.shift[o.id]; if (d) for (let i = 0; i < l.length; i += size) for (let k = 0; k < 3; k++) l[i + k] += d[k]; assert(!out[name + ' ' + o.id]); out[name + ' ' + o.id] = l; });
+  for (const [t, n] of [['faces', S], ['lines', 3]]) for (const k in M[t]) take(t + ' ' + k, M[t][k], M.own[t][k], n); take('shade', M.shade, M.own.shade, S); take('glass', M.glass, M.own.glass, S); return out;
+};
+const same3 = (got, want, where) => { assert.deepStrictEqual(Object.keys(got).sort(), Object.keys(want).sort(), where); for (const k in want) { assert.strictEqual(got[k].length, want[k].length, where + ' ' + k); const i = want[k].findIndex((v, n) => !(Math.abs(v - got[k][n]) < .005)); assert(i < 0, where + ' ' + k + ' ' + i + ': ' + got[k][i] + ' ≠ ' + want[k][i]); } };
+const both3 = (B, m, c, where) => { const a = byOwn3(B, c), b = byOwn3(ET.home3dMesh(m, MC, c)); Object.keys(b).forEach(k => assert(!a[k], where + ': kétszer van ' + k)); return Object.assign(a, b); };
+t('3D mozgatás: az álló kép maradéka és a mozgó rész együtt pontosan a teljes újraszámolás; csak a megváltozott elem készül újra, a terv nem változik', () => {
+  const h = MOVE3(), text = JSON.stringify(h), base = model3(h), B = ET.home3dMesh(base, MC), fit = (g, id) => g.fittings.find(f => f.id === id), op = (g, r, id) => g.rooms[r].openings.find(o => o.id === id);
+  const cases = [
+    ['dugalj a falon', { kind: 'szerelveny', id: 'd' }, g => { fit(g, 'd').at = 3210; fit(g, 'd').height = 455; }, [], ['sd'], 0, 0],
+    ['dugalj másik szobába', { kind: 'szerelveny', id: 'd' }, g => { Object.assign(fit(g, 'd'), { room: 'c', wall: 'c2', at: 900 }); }, ['sd'], [], 0, 0],
+    ['lámpa', { kind: 'szerelveny', id: 'l' }, g => { fit(g, 'l').x = 1234; }, [], ['sl'], 0, 0],
+    ['törölt helyű szerelvény', { kind: 'szerelveny', id: 'k' }, g => { fit(g, 'k').at = null; }, ['sk'], [], 0, 0],
+    ['ajtó', { kind: 'nyilas', id: 'bk' }, g => { op(g, 1, 'bk').left = 1777; }, ['fal'], ['nbk'], 1, 0],
+    ['közös ajtó', { kind: 'nyilas', id: 'ab' }, g => { op(g, 0, 'ab').left = 1300; op(g, 1, 'ba').left = 800; }, ['fal'], ['nab'], 1, 0],
+    ['ablak, hiányzó parapettel', { kind: 'nyilas', id: 'cw' }, g => { op(g, 2, 'cw').left = 1500; }, ['fal'], ['ncw'], 1, 0],
+    ['külső fal', { kind: 'fal', id: 'a3', room: 'a' }, g => assert.strictEqual(ET.moveWall(g, 'a', 'a3', 370), 370), ['arnyek', 'fal'], [], 1, 1],
+    ['közös fal', { kind: 'fal', id: 'a2', room: 'a' }, g => assert.strictEqual(ET.moveWall(g, 'a', 'a2', -250), -250), null, null, 1, 1],
+    ['helyben', { kind: 'fal', id: 'a2', room: 'a' }, () => {}, [], [], 0, 0]
+  ];
+  cases.forEach(([name, what, change, skip, shift, walls, shade]) => {
+    const g = JSON.parse(text); change(g); const gt = JSON.stringify(g), m = ET.home3dMove(base, g, what), c = ET.home3dChange(base, m), full = model3(g);
+    if (skip) assert.deepStrictEqual([Object.keys(c.skip).sort(), Object.keys(c.shift).sort()], [skip, shift], name); assert.deepStrictEqual([c.walls, c.shade], [!!walls, !!shade], name);
+    same3(both3(B, m, c, name), byOwn3(ET.home3dMesh(full, MC)), name);
+    const flat = x => [x.fittings, x.parts, x.openings].map(l => l.map(e => JSON.stringify(e)).sort()); assert.deepStrictEqual(flat(m), flat(full), name); assert.strictEqual(JSON.stringify(g), gt); assert.strictEqual(JSON.stringify(h), text);
+    if (what.kind === 'szerelveny') assert.strictEqual(m.grid, base.grid, 'szerelvénynél a falak rácsa nem készül újra');
+  });
+  same3(byOwn3(ET.home3dMesh(base, MC)), byOwn3(B), 'az eredeti modell érintetlen');
+});
+t('3D mozgatás: véletlen lépések egymás után, mindig az eredetihez képest; egy szoba nézetében is', () => {
+  const R = rnd3(5), h = MOVE3(); for (const only of [null, 'a', 'b']) {
+    const full = g => ET.home3d(g.rooms, g.links, only, g.fittings), base = full(h), B = ET.home3dMesh(base, MC);
+    for (let i = 0; i < 40; i++) {
+      const g = JSON.parse(JSON.stringify(h)), pick = i % 3, f = g.fittings[Math.floor(R() * 4)]; let what;
+      if (!pick) { what = { kind: 'szerelveny', id: f.id }; if (f.on === 'fal') { f.at = Math.round(R() * 3000); f.height = Math.round(R() * 2700); } else { f.x = Math.round(R() * 4000); f.y = Math.round(R() * 3000); } }
+      else if (pick === 1) { what = { kind: 'nyilas', id: 'aw' }; g.rooms[0].openings[1].left = Math.round(R() * 3300); }
+      else { const w = 'a' + (1 + Math.floor(R() * 4)); what = { kind: 'fal', id: w, room: 'a' }; if (ET.moveWall(g, 'a', w, Math.round(R() * 1200 - 400)) === null) continue; }
+      const m = ET.home3dMove(base, g, what), c = ET.home3dChange(base, m); const name = only + ' ' + i + ' ' + JSON.stringify(what); same3(both3(B, m, c, name), byOwn3(ET.home3dMesh(full(g), MC)), name);
+    }
+  }
+});
+
 t('3D találat: véletlen képpontokban ugyanazt adja, amit a kirajzolt háromszögek közül legelöl látni', () => {
   const C = Object.fromEntries('wall cap floor slab temp frame leaf metal glass board dark lamp'.split(' ').map((k, i) => [k, [i, i, i]])), S = ET.HOME3D_STRIDE, h = FOUR3(); h.rooms[3].height = 3000;
   h.fittings = [FT('1', 'dugalj', { room: 'n', wall: 'n1', at: 700, count: 3 }), FT('2', 'eloszto', { room: 'e', wall: 'e2', at: 500, height: 1500 }), CL('3', 'lampa', 1500, 1500, { room: 'n' }), CL('4', 'kiallas3', 1200, 1300, { room: 'h' }), FT('5', 'lampa', { room: 'h', wall: 'h2', at: 1500, height: 1900 })];
