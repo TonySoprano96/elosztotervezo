@@ -2,7 +2,7 @@
    Egyszerű felépítés: minden változás után az egész képernyő újrarajzolódik a terv adataiból. */
 (function () {
   'use strict';
-  var ET = window.ET, U = ET.util, num = U.num, fmt = ET.fmt;
+  var ET = window.ET, V3 = window.View3D, U = ET.util, num = U.num, fmt = ET.fmt;
 
   // ---------- Tárolás a böngészőben ----------
   var LS = {
@@ -18,6 +18,7 @@
   var index = LS.get('et.index', []);
   var P = null, hist = [], fut = [], sel = null, sheet = null, view = { name: 'home' };
   var wiresOn = LS.get('et.wires', true) !== false; // vezetékek a rajzon: a nézet beállítása, nem a tervé
+  var fi3d = LS.get('et.fi3d', true) !== false; // próba: az FI-relék 3D képe a rajzon; ez is csak nézet
   // Kötés a rajzon. src: a kijelölt pont ({ dev, pt }) vagy null; hold: a kiindulás az összekötés után is megmarad; done: az utolsó összekötés
   // ({ a: a kiindulás, b }), amíg másba nem kezd; wire: a kijelölt vezeték ({ a, b }) vagy null, linked: két már összekötött pont megnyomása jelölte ki,
   // tap: a vezeték megnyomásának helye és a közeli vezetékek. A tervben nem tárolódik, fül- vagy tervváltáskor megszűnik.
@@ -118,7 +119,7 @@
   function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
   function route() {
     var h = location.hash.replace(/^#\/?/, '').split('/');
-    closeSheet(); dropGrab(); wiring = noWiring(); if (h[2] !== 'szekreny') aim = null;
+    V3.close(); closeSheet(); dropGrab(); wiring = noWiring(); if (h[2] !== 'szekreny') aim = null;
     if (h[0] === 'p' && h[1]) {
       if (!P || P.id !== h[1]) { if (!openProject(h[1])) { toast('A terv nem található.'); go('#/'); return; } }
       var tab = h[2] || 'szekreny';
@@ -156,7 +157,7 @@
     document.body.classList.toggle('wiring', barShown()); document.body.classList.toggle('wiring-pick', barShown() && !!(wiring.src || wiring.wire)); document.body.classList.toggle('wiring-src', !!wiring.src);
     var html = view.name === 'home' ? homeView() : view.name === 'settings' ? settingsView() : view.name === 'nyomtat' ? docView() : view.name === 'felirat' ? labelsView() : projView();
     var wrap = app.querySelector('.cab-wrap'), left = wrap ? wrap.scrollLeft : 0;
-    app.innerHTML = html;
+    app.innerHTML = html; paint3d();
     if (left && (wrap = app.querySelector('.cab-wrap'))) wrap.scrollLeft = left;
     var typing = typingKey && sheet && ae && dlg.contains(ae); // gépelés közben a mező érintetlen marad
     if (sheet && !typing) renderSheet();
@@ -169,6 +170,17 @@
     if (!typing) revealSel();
     document.title = (P && view.name !== 'home' ? (P.meta.customer || 'Névtelen terv') + ' – ' : '') + 'Elosztótervező';
   }
+
+  // ---------- 3D FI-relé (js/view3d.js) ----------
+  function fiData(d) { return { poles: parseInt(d.params.poles, 10) || 2, In: d.params.In, idn: d.params.idn, rtype: d.params.rtype, modules: ET.modulesOf(d), color: rgb(ET.CATEGORIES.fi.color), names: ET.pointsOf(P, d).filter(function (x) { return x.side === 'top'; }).map(function (x) { return x.name; }) }; }
+  function rgb(hex) { return [1, 3, 5].map(function (i) { return parseInt(hex.substr(i, 2), 16) / 255; }); }
+  // A szerkeszthető rajz FI-reléinek helyére a 3D kép kerül; a nyomtatott lap rajza 2D marad
+  function paint3d() {
+    if (!fi3d || view.name !== 'proj' || view.tab !== 'szekreny') return;
+    V3.paint(Array.prototype.slice.call(app.querySelectorAll('.cab.tap .dev.k-fi')), function (el) { return fiData(ET.find(P, el.getAttribute('data-id')).dev); });
+  }
+  var paintTimer = null;
+  window.addEventListener('resize', function () { clearTimeout(paintTimer); paintTimer = setTimeout(paint3d, 150); }); // elforgatáskor a hely mérete változik
 
   // Mezők: data-key = egyedi azonosító (fókusz megtartásához)
   function inputF(label, key, value, opts) {
@@ -770,7 +782,7 @@
     return '<p class="wire-how">Kötéshez nyomj meg egy csatlakozópontot a készülék tetején vagy alján, aztán a másikat.</p>' +
       '<div class="cab-wrap">' + cabinetHTML(P, { interactive: true, marks: marks }) + '</div>' +
       '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">' + legendHTML() + '<span class="small muted">' + fmt(res.stats.reservePct, 0) + ' % tartalék (' + res.stats.free + ' modul)</span></div>' +
-      '<div class="wire-bar"><div class="chips"><button class="chip toggle" data-act="wires" data-key="act:wires" role="switch" aria-checked="' + wiresOn + '"><i aria-hidden="true"></i>Vezetékek</button></div>' + wireLegendHTML(P) + '</div>' +
+      '<div class="wire-bar"><div class="chips"><button class="chip toggle" data-act="wires" data-key="act:wires" role="switch" aria-checked="' + wiresOn + '"><i aria-hidden="true"></i>Vezetékek</button>' + (V3.ready() ? '<button class="chip toggle" data-act="fi3d" data-key="act:fi3d" role="switch" aria-checked="' + fi3d + '"><i aria-hidden="true"></i>3D FI</button>' : '') + '</div>' + wireLegendHTML(P) + '</div>' +
       selbar + (P.bars ? '<div class="bars-list"><div class="h2">Villás sínek</div><div class="chips">' + P.bars.slice().sort(function (a, b) { return a.row - b.row || a.pos - b.pos; }).map(function (b) {
         return '<button class="chip" data-act="bar" data-id="' + esc(b.id) + '">' + ic('edit', 'sm') + ' ' + esc(barName(b)) + '</button>'; }).join('') + '</div></div>' : '') + (P.busbars ? '<div class="bars-list"><div class="h2">Nulla- és PE-sínek</div><p class="note" style="margin:0">Kötéshez nyomd meg a sín bármelyik furatát. Áthelyezéshez tartsd rajta az ujjad, majd húzd bármelyik sor fölé vagy alá; a nevére nyomva szerkeszthető.</p><div class="chips">' + P.busbars.slice().sort(function (a, b) { return a.lane - b.lane; }).map(function (b) {
         return '<button class="chip" data-act="busbar" data-id="' + esc(b.id) + '">' + ic('edit', 'sm') + ' ' + esc(ET.devName(P, b) + ', ' + laneName(b.lane)) + '</button>'; }).join('') + '</div></div>' : '') + '<div style="display:flex;flex-direction:column;gap:8px"><div class="h2">Készülék hozzáadása</div><div class="chips">' + quick + '</div></div>' + wiringBar();
@@ -1120,7 +1132,8 @@
         var widths = [{ v: 0, t: ET.defaultModules(d) + ' (alapérték)' }]; for (var w = 1; w <= ET.MAX_WIDTH; w++) widths.push(w);
         flds += selectF('Szélesség (modul)', 'dev:width', d.width || 0, widths, { attrs: ' data-num="1"' });
       }
-      body = '<section class="card"><div class="h2">' + esc(t.name) + '</div>' + (t.hint ? '<p class="note" style="margin:0">' + esc(t.hint) + '</p>' : '') + '<div class="grid2">' + flds + '</div><div class="small muted">' + esc(d.type === 'vakfedel' ? '' : fullName(d)) + ' · ' + ET.modulesOf(d) + ' modul</div></section>';
+      body = '<section class="card"><div class="h2">' + esc(t.name) + '</div>' + (t.hint ? '<p class="note" style="margin:0">' + esc(t.hint) + '</p>' : '') + '<div class="grid2">' + flds + '</div><div class="small muted">' + esc(d.type === 'vakfedel' ? '' : fullName(d)) + ' · ' + ET.modulesOf(d) + ' modul</div>' +
+        (d.type === 'fi' && V3.ready() ? '<button class="btn" data-act="rotate3d" data-id="' + d.id + '" data-key="act:rotate3d">' + ic('box', 'sm') + ' Forgatás 3D-ben</button>' : '') + '</section>';
       if (d.circuit) {
         var ci = d.circuit, I = ET.currentOf(d), vd = ET.vdrop(d);
         var wiredPh = ET.wiredPhase(P, d); // bekötött körnél a vezeték adja meg a fázist, itt csak látszik
@@ -1389,6 +1402,8 @@
       }
       case 'cut': cutWire(P.wires[+el.getAttribute('data-wire')]); break;
       case 'wires': wiresOn = !wiresOn; LS.set('et.wires', wiresOn); render(); break;
+      case 'fi3d': fi3d = !fi3d; LS.set('et.fi3d', fi3d); render(); break;
+      case 'rotate3d': { var fd3 = ET.find(P, id).dev; V3.rotate(fiData(fd3), stripText(P, fd3, {}), fullName(fd3)); break; }
       case 'desel': sel = aim = null; render(); break;
       case 'move': moveSel(parseInt(el.getAttribute('data-dir'), 10)); break;
       case 'edit': editDevice(id); break;
@@ -1619,7 +1634,7 @@
   function abortGrab() { var was = grab && grab.on; dropGrab(); if (was) grab = { dead: true }; }
   function pickUp() {
     var g = grab, el = g.el; if (!el.isConnected || dlg.open) { grab = null; return; }
-    var box = el.getBoundingClientRect(), rail = el.closest('.rail, .bb-lane'), copy = el.cloneNode(true);
+    var box = el.getBoundingClientRect(), rail = el.closest('.rail, .bb-lane'), copy = el.cloneNode(true); V3.copy(el, copy);
     ['data-act', 'data-id', 'id', 'title', 'aria-label'].forEach(function (n) { copy.removeAttribute(n); });
     copy.classList.remove('sel'); copy.style.width = box.width + 'px'; copy.style.height = box.height + 'px'; if (g.bus) copy.style.left = copy.style.top = 0; copy.tabIndex = -1;
     g.layer = document.createElement('div'); g.layer.className = 'grab-layer'; g.layer.setAttribute('aria-hidden', 'true');

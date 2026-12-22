@@ -1816,6 +1816,65 @@ placed: ends.every(t => pts.some(d => d.key === t.key && t.x > d.b.left && t.x <
     assert.deepStrictEqual((await busOf(page)).map(b => [b.lane, b.pos]), [[3, 5]]); assert.deepStrictEqual(await h.rows(), rows); await checkBus(page, '.cab', 16); assert.strictEqual(await page.locator('.dragging, .drop-mark, body.grabbing').count(), 0);
   });
 
+  // ---------- 3D FI-relé (próba) ----------
+  // A 3D képek a rajzon: a készülék helye, a kép helye és a képpontok (kitöltött arány a szélen, különböző színek száma)
+  const pics = page => page.$$eval('.cab.tap .dev.k-fi', x => x.map(d => {
+    const c = d.querySelector('.v3'), D = d.getBoundingClientRect(); if (!c || !c.offsetWidth) return null;
+    const b = c.getBoundingClientRect(), px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, seen = new Set(); let edge = 0;
+    for (let i = 0; i < px.length; i += 4) seen.add(px[i] >> 4 << 8 | px[i + 1] >> 4 << 4 | px[i + 2] >> 4);
+    for (let y = 0; y < c.height; y++) [2, c.width - 3].forEach(q => { if (px[(y * c.width + q) * 4 + 3] > 200) edge++; });
+    return { fits: Math.abs(b.left - D.left) < 1 && Math.abs(b.right - D.right) < 1 && Math.abs(b.top - D.top) < 1 && Math.abs(b.bottom - D.bottom) < 1, sharp: c.width >= 1.9 * D.width, edge: edge / c.height / 2, colors: seen.size, flat: d.querySelector('.face').offsetHeight };
+  }));
+  for (const [label, device, tpl] of [['telefon', PHONE, 'lakas1f'], ['iPad', IPAD, 'haz3f']]) {
+    await t('3D FI, ' + label + ': a kép kitölti az FI helyét, egyetlen WebGL-környezettel; a pontok a helyükön maradnak és köthetők; ki- és bekapcsolható, a tervet nem érinti', device, tpl, async (h, page) => {
+      const fi = (await h.rows()).flat().find(d => d.type === 'fi').id, plan = await h.rows(), n = await page.locator('.cab .dev.k-fi').count(), sw = page.locator('[data-act="fi3d"]');
+      const good = async () => { const p = await pics(page); assert.strictEqual(p.length, n); p.forEach(x => assert(x && x.fits && x.sharp && x.edge > .97 && x.colors > 40 && !x.flat, JSON.stringify(x))); };
+      const pts = () => page.$$eval('.dev.k-fi .pt', x => x.map(e => { const b = e.getBoundingClientRect(), d = e.closest('.dev').getBoundingClientRect(); return [e.textContent, Math.round(b.left - d.left), Math.round(b.top - d.top), Math.round(b.width), Math.round(b.height)]; }));
+      await good(); const at = await pts(), st = await page.evaluate(() => View3D.stat); assert.strictEqual(st.contexts, 1); assert(st.draws <= n);
+      assert.strictEqual(await page.locator('.dev.k-fi > .fib').count(), n); await checkPoints(h, page);
+      await h.press(sw); assert.strictEqual(await sw.getAttribute('aria-checked'), 'false'); assert((await pics(page)).every(x => x === null)); assert(await page.locator('.dev.k-fi .face').first().isVisible()); assert.deepStrictEqual(await pts(), at);
+      await page.reload(); await page.waitForSelector('.dev'); assert((await pics(page)).every(x => x === null)); await h.press(sw); await good(); assert.deepStrictEqual(await h.rows(), plan);
+      // kötés a 3D képen; a kijelölés és az újrarajzolás új WebGL-rajz nélkül
+      const draws = await page.evaluate(() => View3D.stat.draws), Ls = tpl === 'haz3f' ? 'L1' : 'L', mcb = plan.flat().find(d => d.type === 'mcb').id, was = await wiresOf(page);
+      await tapPt(h, page, fi, 'bN'); assert.strictEqual(await page.locator('.dev[data-id="' + fi + '"] .pt.src').count(), 1); await h.press(inBar(page, 'Mégse'));
+      const own = was.find(w => w.includes(fi + '.b' + Ls)); assert(own, was.join());
+      await tapPt(h, page, fi, 'bN'); await tapPt(h, page, plan.flat().filter(d => d.type === 'fi')[1].id, 'bN'); assert.strictEqual((await wiresOf(page)).length, was.length + 1); await good(); assert(mcb);
+      assert.strictEqual(await page.evaluate(() => View3D.stat.draws), draws);
+      // az átírt adat új képet ad
+      await h.tap(fi); assert(await page.locator('.dev.k-fi.sel .v3').isVisible()); await page.selectOption('[data-key="dev:params.In"]', '63'); await h.settle(); assert.strictEqual(await page.evaluate(() => View3D.stat.draws), draws + 1); await h.close(); await good();
+    });
+  }
+
+  await t('3D FI, telefon: a forgatható nézet az FI adataival nyílik, ujjal forog, a kar kapcsolható; bezárás után nem rajzol', PHONE, 'lakas1f', async (h, page) => {
+    const d = (await h.rows()).flat().find(x => x.type === 'fi'), draws = () => page.evaluate(() => View3D.stat.draws), wait = ms => page.waitForTimeout(ms), cv = page.locator('.v3-dlg canvas'), btn = n => page.locator('.v3-dlg').getByRole('button', { name: n, exact: true });
+    const look = () => cv.evaluate(c => { const x = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = 0, n = 0; for (let i = 0; i < x.length; i += 4) if (x[i + 3]) { n++; s = (s * 31 + x[i]) >>> 0; } return { s, n }; });
+    // terhelt gépen a következő képkocka késhet: a várt állapotig figyel, legfeljebb 4 mp-ig
+    const until = async (ok, msg) => { let v; for (let i = 0; i < 80; i++) { v = await look(); if (ok(v)) return v; await wait(50); } assert.fail(msg + ' ' + JSON.stringify(v)); };
+    const calm = async () => { let n = await draws(), same = 0; while (same < 4) { await wait(50); const m = await draws(); same = m === n ? same + 1 : 0; n = m; } return n; };
+    const plan = await h.rows(); await h.tap(d.id); await h.press(page.locator('[data-act="rotate3d"]')); await until(v => v.n > 5000, 'nincs kép'); await calm();
+    assert.strictEqual(await page.locator('.v3-dlg h2').innerText(), 'FI 1\nFI-relé 2P ' + d.params.In + ' A ' + d.params.idn + ' mA ' + d.params.rtype + ' típus');
+    const a = await look(); assert(a.n > 5000); let n = await draws(); await wait(200); assert.strictEqual(await draws(), n, 'magától rajzol');
+    const box = await cv.boundingBox(), cdp = await page.context().newCDPSession(page), x = box.x + box.width / 2, y = box.y + box.height / 2, touch = (type, ...p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p.map(([x, y], id) => ({ x, y, id })) });
+    await touch('touchStart', [x, y]); await touch('touchMove', [x + 70, y + 20]); await touch('touchEnd'); await until(v => v.s !== a.s, 'nem forog'); await calm(); const b = await look();
+    await touch('touchStart', [x - 40, y], [x + 40, y]); await touch('touchMove', [x - 50, y], [x + 50, y]); await touch('touchMove', [x - 80, y], [x + 80, y]); await touch('touchEnd'); await until(v => v.n > b.n * 1.3, 'két ujjal nem nagyít'); await wait(500); // a böngésző a kétujjas mozdulat után 0,1 mp-en belüli koppintásból nem mindig csinál kattintást
+    await h.press(btn('Alapnézet')); await until(v => v.s === a.s, 'nem áll vissza az alapnézet');
+    await h.press(btn('Lekapcsolás')); await until(v => v.s !== a.s, 'nem mozdul a kar'); await calm(); assert.match(await cv.getAttribute('aria-label'), /kikapcsolva/); n = await draws(); await wait(150); assert.strictEqual(await draws(), n);
+    await h.press(btn('Felkapcsolás')); await h.press(btn('Bezárás')); assert.strictEqual(await page.locator('.v3-dlg').count(), 0); assert(await h.open()); n = await draws();
+    await page.setViewportSize({ width: 400, height: 844 }); await wait(300); assert(await draws() <= n + 1); assert.deepStrictEqual(await h.rows(), plan); // elforgatáskor csak a rajz képe frissül
+    await h.press(page.locator('[data-act="rotate3d"]')); await page.keyboard.press('Escape'); await wait(50); assert.strictEqual(await page.locator('.v3-dlg').count(), 0); assert(await h.open()); assert.strictEqual(await page.evaluate(() => View3D.stat.contexts), 1);
+  });
+
+  await t('3D FI, iPad: nyomtatásban a 2D rajz marad', IPAD, 'lakas1f', async (h, page) => {
+    assert((await pics(page)).every(Boolean)); await page.emulateMedia({ media: 'print' }); assert((await pics(page)).every(x => x === null)); assert(await page.locator('.cab .dev.k-fi .face').first().isVisible()); await page.emulateMedia({ media: null });
+    await goTab(h, page, 'nyomtat'); assert.strictEqual(await page.locator('.v3, .d3').count(), 0); assert(await page.locator('.doc .dev.k-fi .face').first().isVisible());
+  });
+
+  await t('3D FI, WebGL nélkül: a 2D rajz látszik, a 3D gombok nem', PHONE, null, async (h, page) => {
+    await page.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k) { return /webgl/.test(k) ? null : g.apply(this, arguments); }; });
+    await page.reload(); await page.click('[data-tpl="lakas1f"]'); await page.waitForSelector('.dev'); assert(await page.locator('.dev.k-fi .face').first().isVisible()); assert.strictEqual(await page.locator('.v3, .d3, [data-act="fi3d"]').count(), 0);
+    await h.tap((await h.rows()).flat().find(d => d.type === 'fi').id); assert.strictEqual(await page.locator('[data-act="rotate3d"]').count(), 0); await h.close();
+  });
+
   await browser.close();
   if (only.length && !seen) { console.error('Nincs ilyen nevű teszt: ' + only.join(', ')); process.exit(1); }
   console.log(n + ' képernyőteszt rendben' + (parts > 1 ? ' (' + part + '/' + parts + '. rész, összesen ' + seen + ' teszt).' : '.'));

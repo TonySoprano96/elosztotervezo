@@ -481,6 +481,21 @@ body.wiring > #toast { bottom: auto; top: calc(64px + env(safe-area-inset-top));
 .strip .cell .terms { display: flex; align-self: stretch; } .strip .cell .terms i { flex: 1; font: 700 7.5pt Arial, sans-serif; }
 @media screen { .labels-wrap { overflow-x: auto; } }
 .strip-cap { font-family: Arial, sans-serif; font-size: 8pt; margin-bottom: 1mm; color: #333; }
+/* 3D FI-relé (js/view3d.js): a képernyőn a kép takarja a 2D előlapot; nyomtatásban a 2D rajz marad */
+.dev > .v3 { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+@media screen {
+  .dev.d3 { background: #23272D; } .dev.d3 > .term, .dev.d3 > .face { display: none; }
+  /* a jelek a középső két sorkapocs-csavar közé kerülnek: alul az FI száma, felül a bekötetlen jele */
+  .dev.d3 > .fib { left: 50%; transform: translateX(-50%); } .dev.d3.dev > .nofeed { left: calc(50% - 6px); bottom: auto; top: 28.5px; }
+}
+@media print { .dev > .v3, .v3-dlg { display: none; } }
+.v3-dlg { border: 0; padding: 0; margin: auto; width: 100%; max-width: 760px; height: 100%; max-height: min(100%, 860px); background: var(--bg); color: var(--text); overflow: hidden; }
+.v3-dlg[open] { display: flex; flex-direction: column; } .v3-dlg::backdrop { background: rgba(15, 23, 42, .6); }
+.v3-head { display: flex; align-items: center; gap: 8px; padding: max(10px, env(safe-area-inset-top)) 12px 10px 18px; background: var(--surface); border-bottom: 1px solid var(--border); } .v3-head h2 { flex: 1; min-width: 0; font-size: 17px; } .v3-head h2 span { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
+.v3-dlg canvas { flex: 1; min-height: 0; width: 100%; touch-action: none; cursor: grab; background: linear-gradient(180deg, #DFE6EC, #B9C3CD); -webkit-user-select: none; user-select: none; }
+.v3-dlg .note { margin: 8px 16px 0; text-align: center; }
+.v3-foot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); } @media (min-width: 560px) { .v3-dlg { border-radius: 20px; } .v3-foot { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-height: 500px) { .v3-dlg { border-radius: 0; } .v3-dlg .note { display: none; } }
 @media print {
   body { background: #fff; }
   .no-print, .tabbar, .topbar, #toast { display: none !important; }
