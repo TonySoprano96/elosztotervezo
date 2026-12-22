@@ -22,6 +22,8 @@ A bekötés kész terve és a korábban jóváhagyott számpéldák: `TERV-bekot
 - A lakástervező ebbe a programba kerül, nem külön alkalmazásba.
 - A csövek falban, aljzatban és födémben is mehetnek, mindhárom kell. Általában falban és aljzatban mennek.
 - A ráhagyás 20%.
+- A dugaljakat, a csöveket és az elosztót kézzel rajzolja be oda, ahová akarja. A program magától semmit nem helyez el és nem vezet útvonalat; az alapérték csak a magasságot tölti ki, és átírható.
+- A Lakás fül kinézete a jóváhagyott látványterv szerinti: `docs/lakas-ful-latvanyterv.png`.
 
 ## Feltételezések
 
@@ -126,6 +128,9 @@ A darabszám minden csőszakaszon átírható.
 - [x] 8. 3D nézet a lakásról
   - Kész, ha: ujjal forgatható és nagyítható; a falak, ajtók és ablakok az alaprajz szerinti helyen vannak; a néző felőli falak nem takarják el a belsőt; a kiválasztott szoba külön is nézhető; csak változáskor rajzol; WebGL nélkül érthető üzenet jön; a készülékek 3D rajza a szekrényben nem változik
 
+- [ ] 8/b. A Lakás fül új felülete a jóváhagyott látványterv szerint (`docs/lakas-ful-latvanyterv.png`)
+  - Kész, ha: felül Alaprajz / 3D / Szobák váltó van; az alaprajz kitölti a helyet, valós falvastagsággal, a szobákon kívüli méretvonalakkal, hosszú magyarázó szöveg nélkül; a szoba és a nyílás adatai alulról nyíló, a rajzot szabadon hagyó lapon, soronként egy adattal szerkeszthetők, számozott falakkal; a Szobák lista összesítést és hiányzó adatot mutat; minden korábbi művelet megmarad
+
 **Megálló: a felhasználó telefonon kipróbálja, a 2. szakasz az ő jelzésére indul.**
 
 ### 2. szakasz: szerelvények és nyomvonalak
@@ -139,8 +144,8 @@ A darabszám minden csőszakaszon átírható.
   - Csőszakasz két pont között, töréspontokkal, felület szerint: fal, aljzat, födém. Szerelvény, doboz és elosztó a csomópont; csőből csak csomópontban lehet elágazni
   - Kész, ha: a „Számpéldák” 1–4. nyers hosszai kijönnek; egy szakasz a felületek között is válthat, a függőleges részekkel együtt; nincs lebegő vagy nulla hosszú szakasz; szerelvény mozgatásakor a cső vége követi, törlésekor a program megmondja, mely szakaszok szűnnek meg
 - [ ] 12. Nyomvonal rajzolása
-  - Két pont kijelölése után a felület kiválasztása: falban a két pont közt, aljzaton át vagy födémen át. A töréspontok ujjal húzhatók
-  - Kész, ha: telefonon, aljzaton át, három érintéssel köthető össze egy dugalj az elosztóval; sorban több szerelvény is felfűzhető; a három felület színben és vonalfajtában is eltér, fekete-fehérben is megkülönböztethető; felületenként ki-be kapcsolható; nyíláson átmenő fali csövet jelez
+  - Kézi rajzolás: a felhasználó választja a felületet (fal, aljzat, födém), és pontról pontra ő rajzolja a csövet oda, ahová akarja; a pontok utólag ujjal húzhatók, törölhetők, beszúrhatók. A függőleges fel- és leállás a felületváltásból adódik. Automatikus útvonal nincs
+  - Kész, ha: telefonon, tetszőleges töréspontokkal berajzolható egy cső a dugaljtól az elosztóig; a pont a közeli szerelvényhez, falhoz és derékszöghöz igazodik, de ez kikapcsolható; sorban több szerelvény is felfűzhető; a három felület színben és vonalfajtában is eltér, fekete-fehérben is megkülönböztethető; felületenként ki-be kapcsolható; nyíláson átmenő fali csövet jelez
 - [ ] 13. Körök hozzárendelése és nyomvonal 3D-ben
   - Kész, ha: szerelvényhez a terv meglévő köre rendelhető, vagy innen új kör vehető fel; a kör törlésekor a szerelvény megmarad „nincs körhöz rendelve” jellel; egy kör kiválasztásakor az összes szerelvénye és csöve kiemelődik alaprajzon, falnézeten és 3D-ben; 3D-ben az aljzatban és födémben futó cső is látszik
 
