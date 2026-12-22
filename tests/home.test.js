@@ -2,7 +2,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-['data', 'core', 'home-data', 'home'].forEach(f => require('../js/' + f + '.js'));
+['data', 'core', 'home-data', 'home', 'home-speech'].forEach(f => require('../js/' + f + '.js'));
 const ET = globalThis.ET, S = ET.mergeSettings(null), copy = o => JSON.parse(JSON.stringify(o));
 let n = 0;
 function t(name, fn) { try { fn(); } catch (e) { console.error('✗ ' + name); throw e; } n++; console.log('✓ ' + name); }
@@ -200,6 +200,147 @@ t('Illesztés előtt a szobák egymás mellett, átfedés nélkül állnak; a hi
   assert.deepStrictEqual(ET.homeLayout([]), { rooms: [], w: 0, h: 0 });
 });
 
+// ---- Diktált szöveg ----
+/* Az eredmény tömören: „Név magasság: falak; nyílás fal bal szélesség×magasság parapet”, cm-ben; a beugró sarok 'b', a hiányzó adat '-'.
+   Utána a kérdések, a nem elhangzott adatok nélkül: „kód mező „szövegrész” ajánlatok” */
+const cm = v => v === null ? '-' : typeof v === 'number' ? v / 10 : v;
+function heard(text) {
+  const r = ET.readSpeech(text), spot = {}; r.rooms.forEach(m => m.walls.forEach((w, i) => { spot[w.id] = i + 1 + '.'; }));
+  const rooms = r.rooms.map(m => [m.name + ' ' + cm(m.height) + ': ' + m.walls.map(w => cm(w.len) + ({ bal: 'b', jobb: '' }[w.turn] ?? '?')).join(' '),
+    ...m.openings.map(o => [o.type || '-', spot[o.wall] || '-', cm(o.left), cm(o.width) + '×' + cm(o.height), ...(o.type === 'ablak' ? [cm(o.sill)] : [])].join(' '))].join('; '));
+  r.questions.forEach(q => {
+    assert.strictEqual(q.quote, text.slice(q.from, q.to), text); assert(q.quote && q.text, text);
+  });
+  return [...rooms, ...r.questions.filter(q => q.code !== 'hianyzik').map(q => (q.code + ' ' + q.key + ' „' + q.quote + '” ' + q.options.map(o => spot[o.value] || cm(o.value)).join('|')).trim())];
+}
+const N54 = 'Nappali -: 500 400 500 400';
+const SPEECH = {
+  'Diktálás: a terv példája': [
+    ['Nappali, öt méter húsz szer négy tíz, belmagasság kettő hetven. Ajtó az első falon, a bal saroktól nyolcvan centire, kilencven széles.', 'Nappali 270: 520 410 520 410; ajto 1. 80 90×-'],
+    ['nappali 5 m 20 szer 4 10 belmagassag 2 70 ajto az elso falon a bal saroktol 80 centire 90 szeles', 'Nappali 270: 520 410 520 410; ajto 1. 80 90×-']
+  ],
+  'Diktálás: számok számjeggyel és betűvel, méterben és centiben, minden szorzásalakkal': [
+    ['Konyha 4x3', 'Konyha -: 400 300 400 300'],
+    ['Konyha 4,20 m x 3,10 m', 'Konyha -: 420 310 420 310'],
+    ['Konyha 5.20 × 4.10. Belmagasság 2.70.', 'Konyha 270: 520 410 520 410'],
+    ['Konyha 5 méter 20-szor 4 10', 'Konyha -: 520 410 520 410'],
+    ['Konyha 5m20 x 4m10', 'Konyha -: 520 410 520 410'],
+    ['Konyha 5:20 x 4:10', 'Konyha -: 520 410 520 410'],
+    ['Konyha öt húsz, szer, négy tíz', 'Konyha -: 520 410 520 410'],
+    ['Konyha négyszer három, belmagassag ketto hetvenot', 'Konyha 275: 400 300 400 300'],
+    ['Konyha ötször négyes, két hetvenes belmagassággal', 'Konyha 270: 500 400 500 400'],
+    ['Konyha 3,5 szorozva 4,2-vel', 'Konyha -: 350 420 350 420'],
+    ['Konyha öt méter szorozva négy méter tízzel', 'Konyha -: 500 410 500 410'],
+    ['Konyha két és fél méter szer három és fél', 'Konyha -: 250 350 250 350'],
+    ['Konyha másfélszer három, belmagasság kettőhetven', 'Konyha 270: 150 300 150 300'],
+    ['Konyha öt egész két tized szer négy egész öt század', 'Konyha -: 520 405 520 405'],
+    ['Konyha öt méter hetvenöt centi szer négy méter öt centi', 'Konyha -: 575 405 575 405'],
+    ['Konyha 420 x 310 cm', 'Konyha -: 420 310 420 310'],
+    ['Konyha 420 szor 310', 'Konyha -: 420 310 420 310'],
+    ['Konyha 5200 x 4100, belmagasság 2700 mm', 'Konyha 270: 520 410 520 410'],
+    ['Konyha háromszáz húsz centi szer hetven öt centi', 'Konyha -: 320 75 320 75'],
+    ['Konyha 5 méter hosszú 4 méter széles 2,70 magas', 'Konyha 270: 500 400 500 400'],
+    ['Konyha hossza 5 méter szélessége 4 méter magassága 2,70', 'Konyha 270: 500 400 500 400'],
+    ['Konyha 5 méter hossz 4 méter szélesség 2,70 belmagasság', 'Konyha 270: 500 400 500 400']
+  ],
+  'Diktálás: több szoba egymás után, ismeretlen névvel is': [
+    ['nappali 5x4 belmagasság 2,70 konyha 4x3 belmagasság 2,60 fürdő 2x2', 'Nappali 270: 500 400 500 400', 'Konyha 260: 400 300 400 300', 'Fürdő -: 200 200 200 200'],
+    ['Borospince, 4x3. Zsófi szobája, 3,5x4. 2. szoba 4x4. Háló 2, 4x3', 'Borospince -: 400 300 400 300', 'Zsófi szobája -: 350 400 350 400', '2. szoba -: 400 400 400 400', 'Háló 2 -: 400 300 400 300'],
+    ['Szoba 3x4. Szoba 4x4. A szoba belmagassága 2,60', 'Szoba -: 300 400 300 400', 'Szoba 260: 400 400 400 400'],
+    ['Konyha étkező 6x4\nAmerikai konyhás nappali 6x5', 'Konyha étkező -: 600 400 600 400', 'Amerikai konyhás nappali -: 600 500 600 500'],
+    ['Hát, a következő szoba a nappali, az öt méter hosszú és négy méter széles, a belmagasság pedig két méter hetven.', 'Nappali 270: 500 400 500 400'],
+    ['Nappali 5x4. Konyha 4x3. A nappaliban ablak a 3. falon.', N54 + '; ablak 3. - -×- -', 'Konyha -: 400 300 400 300'],
+    ['Az első szoba a nappali, 5x4. Második szoba: 3x4.', N54, 'Második szoba -: 300 400 300 400'],
+    ['4x3', ' -: 400 300 400 300'],
+    ['Konyha 4x3 ajtó az első falon a bal saroktól 10 centire 90 széles 210 magas borospince 3x2', 'Konyha -: 400 300 400 300; ajto 1. 10 90×210', 'Borospince -: 300 200 300 200', 'ketertelmu name „borospince” Borospince']
+  ],
+  'Diktálás: L alakú szoba falanként, jobbra és balra fordulással': [
+    ['Nappali L alakú, öt méter, jobbra, három méter, jobbra, kettő, balra, egy ötven, jobbra, három, jobbra, négy ötven, jobbra. Belmagasság 2,70.', 'Nappali 270: 500 300 200b 150 300 450'],
+    ['nappali első fal 5 méter jobbra második fal 3 méter jobbra harmadik fal 2 méter balra 4. fal 1,5 m jobbra 5. fal 3 m jobbra 6. fal 4 m 50 jobbra', 'Nappali -: 500 300 200b 150 300 450'],
+    ['Nappali 5 m jobbra 3 m jobbra 5 m jobbra 3 m jobbra ajtó az első falon 90 centi széles, a bal saroktól 1 m', 'Nappali -: 500 300 500 300; ajto 1. 100 90×-'],
+    ['Nappali, L alakú, 5x4', 'Nappali -: ', 'ketertelmu walls „L alakú, 5x4”']
+  ],
+  'Diktálás: ajtó, ablak, átjáró, magassággal és parapettel': [
+    ['Nappali 5x4. Ablak a második falon, a bal saroktól egy méterre, egy húsz széles, egy ötven magas, parapet kilencven.', N54 + '; ablak 2. 100 120×150 90'],
+    ['Nappali 5x4. A második falon a bal saroktól egy méterre egy 120x150-es ablak 90-es parapettel', N54 + '; ablak 2. 100 120×150 90'],
+    ['Nappali 5x4. Ablak a 2. falon. Szélesség: 120, magasság: 150, parapet: 90, bal saroktól: 100.', N54 + '; ablak 2. 100 120×150 90'],
+    ['Nappali 5x4. Ablak a 3. falon a bal sarkától hetvenöt centire, a padlótól 90 centire, szélessége 1 m 20 cm, magassága 150 cm', N54 + '; ablak 3. 75 120×150 90'],
+    ['Nappali 5x4. Átjáró a harmadik falon, balról másfél méter, 1,4 széles, 2,4 magas', N54 + '; atjaro 3. 150 140×240'],
+    ['Nappali 5x4. Ajtó az 1. falon, bal saroktól fél méter, 90/210', N54 + '; ajto 1. 50 90×210'],
+    ['Nappali 5,20-szor 4,10 belmagasság 2,70 ajtó az 1. falon a bal saroktól 80 cm-re 90 cm széles 2 m 10 magas ablak a 3. falon a bal saroktól 1 m 20-ra 1 m 50 széles 1 m 40 magas parapet 90', 'Nappali 270: 520 410 520 410; ajto 1. 80 90×210; ablak 3. 120 150×140 90'],
+    ['Nappali 5x4 ajtó az utolsó falon 80 centire a bal saroktól 75-ös', N54 + '; ajto 4. 80 75×-'],
+    ['Nappali 5x4 az első falon a bal saroktól 50 centire ajtó 90 széles a második falon a bal saroktól 60 centire ablak 120 széles', N54 + '; ajto 1. 50 90×-; ablak 2. 60 120×- -'],
+    ['Nappali 5x4. Ajtó az első falon, 75 széles, és egy 90 centi széles ablak a második falon', N54 + '; ajto 1. - 75×-; ablak 2. - 90×- -']
+  ],
+  'Diktálás: hihetetlen méretnél rákérdez, de az értéket nem dobja el': [
+    ['Nappali 52 m x 4 m', 'Nappali -: 5200 400 5200 400', 'hihetetlen len „52 m” 5200|520|52'],
+    ['Nappali öt centi szer négy méter', 'Nappali -: 5 400 5 400', 'hihetetlen len „öt centi” 5|50|500'],
+    ['Nappali 5x4, belmagasság 27 méter', 'Nappali 2700: 500 400 500 400', 'hihetetlen height „belmagasság 27 méter” 2700|270'],
+    ['Nappali 5x4. Ajtó az első falon, a bal saroktól 1 méterre, 9 méter széles', N54 + '; ajto 1. 100 900×-', 'hihetetlen left „bal saroktól 1 méterre” 100', 'hihetetlen width „9 méter széles” 900|90'],
+    ['Nappali 5x4. Ajtó az első falon a bal saroktól 4,5 méterre 90 széles', N54 + '; ajto 1. 450 90×-', 'hihetetlen left „bal saroktól 4,5 méterre” 450|45'],
+    ['Nappali 5x4 belmagasság 2,7. Ablak az első falon a bal saroktól 1 méterre, 1,5 széles, 1,5 magas, 1,5 parapet', 'Nappali 270: 500 400 500 400; ablak 1. 100 150×150 150', 'hihetetlen sill „1,5 parapet” 150|15']
+  ],
+  'Diktálás: a kétértelmű résznél nem tippel, a lehetséges értékeket felajánlja': [
+    ['Nappali öt öt szer négy', 'Nappali -: - 400 - 400', 'ketertelmu len „öt öt” 505|550'],
+    ['Nappali 52 x 4', 'Nappali -: - 400 - 400', 'ketertelmu len „52” 520|52'],
+    ['Nappali 5 20 4 10', 'Nappali -: - - - -', 'ketertelmu len „5 20” 520', 'ketertelmu len „4 10” 410'],
+    ['Nappali kb 5 méter szer 4 vagy 5 méter', 'Nappali -: - - - -', 'ketertelmu len „kb 5 méter” 500', 'ketertelmu len „4 vagy 5 méter” 400|500'],
+    ['Nappali 5x4x2,70', N54, 'ketertelmu height „2,70” 270'],
+    ['Nappali 5x4, 5,2x4', 'Nappali -: - 400 - 400', 'ellentmondas len „5x4, 5,2” 500|520'],
+    ['Konyha 4 méter szer 3 méter 90 széles ajtó az első falon', 'Konyha -: 400 - 400 -; ajto 1. - -×-', 'ketertelmu len „3 méter 90” 390', 'nemertett null „széles”'],
+    ['Nappali 5x4. Egy kilencven széles ajtó az első falon', N54 + '; ajto 1. - -×-', 'ketertelmu width „Egy kilencven széles” 190|90'],
+    ['Nappali 5x4. Ajtó az első falon 90 széles ablak a második falon', N54 + '; ajto 1. - -×-; ablak 2. - -×- -', 'ketertelmu width „90 széles” 90'],
+    ['Nappali 5x4. Két méter tíz magas, kilencven széles ajtó az első falon', N54 + '; ajto 1. - 90×-', 'ketertelmu height „Két méter tíz magas” 210'],
+    ['Nappali 5x4. Ajtó az első falon, a jobb saroktól 80 centire, 90 széles', N54 + '; ajto 1. - 90×-', 'ketertelmu left „jobb saroktól 80 centire” 330'],
+    ['Nappali 5x4. Ajtó az első falon, 80 centire, 90 széles', N54 + '; ajto 1. - 90×-', 'ketertelmu left „80 centire” 80|330'],
+    ['Nappali 5x4. Ajtó az első falon középen, 90 széles', N54 + '; ajto 1. - 90×-', 'ketertelmu left „középen” 205'],
+    ['Nappali 5x4. Ajtó a szemközti falon, a bal saroktól 2, 90 széles', N54 + '; ajto - - 90×-', 'ketertelmu wall „szemközti falon” 1.|2.|3.|4.', 'ketertelmu left „bal saroktól 2” 200|2'],
+    ['Nappali 5x4. Ajtó a hetedik falon', N54 + '; ajto - - -×-', 'ketertelmu wall „hetedik falon” 1.|2.|3.|4.'],
+    ['Nappali 5x4. Nyílás az első falon 90 széles', N54 + '; - 1. - 90×-', 'ketertelmu type „Nyílás” ajto|ablak|atjaro']
+  ],
+  'Diktálás: a nem értett szövegrészt visszaadja': [
+    ['bla bla bla', 'nemertett null „bla bla bla”'],
+    ['Nappali 20 m2', 'Nappali -: ', 'nemertett null „20 m2”'],
+    ['Nappali 5,3,5,3', 'Nappali -: ', 'nemertett null „5,3,5,3”'],
+    ['Nappali 5x4, kivéve a beugrót', N54, 'nemertett null „kivéve a beugrót”'],
+    ['Nappali 5x4. Ajtó az első falon a konyha felé, 90 széles, jobbra nyílik', N54 + '; ajto 1. - 90×-', 'nemertett null „konyha felé”', 'nemertett null „jobbra nyílik”'],
+    ['Nappali 5x4 két ablak a második falon 120 széles', N54 + '; ablak 2. - 120×- -', 'nemertett null „két”'],
+    ['Ajtó az első falon', 'nemertett null „Ajtó az első falon”'],
+    [''], [' \n ']
+  ]
+};
+Object.entries(SPEECH).forEach(([name, list]) => t(name + ' (' + list.length + ' mondat)', () => list.forEach(([text, ...want]) => assert.deepStrictEqual(heard(text), want, text))));
+
+t('Diktálás: ami nem hangzott el, az null, és pontosan egy kérdés szól róla, a megfelelő azonosítóval', () => {
+  const r = ET.readSpeech('Nappali 5x4. Ablak a 2. falon, 120 széles.'), [m] = r.rooms, [o] = m.openings, miss = r.questions.map(q => [q.code, q.room, q.items, q.key, q.quote]);
+  assert.deepStrictEqual(miss, [['hianyzik', m.id, [m.id], 'height', 'Nappali'], ...['height', 'sill', 'left'].map(k => ['hianyzik', m.id, [o.id], k, 'Ablak'])]);
+  // téglalapnál egy kérdés szól a két szemközti falról
+  const q = ET.readSpeech('Nappali 52 m x 4 m'); assert.deepStrictEqual(q.questions.find(x => x.key === 'len').items, [q.rooms[0].walls[0].id, q.rooms[0].walls[2].id]);
+  // a sarok iránya: négy falnál csak jobbra lehet, ez egy kérdés; L alaknál falanként
+  const turns = s => ET.readSpeech(s).questions.filter(x => x.key === 'turn').map(x => [x.items.length, x.options.map(v => v.value).join()]);
+  assert.deepStrictEqual(turns('Nappali 1. fal 5 m, 2. fal 3 m, 3. fal 5 m, 4. fal 3 m.'), [[4, 'jobb']]);
+  assert.deepStrictEqual(turns('Nappali falai: 5 méter, 3 méter, 2 méter, 1,5 méter, 3 méter, 4,5 méter'), Array(6).fill([1, 'jobb,bal']));
+  assert.deepStrictEqual(ET.readSpeech('4x3').questions.map(x => x.key), ['name', 'height']);
+  assert.deepStrictEqual(ET.readSpeech('Nappali').questions.map(x => x.key), ['walls', 'height']);
+});
+
+t('Diktálás: a határokon belül nem kérdez, azokon kívül igen', () => {
+  const asks = s => ET.readSpeech(s).questions.some(q => q.code === 'hihetetlen');
+  [['fal', v => 'Nappali ' + v + ' mm x 4 m', 100, 20000], ['belmagasság', v => 'Nappali 5x4 belmagasság ' + v + ' mm', 1800, 6000], ['nyílás', v => 'Nappali 9x9 ajtó az első falon ' + v + ' mm széles', 300, 6000]].forEach(([name, say, min, max]) =>
+    assert.deepStrictEqual([min - 1, min, max, max + 1].map(v => asks(say(v))), [true, false, false, true], name));
+});
+
+t('Diktálás: bármilyen szósorrendnél minden hiányzó adathoz van kérdés, és az eredmény a tervbe téve nem változik', () => {
+  const words = 'nappali|konyha|szoba|ajtó|ablak|átjáró|az első falon|a 2. falon|első fal|a bal saroktól|a jobb saroktól|80 centire|öt méter|öt|húsz|egy|2,70|4x3|szer|széles|magas|hosszú|belmagasság|parapet|jobbra|balra|.|,|és|középen|közepe|L alakú|falanként|bla|vagy|kb|5:20|egész|fél|120x150-es|következő szoba|m2|-|között|nem'.split('|');
+  let seed = 7; const next = k => { seed = Math.imul(seed, 48271) >>> 0; return (seed >>> 8) % k; };
+  for (let i = 0; i < 5000; i++) {
+    const text = Array.from({ length: 1 + next(14) }, () => words[next(words.length)]).join(' '), r = ET.readSpeech(text), known = (o, keys) => keys.forEach(k => assert((o[k] !== null && o[k] !== '') || r.questions.some(q => q.key === k && q.items.includes(o.id)), k + ' – ' + text));
+    r.rooms.forEach(m => { known(m, ['name', 'height']); m.walls.forEach(w => known(w, ['len', 'turn'])); m.openings.forEach(o => known(o, ['type', 'wall', 'left', 'width', 'height', 'sill'])); });
+    r.questions.forEach(q => assert(q.quote && q.quote === text.slice(q.from, q.to), text));
+    assert.deepStrictEqual(opened({ rooms: copy(r.rooms) }).home, copy({ rooms: r.rooms }), text);
+  }
+});
+
 // tests/home-baseline.json: a lakástervező előtti program eredménye. Csak akkor cserélhető, ha az elosztó számítása szándékosan változik.
 t('Mindkét sablonnál az ellenőrzés és az anyagjegyzék a lakástervező előttivel egyezik, lakással a tervben is', () => {
   const was = JSON.parse(fs.readFileSync(path.join(__dirname, 'home-baseline.json'), 'utf8'));
@@ -215,7 +356,7 @@ t('Mindkét sablonnál az ellenőrzés és az anyagjegyzék a lakástervező el�
 
 t('Új fájl nem maradhat ki: amit az index.html betölt, az térerő nélkül is megvan', () => {
   const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), sw = read('sw.js'), list = [...read('index.html').matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
-  ['js/home-data.js', 'js/home.js', 'js/home-ui.js'].forEach(f => assert(list.includes(f), f)); list.forEach(f => assert(sw.includes("'" + f + "'"), f));
+  ['js/home-data.js', 'js/home.js', 'js/home-speech.js', 'js/home-ui.js'].forEach(f => assert(list.includes(f), f)); list.forEach(f => assert(sw.includes("'" + f + "'"), f));
 });
 
 console.log(n + ' lakásteszt rendben.');

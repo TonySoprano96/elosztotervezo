@@ -111,7 +111,7 @@ A darabszám minden csőszakaszon átírható.
 - [x] 3. Szoba felvétele kézzel és alaprajz
   - Téglalapnál hossz, szélesség, magasság; más alaknál falanként hossz és „jobbra / balra fordul”
   - Kész, ha: telefonon felvehető, átírható, másolható és törölhető mindkét fajta szoba; a rajzon ott vannak a méretek; a záró hibánál a felhasználó dönt, melyik falat javítja, magától semmi nem változik; az alaprajz két ujjal nagyítható és mozgatható
-- [ ] 4. Diktált szöveg értelmezése, képernyő nélkül
+- [x] 4. Diktált szöveg értelmezése, képernyő nélkül
   - Példa: „Nappali, öt méter húsz szer négy tíz, belmagasság kettő hetven. Ajtó az első falon, a bal saroktól nyolcvan centire, kilencven széles.”
   - Kész, ha: érti a számokat számjeggyel és betűvel, méterben és centiben, a „szor/szer/szorozva/x” alakot, több szobát egymás után, ajtót, ablakot, átjárót; legalább 40 különböző mondat van tesztként; kétértelmű vagy nem értett résznél nem tippel, hanem visszaadja a szövegrészt; hihetetlen méretnél (például 52 m-es fal) rákérdez
 - [ ] 5. Diktálás a képernyőn
