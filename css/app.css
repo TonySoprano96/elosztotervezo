@@ -481,12 +481,22 @@ body.wiring > #toast { bottom: auto; top: calc(64px + env(safe-area-inset-top));
 .strip .cell .terms { display: flex; align-self: stretch; } .strip .cell .terms i { flex: 1; font: 700 7.5pt Arial, sans-serif; }
 @media screen { .labels-wrap { overflow-x: auto; } }
 .strip-cap { font-family: Arial, sans-serif; font-size: 8pt; margin-bottom: 1mm; color: #333; }
-/* 3D FI-relé (js/view3d.js): a képernyőn a kép takarja a 2D előlapot; nyomtatásban a 2D rajz marad */
+/* 3D FI-relé és kismegszakító (js/view3d.js): a képernyőn a kép takarja a 2D előlapot; nyomtatásban a 2D rajz marad */
 .dev > .v3 { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 @media screen {
   .dev.d3 { background: #23272D; } .dev.d3 > .term, .dev.d3 > .face { display: none; }
   /* a jelek a középső két sorkapocs-csavar közé kerülnek: alul az FI száma, felül a bekötetlen jele */
   .dev.d3 > .fib { left: 50%; transform: translateX(-50%); } .dev.d3.dev > .nofeed { left: calc(50% - 6px); bottom: auto; top: 28.5px; }
+  /* Kismegszakító: a felirat és a jelek a kép fölött, a lap saját szövegeként. --mid: a jelek közepe (view3d.js mcbLayout) */
+  .dev.d3.k-mcb > .face { display: block; position: absolute; inset: 0; padding: 0; border: 0; } .dev.d3.k-mcb .levers { display: none; }
+  .dev.d3.k-mcb .t { position: absolute; left: 1px; right: 1px; top: 51.5px; max-width: none; text-align: center; font-size: clamp(10px, calc(100cqw / var(--m) * .35), 16px); line-height: 15px; color: #111827; }
+  .dev.d3.k-mcb .no { left: var(--mid); transform: translateX(-50%); bottom: auto; top: 78.5px; padding: 0 3px; }
+  .dev.d3.k-mcb > .fib { left: var(--mid); } .dev.d3.k-mcb.dev > .nofeed { left: calc(var(--mid) - 6px); }
+  .dev.d3.k-mcb.solo .no { top: 66.5px; } .dev.d3.k-mcb.solo.dev > .fib { bottom: auto; top: 78.5px; } .dev.d3.k-mcb.p1.dev > .nofeed { top: 78px; }
+  .dev.d3.k-mcb.solo.dev:not(.p1) > .nofeed { left: calc(50% - 6px); }
+  .dev.d3.k-mcb.one.dev.dev .mark { top: 34px; }
+  .dev.d3.k-mcb.tight .no { left: 2px; transform: none; top: 53.5px; } /* keskeny pólusoknál a karok és a csavarok között nem férne el */
+  .dev.d3.k-mcb.tight.dev > .fib { left: auto; right: 2px; transform: none; bottom: auto; top: 53.5px; }
 }
 @media print { .dev > .v3, .v3-dlg { display: none; } }
 .v3-dlg { border: 0; padding: 0; margin: auto; width: 100%; max-width: 760px; height: 100%; max-height: min(100%, 860px); background: var(--bg); color: var(--text); overflow: hidden; }
