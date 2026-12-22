@@ -1562,9 +1562,16 @@
       add('N sín (sorkapocs)', 1, 'db', 'Tartozékok');
       add('PE sín (sorkapocs)', 1, 'db', 'Tartozékok');
     }
-    var combs = 0;
-    // ahol a felhasználó maga tett villás sínt, ott az számít, nem az automatikus becslés
-    p.rows.forEach(function (row, r) { if (!(p.bars || []).some(function (b) { return b.row === r; }) && row.filter(function (d) { return d.type === 'mcb' || d.type === 'fi'; }).length >= 2) combs++; });
+    // Automatikus fésűs sín soronként, ha legalább két kismegszakító vagy FI van benne. Nem kell oda, ahová a felhasználó villás sínt tett,
+    // és ahol a készülékek vezetékkel vannak bekötve. A csak fázissal bekötött terv a régi mód (a vezetékei megnyitáskor, maguktól készültek): ott a becslés marad.
+    var combs = 0, bars = p.bars || [], wired = {}, manual = bars.length > 0;
+    (p.wires || []).forEach(function (w) { [w.a, w.b].forEach(function (e) { wired[e.dev] = true; if (e.pt.charAt(0) === 'b') wired[e.dev + '|b'] = true; if (/(N|PE)$/.test(e.pt)) manual = true; }); });
+    p.rows.forEach(function (row, r) {
+      if (bars.some(function (b) { return b.row === r; })) return;
+      var list = row.filter(function (d) { return d.type === 'mcb' || d.type === 'fi'; });
+      if (manual) list = list.filter(function (d) { return !wired[d.type === 'fi' ? d.id + '|b' : d.id]; }); // az FI akkor kész, ha tovább is van kötve
+      if (list.length >= 2) combs++;
+    });
     add('Fésűs sín ' + (p.meta.supply === '3F' ? '3P+N' : '1P+N') + ', ' + M + ' modul', combs, 'db', 'Tartozékok');
     ET.BAR_ORDER.forEach(function (k) {
       var lens = (p.bars || []).filter(function (b) { return b.kind === k; }).map(function (b) { return b.len; }), name = ET.BARS[k].bom;

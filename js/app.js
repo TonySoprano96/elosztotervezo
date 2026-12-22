@@ -238,7 +238,7 @@
       '<label class="field">Megjegyzés<span class="ctl"><textarea rows="2" data-key="meta.note">' + esc(m.note) + '</textarea></span></label></section>' +
       '<section class="card"><div class="h2">Betáp</div>' + segF('Betáp', 'meta.supply', m.supply, ['1F', '3F']) +
       segF('Betáp módja', 'meta.earthing', m.earthing, [{ v: 'N+PE', t: 'N + PE' }, { v: 'PEN', t: 'PEN' }]) +
-      '<p class="note" style="margin:0">N + PE: a nulla és a védőföld már szétválasztva, külön vezetőn érkezik. PEN: a kettő közös vezetőn érkezik. A program ezt csak rögzíti, és a dokumentációba írja; ellenőrzést, számítást nem végez vele.</p>' +
+      '<p class="note" style="margin:0">N + PE: a nulla és a védőföld már szétválasztva, külön vezetőn érkezik. PEN: a kettő közös vezetőn érkezik. A rajzon a betáp pontjai ehhez igazodnak; PEN-nél a szétválasztást is te kötöd be. A terhelés számítására nincs hatása.</p>' +
       '<div class="grid2">' + inputF('Főbiztosító', 'meta.mainFuse', m.mainFuse, { mode: 'numeric', unit: m.supply === '3F' ? '3× A' : 'A', attrs: ' data-num="1"' }) +
       inputF('Egyidejűségi tényező', 'meta.simultaneity', String(m.simultaneity).replace('.', ','), { mode: 'decimal', attrs: ' data-num="1"' }) + '</div>' +
       '<p class="note" style="margin:0">Az egyidejűségi tényező (0–1) azt mutatja, a beírt teljesítmények mekkora része működik egyszerre. Lakásnál általában 0,4–0,7. Csak a fázisok, a főbiztosító és az FI-relék terhelésére hat; a kábel és a kismegszakító ellenőrzése mindig a kör teljes áramával számol.</p></section>' +
@@ -716,7 +716,7 @@
         '<td>' + esc(ct.name || '') + '</td><td>' + esc(d.params.char + d.params.In) + (d.type === 'kombi' ? ' FI' : '') + '</td><td>' + esc(phase) + '</td><td>' + esc(cable) + '</td><td>' + (num(ci.length) ? fmt(num(ci.length), 0) + ' m' : '–') + '</td>' +
         '<td>' + (num(ci.power) ? fmt(num(ci.power)) + ' kW' : '–') + '</td><td>' + esc(prot) + '</td><td>' + (vd !== null ? fmt(vd) + ' %' : '–') + '</td><td class="st">' + st + '</td>' +
         '<td class="m1">' + esc(d.params.char + d.params.In) + ' · ' + esc(ct.name || '') + ' · ' + esc(phase) + ' · ' + esc(prot) + '</td>' +
-        '<td class="m2">' + esc(cable) + (num(ci.length) ? ' · ' + fmt(num(ci.length), 0) + ' m' : '') + (num(ci.power) ? ' · ' + fmt(num(ci.power)) + ' kW' : '') + (vd !== null ? ' · ΔU ' + fmt(vd) + ' %' : '') + '</td></tr>';
+        '<td class="m2">' + esc(cable) + (num(ci.length) ? ' · ' + fmt(num(ci.length), 0) + ' m' : '') + (num(ci.power) ? ' · ' + fmt(num(ci.power)) + ' kW' : '') + (vd !== null ? ' · <span class="nw">ΔU ' + fmt(vd) + ' %</span>' : '') + '</td></tr>';
     }).join('');
     var L = res.stats.phases;
     var phaseStat = P.meta.supply === '3F' ? '<div class="stat"><span>Fázisok (A)</span><b>' + fmt(L.L1, 0) + ' / ' + fmt(L.L2, 0) + ' / ' + fmt(L.L3, 0) + '</b></div>' : '';
@@ -835,7 +835,7 @@
       '<div class="menu-list"><button class="btn" data-act="backup">' + ic('save', 'sm') + ' Minden terv és beállítás mentése fájlba</button>' +
       '<button class="btn" data-act="openfile">' + ic('open', 'sm') + ' Biztonsági mentés vagy terv visszatöltése</button>' +
       (nPrices ? '<button class="btn danger" data-act="clearprices">' + ic('trash', 'sm') + ' Árlista törlése</button>' : '') + '</div></section>' +
-      '<p class="note" style="text-align:center">Elosztószekrény-tervező · 2. változat</p></div></div>';
+      '<p class="note" style="text-align:center">Elosztószekrény-tervező · 3. változat</p></div></div>';
   }
 
   // ---------- Nyomtatható dokumentáció ----------
@@ -868,7 +868,8 @@
 
   // A szekrényrajz nyomtatásban a jelmagyarázattal együtt egy oldalra kerül, szükség esetén kicsinyítve.
   // SHEET_MIN: ennél kisebb arányban a feliratok 5,5 pontnál (a feliratcsík betűje) kisebbek lennének; ilyenkor a rajz sorok között törik.
-  var SHEET_H = 1030, SHEET_MIN = .73, SHEET_W = 718; // egy A4-es oldal hasznos mérete képpontban, magasságban kis tartalékkal
+  var SHEET_H = 1016, SHEET_MIN = .73, SHEET_W = 703; // egy A4-es oldal hasznos mérete képpontban, 12 mm-es margóval (setPageStyle), magasságban kis tartalékkal
+  // Visszatérés: a rajz, és hogy külön oldalra kerül-e (own), mert a fejléc alá nem fér
   function sheetHTML(p, headH) {
     var map = ET.wireMap(p), shown = wiresShown(), w = ET.wires(p), tops = wireLayout(p, shown ? map : null).tops, n = tops.length - 1;
     var legend = '<div style="margin-top:3mm">' + legendHTML() + wireLegendHTML(p, true) + '</div>', keyW = 0;
@@ -879,18 +880,18 @@
     var legendH = 84 + Math.ceil(keyW / SHEET_W) * 23, frame = 46 + (p.cabinet.enclosure ? 32 : 0), h2 = 34;
     function partH(a, b) { return tops[b + 1] - tops[a] - ROW_GAP + frame; } // a..b sor, kerettel
     function sheet(title, k, body, cls) { return '<section class="cab-sheet' + (cls || '') + '" style="--fit:' + Math.floor(Math.min(1, k) * 1000) / 1000 + '"><h2>' + title + '</h2>' + body + '</section>'; }
-    var room = SHEET_H - h2 - legendH, all = partH(0, n - 1), k = (room - headH) / all;
-    if (k < SHEET_MIN) k = room / all; // a fejléc alá nem fér: külön oldalra kerül
-    if (k >= SHEET_MIN) return sheet('Szekrényrajz', k, cabinetHTML(p) + legend);
+    var room = SHEET_H - h2 - legendH, all = partH(0, n - 1), k = (room - headH) / all, own = k < SHEET_MIN;
+    if (own) k = room / all; // a fejléc alá nem fér: külön oldalra kerül
+    if (k >= SHEET_MIN) return { own: own, html: sheet('Szekrényrajz', k, cabinetHTML(p) + legend) };
     // egy oldalra olvashatóan nem fér: képernyőn egyben, nyomtatásban soronként törve, a jelmagyarázat az utolsó résznél
     var parts = [], a = 0;
     function space(first, last) { return SHEET_H - h2 - (first ? headH : 0) - (last ? legendH : 0); }
     for (var b = 0; b < n; b++) if (b > a && partH(a, b) * SHEET_MIN > space(!a, b === n - 1)) { parts.push([a, b - 1]); a = b; }
     parts.push([a, n - 1]);
-    return sheet('Szekrényrajz', 1, cabinetHTML(p) + legend, ' screen-only') + parts.map(function (x, i) {
+    return { own: false, html: sheet('Szekrényrajz', 1, cabinetHTML(p) + legend, ' screen-only') + parts.map(function (x, i) {
       var last = i === parts.length - 1, rows = x[0] === x[1] ? x[0] + 1 + '. sor' : (x[0] + 1) + '–' + (x[1] + 1) + '. sor';
       return sheet('Szekrényrajz, ' + rows, space(!i, last) / partH(x[0], x[1]), cabinetHTML(p, { part: x }) + (last ? legend : ''), ' print-only');
-    }).join('');
+    }).join('') };
   }
 
   function docView() {
@@ -915,10 +916,14 @@
       b.labor.map(function (i) { return '<tr><td>Munkadíj: ' + esc(i.name) + '</td><td class="r">' + fmt(i.qty, 2) + ' ' + esc(i.unit) + '</td><td class="r">' + (i.price ? ET.money(i.price) : '') + '</td><td class="r">' + (i.price ? ET.money(i.total) : '') + '</td></tr>'; }).join('');
     var t = b.totals, noteRows = m.note ? String(m.note).split('\n').reduce(function (n, l) { return n + Math.ceil((l.length + 1) / 100); }, 0) : 0;
     // a rajz fölötti rész becsült magassága: cím vagy cégadatok, tervadatok, megjegyzés
-    var headH = 130 + Math.max(52, co.name ? 18 * (1 + [co.address, co.tax, co.phone, co.email].filter(Boolean).length) : 0) + (noteRows ? 14 + noteRows * 18 : 0);
+    var headH = 130 + Math.max(52, co.name ? 18 * (1 + [co.address, co.tax, co.phone, co.email].filter(Boolean).length) : 0) + (noteRows ? 14 + noteRows * 18 : 0)
+      + 20 * [m.customer, m.address].reduce(function (n, x) { return n + Math.floor(String(x || '').length / 36); }, 0);
     var issues = res.issues.length ? '<table><thead><tr><th style="width:28mm">Szint</th><th>Megállapítás</th></tr></thead><tbody>' + res.issues.map(function (i) {
       return '<tr><td class="lvl ' + i.level + '">' + { error: 'Hiba', warn: 'Figyelmeztetés', tip: 'Javaslat' }[i.level] + '</td><td><b>' + esc(i.title) + '</b><br>' + esc(i.text) + '</td></tr>';
     }).join('') + '</tbody></table>' : '<p>Az ellenőrzés nem talált hibát.</p>';
+    var sheet = sheetHTML(P, headH);
+    var rcds = fis ? '<h2>FI-relék</h2><table><tbody>' + fis + '</tbody></table>' : '';
+    var lines = '<h2>Áramkörök</h2><div class="doc-wide"><table class="circs"><thead><tr><th>#</th><th>Megnevezés</th><th>Típus</th><th>Védelem</th><th>Fázis</th><th>Kábel (mm²)</th><th class="r">Hossz</th><th class="r">Telj.</th><th>FI</th><th class="r">ΔU</th></tr></thead><tbody>' + circs + '</tbody></table></div>';
     return '<div class="doc-toolbar no-print"><a class="btn" href="#/p/' + P.id + '/anyag">' + ic('back', 'sm') + ' Vissza</a><span class="sp"></span>' +
       '<button class="btn primary" data-act="print">' + ic('print', 'sm') + ' Nyomtatás / PDF</button></div>' +
       '<p class="note no-print" style="text-align:center;margin:8px 16px 0">PDF-hez a nyomtatási ablakban válaszd a „Mentés PDF-ként” lehetőséget (iPhone-on: Megosztás → Nyomtatás → két ujjal széthúzni → Megosztás).</p>' +
@@ -927,16 +932,13 @@
       '<span>Cím</span><b>' + esc(m.address) + '</b><span>Betáp</span><b>' + esc(m.supply === '3F' ? '3 fázis, 3×' : '1 fázis, ') + esc(m.mainFuse) + ' A, ' + (m.earthing === 'PEN' ? 'PEN' : 'N + PE') + '</b>' +
       '<span>Szekrény</span><b>' + c.rows + '×' + c.modules + ' modul, ' + esc(String(c.mount).toLowerCase()) + ', ' + esc(c.ip) + '</b><span>Egyidejűség</span><b>' + fmt(num(m.simultaneity), 2) + '</b></div>' +
       (m.note ? '<p>' + esc(m.note) + '</p>' : '') +
-      sheetHTML(P, headH) +
-      (fis ? '<h2>FI-relék</h2><table><tbody>' + fis + '</tbody></table>' : '') +
-      wiringListHTML(P) +
-      '<h2>Áramkörök</h2><div class="doc-wide"><table class="circs"><thead><tr><th>#</th><th>Megnevezés</th><th>Típus</th><th>Védelem</th><th>Fázis</th><th>Kábel (mm²)</th><th class="r">Hossz</th><th class="r">Telj.</th><th>FI</th><th class="r">ΔU</th></tr></thead><tbody>' + circs + '</tbody></table></div>' +
+      // ha a rajz a fejléc alá nem fér, az első oldalt a táblázatok töltik ki, és a rajz utánuk, külön oldalon jön
+      (sheet.own ? rcds + lines + sheet.html + wiringListHTML(P) : sheet.html + rcds + wiringListHTML(P) + lines) +
       (own ? '<h2>Készülékek saját adatai</h2><div class="doc-wide"><table class="own"><thead><tr><th>Hely</th><th>Készülék</th><th>Felirat</th><th>Gyártó, cikkszám</th><th>Megjegyzés</th></tr></thead><tbody>' + own + '</tbody></table></div>' : '') +
-      '<h2 class="pb">Anyagjegyzék</h2><table><thead><tr><th>Megnevezés</th><th class="r">Mennyiség</th><th class="r">Nettó egységár</th><th class="r">Nettó összesen</th></tr></thead><tbody>' + bomRows +
+      '<h2>Ellenőrzés</h2><p class="disc">Az ellenőrzés tájékoztató jellegű, az MSZ HD 60364 szabványsorozat és a tervező saját szabályai alapján készült. Nem helyettesíti a szakszerű tervezést és a kivitelezés utáni mérést, felülvizsgálatot.</p>' + issues +
+      '<h2>Anyagjegyzék</h2><table class="mat"><thead><tr><th>Megnevezés</th><th class="r">Mennyiség</th><th class="r">Nettó egységár</th><th class="r">Nettó összesen</th></tr></thead><tbody>' + bomRows +
       '<tr class="sum"><td colspan="3">Nettó összesen</td><td class="r">' + ET.money(t.net) + '</td></tr><tr><td colspan="3">' + (t.vat ? 'ÁFA ' + t.vat + ' %' : 'Alanyi adómentes') + '</td><td class="r">' + ET.money(t.vatAmount) + '</td></tr>' +
-      '<tr class="sum"><td colspan="3">Bruttó végösszeg</td><td class="r">' + ET.money(t.gross) + '</td></tr></tbody></table>' +
-      '<h2>Ellenőrzés</h2>' + issues +
-      '<p class="disc">Az ellenőrzés tájékoztató jellegű, az MSZ HD 60364 szabványsorozat és a tervező saját szabályai alapján készült. Nem helyettesíti a szakszerű tervezést és a kivitelezés utáni mérést, felülvizsgálatot.</p></article>';
+      '<tr class="sum"><td colspan="3">Bruttó végösszeg</td><td class="r">' + ET.money(t.gross) + '</td></tr></tbody></table>' + '</article>';
   }
 
   // ---------- Feliratcsík ----------
@@ -971,7 +973,7 @@
     return '<div class="doc-toolbar no-print"><a class="btn" href="#/p/' + P.id + '/anyag">' + ic('back', 'sm') + ' Vissza</a><span class="sp"></span>' +
       '<button class="btn primary" data-act="print">' + ic('print', 'sm') + ' Nyomtatás</button></div>' +
       '<p class="note no-print" style="text-align:center;margin:8px 16px 0">Nyomtatáskor a méretezés legyen 100 % („Tényleges méret”), különben nem egyezik a 17,5 mm-es modulmérettel.</p>' +
-      '<div class="labels">' + (strips || '<p>Még nincs készülék a szekrényben.</p>') + '</div>';
+      '<div class="labels-wrap"><div class="labels">' + (strips || '<p>Még nincs készülék a szekrényben.</p>') + '</div></div>';
   }
 
   // ---------- Szerkesztő lap (alulról felcsúszó ablak) ----------

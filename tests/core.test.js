@@ -1649,6 +1649,19 @@ t('Villás sín: anyagjegyzék fajtánként, darabszám, összes modul, az autom
   add({ kind: '3P', row: 2, side: 'top', pos: 0, len: 12 }); add({ kind: '3P', row: 0, side: 'bottom', pos: 0, len: 12 }); assert.strictEqual(items().find(i => i.name === 'Villás elosztósín 3P').detail, '3 db: 12 + 12 + 12 modul');
 });
 
+t('Anyagjegyzék: az automatikus fésűs sín a régi módban marad, vezetékkel vagy villás sínnel bekötött sorra nem kerül', () => {
+  const combs = p => ET.bom(p, S).items.filter(i => /Fésűs/.test(i.name)).map(i => i.qty), link = (p, a, x, b, y) => { const r = ET.connect(p, { dev: a, pt: x }, { dev: b, pt: y }); assert(r.ok, r.error); };
+  for (const [i, n] of [[0, 2], [1, 3]]) {
+    const old = full(ET.TEMPLATES[i]); assert.deepStrictEqual(combs(old), [n]); assert.deepStrictEqual(combs(ET.normalize(ET.util.clone(old), S)), [n]); // régi terv, csak fázissal
+    const raw = ET.newProject(S, ET.TEMPLATES[i]); assert.deepStrictEqual(combs(raw), [n]); // egyetlen vezeték sincs
+    const mats = p => ET.bom(p, S).items.filter(x => !/Fésűs/.test(x.name)), before = mats(old); npe(old); assert.deepStrictEqual(combs(old), []); assert.deepStrictEqual(mats(old), before); // kézzel, teljesen bekötve
+    // soronként: a még bekötetlen sorokra megmarad a becslés
+    const three = i === 1, fi = raw.rows[1].find(d => d.type === 'fi'), c = raw.rows[1].filter(d => d.circuit), N = ET.allDevices(raw).find(d => d.params.pole === 'N').id;
+    link(raw, N, 'N', fi.id, 'tN'); assert.deepStrictEqual(combs(raw), [n]);
+    c.forEach((d, k) => link(raw, fi.id, 'b' + (three ? d.circuit.phase : 'L'), d.id, 'bL')); assert.deepStrictEqual(combs(raw), [n - 1]);
+  }
+});
+
 t('Villás sín: 1500 véletlen lépés: nincs csendes zárlat vagy hurok, minden kimaradt villa jelezve, az újranyitás nem változtat', () => {
   let bars = 0, bads = 0;
   ['1F', '3F'].forEach((supply, si) => [1, 2, 3, 4, 5].forEach(seed => {

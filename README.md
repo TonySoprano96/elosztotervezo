@@ -4,40 +4,41 @@ Magyar nyelvű, telefonon és számítógépen is használható program elosztó
 megtervezéséhez, ellenőrzéséhez és dokumentálásához. Telepíthető webalkalmazás (PWA):
 a telefon kezdőképernyőjére tehető, és első megnyitás után térerő nélkül is működik.
 
-## Mit tud (2. változat)
+## Mit tud (3. változat)
 
-Újdonság az 1. változathoz képest: szerkesztés koppintásra, mozgatás ujjal, vezetékek a rajzon, kötés mód, főelosztó kapocs,
-saját felirat, gyártó és cikkszám készülékenként, kötési lista a dokumentációban. A korábban mentett tervek és biztonsági mentések
-változatlanul megnyílnak, a körök ugyanahhoz az FI-hez tartoznak, mint eddig.
+Újdonság a 2. változathoz képest: a vezetékeket két csatlakozópont megnyomásával te kötöd be, a készülékek bármelyik üres helyre
+tehetők, a főelosztó kapcsok különállók, PEN betáp is választható, és van villás elosztósín. A korábban mentett tervek és biztonsági
+mentések megnyílnak: a körök ugyanahhoz az FI-hez tartoznak, a régi kötésekből fázisvezetékek lesznek. Az N és a PE a régi
+tervekben nem szerepelt, ezeket az Ellenőrzés hiányként jelzi, amíg be nem kötöd.
 
-- Projektadatok: megrendelő, cím, dátum, betáp (1F/3F) és módja (N + PE vagy PEN, csak rögzített adat), főbiztosító, egyidejűségi tényező
+- Projektadatok: megrendelő, cím, dátum, betáp (1F/3F) és módja (PEN vagy szétválasztva, N + PE), főbiztosító, egyidejűségi tényező
 - Szekrény: sorok × modulok, falon kívüli / süllyesztett, IP védettség
 - Szekrényrajz DIN-sínnel, valós modulszélességgel; egy készülékre koppintva megnyílik
   a szerkesztő ablak (adatok, mozgatás, másolás, törlés), a változás rögtön látszik a rajzon; mozgatás hosszan nyomva és ujjal húzva (telefon), egérrel húzva (gép) vagy gombokkal.
   Fektetett telefonon a szerkesztő a rajz mellett, jobb oldalt nyílik. A készülék sarkában pont jelzi az ellenőrzés eredményét: piros = hiba, narancs = figyelmeztetés, kék = javaslat
 - Szabad elhelyezés: a készülék bármelyik szabad modulhelyre tehető, az üres hely megmarad (a feliratcsíkon is). A nyilak egy modult lépnek,
   foglalt szomszédnál helyet cserélnek; foglalt helyre húzva a szomszédok csak annyira mozdulnak, amennyire kell
-- Vezetékek a rajzon: minden kapcsolat vonalként látszik, FI-nként külön színnel és számmal, B = főbetápról, E = főelosztó kapocsról (a szín csak azonosító, nem érszín),
-  a bekötetlen készüléken ✕ jel; a „Vezetékek” kapcsolóval elrejthető, a nyomtatott rajz is ezt követi
-- Kötés mód: koppintás a forrásra (főbetáp, FI vagy más készülék), majd sorban arra, amit ellát; újabb koppintás bont.
-  Ugyanez a szerkesztő ablakban is állítható, minden készüléknél („Honnan kap betápot”)
-- Főelosztó kapcsok: ide érkezik a betáp, és innen mennek a vezetékek az FI-relékhez; 1 fázisnál 3 (L, N, PE), 3 fázisnál 5 külön,
-  egyenként mozgatható kapocs (L1, L2, L3, N, PE), egyenként 2 modullal számolva (átállítható). A fázisok kapcsai együtt egy forrásnak számítanak.
-  Az új terv és a sablonok ezzel indulnak, a régi tervekbe kézzel vehető fel; a korábbi, egybefüggő kapocs megnyitáskor külön kapcsokra bomlik
+- Bekötés két ponttal: Kötés módban nyomj meg egy csatlakozópontot, aztán a másikat, és a kettő össze van kötve; a kiindulás megmarad,
+  így egy pontról több is köthető. Egy vezetéket megnyomva törölhető. Magától semmi nem kötődik be, hibás kötésnél (például L és N között) üzenet mondja meg az okot
+- Csatlakozópontok a készülékek tetején és alján: L (3 fázisnál L1, L2, L3), N és PE; az N kék, a PE zöld, a fázisok sötétek, eltérő vonallal.
+  Az FI-k és a köreik azonos színű, számozott jelet kapnak. A bekötetlen készüléken ✕ van. A „Vezetékek” kapcsoló a nyomtatott rajzra is hat
+- PEN betáp: az Adatok lapon választható; ilyenkor a szétválasztást a kapcsoknál te kötöd be
+- Főelosztó kapcsok: 1 fázisnál L, N, PE, 3 fázisnál L1, L2, L3, N, PE, külön mozgatható készülékek, egyenként 2 modullal (átállítható)
+- Villás elosztósín (1P, 2P, 3P, 3P+N): egy sor több készülékét köti össze egyszerre; a hossza modulban állítható, a villái egyenként kihagyhatók
 - Készülékek: főelosztó kapocs, főelosztó sorkapocs 4P, N/PE sorkapocs-blokk, főkapcsoló, kézi átkapcsoló, túlfeszültség-levezető,
   FI-relé, FI/kismegszakító kombi (1P+N, 3P+N), kismegszakító (1P–4P), fázisjelző, jelzőlámpa, fogyasztásmérő, mágneskapcsoló,
   impulzusrelé, időkapcsoló, lépcsőházi automata, csengőtrafó, DIN dugalj, tápegység, vakfedél, egyéb
-- A készülékek szélessége a felhasználó táblázata szerinti (`js/data.js`, `ET.WIDTH_MM`), készülékenként átállítható;
+- Készülékszélességek: a felhasználó milliméteres táblázata szerint (`js/data.js`, `ET.WIDTH_MM`), készülékenként átállítható;
   a korábban mentett tervek készülékei a régi szélességüket tartják meg
 - Készülékenként saját felirat (üresen a kör megnevezése kerül a rajzra és a feliratcsíkra), gyártó, típus/cikkszám és megjegyzés;
   az anyagjegyzékben az eltérő gyártójú vagy cikkszámú készülékek külön sorba kerülnek, külön árral
 - Áramkörök táblázata: megnevezés, típus, fázis, kábel, hossz, teljesítmény, védő FI
 - Automatikus ellenőrzés (tájékoztató, MSZ HD 60364 alapján + saját szabályok):
-  bekötetlen készülék, kismegszakító–kábel, feszültségesés, 30 mA-es FI, EV-töltő FI típusa, FI terhelése és
+  bekötetlen csatlakozópont (a jelzésre koppintva a rajzon oda ugrik), kismegszakító–kábel, feszültségesés, 30 mA-es FI, EV-töltő FI típusa, FI terhelése és
   köreinek száma, fázisaszimmetria, főbiztosító, modulhely, tartalékhely, túlfeszültség-védelem
-- Anyagjegyzék tartozékokkal, saját árlista (ár, gyártó/cikkszám), munkadíj, ÁFA, Excel (CSV) export
-- Kötési lista a dokumentációban, a rajzéval azonos jelekkel: FI-nként a körök, külön a kombik, az FI nélküli és a bekötetlen körök,
-  és minden készüléknél, honnan kap betápot; kikapcsolt vezetékeknél is megjelenik
+- Anyagjegyzék tartozékokkal, saját árlista (ár, gyártó/cikkszám), munkadíj, ÁFA, Excel (CSV) export. Fésűs sínt csak azokra a sorokra becsül,
+  amelyek nincsenek vezetékkel vagy villás sínnel bekötve; a régi, csak fázissal bekötött tervek becslése változatlan
+- Kötési lista a dokumentációban: vezetékenként, szerelési sorrendben, honnan hová megy; külön a villás sínek és a bekötetlen pontok
 - Nyomtatható / PDF dokumentáció (a szekrényrajz a jelmagyarázattal egy oldalra kerül, nagy szekrénynél sorok között törik) és valós méretű feliratcsík (17,5 mm/modul)
 - Sablonok („Lakás 1F”, „Családi ház 3F”), automatikus mentés a böngészőbe, mentés és megnyitás fájlból,
   visszavonás, teljes biztonsági mentés
@@ -55,7 +56,7 @@ Nincs külső függőség és nincs fordítási lépés, sima HTML/CSS/JavaScrip
 | `js/app.js` | képernyők és kezelés |
 | `sw.js`, `manifest.webmanifest`, `icons/` | telepíthetőség és offline működés |
 | `tests/core.test.js` | a számítások tesztjei, köztük a kézzel kiszámolt, jóváhagyott számpéldák |
-| `tests/screen.test.js` | a képernyő tesztjei igazi böngészőben, telefon- és gépméretben, köztük az egész munkamenet üres tervtől a dokumentációig |
+| `tests/screen.test.js` | a képernyő tesztjei igazi böngészőben, telefon-, iPad- és gépméretben, köztük az egész munkamenet üres tervtől a dokumentációig |
 | `TERV.md`, `NAPLO.md` | feladatlista, szakmai döntések, munkanapló |
 
 A tervek fájlformátuma JSON (`*.elosztoterv.json`).
@@ -83,6 +84,6 @@ A repó Settings → Pages oldalán: Source = „Deploy from a branch”, Branch
 Pár perc múlva elérhető: `https://<felhasználónév>.github.io/elosztotervezo/`.
 
 Új változat kiadásakor az `sw.js` elején a `VERSION` értékét növelni kell, hogy a telepített
-alkalmazások is frissüljenek (most `v4`). Ha új fájl kerül a programba, a `FILES` listába is fel kell venni, különben hálózat
+alkalmazások is frissüljenek (most `v5`). Ha új fájl kerül a programba, a `FILES` listába is fel kell venni, különben hálózat
 nélkül hiányozni fog. A telepített alkalmazás az első megnyitáskor még a régi változatot mutatja, közben letölti az újat;
 a következő megnyitáskor már az új indul.

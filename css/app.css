@@ -320,6 +320,7 @@ table.ctable { width: 100%; border-collapse: collapse; }
   .ctable td.nm { display: block; font-weight: 600; font-size: 15px; }
   .ctable td.st { display: block; text-align: right; }
   .ctable td.m1 { display: block; grid-column: 2 / span 2; color: var(--muted); }
+  .ctable .nw { white-space: nowrap; }
   .ctable td.m2 { display: block; grid-column: 2 / span 2; color: var(--text); }
 }
 @media (min-width: 900px) { .ctable td.m1, .ctable td.m2 { display: none; } .tablecard { padding: 4px 8px; } }
@@ -420,6 +421,7 @@ body.wiring > #toast { bottom: auto; top: calc(64px + env(safe-area-inset-top));
 .deftable th { color: var(--muted); font-weight: 600; }
 .deftable .ctl { min-height: 38px; padding: 0 6px; }
 .deftable .ctl select, .deftable .ctl input { font-size: 14px; padding: 4px 0; }
+.deftable .ctl select { flex: 1 0 auto; padding-right: 18px; } .deftable .ctl input { min-width: 40px; width: 40px; }
 .scroll-x { overflow-x: auto; }
 
 /* ---------- Nyomtatható dokumentumok ---------- */
@@ -443,15 +445,14 @@ body.wiring > #toast { bottom: auto; top: calc(64px + env(safe-area-inset-top));
 .doc .r { text-align: right; white-space: nowrap; }
 .doc .head { display: flex; justify-content: space-between; gap: 10mm; border-bottom: 2px solid #0F172A; padding-bottom: 4mm; }
 .doc .co { text-align: right; font-size: 9pt; line-height: 1.5; }
-.doc .kv { display: grid; grid-template-columns: 38mm 1fr 38mm 1fr; gap: 1.2mm 4mm; margin-top: 4mm; font-size: 9.5pt; }
+.doc .kv { display: grid; grid-template-columns: 24mm 1fr 24mm 1fr; gap: 1.2mm 4mm; margin-top: 4mm; font-size: 9.5pt; }
 .doc .kv span { color: #475569; }
 .doc .cab { box-shadow: none; --u: 7mm; min-width: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .doc .cab, .doc .dev { color-scheme: light; }
 .print-only { display: none; }
 .doc .lvl { font-weight: 700; white-space: nowrap; }
 .doc .lvl.error { color: #B42318; } .doc .lvl.warn { color: #B54708; } .doc .lvl.tip { color: #1D4ED8; }
-.doc .disc { font-size: 8pt; color: #475569; margin-top: 6mm; }
-.doc .pb { break-before: page; }
+.doc .disc { font-size: 8pt; color: #475569; margin: 0 0 2mm; break-after: avoid; }
 .doc .sum td { font-weight: 700; }
 .labels { background: #fff; color: #000; margin: 16px auto; padding: 10mm; width: fit-content; box-shadow: 0 2px 12px rgba(0, 0, 0, .12); }
 .strip { display: flex; border: .3mm solid #000; height: 12mm; margin-bottom: 6mm; width: fit-content; }
@@ -459,6 +460,7 @@ body.wiring > #toast { bottom: auto; top: calc(64px + env(safe-area-inset-top));
 .strip .cell:last-child { border-right: 0; }
 .strip .cell b { font-size: 6.5pt; } .strip .cell span { font-size: 5.5pt; }
 .strip .cell .terms { display: flex; align-self: stretch; } .strip .cell .terms i { flex: 1; font: 700 7.5pt Arial, sans-serif; }
+@media screen { .labels-wrap { overflow-x: auto; } }
 .strip-cap { font-family: Arial, sans-serif; font-size: 8pt; margin-bottom: 1mm; color: #333; }
 @media print {
   body { background: #fff; }
@@ -466,7 +468,7 @@ body.wiring > #toast { bottom: auto; top: calc(64px + env(safe-area-inset-top));
   .doc, .labels { box-shadow: none; margin: 0; padding: 0; max-width: none; }
   .screen-only { display: none; } .print-only { display: block; }
   /* A szekrényrajz a címével és a jelmagyarázattal egy oldalon marad; ha mégsem fér ki, csak sorok között törhet */
-  .cab-sheet, .cab-row { break-inside: avoid; } .doc h2 { break-after: avoid; }
+  .cab-sheet, .cab-row, .doc tr { break-inside: avoid; } .doc .mat tr:nth-last-child(-n+9) { break-before: avoid; } /* az utolsó oldalra ne csak a végösszeg jusson */ .doc h2 { break-after: avoid; }
   .doc .cab { border-color: #94A3B8; zoom: var(--fit, 1); }
   .dev .mark { display: none; }
 }
@@ -475,7 +477,8 @@ body.wiring > #toast { bottom: auto; top: calc(64px + env(safe-area-inset-top));
   .doc .kv { grid-template-columns: 26mm 1fr; }
   .doc .head { flex-direction: column; gap: 3mm; }
   .doc .co { text-align: left; }
-  .doc-wide { overflow-x: auto; }
+  .cab-sheet { overflow-x: auto; } .doc .cab { --u: 24px; min-width: calc(var(--m) * var(--u) + 48px + var(--gutter, 0px)); }
+  .doc-wide { overflow-x: auto; } .doc-wide .circs { min-width: 640px; } .doc .circs td:first-child { overflow-wrap: normal; }
   .doc th.r { white-space: normal; } .doc .circs td:nth-child(9) { min-width: 16mm; overflow-wrap: break-word; } .doc td { overflow-wrap: anywhere; }
   .doc .wlist th:first-child { width: 14mm; } .doc .wlist thead th:nth-child(2) { width: 36%; }
 }
