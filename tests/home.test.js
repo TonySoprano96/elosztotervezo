@@ -1007,4 +1007,27 @@ t('Nyomvonal szerkesztése: húzáskor másik falra kerülve a sarokba is jut po
   assert(ET.setPipeDepth(h, 'fodem', 70)); assert.deepStrictEqual(h.depths, { fodem: 70 }); assert(!ET.setPipeDepth(h, 'fodem', 70)); assert(ET.setPipeDepth(h, 'aljzat', 0)); assert.strictEqual(ET.pipeDepth(h, 'aljzat'), 0); assert(ET.setPipeDepth(h, 'aljzat', 80) && ET.setPipeDepth(h, 'fodem', null)); assert(!('depths' in h));
 });
 
+t('Fogópont, nyílás szélessége: a másik vége marad, nem lóg le és nem lóg a szomszédba; a közös ajtó túloldala a helyén nő', () => {
+  const O = { grid: 50, tol: 0 }, r = D('a', 0, 0, 4000, 3000, { openings: [OP('p', 'a1', 1000, 900), OP('q', 'a1', 2500, 600, 'ablak')] }), p = r.openings[0], was = JSON.stringify(r), S = (end, to, o = O, t = null) => { const g = ET.sizeOpening(r, p, end, to, t, o); return g && [g.left, g.width]; };
+  for (const [end, to, want] of [['jobb', 2130, [1000, 1150]], ['jobb', 9000, [1000, 1500]], ['jobb', 1200, [1000, 200]], ['jobb', -500, [1000, 50]], ['jobb', 1890, [1000, 900]], ['bal', 730, [750, 1150]], ['bal', -300, [0, 1900]], ['bal', 3000, [1850, 50]]]) assert.deepStrictEqual(S(end, to), want, end + ' ' + to);
+  assert.deepStrictEqual(S('jobb', 2430, { grid: 10, tol: 100 }), [1000, 1500], 'a szomszéd széléhez tapad'); assert.strictEqual(JSON.stringify(r), was, 'nem módosít');
+  p.width = 1000; r.openings[1].left = 1900; assert.deepStrictEqual(S('jobb', 1990), [1000, 900], 'ami belelógott, kihúzható'); assert.strictEqual(ET.sizeOpening(r, r.openings[1], 'jobb', 2600, null, O), null, 'a maradó vége sincs szabad helyen');
+  // közös ajtó: a túloldal bal széle úgy változik, hogy a szobák a helyükön maradnak
+  const mk = () => { const h = { rooms: [D('a', 0, 0, 4000, 3000, { openings: [OP('x', 'a2', 1000, 900)] }), D('b', 4120, 0, 3000, 3000)] }; ET.linkAcross(h, 'x'); return h; };
+  for (const [end, to, want] of [['jobb', 2200, [1000, 1200, 800]], ['bal', 600, [600, 1300, 1100]]]) {
+    const h = mk(), at = placeOf(h), t = ET.twinOf(h, 'x'), o = h.rooms[0].openings[0], g = ET.sizeOpening(h.rooms[0], o, end, to, t, O); assert.deepStrictEqual([g.left, g.width, g.tleft], want);
+    o.left = g.left; ET.setShared(h, 'x', 'width', g.width); t.opening.left = g.tleft; assert.deepStrictEqual(placeOf(h), at); assert(ET.homeLayout(h.rooms, h.links).doors[0].joined); assert.deepStrictEqual(ET.openingIssues(h.rooms[1], t.opening), []);
+  }
+  const h = mk(), t = ET.twinOf(h, 'x'); h.rooms[1].openings.push(OP('n', 'b4', 500, 300, 'ablak')); let g = ET.sizeOpening(h.rooms[0], h.rooms[0].openings[0], 'jobb', 2900, t, O); assert.deepStrictEqual([g.left, g.width, g.tleft], [1000, 1200, 800], 'a túloldali ablakig');
+  t.opening.width = 700; t.opening.left = 1200; const at = placeOf(h); g = ET.sizeOpening(h.rooms[0], h.rooms[0].openings[0], 'jobb', 2000, t, O); h.rooms[0].openings[0].left = g.left; ET.setShared(h, 'x', 'width', g.width); t.opening.left = g.tleft; assert.deepStrictEqual(placeOf(h), at, 'eltérő szélességről indulva sem mozdul a szoba');
+});
+
+t('Fogópont, a pontok helye: ahol elfér, a fal közepén; ajtóról lecsúszik; kis szobánál is legalább 44 képpontra vannak egymástól', () => {
+  const rect = (w, h, busy = []) => [[w / 2, 0, 1, 0, 0, -1, w], [w, h / 2, 0, 1, 1, 0, h], [w / 2, h, -1, 0, 0, 1, w], [0, h / 2, 0, -1, -1, 0, h]].map(([x, y, a, b, c, d, l], i) => ({ x, y, dir: { x: a, y: b }, out: { x: c, y: d }, half: l / 2, busy: i ? [] : busy }));
+  const xy = l => l.map(p => [p.x, p.y]), least = l => Math.min(...l.flatMap((a, i) => l.slice(i + 1).map(b => Math.hypot(a.x - b.x, a.y - b.y))));
+  assert.deepStrictEqual(xy(ET.spreadGrips(rect(300, 200), 44)), [[150, 0], [300, 100], [150, 200], [0, 100]]); assert.deepStrictEqual(ET.spreadGrips([], 44), []);
+  const [a] = ET.spreadGrips(rect(300, 200, [[-30, 30]]), 44); assert(a.y === 0 && Math.abs(a.x - 150) >= 52 && Math.abs(a.x - 150) <= 56, JSON.stringify(a)); assert.deepStrictEqual(xy(ET.spreadGrips(rect(100, 200, [[-50, 50]]), 44))[0], [50, 0], 'ha nincs szabad hely, középen marad');
+  for (const [w, h] of [[8, 8], [20, 30], [30, 200], [44, 44], [400, 12]]) { const l = ET.spreadGrips(rect(w, h), 44); assert(least(l) >= 44, w + '×' + h + ': ' + JSON.stringify(l)); }
+});
+
 console.log(n + ' lakásteszt rendben.');
