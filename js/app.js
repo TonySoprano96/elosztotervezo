@@ -19,6 +19,7 @@
   var P = null, hist = [], fut = [], sel = null, sheet = null, view = { name: 'home' };
   var wiresOn = LS.get('et.wires', true) !== false; // vezetékek a rajzon: a nézet beállítása, nem a tervé
   var fi3d = LS.get('et.fi3d', true) !== false; // a készülékek 3D képe a rajzon; ez is csak nézet
+  var coresOn = LS.get('et.cores', false) === true; // a körök kábelének N és PE ere a rajzon; alapból nem látszik, ez is csak nézet
   // Kötés a rajzon. src: a kijelölt pont ({ dev, pt }) vagy null; hold: a kiindulás az összekötés után is megmarad; done: az utolsó összekötés
   // ({ a: a kiindulás, b }), amíg másba nem kezd; wire: a kijelölt vezeték ({ a, b }) vagy null, linked: két már összekötött pont megnyomása jelölte ki,
   // tap: a vezeték megnyomásának helye és a közeli vezetékek. A tervben nem tárolódik, fül- vagy tervváltáskor megszűnik.
@@ -342,7 +343,7 @@
   function fullName(d) { var t = ET.typeOf(d); return t.bom(d.params) || t.name; }
 
   function devName(p, d) { return ET.devName(p, d); }
-  function pointOf(e) { return ET.pointsOf(P, e.dev).filter(function (x) { return x.id === e.pt; })[0] || null; }
+  function pointOf(e) { return ET.pointAt(P, e); }
   function pointName(e) { return ET.pointName(P, e); }
   function samePoint(a, b) { return !!a && !!b && a.dev === b.dev && a.pt === b.pt; }
   function hasEnd(w, e) { return samePoint(w.a, e) || samePoint(w.b, e); }
@@ -386,6 +387,21 @@
         return ptHTML(kind ? kindName(p, kind) : x.name, info.used[key], ptAttrs(d.id, x.id, side) + (info.tap ? ' data-key="pt:' + esc(key) + '|' + side + '"' : ''), 'left:' + Math.round(x.at / m * 1e5) / 1e3 + '%;--room:' + Math.round(m / mine.length * 1e3) / 1e3, tap);
       }).join('') + '</span>';
     }).join('');
+  }
+  // A kör elmenő kábelének N és PE ere, a készülék fölötti sávban. A sáv a készülék teljes szélességében megnyomható (corePoint).
+  // CORE: a sáv magassága; a villás sín fölött, a vezetékek sávjai alatt van
+  var CORE = { tap: 34, print: 20 };
+  function coresHTML(p, d, info, cell, lift) {
+    var m = ET.modulesOf(d), list = ET.coresOf(p, d); if (!list.length) return '';
+    return '<div class="cores' + (list.length > 1 ? '' : ' single') + (m > 1 ? ' wide' : '') + '" data-cores="' + esc(d.id) + '"' + cell('--lift:' + lift + 'px') + '>' + list.map(function (x) {
+      var e = { dev: d.id, pt: x.id }, key = d.id + '|' + x.id, on = info.used[key];
+      return ptHTML(x.name, on, ptAttrs(d.id, x.id, 'cable') + (info.tap ? ' data-key="pt:' + esc(key) + '"' : ''), 'left:' + Math.round(x.at / m * 1e5) / 1e3 + '%', info.tap ? tapInfo(e, on, info.can, true) : null);
+    }).join('') + '</div>';
+  }
+  // A sáv megnyomott helyéhez tartozó ér. Kijelölt N vagy PE pontnál az azonos vezetőé, bárhol nyomja meg a készülék fölött; különben a legközelebbi
+  function corePoint(box, x) {
+    var pts = Array.prototype.slice.call(box.querySelectorAll('.pt')), s = wiring.src && pointOf(wiring.src), same = pts.filter(function (e) { return s && !ET.isCore(wiring.src) && e.getAttribute('data-pt') === 'k' + s.wire; });
+    return (same.length ? same : pts).reduce(function (a, e) { var b = e.getBoundingClientRect(), d = Math.abs((b.left + b.right) / 2 - x); return !a || d < a.d ? { e: e, d: d } : a; }, null).e;
   }
   // Melyik villás sín melyik sávja ér a ponthoz? Azonos jel: a sín összeköti őket; null: egyik sem
   function barAt(e) {
@@ -443,7 +459,7 @@
   // lanes: a gyűjtősínek sávonként ({ items, up, down } vonalak), up, down: soronként a felső és az alsó csatorna magassága (px), tops: a sorok teteje, a végén az utolsó alja (px) }
   function wireLayout(p, map, tap) {
     var Z = sizes(tap), TRACK = Z.track, LANE = Z.lane, DEV_H = Z.dev;
-    var M = p.cabinet.modules, at = {}, lines = [], rowLines = [], buses = {}, order = [], main = ET.pointsOf(p, 'main'), drawn = !!map;
+    var M = p.cabinet.modules, at = {}, lines = [], rowLines = [], buses = {}, order = [], main = ET.pointsOf(p, 'main'), drawn = !!map, cores = drawn && coresOn;
     var lay = ET.busbarLayout(p), lanesOf = lay.map(function () { return []; });
     function addLane(k) {
       lay[k].forEach(function (items) {
@@ -455,6 +471,7 @@
       addLane(r); rowLines[r] = 1; lines.push({ r: r });
       ET.rowLayout(p, r).forEach(function (x) {
         if (x.line >= rowLines[r]) { rowLines[r]++; lines.push({ r: r }); } // túltöltött sor
+        if (cores) ET.coresOf(p, x.dev).forEach(function (pt) { at[x.dev.id + '|' + pt.id] = { line: lines.length - 1, x: x.col + pt.at, side: 'top', core: true }; lines[lines.length - 1].cores = true; });
         ET.pointsOf(p, x.dev).forEach(function (pt) { at[x.dev.id + '|' + pt.id] = { line: lines.length - 1, x: x.col + pt.at, side: pt.side }; });
       });
     }
@@ -462,13 +479,17 @@
     // Csatorna: a sor (vagy a gyűjtősín) két oldalán egy-egy, ch = 2 * line, alul + 1. A kapocs pontja arra az oldalra néz, amerre a vezeték másik vége van.
     function end(e, other) {
       var a = at[e.dev + '|' + e.pt], o = at[other.dev + '|' + other.pt], side = a.side !== 'both' ? a.side : !o ? (a.bus && !tap ? 'bottom' : 'top') : a.bus || o.bus ? (o.line < a.line ? 'top' : 'bottom') : o.side === 'both' ? 'bottom' : o.side;
-      return { x: a.x, ch: a.line * 2 + (side === 'bottom' ? 1 : 0), key: e.dev + '|' + e.pt + '|' + side };
+      return { x: a.x, ch: a.line * 2 + (side === 'bottom' ? 1 : 0), key: e.dev + '|' + e.pt + '|' + side, core: a.core, bus: a.bus };
     }
     map = map || { wires: [], kinds: {} };
     map.wires.forEach(function (w, i) {
-      var from = w.from.dev === 'main' ? null : end(w.from, w.to), to = end(w.to, w.from), key = from ? from.key : 'main|' + w.from.pt, b = buses[key];
-      if (!b) { b = buses[key] = { key: key, from: from, wires: [], spans: {}, last: from ? 0 : 1 }; order.push(b); }
-      b.wires.push({ w: w, i: i, to: to });
+      if (!cores && ET.isCoreWire(w.wire)) return;
+      var from = w.from.dev === 'main' ? null : end(w.from, w.to), to = end(w.to, w.from), key = from ? from.key : 'main|' + w.from.pt, pack = !!(from && from.bus && to.core), b;
+      // a kábelerek ugyanarról a gyűjtősínről egy kötegben futnak, különben körönként két újabb sáv kellene; mindegyik a saját furatából indul (t.from)
+      if (pack) key = 'koteg|' + w.from.dev + '|' + from.ch;
+      b = buses[key];
+      if (!b) { b = buses[key] = { key: key, from: from, pack: pack, wires: [], spans: {}, last: from ? 0 : 1 }; order.push(b); }
+      b.wires.push({ w: w, i: i, from: pack ? from : b.from, to: to }); // az egy pontból indulóknak közös a kezdete
     });
     // egy ponton több vezeték is lehet: a különböző sínekhez tartozók egymás mellett érnek a ponthoz
     var ends = {};
@@ -476,7 +497,7 @@
       var x0 = b.from ? b.from.x : -1, sum = 0;
       function add(e, dir) { (ends[e.key] = ends[e.key] || []).push({ e: e, dir: dir }); }
       b.wires.forEach(function (t) { sum += (!b.from || t.to.ch !== b.from.ch ? -99 : t.to.x - x0); add(t.to, !b.from || t.to.ch !== b.from.ch ? -99 : x0 - t.to.x); });
-      if (b.from) add(b.from, sum);
+      if (b.from && !b.pack) add(b.from, sum);
     });
     Object.keys(ends).forEach(function (k) {
       var l = ends[k], step = Math.min(.17, .34 / Math.max(1, l.length - 1));
@@ -488,19 +509,21 @@
         var s = b.spans[ch]; if (!s) { s = b.spans[ch] = { min: x, max: x, last: b.last }; spansAt[ch].push(s); }
         s.min = Math.min(s.min, x); s.max = Math.max(s.max, x);
       }
-      if (b.from) reach(b.from.ch, b.from.x);
-      b.wires.forEach(function (t) { reach(t.to.ch, t.to.x); });
+      b.wires.forEach(function (t) { if (t.from) reach(t.from.ch, t.from.x); reach(t.to.ch, t.to.x); });
       var chs = Object.keys(b.spans); b.side = !b.from || chs.length > 1; // a szekrény oldalán is fut
       if (b.side) chs.forEach(function (ch) { reach(ch, -1); });
     });
     // a villás sín közvetlenül a készülékek mellett fut, a vezetékek sávjai utána kezdődnek
     var up = rowLines.map(function () { return 0; }), down = up.slice(), bars = ET.barMap(p), barIn = {}, barY = {};
     bars.forEach(function (b) { var h = b.bar.side === 'top' ? up : down, r = b.bar.row; if (r in rowLines) { h[r] = BAR_H + 3; barIn[r + b.bar.side] = true; } });
-    function gap(ch) { return lines[ch >> 1] && (ch < 2 || lines[ch >> 1].r !== lines[(ch >> 1) - 1].r) && barIn[lines[ch >> 1].r + (ch % 2 ? 'bottom' : 'top')] ? BAR_H : 0; }
+    var CORE_H = tap ? CORE.tap : CORE.print;
+    function gap(ch) { return combGap(ch) + (!(ch % 2) && lines[ch >> 1] && lines[ch >> 1].cores ? CORE_H : 0); }
+    function combGap(ch) { return lines[ch >> 1] && (ch < 2 || lines[ch >> 1].r !== lines[(ch >> 1) - 1].r) && barIn[lines[ch >> 1].r + (ch % 2 ? 'bottom' : 'top')] ? BAR_H : 0; }
     spansAt.forEach(function (spans, ch) {
       var n = assignTracks(spans, .2), h = ch % 2 ? down : up, row = lines[ch >> 1].r;
       if (lines[ch >> 1].items) { if (n) lines[ch >> 1][ch % 2 ? 'down' : 'up'] = TRACK0 + (n - 1) * TRACK + 6; return; }
       if (n) h[row] = Math.max(h[row], gap(ch) + TRACK0 + (n - 1) * TRACK + 4);
+      else if (h === up && lines[ch >> 1].cores) h[row] = Math.max(h[row], gap(ch) + 2);
     });
     var y = 0, edges = [], tops = [], ducts = '', n = main.length, head = tap ? SUP_H + 6 + n * 6 : 0; // head: a betáp pontjainak sora az első sor felett
     if (head) ducts += '<rect class="duct sup" x="0" y="' + (SUP_H - head) + '" width="100%" height="' + (head - SUP_H) + '"/>';
@@ -508,7 +531,11 @@
     rowLines.forEach(function (cnt, r) {
       tops.push(y); laneY(r); y += ROW_TOP;
       function duct(h) { if (h) ducts += '<rect class="duct" x="0" y="' + (y + 1) + '" width="100%" height="' + (h - 2) + '" rx="2"/>'; y += h; }
-      for (var k = 0; k < cnt; k++) { if (!k) barY[r + 'top'] = y + up[r]; duct(up[r]); edges.push(y); y += DEV_H; edges.push(y); if (!k) barY[r + 'bottom'] = y; duct(down[r]); }
+      for (var k = 0; k < cnt; k++) {
+        if (!k) barY[r + 'top'] = y + up[r];
+        // a kábelerek sávja kimarad: a rajz a készülékek fölött van, eltakarná őket (a helyükön a .cores-bg adja ugyanezt az alapot)
+        var ch = edges.length, low = lines[ch >> 1].cores ? combGap(ch) : 0; if (lines[ch >> 1].cores) { duct(up[r] - low - CORE_H); y += CORE_H; duct(low); } else duct(up[r]); edges.push(y); y += DEV_H; edges.push(y); if (!k) barY[r + 'bottom'] = y; duct(down[r]);
+      }
       y += 4 + ROW_GAP;
     });
     laneY(rowLines.length);
@@ -536,7 +563,7 @@
     function pc(x) { return Math.round(x / M * 1e5) / 1e3 + '%'; }
     // Minden szakasz a sín kezdőpontja felől indul, így a közös nyomvonalon a szaggatás is egybeesik
     function seg(x1, y1, x2, y2) { return '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '"/>'; }
-    function tip(ch) { var d = lines[ch >> 1].items ? Z.tip : PT_IN; return edges[ch] + (ch % 2 ? -d : d); }
+    function tip(ch, core) { if (core) return edges[ch] - gap(ch) + (tap ? 9 : 5); var d = lines[ch >> 1].items ? Z.tip : PT_IN; return edges[ch] + (ch % 2 ? -d : d); }
     var out = '', pick = '', picked = tap && wiring.wire ? wireIndex(wiring.wire) : -1;
     order.forEach(function (b) {
       var halo = '', body = '', dots = '', f = b.from, kind = b.wires[0].w.kind, under = look(kind).under, seen = {};
@@ -544,22 +571,24 @@
       function dot(x, y) { if (!seen[x + y]) dots += '<circle class="dot' + (lit ? ' on' : '') + '" data-bus="' + esc(b.key) + '" cx="' + x + '" cy="' + y + '" r="2.6" fill="' + look(kind).color + '"/>'; seen[x + y] = true; }
       b.wires.forEach(function (t) {
         var ch = t.to.ch, ty = trackY(b, ch), s = '', x, fy = f && trackY(b, f.ch), on = tap && wiring.src && (samePoint(t.w.from, wiring.src) || samePoint(t.w.to, wiring.src)), n = p.wires.indexOf(t.w.wire);
-        if (f) { x = pc(f.x); s += seg(x, tip(f.ch), x, fy); }
+        if (f) { x = pc(t.from.x); s += seg(x, tip(f.ch), x, fy); }
         if (!f || ch !== f.ch) {
           if (f) s += seg(x, fy, px(b.x), fy);
           x = px(b.x); if (!f && tap) s += seg(px(b.x0), b.y0, px(b.x0), b.y1) + seg(px(b.x0), b.y1, x, b.y1); // a betáp gombjától a saját sávjáig
           s += seg(x, f ? fy : tap ? b.y1 : b.y0, x, ty);
         }
-        s += seg(x, ty, pc(t.to.x), ty) + seg(pc(t.to.x), ty, pc(t.to.x), tip(ch));
+        s += seg(x, ty, pc(t.to.x), ty) + seg(pc(t.to.x), ty, pc(t.to.x), tip(ch, t.to.core));
         halo += s; if (n === picked) pick = '<g class="pick">' + s + '</g><g' + wireAttrs(kind) + '>' + s + '</g>';
         body += '<g class="wire' + (on ? ' on' : '') + '" data-wire="' + n + '" data-from="' + esc(t.w.from.dev) + '" data-from-pt="' + esc(t.w.from.pt) + '" data-to="' + esc(t.w.to.dev) + '" data-to-pt="' + esc(t.w.to.pt) + '" data-kind="' + esc(kind) + '" data-bus="' + esc(b.key) + '"' + wireAttrs(kind) + '>' + s + '</g>';
       });
       // pötty ott, ahol a sín a leágazás mindkét oldalán továbbmegy
-      function branch(ch, x) { var s = b.spans[ch]; if (x > s.min + .01 && x < s.max - .01) dot(pc(x), trackY(b, ch)); }
+      function branch(ch, x) { var s = b.spans[ch]; if (!b.pack && x > s.min + .01 && x < s.max - .01) dot(pc(x), trackY(b, ch)); }
       if (f) branch(f.ch, f.x);
       b.wires.forEach(function (t) { branch(t.to.ch, t.to.x); });
-      if (b.side) Object.keys(b.spans).forEach(function (ch) { var y = trackY(b, +ch); if ((b.from ? y > b.a : true) && y < b.b) dot(px(b.x), y); });
-      out += '<g class="bus' + (lit ? ' lit' : '') + '"><g class="halo">' + halo + '</g>' + (under ? '<g class="under" stroke="' + under + '">' + halo + '</g>' : '') + body + dots + '</g>';
+      if (b.side && !b.pack) Object.keys(b.spans).forEach(function (ch) { var y = trackY(b, +ch); if ((b.from ? y > b.a : true) && y < b.b) dot(px(b.x), y); });
+      // köteg: a közös szakasz vastag, az egyes erek vékonyan ágaznak ki belőle; ez nem kötési pont, ezért nincs pötty
+      var pack = b.pack && b.wires.length > 1 ? Object.keys(b.spans).map(function (ch) { var z = b.spans[ch], y = trackY(b, +ch); return seg(b.side ? px(b.x) : pc(z.min), y, pc(z.max), y); }).join('') + (b.side ? seg(px(b.x), b.a, px(b.x), b.b) : '') : '';
+      out += '<g class="bus' + (lit ? ' lit' : '') + '"><g class="halo">' + halo + '</g>' + (pack ? '<g class="pack" stroke="' + look(kind).color + '">' + pack + '</g>' : '') + (under ? '<g class="under" stroke="' + under + '">' + halo + '</g>' : '') + body + dots + '</g>';
     });
     out = !tap || wiresOn ? '<g class="lines">' + out + pick + '</g>' : ''; // kikapcsolva a szerkeszthető rajzon a helyük megmarad, így visszakapcsoláskor semmi nem mozdul el
     var combs = bars.filter(function (b) { return b.bar.row + b.bar.side in barY; }).map(function (b) { return barSVG(b, M, barY[b.bar.row + b.bar.side], tap); });
@@ -567,7 +596,7 @@
       var on = info.used['main|' + x.id];
       return ptHTML(x.name, on, ptAttrs('main', x.id, 'bottom') + ' title="Betáp ' + esc(x.name) + '"' + (tap ? ' data-key="pt:main|' + esc(x.id) + '"' : ''), 'left:' + ptX(i) + 'px;top:' + (ptY(i) + head) + 'px', tap && tapInfo({ dev: 'main', pt: x.id }, on, info.can));
     }).join('') + '</div>';
-    return { svg: '<svg class="wires" aria-hidden="true" height="' + Math.max(0, y - ROW_GAP) + '">' + ducts + combs.map(function (c) { return c.body; }).join('') + out + combs.map(function (c) { return c.text; }).join('') + '</svg>', supply: supply, gutter: gutter, head: head, lanes: lanesOf, up: up, down: down, tops: tops.concat(y) };
+    return { svg: '<svg class="wires" aria-hidden="true" height="' + Math.max(0, y - ROW_GAP) + '">' + ducts + combs.map(function (c) { return c.body; }).join('') + out + combs.map(function (c) { return c.text; }).join('') + '</svg>', supply: supply, gutter: gutter, head: head, lanes: lanesOf, up: up, down: down, cores: cores, combTop: function (r) { return barIn[r + 'top'] ? BAR_H : 0; }, tops: tops.concat(y) };
   }
   // Az FI jele a készüléken és a listákban: szám és szín; g: az ET.wires csoportja
   function fiMark(g, cls) {
@@ -586,6 +615,7 @@
       });
     }
     var fis = fiGroups(w); if (fis.length) items.push('<span>' + fis.map(function (g) { return fiMark(g); }).join(' ') + ' melyik FI alatt van</span>');
+    if (wiresOn && coresOn && ET.circuits(p).length) items.push('<span class="cond"><i class="core-key">' + ptHTML('N', true) + ptHTML('PE', true) + '</i> a kör kábelének N és PE ere; vastag vonal: több ér egy kötegben</span>');
     if (w.open.length) items.push('<span><i class="nofeed">✕</i>Nincs bekötve (' + w.open.length + ')</span>');
     if ((p.bars || []).length) items.push('<span class="cond"><svg class="wires key" width="30" height="16" aria-hidden="true"><path class="tine-key" d="M4 9V1h3v3h4V1h3v8zM18 9V6.5h8V9z"/><rect class="comb-b" x=".5" y="8.5" width="29" height="7" rx="2"/></svg>villás sín; ' + (brief ? '' : 'csonka villa: nem köt; ') + '✕: kihagyva, mert nem illik ide</span>');
     if (!items.length) return '';
@@ -612,7 +642,7 @@
     for (var r = part[0]; r <= part[1]; r++) {
       rows += laneHTML(r);
       var row = p.rows[r] || [], used = ET.rowUsed(row), over = r >= p.cabinet.rows || used > M;
-      var strip = '', end = 0;
+      var strip = '', end = 0, coreLines = {};
       // az üres modulhelyek a készülékek között is látszanak
       var blanks = function (to) { var s = ''; for (; end < to; end++) { s += '<span class="slot" aria-hidden="true"' + cell(end, 1, 0) + '></span>'; strip += '<span' + cell(end, 1, 0) + '></span>'; } return s; };
       var devs = ET.rowLayout(p, r).map(function (x) {
@@ -627,7 +657,9 @@
         var cls = 'dev k-' + d.type + (d.type === 'fokapocs' && m < 2 ? ' slim' : '') + (m === 1 ? ' one' : '') + (marks[d.id] ? ' marked' : '') + (tap && sel === d.id ? ' sel' : '');
         strip += '<span' + (m === 1 ? ' class="one"' : '') + cell(x.col, m, x.line) + ' title="' + esc(stripText(p, d, nos)) + '">' + esc(stripText(p, d, nos)) + '</span>';
         // a pontok és a készülék közepe külön gomb: a pontok kötnek, a közepe a szerkesztőt nyitja
-        return pre + '<div class="' + cls + '"' + at + (tap ? ' role="group" data-id="' + d.id + '" draggable="' + mouseDrag + '"' : '') +
+        var lift = wl && wl.cores && !x.line ? wl.combTop(r) : 0, cores = wl && wl.cores ? coresHTML(p, d, info, function (more) { return cell(x.col, m, x.line, more); }, lift) : '';
+        if (cores && !coreLines[x.line]) { coreLines[x.line] = true; cores = '<div class="cores-bg" aria-hidden="true" style="grid-column: 1 / -1; grid-row: ' + (x.line + 1) + '; --lift:' + lift + 'px"></div>' + cores; }
+        return pre + cores + '<div class="' + cls + '"' + at + (tap ? ' role="group" data-id="' + d.id + '" draggable="' + mouseDrag + '"' : '') +
           ' title="' + esc(title) + '" aria-label="' + esc(title) + '">' + (tap ? '<button type="button" class="core" data-act="sel" data-id="' + d.id + '" data-key="core:' + esc(d.id) + '" aria-pressed="' + (sel === d.id) + '" aria-label="' + esc(title) + '"></button>' : '') + faceHTML(d, lab, nos[d.id], pointsHTML(p, d, info)) +
           (fi ? fiMark(fi) : '') +
           (marks[d.id] ? '<span class="mark ' + marks[d.id] + '"></span>' : '') +
@@ -695,7 +727,8 @@
       if (target.closest('.bb-h')) editBusbar(bid); else tapBusbar(bid, keyed && hole ? +hole.getAttribute('data-pt').slice(1) : busbarNear(bb, x));
       return;
     }
-    var pt = target.closest('.pt'), dev = target.closest('.dev[data-id]'), comb = target.closest('.comb');
+    var pt = target.closest('.pt'), dev = target.closest('.dev[data-id]'), comb = target.closest('.comb'), core = target.closest('.cores');
+    if (core && !keyed) pt = corePoint(core, x);
     if (!pt && dev && !keyed) pt = bandPoint(dev, x, y);
     if (pt) { tapPoint({ dev: pt.getAttribute('data-dev'), pt: pt.getAttribute('data-pt') }, pt.getAttribute('data-side')); return; }
     if (dev) { editDevice(dev.getAttribute('data-id')); return; }
@@ -708,7 +741,9 @@
       return;
     }
     if (!wiring.src) { tapWire(x, y); return; }
-    // kijelölt pontnál a készülék mellé csúszott ujj is a pontot jelenti, távolabb a kijelölés megszűnik
+    // kijelölt pontnál az erek fölé csúszott ujj is az eret, a készülék mellé csúszott ujj is a pontot jelenti, távolabb a kijelölés megszűnik
+    var over = Array.prototype.filter.call(app.querySelectorAll('.cab .cores'), function (d) { var b = d.getBoundingClientRect(); return x >= b.left && x <= b.right && y < b.top && b.top - y <= NEAR; })[0];
+    if (over) { pt = corePoint(over, x); tapPoint({ dev: pt.getAttribute('data-dev'), pt: pt.getAttribute('data-pt') }, 'cable'); return; }
     var near = Array.prototype.filter.call(app.querySelectorAll('.cab .dev[data-id]'), function (d) {
       var b = d.getBoundingClientRect(); return x >= b.left && x <= b.right && (y < b.top ? b.top - y : y - b.bottom) <= NEAR;
     })[0];
@@ -792,7 +827,7 @@
     return '<p class="wire-how">Kötéshez nyomj meg egy csatlakozópontot a készülék tetején vagy alján, aztán a másikat. Sorba kötéshez a kijelölt pontról húzz végig a többin.</p>' +
       '<div class="cab-wrap">' + cabinetHTML(P, { interactive: true, marks: marks }) + '</div>' +
       '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">' + legendHTML() + '<span class="small muted">' + fmt(res.stats.reservePct, 0) + ' % tartalék (' + res.stats.free + ' modul)</span></div>' +
-      '<div class="wire-bar"><div class="chips"><button class="chip toggle" data-act="wires" data-key="act:wires" role="switch" aria-checked="' + wiresOn + '"><i aria-hidden="true"></i>Vezetékek</button>' + (V3.ready() ? '<button class="chip toggle" data-act="fi3d" data-key="act:fi3d" role="switch" aria-checked="' + fi3d + '"><i aria-hidden="true"></i>3D</button>' : '') + '</div>' + wireLegendHTML(P) + '</div>' +
+      '<div class="wire-bar"><div class="chips"><button class="chip toggle" data-act="wires" data-key="act:wires" role="switch" aria-checked="' + wiresOn + '"><i aria-hidden="true"></i>Vezetékek</button><button class="chip toggle" data-act="cores" data-key="act:cores" role="switch" aria-checked="' + coresOn + '"><i aria-hidden="true"></i>Körök N és PE</button>' + (V3.ready() ? '<button class="chip toggle" data-act="fi3d" data-key="act:fi3d" role="switch" aria-checked="' + fi3d + '"><i aria-hidden="true"></i>3D</button>' : '') + '</div>' + wireLegendHTML(P) + '</div>' +
       selbar + (P.bars ? '<div class="bars-list"><div class="h2">Villás sínek</div><div class="chips">' + P.bars.slice().sort(function (a, b) { return a.row - b.row || a.pos - b.pos; }).map(function (b) {
         return '<button class="chip" data-act="bar" data-id="' + esc(b.id) + '">' + ic('edit', 'sm') + ' ' + esc(barName(b)) + '</button>'; }).join('') + '</div></div>' : '') + (P.busbars ? '<div class="bars-list"><div class="h2">Nulla- és PE-sínek</div><p class="note" style="margin:0">Kötéshez nyomd meg a sín bármelyik furatát. Áthelyezéshez tartsd rajta az ujjad, majd húzd bármelyik sor fölé vagy alá; a nevére nyomva szerkeszthető.</p><div class="chips">' + P.busbars.slice().sort(function (a, b) { return a.lane - b.lane; }).map(function (b) {
         return '<button class="chip" data-act="busbar" data-id="' + esc(b.id) + '">' + ic('edit', 'sm') + ' ' + esc(ET.devName(P, b) + ', ' + laneName(b.lane)) + '</button>'; }).join('') + '</div></div>' : '') + '<div style="display:flex;flex-direction:column;gap:8px"><div class="h2">Készülék hozzáadása</div><div class="chips">' + quick + '</div></div>' + wiringBar();
@@ -941,7 +976,7 @@
     // a körök neve előtt annak az FI-nek a jele, amelyik alatt vannak
     function end(e) { return '<span class="we" data-dev="' + esc(e.dev) + '" data-pt="' + esc(e.pt) + '">' + (under[e.dev] && ET.find(p, e.dev).dev.circuit ? fiMark(under[e.dev]) + ' ' : '') + esc(ET.pointName(p, e)) + '</span>'; }
     function pt(kind) { return ptHTML(kindName(p, kind), true); }
-    var TITLES = { terminals: 'Betáp → főelosztó kapcsok', busbars: 'Nulla- és PE-sínek', spd: 'Túlfeszültség-levezető', other: 'Egyéb készülékek, FI nélkül', fi: 'FI-relék betápja', kombi: 'Kombik (a kört a saját FI-jük védi)', norcd: 'Körök FI nélkül' };
+    var TITLES = { terminals: 'Betáp → főelosztó kapcsok', busbars: 'Nulla- és PE-sínek', spd: 'Túlfeszültség-levezető', other: 'Egyéb készülékek, FI nélkül', fi: 'FI-relék betápja', kombi: 'Kombik (a kört a saját FI-jük védi)', norcd: 'Körök FI nélkül', cores: 'Körök kábele: N és PE' };
     var body = list.sections.map(function (s) {
       var fed = s.rcd && ET.circuitsUnder(p, s.rcd).length;
       return '<tbody data-kind="' + s.kind + '"' + (s.rcd ? ' data-rcd="' + esc(s.rcd.id) + '"' : '') + '><tr class="sec"><th colspan="3">' + esc(!s.rcd ? TITLES[s.kind] : s.rcd.type === 'fi' ? ET.devName(p, s.rcd) + ' alatt · ' + ET.typeOf(s.rcd).bom(s.rcd.params) : ET.devName(p, s.rcd) + ' alatt (kombi)') + '</th></tr>' + (s.rows.map(function (r) {
@@ -971,6 +1006,7 @@
     if (shown) keyW += ET.supplyPoles(p.meta.supply, p.meta.earthing).length * 92 + (p.meta.earthing === 'PEN' ? 230 : 0);
     keyW += fiGroups(w).length * 34 + 115;
     if (w.open.length) keyW += 120;
+    if (shown && coresOn) keyW += 400;
     if ((p.bars || []).length) keyW += 290;
     var legendH = 84 + Math.ceil(keyW / SHEET_W) * 23, frame = 46 + (p.cabinet.enclosure ? 32 : 0), h2 = 34;
     function partH(a, b) { return tops[b + 1] - tops[a] - ROW_GAP + frame; } // a..b sor, kerettel
@@ -1139,10 +1175,10 @@
   }
   // A készülék vezetékei pontonként, egyenként törölhetők
   function wiresCard(d) {
-    var pts = ET.pointsOf(P, d), n = 0, barMap = ET.barMap(P); if (!pts.length) return '';
+    var pts = ET.pointsOf(P, d).concat(ET.coresOf(P, d).filter(function (x) { return coresOn || wiresAt({ dev: d.id, pt: x.id }).length; })), n = 0, barMap = ET.barMap(P); if (!pts.length) return '';
     var rows = pts.map(function (x) {
       var e = { dev: d.id, pt: x.id }, list = wiresAt(e); n += list.length;
-      return '<div class="pw"><div class="pwn">' + ptHTML(x.name, list.length || barAt(e)) + '<span>' + { top: 'felül', bottom: 'alul', both: '' }[x.side] + '</span></div><div class="pwl">' + (list.map(function (w) {
+      return '<div class="pw"><div class="pwn">' + ptHTML(x.name, list.length || barAt(e)) + '<span>' + { top: 'felül', bottom: 'alul', both: '', cable: 'kábel' }[x.side] + '</span></div><div class="pwl">' + (list.map(function (w) {
         var o = pointName(samePoint(w.a, e) ? w.b : w.a), i = wireIndex(w);
         return '<div><span>' + esc(o) + '</span><button class="btn danger" data-act="cut" data-wire="' + i + '" aria-label="Vezeték törlése: ' + esc(wireName(w)) + '">' + ic('trash', 'sm') + '</button></div>';
       }).join('') + barMap.map(function (b) {
@@ -1431,7 +1467,7 @@
       }
       case 'sel': editDevice(id); break;
       case 'wireoff': unwire(); break;
-      case 'wiremore': { var from = nextFrom(wiring.done.a); if (!from) { toast(fullText(wiring.done.a.dev), 6000); break; } wiring = noWiring(); wiring.src = from; wiring.hold = true; render(); break; }
+      case 'wiremore': { var many, from = ET.isCore(wiring.done.a) ? wiring.done.b : wiring.done.a; from = nextFrom(many = from); if (!from) { toast(fullText(many.dev), 6000); break; } wiring = noWiring(); wiring.src = from; wiring.hold = true; render(); break; }
       case 'wirekeep': wiring.wire = null; if (wiring.src) render(); else unwire(); break;
       case 'wirecut': {
         var w = wiring.wire, anchor = w.b, box = ptBox(anchor);
@@ -1440,6 +1476,7 @@
       }
       case 'cut': cutWire(P.wires[+el.getAttribute('data-wire')]); break;
       case 'wires': wiresOn = !wiresOn; LS.set('et.wires', wiresOn); render(); break;
+      case 'cores': coresOn = !coresOn; LS.set('et.cores', coresOn); if (!coresOn && (ET.isCore(wiring.src) || ET.isCoreWire(wiring.wire) || ET.isCoreWire(wiring.done))) wiring = noWiring(); if (!coresOn && ET.isCore(aim)) aim = null; render(); break;
       case 'fi3d': fi3d = !fi3d; LS.set('et.fi3d', fi3d); render(); break;
       case 'rotate3d': { var fd3 = ET.find(P, id).dev; V3.rotate(data3d(fd3), stripText(P, fd3, circuitNos(P)), fullName(fd3)); break; }
       case 'desel': sel = aim = null; render(); break;
@@ -1468,7 +1505,7 @@
       case 'addmenu': openSheet({ kind: 'add' }); break;
       case 'newcircuit': addDevice('mcb'); break;
       case 'close': closeSheet(); render(); break;
-      case 'show': sel = ET.find(P, id) ? id : null; aim = { dev: id, pt: el.getAttribute('data-pt'), jump: true }; go('#/p/' + P.id + '/szekreny'); break;
+      case 'show': sel = ET.find(P, id) ? id : null; aim = { dev: id, pt: el.getAttribute('data-pt'), jump: true }; if (ET.isCore(aim) && !coresOn) { coresOn = true; LS.set('et.cores', true); } go('#/p/' + P.id + '/szekreny'); break;
       case 'csv': download(safeName(P.meta.customer) + '_anyagjegyzek.csv', ET.bomCsv(P, settings), 'text/csv;charset=utf-8'); break;
       case 'print': window.print(); break;
       case 'laboradd': commit(function (p) { p.labor.push({ id: U.uid(), name: 'Egyéb munka', unit: 'óra', qty: 1, price: 0, auto: null }); }); break;
@@ -1789,7 +1826,7 @@
     if (bb) {
       var id = bb.getAttribute('data-busbar'), h; if (target.closest('.bb-h')) return;
       if (s && s.dev === id) e = s; else if ((h = ET.freeHole(P, id, busbarNear(bb, x)))) e = { dev: id, pt: h };
-    } else if ((el = dev ? bandPoint(dev, x, y) : target.closest('.pt'))) { e = { dev: el.getAttribute('data-dev'), pt: el.getAttribute('data-pt') }; side = el.getAttribute('data-side'); }
+    } else if ((el = dev ? bandPoint(dev, x, y) : target.closest('.cores') ? corePoint(target.closest('.cores'), x) : target.closest('.pt'))) { e = { dev: el.getAttribute('data-dev'), pt: el.getAttribute('data-pt') }; side = el.getAttribute('data-side'); }
     if (!e) return;
     var g = pull = { src: e, from: e, side: side, touch: touch, x: x, y: y, x0: x, y0: y, t0: now, picked: samePoint(s, e), ready: false, on: false, was: [], got: [], no: [], seen: {} };
     if (!g.picked) g.timer = setTimeout(function () { // enyhe jelzés: innen már húzható
@@ -1820,32 +1857,35 @@
   }
   // A pontok helye a szekrény belsejéhez képest, ezért görgetés közben is érvényes. hit: melyik pontot jelenti ez a hely? A készülék mellé csúszott ujj is számít
   function pullMap() {
-    var root = app.querySelector('.cab-in'), R = root.getBoundingClientRect(), devs = [], buses = [], sup = [];
+    var root = app.querySelector('.cab-in'), R = root.getBoundingClientRect(), devs = [], buses = [], sup = [], cables = [], from = pointOf(pull.src), skip = ET.isCore(pull.src) || !/^(N|PE|PEN)$/.test(from.wire);
     function box(el) { var b = el.getBoundingClientRect(); return { l: b.left - R.left, r: b.right - R.left, t: b.top - R.top, b: b.bottom - R.top }; }
     function pts(el, side) { return Array.prototype.map.call(el.querySelectorAll('.pt[data-side="' + side + '"]'), function (p) { var b = box(p); return { dev: p.getAttribute('data-dev'), pt: p.getAttribute('data-pt'), side: side, x: (b.l + b.r) / 2 }; }); }
     root.querySelectorAll('.dev[data-id]').forEach(function (d) { devs.push({ box: box(d), top: pts(d, 'top'), bottom: pts(d, 'bottom') }); });
     root.querySelectorAll('.bb').forEach(function (b) { buses.push({ box: box(b.querySelector('.bb-b')), dev: b.getAttribute('data-busbar'), n: b.querySelectorAll('.hole').length }); });
     root.querySelectorAll('.supply .pt').forEach(function (p) { sup.push({ box: box(p), dev: 'main', pt: p.getAttribute('data-pt'), side: 'bottom' }); });
+    // a körök kábelerei közül csak a kiindulás vezetője számít: sín mentén húzva körönként az N vagy a PE ér kötődik be
+    if (!skip) root.querySelectorAll('.cores').forEach(function (c) { cables.push({ box: box(c), cable: pts(c, 'cable').filter(function (q) { return from.wire === 'PEN' || q.pt === 'k' + from.wire; })[0] || null }); });
     function out(b, y) { return Math.max(b.t - y, y - b.b, 0); }
     return {
       place: function (x, y) { var r = root.getBoundingClientRect(); return { x: x - r.left, y: y - r.top }; },
       hit: function (x, y) {
         var best = null, bd = PULL_NEAR;
-        sup.concat(buses, devs).forEach(function (o) {
-          var b = o.box, d = out(b, y); if (x < b.l || x > b.r || d > bd || (best && d === bd)) return;
+        sup.concat(buses, cables, devs).forEach(function (o) {
+          var b = o.box, d = out(b, y); if (x < b.l || x > b.r || d > bd || ((best || !bd) && d === bd)) return;
           if (o.dev) { bd = d; best = o.n ? { dev: o.dev, bus: true, near: (x - b.l) / (b.r - b.l) * o.n + .5 } : o; return; }
+          if ('cable' in o) { bd = d; best = o.cable; return; }
           var h = Math.min(BAND, (b.b - b.t) / 3), list = y < b.t + h ? o.top : y > b.b - h ? o.bottom : []; bd = d;
           best = list.reduce(function (a, p) { return !a || Math.abs(p.x - x) < Math.abs(a.x - x) ? p : a; }, null);
         });
         return best;
       },
       // egy pont helye és az, hogy melyik irányba megy el onnan a vezeték
-      spot: function (e, side) { var el = pullEl(e, side); if (!el) return null; var b = box(el), top = side === 'top', d = el.closest('.dev'), D = d ? box(d) : b; return { x: (b.l + b.r) / 2, y: top ? D.t : D.b, out: (top ? D.t - 12 : D.b + 12) }; }
+      spot: function (e, side) { var el = pullEl(e, side); if (!el) return null; var b = box(el), top = side === 'top' || side === 'cable', d = el.closest('.dev'), D = d ? box(d) : b; return { x: (b.l + b.r) / 2, y: top ? D.t : D.b, out: (top ? D.t - 12 : D.b + 12) }; }
     };
   }
   // Rövid ok a kimaradó pontokhoz (az ET.connect teljes üzenete az egyenkénti kötésnél látszik)
   function shortWhy(error) {
-    return /már (össze|rá) van|már összeköti|kört zárna/.test(error) ? 'már be van kötve' : /fázis/.test(error) ? 'más fázis' : /különböző vezetők/.test(error) ? 'más vezető' : /foglalt/.test(error) ? 'nincs szabad furat' : 'nem köthető';
+    return /már (össze|rá|be) van|már összeköti|kört zárna/.test(error) ? 'már be van kötve' : /fázis/.test(error) ? 'más fázis' : /különböző vezetők/.test(error) ? 'más vezető' : /foglalt/.test(error) ? 'nincs szabad furat' : 'nem köthető';
   }
   function takePoint(g, hit) {
     var key = hit.bus ? hit.dev : hit.dev + '|' + hit.pt, e, no = null, a = g.from; if (g.seen[key] || hit.dev === g.src.dev) return; // a saját készülék pontjain át kell haladni, az nem kimaradás

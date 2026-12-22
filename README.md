@@ -33,6 +33,10 @@ tervekben nem szerepelt, ezeket az Ellenőrzés hiányként jelzi, amíg be nem 
 - Villás elosztósín (1P, 2P, 3P, 3P+N): egy sor több készülékét köti össze egyszerre; a hossza modulban állítható, a villái egyenként kihagyhatók
 - Nulla- és PE-gyűjtősín (a „Továbbiak” listában): modulhelyet nem foglal, bármelyik sor fölé, közé vagy alá húzható; több is felvehető, például FI-nként külön nullasín.
   A furatszám (alapból 16), a hossz és a felirat állítható; egy furatba egy vezeték köthető, foglalt furat helyett a legközelebbi szabad választódik ki
+- Körök N és PE: a rajz alatti „Körök N és PE” kapcsolóval (alapból ki) minden kör készüléke fölött megjelenik az elmenő kábel N és PE ere. Ugyanúgy köthető,
+  mint a többi pont: ér, aztán a sín furata, vagy egy kijelölt sínről végighúzva a körökön. Ahol a készüléknek saját N pontja van (1P+N, 2P, 4P, kombi), ott csak a PE ér szerepel.
+  Az egy sínről induló erek a rajzon közös, vastag kötegben futnak, de mindegyik külön furatot foglal. Kikapcsolva a kötések és a foglalt furatok megmaradnak, a kötési listában is benne vannak.
+  A bekötésük nem kötelező: javaslat csak akkor jön, ha már van bekötött ér, és más köröknél kimaradt
 - Készülékek: főelosztó kapocs, főelosztó sorkapocs 4P, N/PE sorkapocs-blokk, főkapcsoló, kézi átkapcsoló, túlfeszültség-levezető,
   FI-relé, FI/kismegszakító kombi (1P+N, 3P+N), kismegszakító (1P–4P), fázisjelző, jelzőlámpa, fogyasztásmérő, mágneskapcsoló,
   impulzusrelé, időkapcsoló, alkonykapcsoló, lépcsőházi automata, csengőtrafó, moduláris csengő, DIN dugalj, tápegység, vakfedél, egyéb

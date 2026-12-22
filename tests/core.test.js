@@ -1428,7 +1428,7 @@ t('Nincs automata kötés: az új terv, a sablon, a felvett és a másolt kész�
 
 t('Összeköthető pontok: pontonként ugyanazt mondja, mint maga a kötés', () => {
   ['1F', '3F'].forEach(supply => ['N+PE', 'PEN'].forEach(earthing => {
-    const [p, ...devs] = bare(supply, earthing, ...terms(supply), ['spd', { poles: supply === '3F' ? '3P+N' : '1P+N' }], ['fi', { poles: supply === '3F' ? '4P' : '2P' }], ['mcb'], ['npeblokk'], ['vakfedel']), all = ['main', ...devs.map(d => d.id)].flatMap(d => ET.pointsOf(p, d).map(x => ({ dev: d, pt: x.id })));
+    const [p, ...devs] = bare(supply, earthing, ...terms(supply), ['spd', { poles: supply === '3F' ? '3P+N' : '1P+N' }], ['fi', { poles: supply === '3F' ? '4P' : '2P' }], ['mcb'], ['npeblokk'], ['vakfedel']), all = ['main', ...devs.map(d => d.id)].flatMap(d => ET.pointsOf(p, d).concat(ET.coresOf(p, d)).map(x => ({ dev: d, pt: x.id })));
     link(p, ['main', 'L1', devs[0], 'L1'], [devs[0], 'L1', devs.find(d => d.type === 'mcb'), 'bL']); let yes = 0;
     all.forEach(a => { const js = JSON.stringify(p), m = ET.connectable(p, a); assert.strictEqual(JSON.stringify(p), js); assert.deepStrictEqual(Object.keys(m).sort(), all.map(b => b.dev + '|' + b.pt).sort());
       all.forEach(b => { const r = ET.connect(JSON.parse(js), a, b); assert.strictEqual(m[b.dev + '|' + b.pt], r.ok ? null : r.error); if (r.ok) yes++; }); });
@@ -1960,6 +1960,48 @@ t('Áramút, hibás adat: ismeretlen készülék null, a hibás vezeték kimarad
   p.wires = 'x'; assert(ET.pathOf(p, d.a.id).empty); delete p.wires; assert(ET.pathOf(p, d.a.id).empty);
   const q = path1F(); link(q.p, [q.d.f1, 'tN', q.d.f2, 'tN']); assert(pathAs(q.p, q.d, q.d.f2).live); // nulla hurok
   ET.TEMPLATES.forEach(x => { const z = npe(full(x)); ET.allDevices(z).filter(y => y.type !== 'vakfedel').forEach(y => { const r = pathAs(z, {}, y); if (y.feed) assert(r.live && !r.empty, y.type); ET.upstream(z, y).filter(u => u.type === 'fi').forEach(u => assert(ET.pathOf(z, y.id).devs[u.id])); }); });
+});
+
+// ---- A körök elmenő kábelének N és PE ere ----
+// Teljesen bekötött 1F terv egy FI-vel, három körrel, nullasínnel (az FI alsó N pontjáról) és PE-sínnel; a kábelerek még nincsenek bekötve
+const cable1F = () => { const [p, l, n, pe, spd, fi, a, b, c] = bare('1F', 'N+PE', ...terms('1F'), ['spd', { poles: '1P+N' }], ['fi'], ['mcb'], ['mcb'], ['mcb', { poles: '1P+N' }]), N = bus(p, 'N'), G = bus(p, 'PE');
+  link(p, ['main', 'L1', l, 'L1'], ['main', 'N', n, 'N'], ['main', 'PE', pe, 'PE'], [l, 'L1', spd, 'tL'], [pe, 'PE', spd, 'tPE'], [n, 'N', spd, 'bN'], [spd, 'tL', fi, 'tL'], [n, 'N', fi, 'tN'], [fi, 'bL', a, 'bL'], [a, 'bL', b, 'bL'], [b, 'bL', c, 'bL'], [fi, 'bN', c, 'bN'], [fi, 'bN', N, 'f1'], [pe, 'PE', G, 'f1']);
+  return { p, d: { L: l, N: n, PE: pe, spd, f1: fi, a, b, c, n1: N, g: G } }; };
+
+t('Kábelerek: a kör N és PE ere külön végpont; ahol a készüléknek van N pontja, ott csak a PE; a készülék pontjai nem változnak', () => {
+  const [p, ...x] = bare('3F', 'N+PE', ['mcb'], ['mcb', { poles: '3P' }], ['mcb', { poles: '1P+N' }], ['mcb', { poles: '2P' }], ['mcb', { poles: '4P' }], ['kombi', { poles: '1P+N' }], ['kombi', { poles: '3P+N' }], ['fi'], ['spd'], ['csengotrafo']);
+  assert.deepStrictEqual(x.map(d => ET.coresOf(p, d).map(y => y.id).join()), ['kN,kPE', 'kN,kPE', 'kPE', 'kPE', 'kPE', 'kPE', 'kPE', '', '', '']); assert.deepStrictEqual(ET.coresOf(p, 'main'), []); assert.deepStrictEqual(ET.coresOf(p, 'nincs'), []);
+  x.forEach(d => { assert(ET.pointsOf(p, d).every(y => !ET.isCore({ dev: d.id, pt: y.id }))); ET.coresOf(p, d.id).forEach(y => assert(y.at > 0 && y.at < ET.modulesOf(d))); });
+});
+
+t('Kábelerek kötése: N csak N-hez, PE csak PE-hez, egy ér egy helyre; két ér egymással nem; a jóváhagyott számok, az FI-védelem és az anyagjegyzék nem változik', () => {
+  const { p, d } = cable1F(), before = ET.analyze(p, S), bom = JSON.stringify(ET.bom(p, S)), feeds = JSON.stringify(p.rows); assert.deepStrictEqual(before.issues.filter(i => /[Kk]ábelér/.test(i.title)), []); // a be nem kötött ér nem jelzés
+  no(p, d.a, 'kN', d.g, 'f2', /különböző vezetők/); no(p, d.a, 'kPE', d.n1, 'f2', /különböző vezetők/); no(p, d.a, 'kN', d.L, 'L1', /különböző vezetők/); no(p, d.a, 'kN', d.b, 'kN', /Két kábelér/); no(p, d.c, 'kN', d.n1, 'f2', /nem található/);
+  link(p, [d.a, 'kN', d.n1, 'f2'], [d.n1, 'f5', d.b, 'kN'], [d.g, 'f2', d.a, 'kPE'], [d.b, 'kPE', d.g, 'f3'], [d.c, 'kPE', d.PE, 'PE']); no(p, d.a, 'kN', d.N, 'N', /már be van kötve/); no(p, d.a, 'kN', d.n1, 'f7', /már rá van kötve/); no(p, d.spd, 'bN', d.n1, 'f2', /foglalt/);
+  assert.deepStrictEqual([ET.busbarUsed(p, d.n1.id), ET.busbarUsed(p, d.g.id)], [3, 3]); assert.strictEqual(JSON.stringify(p.rows), feeds); assert.strictEqual(JSON.stringify(ET.bom(p, S)), bom); const after = ET.analyze(p, S); assert.deepStrictEqual(after.issues, before.issues); assert.deepStrictEqual(after.stats, before.stats);
+  // kötési lista: külön szakasz, vezetőnként a körök sorrendjében, és minden vezeték egyszer
+  assert.deepStrictEqual(ET.wiringList(p).sections.find(s => s.kind === 'cores').rows.map(r => [r.kind, ET.pointName(p, r.from), r.to.map(e => ET.pointName(p, e)).join(), r.live]), [['N', 'Nullasín 1, 2. furat', '1. kör, kábel N', true], ['N', 'Nullasín 1, 5. furat', '2. kör, kábel N', true], ['PE', 'PE-sín 1, 2. furat', '1. kör, kábel PE', true], ['PE', 'PE-sín 1, 3. furat', '2. kör, kábel PE', true], ['PE', 'Főelosztó kapocs PE', '3. kör, kábel PE', true]]);
+  assert.strictEqual(ET.wiringList(p).sections.flatMap(s => s.rows).reduce((k, r) => k + r.to.length, 0), p.wires.length);
+  // PEN: a szabály a többi ponté; a kábel két ere ott sem köthető össze
+  const [q, , n, pe, m] = bare('1F', 'PEN', ...terms('1F'), ['mcb']); link(q, ['main', 'PEN', m, 'kPE']); no(q, m, 'kN', pe, 'PE', /PEN betápnál is csak/); no(q, m, 'kN', m, 'kPE', /különböző/); link(q, [m, 'kN', n, 'N']);
+});
+
+t('Kábelerek: javaslat csak akkor, ha már van bekötött, egy közös jelzésben, a rajzon jel nélkül; az áramút mutatja őket', () => {
+  const { p, d } = cable1F(), tips = () => ET.analyze(p, S).issues.filter(i => /Kábelér/.test(i.title)); link(p, [d.a, 'kN', d.n1, 'f2']);
+  const [i, ...rest] = tips(); assert.deepStrictEqual(rest, []); assert.strictEqual(i.level, 'tip'); assert.match(i.text, /N: 2\. kör; PE: 1\., 2\., 3\. kör\./); assert.deepStrictEqual(i.items.map(x => [x.id, x.pt]), [[d.a.id, 'kPE'], [d.b.id, 'kN'], [d.c.id, 'kPE']]); assert.deepStrictEqual(ET.issuesByDevice({ issues: [i] }), {});
+  // N: a sínen át az FI alsó N pontjáig és tovább; PE nélkül az FI nullája eddig is látszott, bekötetlen érnél most sem változik
+  const way = pathAs(p, d, d.a).wires; assert(way.includes('a.kN–n1.f2') && way.includes('f1.bN–n1.f1')); assert(!pathAs(p, d, d.b).wires.includes('a.kN–n1.f2')); assert(pathAs(p, d, d.b).wires.includes('f1.bN–n1.f1'));
+  link(p, [d.a, 'kPE', d.g, 'f2']); assert(pathAs(p, d, d.a).wires.includes('PE.PE–g.f1')); assert(pathAs(p, d, d.n1).wires.includes('a.kN–n1.f2')); assert(pathAs(p, d, d.f1).wires.includes('a.kN–n1.f2'));
+});
+
+t('Kábelerek: mentés, törlés, másolás, pólusváltás, furatszám, sín törlése; hibás adat kimarad', () => {
+  const { p, d } = cable1F(); link(p, [d.a, 'kN', d.n1, 'f9'], [d.a, 'kPE', d.g, 'f2'], [d.b, 'kPE', d.g, 'f3']); const js = JSON.stringify(reopen(p)); assert.strictEqual(js, JSON.stringify(p));
+  const q = JSON.parse(js), W = (a, x, b, y) => q.wires.push({ a: { dev: a.id, pt: x }, b: { dev: b.id, pt: y } }); W(d.a, 'kN', d.n1, 'f12'); W(d.a, 'kN', d.b, 'kN'); W(d.c, 'kN', d.n1, 'f4'); W(d.f1, 'kPE', d.g, 'f6'); W(d.b, 'kL', d.n1, 'f7'); assert.strictEqual(ET.normalize(q, S).wires.length, p.wires.length); assert.deepStrictEqual(ET.trace(q).bad, []);
+  assert(ET.setBusbar(p, d.n1.id, { holes: 4 }).ok); assert(p.wires.some(w => ET.isCoreWire(w) && [w.a, w.b].some(e => e.dev === d.n1.id && +e.pt.slice(1) <= 4)));
+  const n = p.wires.length; assert(ET.duplicateDevice(p, d.b.id).ok); assert.strictEqual(p.wires.length, n); ET.setParam(p, d.a.id, 'poles', '1P+N'); assert.deepStrictEqual(p.wires.filter(ET.isCoreWire).length, 2);
+  ET.removeDevice(p, d.b.id); assert.strictEqual(p.wires.filter(ET.isCoreWire).length, 1); assert.strictEqual(ET.busbarUsed(p, d.g.id), 2); ET.removeBusbar(p, d.g.id); assert.strictEqual(p.wires.filter(ET.isCoreWire).length, 0);
+  // régi tervben nincs ilyen vezeték, és nem is keletkezik
+  ET.TEMPLATES.forEach(x => assert(!npe(full(x)).wires.some(ET.isCoreWire)));
 });
 
 console.log(n + ' teszt rendben.');

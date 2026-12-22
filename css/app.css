@@ -227,6 +227,15 @@ body.grabbing .selbar { visibility: hidden; }
 .wires .under line { stroke-width: 2.2; }
 .wires .dot { stroke: #fff; stroke-width: .8; }
 .wires .duct { fill: #EEF0EC; }
+/* A körök kábelének N és PE ere (app.js: coresHTML): a készülék fölött, a villás sín és a vezetékek sávjai között. --lift: a villás sín magassága */
+.cores, .cores-bg { --ch: 20px; position: relative; z-index: 2; align-self: start; height: var(--ch); margin: calc(-1 * (var(--ch) + var(--lift, 0px))) 0 0; }
+.cores-bg { z-index: 0; background: #EEF0EC; box-shadow: 0 -3px 0 #EEF0EC, 0 3px 0 #EEF0EC; }
+.cores::before { content: ""; position: absolute; left: 50%; bottom: 1px; width: min(100%, calc(100cqw / var(--m) * var(--span, 1))); height: 5px; transform: translateX(-50%); border-radius: 3px 3px 0 0; background: #9AA3AE; } .cores.wide { --span: 1.6; } .cores.single { --span: .6; }
+.cores .pt { position: absolute; bottom: 3px; transform: translateX(-50%); width: min(calc(100cqw / var(--m) * .5 - 1.5px), 26px); border-radius: 7px; } .cores.wide .pt, .cores.single .pt { width: min(calc(100cqw / var(--m) * .75), 26px); }
+.cab.tap :is(.cores, .cores-bg) { --ch: 34px; } .cab.tap .cores { cursor: pointer; } .cab.tap .cores .pt { height: 22px; bottom: 4px; font-size: 11px; line-height: 19px; border-radius: 11px; }
+.cab .cores .pt.aim { box-shadow: 0 0 0 2.5px #FBBF24; z-index: 2; }
+.wires .pack line { stroke-width: 5; stroke-linecap: round; } .doc .wires .pack line { stroke-width: 3.6; }
+.legend .core-key { display: inline-flex; width: auto; height: auto; background: none; border-bottom: 4px solid #9AA3AE; border-radius: 0 0 3px 3px; } .core-key .pt { border-radius: 7px; margin: 0 1px 1px; }
 /* Villás elosztósín: a rajza a vezetékek svg-jében, alattuk; .comb a megnyomható felülete a készülékek szélénél */
 .comb-b { fill: #D3D6DA; stroke: #7C838C; stroke-width: 1; } .comb-s { fill: #fff; opacity: .55; }
 .tine path, .tine-key { fill: #C77B4A; stroke: #8A4B25; stroke-width: .8; } .tine.free path { opacity: .55; } .tine.off path, .tine.bad path { fill: #9CA3AF; stroke: #6B7280; }
@@ -244,7 +253,7 @@ body.grabbing .selbar { visibility: hidden; }
 .legend .nofeed { vertical-align: -2px; }
 .dev > .nofeed { position: absolute; left: 3px; bottom: 21px; width: 12px; height: 12px; line-height: 12px; z-index: 2; box-shadow: 0 0 0 1px #fff; }
 .dev.one > .nofeed { left: calc(50% - 6px); } .dev.k-fi > .nofeed { left: max(21px, calc(50% - 6px)); } .dev.k-fokapocs > .nofeed, .dev.k-fosorkapocs > .nofeed { bottom: auto; top: 22px; }
-.wire-bar { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.wire-bar { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; } .wire-bar .toggle { min-height: 44px; padding: 0 12px; }
 /* Bekötés: keskeny, a rajz fölött úszó sáv a kijelölt ponttal vagy vezetékkel; nem foglal helyet, ezért a rajz nem mozdul el tőle */
 .wiring-bar { position: fixed; left: 12px; right: 12px; margin: 0 auto; max-width: 620px; bottom: calc(var(--tabbar-h) + 8px + env(safe-area-inset-bottom)); z-index: 10; min-height: 60px; padding: 5px 6px 5px 12px; gap: 6px; flex-direction: row; align-items: center; border: 2px solid var(--accent); box-shadow: 0 4px 16px rgba(15, 23, 42, .2); }
 .wiring-bar .tx { flex: 1; min-width: 0; line-height: 16px; } .wiring-bar .tx span { display: block; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -298,7 +307,7 @@ body.pulling .wiring-bar { visibility: hidden; } body.pulling .cab { cursor: cro
   .wires .path { display: inline; } .wires .path line { stroke-width: 3.8; } .wires .path .halo line { stroke-width: 7; }
   .cab.focus .wires .lines { opacity: .25; } .cab.focus .wires .lines .wire line { stroke-width: 1.6; } /* az L3 szürkéjénél jóval halványabb */
   .cab.focus .dev[data-id]:not(.hi)::before { content: ""; position: absolute; inset: 0; z-index: 2; border-radius: 3px; background: rgba(238, 240, 236, .6); pointer-events: none; }
-  .cab.focus .dev:not(.hi) .pts { z-index: 3; } .cab.focus .dev.hi:not(.sel) .pt.on:not(.hi) { box-shadow: inset 0 0 0 20px rgba(255, 255, 255, .5); } /* nem átlátszó: a 3D villa ne üssön át rajta */ .cab.focus :is(.dev:not(.hi), .supply) .pt:not(.hi) { opacity: .4; }
+  .cab.focus .dev:not(.hi) .pts { z-index: 3; } .cab.focus .dev.hi:not(.sel) .pt.on:not(.hi) { box-shadow: inset 0 0 0 20px rgba(255, 255, 255, .5); } /* nem átlátszó: a 3D villa ne üssön át rajta */ .cab.focus :is(.dev:not(.hi), .supply, .cores) .pt:not(.hi) { opacity: .4; }
   .cab.focus .bb:not(.hi) { opacity: .45; } .cab.focus :is(.comb-g, .comb-t):not(.hi) { opacity: .4; } .cab.focus :is(.comb-g, .comb-t).hi [data-tine]:not(.hi) { opacity: .4; }
 }
 /* Nulla- és PE-gyűjtősín a sorok közti sávban (app.js: busbarHTML, a magasságok a sizes()-ban). A név és a test között a vezetékek futnak, ezért ott a sín nem nyomható */
