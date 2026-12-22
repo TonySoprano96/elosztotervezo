@@ -294,17 +294,18 @@
   ET.supplyPoles = function (supply, earthing) { return (supply === '3F' ? LLL : ['L1']).concat(earthing === 'PEN' ? ['PEN'] : ['N', 'PE']); };
 
   // ---- A vezetékek és a csatlakozópontok színe a rajzon ----
-  // Itt, egy helyen állítható. color: a vonal és a pont színe; dash: a vonal mintája (stroke-dasharray, üres = folytonos);
-  // under: a minta hézagaiban látszó második szín. A fázis színe csak a rajz jelölése (a felhasználó még nem döntött róla),
-  // ezért mindhárom fázis sötét, és a minta meg a felirat különbözteti meg őket. L: az egyfázisú vagy még ismeretlen fázis.
+  // Itt, egy helyen állítható. A fázisok színe a felhasználó döntése (2026-12-22): L1 fekete, L2 barna, L3 szürke; egy fázisnál az L fekete.
+  // color: a vonal, a pont és a villás sín jelének színe (fehér felirat is olvasható rajta); name: a színe a jelmagyarázathoz;
+  // dash: a vonal mintája mindenhol (stroke-dasharray, üres = folytonos), printDash: csak nyomtatásban, mert fekete-fehérben a szín nem látszik;
+  // under: a minta hézagaiban látszó második szín. L: az egyfázisú vagy még ismeretlen fázis.
   ET.WIRE_LOOK = {
-    L: { color: '#1F2937', dash: '' },
-    L1: { color: '#1F2937', dash: '' },
-    L2: { color: '#1F2937', dash: '9 3.5' },
-    L3: { color: '#1F2937', dash: '2.5 2.5' },
-    N: { color: '#1D63D8', dash: '' },
-    PE: { color: '#15803D', dash: '' },
-    PEN: { color: '#15803D', dash: '6 6', under: '#1D63D8' }
+    L: { color: '#111418', name: 'fekete', dash: '' },
+    L1: { color: '#111418', name: 'fekete', dash: '' },
+    L2: { color: '#8F4714', name: 'barna', dash: '', printDash: '9 3.5' },
+    L3: { color: '#6E7580', name: 'szürke', dash: '', printDash: '2.5 2.5' },
+    N: { color: '#1D63D8', name: 'kék', dash: '' },
+    PE: { color: '#15803D', name: 'zöld', dash: '' },
+    PEN: { color: '#15803D', name: 'zöld és kék', dash: '6 6', under: '#1D63D8' }
   };
 
   // ---- Villás elosztósínek ----

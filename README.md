@@ -20,7 +20,11 @@ tervekben nem szerepelt, ezeket az Ellenőrzés hiányként jelzi, amíg be nem 
   foglalt szomszédnál helyet cserélnek; foglalt helyre húzva a szomszédok csak annyira mozdulnak, amennyire kell
 - Bekötés két ponttal, a Szekrény lapon: nyomj meg egy csatlakozópontot (a készülék felső vagy alsó sávját), aztán a másikat, és a kettő össze van kötve;
   rögtön jöhet a következő pár. Az „Innen többet is” gombbal a kiindulás megmarad, így egy pontról sorban több is köthető. Egy vezetéket megnyomva törölhető. Magától semmi nem kötődik be, hibás kötésnél (például L és N között) üzenet mondja meg az okot
-- Csatlakozópontok a készülékek tetején és alján: L (3 fázisnál L1, L2, L3), N és PE; az N kék, a PE zöld, a fázisok sötétek, eltérő vonallal.
+- Sorba kötés egy mozdulattal: a kijelölt pontról (például az FI alsó L pontjáról) ujjal vagy egérrel végighúzva a többi ponton, felengedéskor mind bekötődik.
+  Kijelölés nélkül is indítható: tartsd a pontot kb. 0,25 mp-ig, amíg megnő, és húzd (0,4 mp után már a készülék emelkedik meg). Minden pontra külön vezeték megy a kiindulópontról,
+  mint az „Innen többet is” gombnál. Húzás közben látszik a leendő kötés és a darabszám, a szélen a rajz görög; ami nem köthető, kimarad, és a végén üzenet sorolja fel. Egy visszavonás az egészet visszavonja
+- Csatlakozópontok a készülékek tetején és alján: L (3 fázisnál L1, L2, L3), N és PE; az L1 fekete, az L2 barna, az L3 szürke (egy fázisnál az L fekete), az N kék, a PE zöld.
+  A képernyőn minden fázis folytonos vonal, nyomtatva az L2 szaggatott, az L3 pontozott, hogy fekete-fehérben is megkülönböztethető legyen. A színek a `js/data.js`-ben, az `ET.WIRE_LOOK`-ban vannak.
   Az FI-k és a köreik azonos színű, számozott jelet kapnak. A bekötetlen készüléken ✕ van. A „Vezetékek” kapcsoló a nyomtatott rajzra is hat
 - Áramút kiemelése: egy készülék közepére nyomva, amíg a szerkesztője nyitva van, a hozzá vezető vezetékek a betáptól erős színűek, a többi elhalványul;
   FI-nél, kapocsnál és kapcsolónál az általa táplált rész is látszik, nulla- vagy PE-sínnél a rákötött vezetékek
