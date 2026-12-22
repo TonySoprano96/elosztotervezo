@@ -141,7 +141,7 @@ A darabszám minden csőszakaszon átírható.
 
 ### 2. szakasz: szerelvények és nyomvonalak
 
-- [ ] 9. Szerelvények és az elosztó elhelyezése (előtte: K2)
+- [x] 9. Szerelvények és az elosztó elhelyezése (előtte: K2)
   - Dugalj (1–5-ös sorolva), kapcsolók a K5 táblázat szerint, lámpahely falon és mennyezeten, egyfázisú és háromfázisú kiállás, kötődoboz, elosztószekrény, egyéb saját névvel
   - Kész, ha: alaprajzon falra vagy mennyezetre koppintva letehető, az alapmagassággal; a helye és magassága számmal is átírható; ujjal húzható; elosztóból csak egy lehet; nyílásba tett szerelvényt jelez
 - [ ] 11. Nyomvonal adatmodellje és hossza (előtte: K3)

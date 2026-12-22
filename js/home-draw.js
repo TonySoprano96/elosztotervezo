@@ -94,12 +94,19 @@
     var kp = along(W[p].dir), kq = 0 - along(W[q].dir), min = -Infinity, max = Infinity, G = ET.DRAW_GRID;
     function limit(k, room) { if (k > 0) min = Math.max(min, 0 - room); else max = Math.min(max, room); } // ennyit rövidülhet
     function ops(j) { return r.openings.filter(function (o) { return o.wall === W[j].id && num(o.left); }); }
-    limit(kp, W[p].len - Math.max(G, ops(p).reduce(function (m, o) { return Math.max(m, o.left + (o.width || 0)); }, 0)));
-    limit(kq, Math.min(W[q].len - G, ops(q).reduce(function (m, o) { return Math.min(m, o.left); }, Infinity)));
+    var fits = ET.fittings(home).filter(function (f) { return f.room === id; });
+    function onWall(j) { return fits.filter(function (f) { return f.on === 'fal' && f.wall === W[j].id && num(f.at); }); }
+    limit(kp, W[p].len - Math.max(G, ops(p).reduce(function (m, o) { return Math.max(m, o.left + (o.width || 0)); }, 0), onWall(p).reduce(function (m, f) { return Math.max(m, Math.min(f.at, W[p].len)); }, 0)));
+    limit(kq, Math.min(W[q].len - G, ops(q).reduce(function (m, o) { return Math.min(m, o.left); }, Infinity), onWall(q).reduce(function (m, f) { return Math.min(m, f.at); }, Infinity)));
     d = Math.min(Math.max(d, min), max); if (min > max || !d) return 0;
     r.walls[p].len += kp * d; r.walls[q].len += kq * d; ops(q).forEach(function (o) { o.left += kq * d; });
     if (ET.roomShape(r).error) { r.walls[p].len -= kp * d; r.walls[q].len -= kq * d; ops(q).forEach(function (o) { o.left -= kq * d; }); return null; }
-    if (i === 0 || i === n - 1) { r.at.x += out.x * d; r.at.y += out.y * d; } // az 1. fal eleje is mozdult
+    onWall(q).forEach(function (f) { f.at += kq * d; });
+    if (i === 0 || i === n - 1) { // az 1. fal eleje is mozdult: a mennyezeti szerelvény ettől mér, de a helyén marad
+      var spots = fits.filter(function (f) { return f.on !== 'fal' && num(f.x) && num(f.y); }).map(function (f) { return { f: f, at: ET.fittingPlace(it, f) }; });
+      r.at.x += out.x * d; r.at.y += out.y * d;
+      spots.forEach(function (s) { var v = ET.roomPoint({ x: it.x + out.x * d, y: it.y + out.y * d, rot: it.rot }, s.at); s.f.x = v.x; s.f.y = v.y; });
+    }
     ET.followHome(home, was, id); return d;
   };
 
@@ -115,6 +122,17 @@
       });
     });
     return best && { at: best.at, side: best.side };
+  };
+
+  // ---- Szerelvények ----
+
+  /* Egy szerelvény igazított helye a falon. o: { grid: a rács lépése, tol: a többi szerelvény ennyiről vonz (0: nem), except: ez nem számít }
+     → { at, to: amelyik szerelvényhez igazodott, vagy null } */
+  ET.snapFitting = function (home, room, wall, at, o) {
+    var len = room.walls.filter(function (w) { return w.id === wall; })[0].len, best = null;
+    at = Math.min(Math.max(at, 0), len);
+    ET.fittings(home).forEach(function (f) { if (f.id === o.except || f.on !== 'fal' || f.wall !== wall || f.at === null || f.at > len) return; var d = Math.abs(f.at - at); if (d <= o.tol && (!best || d < best.d)) best = { d: d, f: f }; });
+    return best ? { at: best.f.at, to: best.f } : { at: Math.min(Math.round(at / o.grid) * o.grid, len), to: null };
   };
 
   // ---- Falak sarokról sarokra ----

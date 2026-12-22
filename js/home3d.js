@@ -1,13 +1,15 @@
 /* Lakástervező – a lakás 3D nézete, külső könyvtár nélkül.
    Két része van: a modell és a felületei képernyő nélkül is kiszámolhatók (tests/home.test.js), a megjelenítő csak böngészőben él.
 
-   ET.home3d(rooms, links, only) → modell. Semmit nem módosít, és semmi nem tárolódik belőle. A helyek az ET.homeLayout rajzáé (mm, y lefelé),
+   ET.home3d(rooms, links, only, fittings) → modell. Semmit nem módosít, és semmi nem tárolódik belőle. A helyek az ET.homeLayout rajzáé (mm, y lefelé),
    a z a kész padlótól felfelé. only: egyetlen szoba azonosítója; ilyenkor csak az a szoba, a saját falaival és nyílásaival.
      rooms:    [{ id, name, x, y: a neve helye, height, temp: a magasság ideiglenes, closed: van padlója }]
      openings: [{ id, twin, type, room, box: { x0, x1, y0, y1, z0, z1 } a nyílás a falban, temp: van benne ideiglenes méret,
                   leaf: { hinge, tip, room: ahová nyílik }, vagy null }]  – a közös ajtó egyszer szerepel, twin a túloldali nyílás azonosítója
      parts:    [{ kind: 'tok' | 'lap' | 'kilincs' | 'uveg' | 'parkany', id: a nyílásé, temp, x0 … z1 }] téglatestek; későbbi szerelvény is így adható hozzá
-     issues:   [{ level, title, text, room, opening, link, what }] – ami hiányzik vagy hibás, és ezért nem vagy csak jelképesen látszik
+     fittings: [{ id, kind, room, x, y, z, temp }] a kirajzolt szerelvények helye; a testük a parts-ban: kind 'szerelveny', col: a színe, edge: élekkel,
+               round: { ax: tengely (0–2), r0, r1 } hengeres vagy kúpos test
+     issues:   [{ level, title, text, room, opening, fitting, link, what }] – ami hiányzik vagy hibás, és ezért nem vagy csak jelképesen látszik
      box:      { x0, x1, y0, y1, z0, z1 } az egész befoglalója
      at(x, y, z): 'fal' | 'padlo' | null – mi van ezen a ponton
    ET.home3dMesh(modell, színek) → a kirajzolandó háromszögek és élek. */
@@ -17,7 +19,7 @@
 
   /* Csak a rajzhoz, mm. Egyik sem szakmai érték, a tervbe nem kerülnek be, és számítás nem épül rájuk.
      A height, opening, sill, pane a hiányzó adat helyén áll: ami ezzel készül, az csíkos vagy borostyánszínű, és az issues listában is szerepel. */
-  var DRAW = ET.HOME3D_DRAW = { wall: 120, thin: 60, slab: 150, stub: 180, height: 2400, opening: 2000, sill: 900, pane: 1200 };
+  var DRAW = ET.HOME3D_DRAW = { wall: 120, thin: 60, slab: 150, stub: 180, height: 2400, opening: 2000, sill: 900, pane: 1200, fitting: 1200 };
 
   function sorted(list) { return list.slice().sort(function (a, b) { return a - b; }).filter(function (v, i, l) { return !i || v !== l[i - 1]; }); }
   function metres(mm) { return (mm / 1000).toFixed(mm % 10 ? 3 : 2).replace('.', ',') + ' m'; }
@@ -70,8 +72,8 @@
     return { items: items, sides: sides, rects: rects, depth: depth, spot: spot };
   };
 
-  ET.home3d = function (rooms, links, only) {
-    var lay = ET.homeLayout(rooms, links), D = DRAW.wall, out = { rooms: [], openings: [], parts: [], issues: [], box: null, only: only || null }, holes = [], done = {};
+  ET.home3d = function (rooms, links, only, fittings) {
+    var lay = ET.homeLayout(rooms, links), D = DRAW.wall, out = { rooms: [], openings: [], fittings: [], parts: [], issues: [], box: null, only: only || null }, holes = [], done = {};
     function label(r) { return ET.roomLabel(rooms, r); }
     function issue(level, title, text, more) { var x = { level: level, title: title, text: text }; for (var k in more) x[k] = more[k]; out.issues.push(x); }
     function mine(r) { return !only || r.id === only; }
@@ -140,6 +142,28 @@
       if (only && b.room.id === only) opening(b.room, b.opening, a, d.box); else opening(a.room, a.opening, b, d.box);
     });
     items.forEach(function (r) { if (mine(r.room)) r.room.openings.forEach(function (o) { if (!done[o.id]) opening(r.room, o, null, null); }); });
+
+    // ---- Szerelvények ---- a méretük csak rajzi
+    var place = { rooms: rooms };
+    (fittings || []).forEach(function (f) {
+      var r = rooms.filter(function (x) { return x.id === f.room; })[0], it = r && mine(r) && items.filter(function (x) { return x.room === r; })[0], src = it && lay.rooms.filter(function (x) { return x.room === r; })[0], p = it && ET.fittingPlace(src, f), wall = f.on === 'fal';
+      if (r && mine(r)) ET.fittingIssues(place, f).forEach(function (e) { issue(e.level, ET.fittingName(f) + ', ' + label(r), e.text + (it && !p ? ' Addig itt nem látszik.' : ''), { what: 'fitting', room: r.id, fitting: f.id }); });
+      if (!p) return; var s = wall ? it.sides.filter(function (x) { return x.id === f.wall; })[0] : null, temp = wall ? f.height === null : it.temp, z = wall ? (temp ? Math.min(DRAW.fitting, it.height) : f.height) : it.height, u = wall ? s.start + s.step * f.at : 0;
+      out.fittings.push({ id: f.id, kind: f.kind, room: r.id, x: p.x, y: p.y, z: z, temp: temp });
+      function last(col, edge) { var q = out.parts[out.parts.length - 1]; q.col = col; q.edge = !!edge; return q; }
+      // du: a fal mentén, v: a faltól befelé, dz: a középtől felfelé
+      function slab(col, u0, u1, v0, v1, z0, z1, edge) { put('szerelveny', f, temp, s, u + s.step * u0, u + s.step * u1, -v1, -v0, Math.max(0, z + z0), z + z1); return last(col, edge); }
+      function disc(col, r0, r1, v0, v1, du, dz) { slab(col, (du || 0) - Math.max(r0, r1), (du || 0) + Math.max(r0, r1), v0, v1, (dz || 0) - Math.max(r0, r1), (dz || 0) + Math.max(r0, r1)).round = { ax: s.axis === 'x' ? 1 : 0, r0: s.out > 0 ? r1 : r0, r1: s.out > 0 ? r0 : r1 }; } // r0: a falnál, r1: a vége
+      function drop(col, r0, r1, z0, z1) { var R = Math.max(r0, r1); out.parts.push({ kind: 'szerelveny', id: f.id, temp: temp, x0: p.x - R, x1: p.x + R, y0: p.y - R, y1: p.y + R, z0: z - z1, z1: z - z0 }); last(col).round = { ax: 2, r0: r1, r1: r0 }; } // z0, z1: a mennyezettől lefelé, r0 fent
+      var tool = ET.FITTINGS[f.kind].tool, big = f.kind === 'kiallas3' ? 1.35 : 1, i, n = f.count || 1;
+      if (tool === 'eloszto') { slab('board', -200, 200, 0, 110, -280, 280, true); slab('frame', -178, 178, 110, 120, -255, 255, true); slab('dark', -140, 140, 120, 124, 60, 170, true); slab('dark', -140, 140, 120, 124, -100, 10, true); slab('metal', 145, 160, 120, 138, -30, 30); }
+      else if (tool === 'dugalj') { slab('frame', -36 * n - 6, 36 * n + 6, 0, 12, -42, 42, true); for (i = 0; i < n; i++) { disc('metal', 27, 27, 12, 14, (i - (n - 1) / 2) * 72); disc('dark', 21, 21, 14, 15, (i - (n - 1) / 2) * 72); } }
+      else if (tool === 'kapcsolo') { slab('frame', -42, 42, 0, 12, -42, 42, true); if (f.kind === 'csillar') { slab('frame', -29, -2, 12, 19, -29, 29, true); slab('frame', 2, 29, 12, 19, -29, 29, true); } else slab('frame', -29, 29, 12, 19, -29, 29, true); }
+      else if (tool === 'lampa') { if (wall) { disc('metal', 55, 55, 0, 22); disc('lamp', 70, 105, 22, 130); } else { drop('metal', 60, 60, 0, 25); drop('dark', 7, 7, 25, 330); drop('lamp', 70, 165, 330, 480); } }
+      else if (tool === 'kiallas') { if (wall) { disc('frame', 45 * big, 45 * big, 0, 14); disc('dark', 11 * big, 11 * big, 14, 95); } else { drop('frame', 50 * big, 50 * big, 0, 14); drop('dark', 12 * big, 12 * big, 14, 130); } }
+      else if (f.kind === 'doboz') { if (wall) { disc('frame', 52, 52, 0, 14); disc('metal', 36, 36, 14, 16); } else { drop('frame', 60, 60, 0, 16); drop('metal', 40, 40, 16, 19); } }
+      else if (wall) slab('metal', -45, 45, 0, 30, -45, 45, true); else drop('metal', 60, 60, 0, 35);
+    });
 
     // ---- Jelzések ----
     var top = [];
@@ -285,10 +309,23 @@
 
     // Tok, ajtólap, kilincs, párkány, üveg
     var COL = { tok: C.frame, parkany: C.frame, lap: C.leaf, kilincs: C.metal, uveg: C.glass };
+    var SZ = { board: C.board || C.metal, frame: C.frame, metal: C.metal, dark: C.dark || C.metal, lamp: C.lamp || C.frame };
+    // hengeres vagy kúpos test: a palástja és a két vége
+    function round(p, col) {
+      var to = list(out.faces, 'tomor'), lo = [p.x0, p.y0, p.z0], hi = [p.x1, p.y1, p.z1], ax = p.round.ax, o = (ax + 1) % 3, e = (ax + 2) % 3, N = 20, mid = [0, 1, 2].map(function (q) { return (lo[q] + hi[q]) / 2; });
+      function at(end, r, a) { var v = []; v[ax] = end; v[o] = mid[o] + Math.cos(a) * r; v[e] = mid[e] + Math.sin(a) * r; return v; }
+      for (var q = 0; q < N; q++) {
+        var a = q * 2 * Math.PI / N, b = a + 2 * Math.PI / N, n = [0, 0, 0], up = [0, 0, 0], dn = [0, 0, 0]; n[o] = Math.cos((a + b) / 2); n[e] = Math.sin((a + b) / 2); up[ax] = 1; dn[ax] = -1;
+        quad(to, [at(lo[ax], p.round.r0, a), at(lo[ax], p.round.r0, b), at(hi[ax], p.round.r1, b), at(hi[ax], p.round.r1, a)], n, col);
+        quad(to, [at(hi[ax], 0, 0), at(hi[ax], p.round.r1, a), at(hi[ax], p.round.r1, b)], up, col); quad(to, [at(lo[ax], 0, 0), at(lo[ax], p.round.r0, a), at(lo[ax], p.round.r0, b)], dn, col);
+        if (p.round.r0 > 30) [[lo[ax], p.round.r0], [hi[ax], p.round.r1]].forEach(function (c) { edge('tomor', at(c[0], c[1], a), at(c[0], c[1], b)); });
+      }
+    }
     m.parts.forEach(function (p) {
+      if (p.round) { round(p, p.temp ? C.temp : SZ[p.col]); return; }
       var lo = [p.x0, p.y0, p.z0], hi = [p.x1, p.y1, p.z1], glass = p.kind === 'uveg', to = glass ? out.glass : list(out.faces, 'tomor'), ax, s;
-      for (ax = 0; ax < 3; ax++) for (s = -1; s < 2; s += 2) if (!glass || hi[ax] - lo[ax] < 20) face(to, lo, hi, ax, s, p.temp && p.kind !== 'kilincs' ? C.temp : COL[p.kind], 0);
-      if (p.kind === 'lap' || p.kind === 'tok') [0, 1, 2].forEach(function (ax) { [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(function (q) {
+      for (ax = 0; ax < 3; ax++) for (s = -1; s < 2; s += 2) if (!glass || hi[ax] - lo[ax] < 20) face(to, lo, hi, ax, s, p.temp && p.kind !== 'kilincs' ? C.temp : p.col ? SZ[p.col] : COL[p.kind], 0);
+      if (p.kind === 'lap' || p.kind === 'tok' || p.edge) [0, 1, 2].forEach(function (ax) { [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(function (q) {
         var a = [], b = [], o = (ax + 1) % 3, e = (ax + 2) % 3; a[ax] = lo[ax]; b[ax] = hi[ax]; a[o] = b[o] = q[0] ? hi[o] : lo[o]; a[e] = b[e] = q[1] ? hi[e] : lo[e]; edge('tomor', a, b);
       }); });
     });
@@ -300,8 +337,8 @@
 
   function rgb(hex) { return [1, 3, 5].map(function (i) { return parseInt(hex.substr(i, 2), 16) / 255; }); }
   function palette(o) { var c = {}; Object.keys(o).forEach(function (k) { c[k] = typeof o[k] === 'string' ? rgb(o[k]) : o[k]; }); return c; }
-  var LIGHT = palette({ wall: '#F6F3EE', cap: '#4B586A', floor: '#DCC9AE', slab: '#B9BDC2', temp: '#F2B04A', frame: '#FFFFFF', leaf: '#B98A5B', metal: '#7C8694', glass: '#8EC5E8', line: '#28323F', lineA: .6, shade: 1 });
-  var DARK = palette({ wall: '#B4BDCB', cap: '#EEF2F8', floor: '#857663', slab: '#3A4559', temp: '#F0A93A', frame: '#DCE3EC', leaf: '#A87A4C', metal: '#DDE3EA', glass: '#6FB4E0', line: '#0A101C', lineA: .75, shade: 1.7 });
+  var LIGHT = palette({ wall: '#F6F3EE', cap: '#4B586A', floor: '#DCC9AE', slab: '#B9BDC2', temp: '#F2B04A', frame: '#FFFFFF', leaf: '#B98A5B', metal: '#7C8694', glass: '#8EC5E8', board: '#C9D3DF', dark: '#39465A', lamp: '#FFD27A', line: '#28323F', lineA: .6, shade: 1 });
+  var DARK = palette({ wall: '#B4BDCB', cap: '#EEF2F8', floor: '#857663', slab: '#3A4559', temp: '#F0A93A', frame: '#DCE3EC', leaf: '#A87A4C', metal: '#9AA7B8', glass: '#6FB4E0', board: '#8FA0B6', dark: '#26324A', lamp: '#FFD27A', line: '#0A101C', lineA: .75, shade: 1.7 });
 
   var CAM = 'uniform vec3 r,u,c,T;uniform vec4 V;vec4 cam(vec3 p){vec3 q=p-T;float w=V.x-dot(c,q);return vec4(dot(r,q)*V.y,dot(u,q)*V.z,(w*(V.x*2.)-V.w*(V.x*2.-V.w)*2.)/(V.x*2.-V.w*2.),w);}'; // V: távolság, x és y nagyítás, közeli sík; a távoli sík 2 * V.x - V.w
   var VS = 'attribute vec3 p,n,a;attribute vec4 m;' + CAM + 'varying vec3 N,A,P;varying vec4 M;void main(){N=n;A=a;P=p;M=m;gl_Position=cam(p);}';
@@ -408,14 +445,14 @@
       }).join('');
     }
     function build() {
-      model = ET.home3d(home.rooms, home.links, only); B = model.box; if (eng) eng.load(model, dark.matches ? DARK : LIGHT);
+      model = ET.home3d(home.rooms, home.links, only, home.fittings); B = model.box; if (eng) eng.load(model, dark.matches ? DARK : LIGHT);
       var n = model.issues.length, opened = miss.open; miss.hidden = !n; miss.open = opened && !!n; miss.className = 'h3-miss' + (model.issues.some(function (e) { return e.level === 'error'; }) ? ' error' : '');
       miss.firstChild.textContent = n + ' hiányzó vagy hibás adat';
       miss.lastChild.innerHTML = model.issues.map(function (e, i) { return '<button type="button" class="op-row short ' + e.level + '" data-issue="' + i + '"><span class="tx"><b>' + esc(e.title) + '</b><span class="why">' + esc(e.text.charAt(0).toUpperCase() + e.text.slice(1)) + '</span></span></button>'; }).join('');
       names.innerHTML = model.rooms.map(function (r) { return '<span class="nm" data-id="' + esc(r.id) + '"><b>' + esc(r.name || 'Névtelen szoba') + '</b>' + (r.temp ? '<i>belmagasság ?</i>' : '') + '</span>'; }).join('') + model.openings.map(function (x) { return x.temp ? '<span class="q">?</span>' : ''; }).join('');
       Array.prototype.forEach.call(names.querySelectorAll('.nm'), function (e, i) { var r = model.rooms[i]; e.at = [r.x, r.y, 0]; });
       var k = 0; Array.prototype.forEach.call(names.querySelectorAll('.q'), function (e) { while (!model.openings[k].temp) k++; var b = model.openings[k++].box; e.at = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2]; });
-      cv.setAttribute('aria-label', '3D rajz: ' + (only ? model.rooms.map(function (r) { return r.name || 'Névtelen szoba'; }).join('') : model.rooms.length + ' szoba') + ', ' + model.openings.length + ' nyílás');
+      cv.setAttribute('aria-label', '3D rajz: ' + (only ? model.rooms.map(function (r) { return r.name || 'Névtelen szoba'; }).join('') : model.rooms.length + ' szoba') + ', ' + model.openings.length + ' nyílás' + (model.fittings.length ? ', ' + model.fittings.length + ' szerelvény' : ''));
     }
     function fail(text, again) {
       names.hidden = true; off.hidden = false; off.innerHTML = '<b>' + esc(text) + '</b><span>Az alaprajz ettől ugyanúgy használható.</span>' + (again ? '<button type="button" class="btn primary" data-h3="again">Újraindítás</button>' : '<button type="button" class="btn primary" data-h3="close">Vissza az alaprajzra</button>');

@@ -21,6 +21,28 @@
   // Ennél vastagabb falat nem fogad el, mm. Nem szakmai érték, csak elírás-szűrő: a „120” centiben biztosan milliméter akart lenni.
   ET.THICK_MAX = 1000;
 
+  /* Szerelvényfajták. tool: melyik eszközzel tehető le (a sáv egy gombja); ceil: mennyezetre is kerülhet; count: eddig sorolható; single: tervenként egy.
+     short: a választósorban, ahol az eszköz neve már látszik. */
+  ET.FITTINGS = {
+    eloszto: { name: 'Elosztószekrény', tool: 'eloszto', single: true },
+    dugalj: { name: 'Dugalj', tool: 'dugalj', count: 5 },
+    kapcsolo: { name: 'Egypólusú kapcsoló', short: 'Egypólusú', tool: 'kapcsolo' },
+    csillar: { name: 'Csillárkapcsoló', short: 'Csillár', tool: 'kapcsolo' },
+    valto: { name: 'Váltókapcsoló', short: 'Váltó', tool: 'kapcsolo' },
+    kereszt: { name: 'Keresztkapcsoló', short: 'Kereszt', tool: 'kapcsolo' },
+    lampa: { name: 'Lámpa', tool: 'lampa', ceil: true },
+    kiallas1: { name: 'Egyfázisú kiállás', short: 'Egyfázisú', tool: 'kiallas', ceil: true },
+    kiallas3: { name: 'Háromfázisú kiállás', short: 'Háromfázisú', tool: 'kiallas', ceil: true },
+    doboz: { name: 'Kötődoboz', tool: 'doboz', ceil: true },
+    egyeb: { name: 'Egyéb', tool: 'doboz', ceil: true }
+  };
+
+  /* Alapmagasság eszközönként, mm: a kész padlótól a szerelvény közepéig.
+     JAVASLAT, NEM JÓVÁHAGYOTT (TERV.md, K2 kérdés): a felhasználó még nem válaszolt. Tervenként átírható (p.home.heights).
+     Amelyik eszköz nincs itt (fali lámpa, kiállás, doboz, egyéb), annál a program kérdez. */
+  ET.FITTING_HEIGHTS = { dugalj: 300, kapcsolo: 1100, eloszto: 1500 };
+  ET.COUNTER_HEIGHT = 1100; // konyhapult fölötti dugalj; ez is javaslat, nem jóváhagyott
+
   // A diktálásban felismert szobanevek, ékezet nélkül, kisbetűvel. Más név is lehet: a mondat elején, a méretek előtt.
   ET.ROOM_WORDS = ('nappali konyha halo haloszoba furdo furdoszoba wc vece mosdo eloszoba eloter folyoso kozlekedo etkezo gyerekszoba vendegszoba dolgozo dolgozoszoba ' +
     'kamra spajz eleskamra gardrob garazs terasz erkely loggia lepcsohaz mosokonyha tarolo pince padlas iroda kazanhaz szoba helyiseg').split(' ');

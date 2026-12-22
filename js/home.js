@@ -3,6 +3,7 @@
    p.home = { rooms: [szoba], links: [kötés], thick: a legutóbb megadott falvastagság, csak ajánlat }
             – csak akkor van a tervben, ha a felhasználó vett fel lakást; a links és a thick csak az első kötéstől
             sizes: { fajta: { width, height, sill } } a legutóbb berajzolt nyílás mérete, csak ajánlat
+            fittings: [szerelvény], heights: { eszköz: a tervben átírt alapmagasság } – mindkettő csak akkor van, ha a felhasználó megadta
    szoba  = { id, name, height: belmagasság, level: szint (0 = földszint), walls: [fal], openings: [nyílás],
               at: { x, y: az 1. fal eleje, rot: 0–3 negyedfordulat } a kézzel rajzolt helye az alaprajzon; hiányzik, ha nem rajzolták }
    fal    = { id, len: hossz, turn: a fal végén lévő sarok iránya, 'jobb' vagy 'bal' }
@@ -12,6 +13,10 @@
               sill: parapetmagasság (csak ablaknál),
               hinge: a pánt oldala, 'bal' vagy 'jobb', swing: 'be' = ebbe a szobába nyílik, 'ki' = innen kifelé (csak ajtónál) }
             A left, a hinge és a swing mindig a nyílás saját szobájából nézve értendő.
+   szerelvény = { id, kind: az ET.FITTINGS egyike, count: sorolás (csak dugaljnál, 1–5), room: a szoba azonosítója, name, circuit: a kör készülékének azonosítója vagy null,
+              on: 'fal':       wall: a fal azonosítója, at: a fal bal sarkától a szerelvény közepéig (a szobából nézve), height: a kész padlótól a közepéig
+              on: 'mennyezet': x, y: a helye a szobában: x az 1. fal mentén annak bal sarkától, y az 1. faltól befelé (a szoba elforgatásától független) }
+              A szobához és a falhoz képest van megadva, ezért velük együtt mozog és fordul.
    kötés  = két szobát illeszt egymáshoz. A sorrendjük számít: ellentmondásnál a korábban megadott érvényes.
             { id, type: 'ajto', a, b: a két nyílás azonosítója, thick: falvastagság }
               A közös ajtó (átjáró) mindkét szobában megvan, mindkettőben a saját bal sarkától mért left értékkel. A fajtája, a mérete
@@ -85,6 +90,33 @@
       return w;
     });
     r.openings = objects(r.openings); r.openings.forEach(function (o) { fixOpening(o, ids, walls); });
+    return walls;
+  }
+  function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  // Egy szerelvény javítása. where: { szoba azonosítója a fájlban: { room, walls: mint a fixOpening-nél } }. false: nincs meg a szobája, nem menthető
+  function fixFitting(f, where) {
+    var w = where[text(f.room)]; if (!w) return false; f.room = w.room.id;
+    if (!has(ET.FITTINGS, f.kind)) { f.name = text(f.name) || text(f.kind); f.kind = 'egyeb'; } // ismeretlen fajta: a neve megmarad
+    var K = ET.FITTINGS[f.kind];
+    if (K.count) { f.count = whole(f.count, 1) || 1; if (f.count > K.count) f.count = K.count; } else delete f.count;
+    f.name = text(f.name); f.circuit = text(f.circuit) || null; f.on = f.on === 'mennyezet' && K.ceil ? 'mennyezet' : 'fal';
+    if (f.on === 'fal') { f.wall = w.walls[text(f.wall)] || null; f.at = whole(f.at, 0); f.height = whole(f.height, 0); delete f.x; delete f.y; }
+    else { f.x = whole(f.x, -Infinity); f.y = whole(f.y, -Infinity); delete f.wall; delete f.at; delete f.height; }
+    return true;
+  }
+  function fixFittings(home, ids, where) {
+    var board = false;
+    if (home.heights !== undefined) {
+      if (!isObj(home.heights)) home.heights = {};
+      Object.keys(home.heights).forEach(function (k) { var v = has(ET.FITTING_HEIGHTS, k) ? whole(home.heights[k], 1) : null; if (v === null) delete home.heights[k]; else home.heights[k] = v; });
+      if (!Object.keys(home.heights).length) delete home.heights;
+    }
+    if (home.fittings === undefined) return; if (!Array.isArray(home.fittings)) { delete home.fittings; return; }
+    home.fittings = objects(home.fittings).filter(function (f) {
+      if (!fixFitting(f, where)) return false; fixId(f, ids);
+      if (f.kind === 'eloszto') { if (board) { f.kind = 'egyeb'; f.name = f.name || ET.FITTINGS.eloszto.name; } board = true; } // a második nem vész el, de elosztóból egy van
+      return true;
+    });
   }
 
   // A terv megnyitásakor (ET.normalize): a hibás vagy hiányos lakás is használható alakba kerül, a jó változatlan marad.
@@ -93,7 +125,9 @@
     if (p.home === undefined) return;
     if (!isObj(p.home)) { delete p.home; return; }
     var ids = Object.create(null);
-    p.home.rooms = objects(p.home.rooms); p.home.rooms.forEach(function (r) { fixRoom(r, ids); });
+    var where = Object.create(null); p.home.rooms = objects(p.home.rooms);
+    p.home.rooms.forEach(function (r) { var was = text(r.id), walls = fixRoom(r, ids); if (was && !where[was]) where[was] = { room: r, walls: walls }; });
+    fixFittings(p.home, ids, where);
     if (p.home.thick !== undefined && (p.home.thick = whole(p.home.thick, 0)) === null) delete p.home.thick;
     fixSizes(p.home);
     if (Array.isArray(p.home.links)) ET.fixLinks(p.home, ids); else delete p.home.links;
@@ -114,6 +148,94 @@
     delete r.id; delete r.at; if (r.name) r.name += ' (másolat)';
     fixRoom(r, Object.create(null)); return r;
   };
+
+  // ---- Szerelvények ----
+
+  ET.fittings = function (home) { return home && home.fittings || []; };
+  ET.fittingById = function (home, id) { return ET.fittings(home).filter(function (f) { return f.id === id; })[0] || null; };
+  // Új szerelvény a megadott adatokból; a magassága az alapérték, ha van. Nem kerül be a tervbe
+  ET.newFitting = function (home, data) {
+    var f = { id: uid() }, d = ET.util.clone(data), where = Object.create(null), k, order = ['kind', 'count', 'room', 'on', 'wall', 'at', 'height', 'x', 'y', 'name', 'circuit'];
+    home.rooms.forEach(function (r) { var walls = Object.create(null); r.walls.forEach(function (w) { walls[w.id] = w.id; }); where[r.id] = { room: r, walls: walls }; });
+    if (d.height === undefined) d.height = ET.defaultHeight(home, d.kind); order.forEach(function (key) { f[key] = d[key]; });
+    if (!fixFitting(f, where)) return null; for (k in f) if (f[k] === undefined) delete f[k]; return f;
+  };
+  // A fajta alapmagassága ebben a tervben, vagy null: akkor kérdezni kell
+  ET.defaultHeight = function (home, kind) { var t = ET.FITTINGS[kind].tool, own = home && home.heights && home.heights[t]; return own || ET.FITTING_HEIGHTS[t] || null; };
+  // A tervben már használt magasságok ilyen eszköznél, a legutóbb letetté elöl. Csak ajánlat
+  ET.knownHeights = function (home, kind) {
+    return ET.fittings(home).filter(function (f) { return f.on === 'fal' && f.height && ET.FITTINGS[f.kind].tool === ET.FITTINGS[kind].tool; }).map(function (f) { return f.height; }).reverse().filter(function (v, i, l) { return l.indexOf(v) === i; });
+  };
+  ET.boardOf = function (home) { return ET.fittings(home).filter(function (f) { return f.kind === 'eloszto'; })[0] || null; };
+  // „Mennyezeti lámpa”, „2-es dugalj”, saját névnél a név
+  ET.fittingName = function (f) {
+    if (f.kind === 'egyeb' && f.name) return f.name;
+    return f.kind === 'lampa' ? (f.on === 'fal' ? 'Fali lámpa' : 'Mennyezeti lámpa') : f.kind === 'dugalj' && f.count > 1 ? f.count + '-' + ET.countEnd(f.count) + ' dugalj' : ET.FITTINGS[f.kind].name;
+  };
+  ET.countEnd = function (n) { return { 3: 'as', 5: 'ös' }[n] || 'es'; };
+  // Felsorolás darabszámmal: „elosztó, 3 dugalj, 1 lámpa”
+  ET.fittingSum = function (list) {
+    return [['eloszto', 'elosztó'], ['dugalj', 'dugalj'], ['kapcsolo', 'kapcsoló'], ['lampa', 'lámpa'], ['kiallas', 'kiállás'], ['doboz', 'doboz vagy egyéb']].map(function (t) {
+      var n = list.filter(function (f) { return ET.FITTINGS[f.kind].tool === t[0]; }).length; return !n ? '' : t[0] === 'eloszto' ? t[1] : n + ' ' + t[1];
+    }).filter(Boolean).join(', ');
+  };
+  // Akinek a szobája vagy a fala megszűnt, az is törlődik; a töröltek listáját adja vissza
+  ET.dropFittings = function (home) {
+    if (!home.fittings) return []; var gone = [];
+    home.fittings = home.fittings.filter(function (f) {
+      var r = home.rooms.filter(function (x) { return x.id === f.room; })[0], ok = r && (f.on !== 'fal' || f.wall === null || wallIndex(r, f.wall) >= 0); if (!ok) gone.push(f); return ok;
+    });
+    return gone;
+  };
+  // A from szoba szerelvényei a másolatában (to) is; az elosztó nem, és a másolat még egyik körhöz sem tartozik
+  ET.copyFittings = function (home, from, to) {
+    ET.fittings(home).filter(function (f) { return f.room === from.id && !ET.FITTINGS[f.kind].single; }).forEach(function (f) {
+      var c = ET.util.clone(f), i = f.on === 'fal' ? wallIndex(from, f.wall) : -1; c.id = uid(); c.room = to.id; c.circuit = null; if (f.on === 'fal') c.wall = i < 0 ? null : to.walls[i].id; home.fittings.push(c);
+    });
+  };
+
+  /* Ami egy szerelvénnyel baj van: [{ code, level, text }], az ET.openingIssues mintájára. Nem módosít.
+       'hianyos'  (warn):  nem ismert a fala vagy a helye, ezért nem rajzolható
+       'magassag' (warn):  nincs megadva a magassága
+       'lelog', 'kint' (error): a falon, illetve a szobán kívülre esik
+       'nyilas'   (error): ajtóban, ablakban, átjáróban van. A parapet alatti és az ajtó fölötti nem hiba; ha ehhez hiányzik egy magasság, csak warn
+       'magas'    (error): a belmagasság fölött lenne */
+  ET.fittingIssues = function (home, f) {
+    var out = [], r = home.rooms.filter(function (x) { return x.id === f.room; })[0], i = r && f.on === 'fal' ? wallIndex(r, f.wall) : -1, len = i < 0 ? null : r.walls[i].len;
+    function add(code, level, text) { out.push({ code: code, level: level, text: text }); }
+    if (!r) return out;
+    if (f.on !== 'fal') {
+      if (f.x === null || f.y === null) add('hianyos', 'warn', 'hiányzik a helye.');
+      else { var s = ET.roomShape(r); if (s.area !== null && !ET.insideRoom(s, f.x, f.y)) add('kint', 'error', 'a szobán kívülre esik.'); }
+      return out;
+    }
+    if (i < 0 || f.at === null) add('hianyos', 'warn', 'hiányzik ' + (i < 0 ? 'a fala' : 'a helye') + '.');
+    else {
+      if (len !== null && f.at > len) add('lelog', 'error', centi(f.at - len) + '-rel túl van ' + the(i + 1) + ' fal végén.');
+      r.openings.forEach(function (o) {
+        if (o.wall !== f.wall || o.left === null || o.width === null || f.at < o.left || f.at > o.left + o.width) return;
+        var low = hasSill(o) ? (o.sill === undefined ? null : o.sill) : 0, top = low === null || o.height === null ? null : low + o.height, h = f.height;
+        if (h !== null && (low !== null && h < low || top !== null && h > top)) return;
+        var sure = h !== null && low !== null && top !== null, name = INTO[o.type] || 'nyílásba';
+        add('nyilas', sure ? 'error' : 'warn', 'egy ' + name + ' esik.' + (sure ? '' : ' Ha nem, add meg a hiányzó magasságot.'));
+      });
+      if (r.height !== null && f.height !== null && f.height > r.height) add('magas', 'error', centi(f.height - r.height) + '-rel a belmagasság fölé ér.');
+    }
+    if (f.height === null) add('magassag', 'warn', 'hiányzik a magassága.');
+    return out;
+  };
+  // Benne van-e a pont a szobában (a szoba el nem forgatott rajzán); a falra eső is benne van
+  ET.insideRoom = function (shape, x, y) {
+    return within(shape, x, y) || shape.walls.some(function (w) { return Math.min(w.from.x, w.to.x) <= x && x <= Math.max(w.from.x, w.to.x) && Math.min(w.from.y, w.to.y) <= y && y <= Math.max(w.from.y, w.to.y); });
+  };
+  /* Egy szerelvény helye az ET.homeLayout rajzán. it: a szobája onnan. { x, y, n: befelé mutató irány, wall: a fal a shape-ből vagy null }; null: nem rajzolható */
+  ET.fittingPlace = function (it, f) {
+    if (f.on !== 'fal') { if (f.x === null || f.y === null) return null; var v = turned(f, it.rot || 0); return { x: it.x + v.x, y: it.y + v.y, n: { x: 0, y: 1 }, wall: null }; }
+    var w = it.shape.walls.filter(function (q) { return q.id === f.wall; })[0]; if (!w || f.at === null) return null;
+    return { x: it.x + w.from.x + w.dir.x * f.at, y: it.y + w.from.y + w.dir.y * f.at, n: w.inside, wall: w };
+  };
+  // Az előbbi visszafelé: a rajz egy pontja a szobán belül (x, y a mennyezeti szerelvénynél)
+  ET.roomPoint = function (it, p) { return turned({ x: p.x - it.x, y: p.y - it.y }, 4 - (it.rot || 0)); };
 
   // Beírt hossz milliméterben. Mértékegység nélkül méter; vessző és pont is lehet. Üres: null. Amit nem ért biztosan: undefined
   ET.readLength = function (input) {
