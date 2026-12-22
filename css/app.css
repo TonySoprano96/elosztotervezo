@@ -281,6 +281,15 @@ button.pt { padding: 0; margin: 0; cursor: pointer; }
 .wires .pick line { stroke: #FBBF24; stroke-width: 10; stroke-linecap: round; }
 .wires .duct.sup { fill: none; }
 body.wiring-src .cab .wire:not(.on) { opacity: .45; }
+/* Nyitott szerkesztőnél a készülék áramútja (app.js: paintPath): ami nem tartozik hozzá (.hi), halvány, de olvasható és megnyomható. Csak képernyőn */
+.wires .path { display: none; }
+@media screen {
+  .wires .path { display: inline; } .wires .path line { stroke-width: 3.4; } .wires .path .halo line { stroke-width: 6.4; }
+  .cab.focus .wires .lines { opacity: .3; }
+  .cab.focus .dev[data-id]:not(.hi)::before { content: ""; position: absolute; inset: 0; z-index: 2; border-radius: 3px; background: rgba(238, 240, 236, .6); pointer-events: none; }
+  .cab.focus .dev:not(.hi) .pts { z-index: 3; } .cab.focus .dev.hi:not(.sel) .pt.on:not(.hi) { box-shadow: inset 0 0 0 20px rgba(255, 255, 255, .5); } /* nem átlátszó: a 3D villa ne üssön át rajta */ .cab.focus :is(.dev:not(.hi), .supply) .pt:not(.hi) { opacity: .4; }
+  .cab.focus .bb:not(.hi) { opacity: .45; } .cab.focus :is(.comb-g, .comb-t):not(.hi) { opacity: .4; } .cab.focus :is(.comb-g, .comb-t).hi [data-tine]:not(.hi) { opacity: .4; }
+}
 /* Nulla- és PE-gyűjtősín a sorok közti sávban (app.js: busbarHTML, a magasságok a sizes()-ban). A név és a test között a vezetékek futnak, ezért ott a sín nem nyomható */
 .bb-lane { position: relative; }
 .bb { --bb: #1C9CE0; --bb2: #0B6FB0; position: absolute; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } .bb.pe { --bb: #10AE57; --bb2: #0A7A3B; }

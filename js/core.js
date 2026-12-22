@@ -1280,6 +1280,82 @@
     return { wires: list, kinds: kinds };
   };
 
+  // ---- Egy készülék áramútja (a rajz kiemeléséhez; semmilyen számítás nem épül rá) ----
+  // Mi tartozik a készülékhez a betápig? A pontjaitól a betáp felé vezető vezetékek, pólusok, villák és gyűjtősínek. Amelyik készüléken az
+  // út átmegy (vagy kapocs, levezető, ahol a vezeték továbbmegy), annak az N- és PE-útja is; más fázisa nem. Kör készülékénél, ha nincs saját N pontja, a
+  // legközelebbi FI (kombi) kimenő nullája az első közös pontig is. Ahol a vezeték csak egy másik készülék kapcsán van átkötve, ott a pont az úté, a készülék nem.
+  // Ami betápot ad tovább (FI, kapocs, kapcsoló), annál az általa táplált rész is; gyűjtősínnél csak a rákötött vezetékek és a másik végük.
+  // Eredmény: null, ha nincs ilyen készülék; különben { wires: a p.wires sorszámai növekvőn, devs: { készülék vagy gyűjtősín azonosítója: true },
+  // points: { 'készülék|pont': true, a betápnál 'main|pont' }, tines: { villás sín azonosítója: a villák sorszáma }, live: elér-e a betápig,
+  // empty: nincs hozzá vezeték vagy villa }
+  ET.pathOf = function (p, id) {
+    var dev = typeof id === 'string' ? partOf(p, id) : null; if (!dev) return null;
+    var net = network(p, p.wires), dict = function () { return Object.create(null); }, res = { wires: [], devs: dict(), points: dict(), tines: dict(), live: false, empty: true }, own = {}, up = [], kids = [], all = net.list.concat(net.lanes), todo = [], fed = [];
+    all.forEach(function (n, i) { n.k = i; });
+    (Array.isArray(p.wires) ? p.wires : []).forEach(function (w, i) { if (w && w.a && w.b) { var k = wireKey(ordered(w.a, w.b)); if (!(k in own)) own[k] = i; } });
+    function nodesOf(x) { var list = [], o = net.nodes[x] || {}; for (var k in o) if (list.indexOf(o[k]) < 0) list.push(o[k]); return list; }
+    function mark(n) { if (!n.bus && !isBusbar(n.dev)) res.points[n.id + '|' + n.pt.id] = true; }
+    function use(n, l) { // az n pontból induló l kötés
+      res.empty = false; mark(n); mark(l.to);
+      if (l.wire) { var i = own[wireKey(l.wire)]; if (res.wires.indexOf(i) < 0) res.wires.push(i); [l.wire.a, l.wire.b].forEach(function (e) { res.points[e.dev + '|' + e.pt] = true; }); return; }
+      var lane = n.bus ? n : l.to, pt = n.bus ? l.to : n, list = res.tines[lane.bar.id] = res.tines[lane.bar.id] || [];
+      net.bars.forEach(function (b) { b.tines.forEach(function (t) { if (t.lane === lane && t.node === pt && t.state === 'on' && list.indexOf(t.i) < 0) list.push(t.i); }); });
+    }
+    function done() { res.wires.sort(function (a, b) { return a - b; }); for (var k in res.tines) res.tines[k].sort(function (a, b) { return a - b; }); return res; }
+
+    // Fa a betáptól, utána a betápot el nem érő részeken a legfelső készüléküktől (mint az ET.wireMap); up: honnan érhető el a pont a legrövidebb úton
+    function grow(start) {
+      var q = start.filter(function (n) { return !up[n.k]; }); q.forEach(function (n) { up[n.k] = { root: true, main: n.id === 'main' }; });
+      for (var i = 0; i < q.length; i++) {
+        var n = q[i], a = n.k, main = up[a].main, next = function (y, link) { var b = y.k; if (up[b]) return; up[b] = { from: n, link: link, main: main }; (kids[a] = kids[a] || []).push(y); q.push(y); };
+        if (n.mate) next(n.mate, null);
+        n.links.forEach(function (l) { next(l.to, l); });
+      }
+    }
+    grow(net.list.filter(function (n) { return n.id === 'main'; }));
+    function rank(n) { return (n.dev.feed ? 1e6 : 0) - (isTerminal(n.dev) ? 1e4 : 0) - n.links.length; }
+    net.list.filter(function (n) { return n.dev && n.links.length; }).sort(function (a, b) { return rank(a) - rank(b); }).forEach(function (n) { grow([n]); });
+
+    res.devs[id] = true;
+    if (isBusbar(dev)) {
+      res.live = nodesOf(id).some(function (n) { return !!(up[n.k] || {}).main; });
+      nodesOf(id).forEach(function (n) { n.links.forEach(function (l) { use(n, l); if (l.to.dev) res.devs[l.to.id] = true; }); });
+      return done();
+    }
+    // Felfelé
+    function pass(n) { // az út átmegy ezen a készüléken
+      if (!n.dev || res.devs[n.id]) return;
+      res.devs[n.id] = true;
+      if (!isTerminal(n.dev)) nodesOf(n.id).forEach(function (x) { if (!x.phase) todo.push(x); });
+    }
+    function climb(n) {
+      for (var u; (u = up[n.k]) && !u.root; n = u.from) {
+        if (fed[n.k]) return; fed[n.k] = true; // innen már végigjártuk
+        if (u.link) use(u.from, u.link); else { mark(n); mark(u.from); pass(n); }
+        if (u.from.dev && (!u.from.mate || (up[u.from.k].root && u.from.output))) pass(u.from); // betáp nélküli résznél a legfelső készülék is az úté
+      }
+    }
+    nodesOf(id).forEach(function (n) { var u = up[n.k]; if (u && u.main) res.live = true; todo.push(n); });
+    function drain() { while (todo.length) climb(todo.shift()); }
+    drain();
+    if (dev.circuit && !nodesOf(id).some(function (n) { return n.pt.wire === 'N'; })) {
+      var fi = ET.rcdsOf(p, dev)[0];
+      if (fi && res.devs[fi.id]) nodesOf(fi.id).forEach(function (n) {
+        var u = up[n.k]; if (n.pt.wire !== 'N' || n.input || !u) return;
+        n.links.forEach(function (l) { if (isTerminal(l.to.dev) && (up[l.to.k] || {}).link === l) { use(n, l); res.devs[l.to.id] = true; } });
+      });
+    }
+    // Lefelé: a kapocs pontjától, más készüléknél a pólus túloldalától (betáp nélküli résznél a kimenő oldalától); ami a bejövő pontjáról van átkötve, azt nem ő táplálja
+    var down = nodesOf(id).filter(function (n) { var u = up[n.k]; return u && (isTerminal(dev) || (n.mate && (u.root ? n.output : u.from === n.mate))); });
+    for (var i = 0; i < down.length; i++) (kids[down[i].k] || []).forEach(function (y) {
+      var l = up[y.k].link; if (y.id === id && !l && down[i].id === id && !isTerminal(dev)) return;
+      if (l) use(down[i], l); else { mark(down[i]); mark(y); }
+      if (y.dev) res.devs[y.id] = true;
+      down.push(y);
+    });
+    return done();
+  };
+
   // Mi honnan kap betápot (készülékenként egy kapcsolat, a rajz, a kötési lista és az FI-jelek alapja). links: { from: készülék azonosítója vagy 'main', to: készülék azonosítója, group: csoport kulcsa }.
   // Egy vezeték ahhoz az FI-hez (vagy kombihoz) tartozik, amelyik a forrás felől haladva a legközelebb védi; az FI saját
   // betápja ezért még az előtte lévő csoporté. groups: csak a használt csoportok; key: az FI azonosítója, 'main' = FI nélkül

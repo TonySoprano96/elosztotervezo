@@ -1873,4 +1873,93 @@ t('Gyűjtősín az anyagjegyzékben: furatszámonként egy tétel; csak a saját
   const enc = ET.ENCLOSURES.find(e => e.terminals); p.cabinet.enclosure = enc.ref; assert.deepStrictEqual(items(), []); bus(p, 'PE'); assert.deepStrictEqual(items(), [['PE-sín, 16 furat', 1, 'db']]);
 });
 
+// ---- Egy készülék áramútja (ET.pathOf) ----
+// Olvasható alak: a készülékek és a vezetékek neve; a terv közben nem változhat
+function pathAs(p, names, d) {
+  const js = JSON.stringify(p), r = ET.pathOf(p, d.id), nm = id => id === 'main' ? 'main' : Object.keys(names).find(k => names[k].id === id) || id; assert.strictEqual(JSON.stringify(p), js, 'a terv megváltozott');
+  assert.deepStrictEqual(r.wires, [...new Set(r.wires)].sort((a, b) => a - b)); r.wires.forEach(i => [p.wires[i].a, p.wires[i].b].forEach(e => assert(r.points[e.dev + '|' + e.pt], 'a vezeték vége nincs kiemelve')));
+  return { devs: Object.keys(r.devs).map(nm).sort().join(' '), wires: r.wires.map(i => [p.wires[i].a, p.wires[i].b].map(e => nm(e.dev) + '.' + e.pt).sort().join('–')).sort(), tines: Object.keys(r.tines).map(k => r.tines[k].join()).join('|'), live: r.live, empty: r.empty };
+}
+const wires = (...x) => x.map(w => w.split('–').sort().join('–')).sort();
+// A felhasználó bekötése 1F-ben: kapcsok → levezető → FI-k → kismegszakítók
+function path1F(mode) {
+  const [p, l, n, pe, spd, f1, f2, a, b, c] = bare('1F', mode || 'N+PE', ...terms('1F'), ['spd', { poles: '1P+N' }], ['fi'], ['fi'], ['mcb'], ['mcb'], ['mcb']);
+  if (mode === 'PEN') link(p, ['main', 'PEN', pe, 'PE'], [pe, 'PE', n, 'N']); else link(p, ['main', 'N', n, 'N'], ['main', 'PE', pe, 'PE']);
+  link(p, ['main', 'L1', l, 'L1'], [l, 'L1', spd, 'tL'], [n, 'N', spd, 'bN'], [pe, 'PE', spd, 'tPE'], [spd, 'tL', f1, 'tL'], [spd, 'tL', f2, 'tL'], [n, 'N', f1, 'tN'], [n, 'N', f2, 'tN'], [f1, 'bL', a, 'bL'], [f1, 'bL', b, 'bL'], [f2, 'bL', c, 'bL']);
+  return { p, d: { L: l, N: n, PE: pe, spd, f1, f2, a, b, c } };
+}
+const UP1 = ['main.L1–L.L1', 'main.N–N.N', 'main.PE–PE.PE', 'L.L1–spd.tL', 'N.N–spd.bN', 'PE.PE–spd.tPE', 'spd.tL–f1.tL', 'N.N–f1.tN'];
+
+t('Áramút, 1F: a kismegszakítótól a betápig L, N és PE a kapcsokon, a levezetőn és a saját FI-n át; a másik FI és a többi kör nem', () => {
+  const { p, d } = path1F(), r = pathAs(p, d, d.a);
+  assert.deepStrictEqual(r, { devs: 'L N PE a f1 spd', wires: wires(...UP1, 'f1.bL–a.bL'), tines: '', live: true, empty: false });
+  assert.deepStrictEqual(ET.pathOf(p, d.a.id).points[d.f2.id + '|tL'], undefined);
+  // az FI kiválasztva: a fölé vezető út és az összes köre; a másik FI, bár a levezető ugyanazon pontjáról megy, nem
+  assert.deepStrictEqual(pathAs(p, d, d.f1), { ...r, devs: 'L N PE a b f1 spd', wires: wires(...UP1, 'f1.bL–a.bL', 'f1.bL–b.bL') });
+  // a levezető nem ad tovább betápot: csak a hozzá vezető út
+  assert.deepStrictEqual(pathAs(p, d, d.spd), { ...r, devs: 'L N PE spd', wires: wires(...UP1.slice(0, 6)) });
+  // a fázis kapocs: a saját betápja és az összes fázisút alatta; a nulla kapocs: a nulla útja
+  assert.deepStrictEqual(pathAs(p, d, d.L), { ...r, devs: 'L a b c f1 f2 spd', wires: wires('main.L1–L.L1', 'L.L1–spd.tL', 'spd.tL–f1.tL', 'spd.tL–f2.tL', 'f1.bL–a.bL', 'f1.bL–b.bL', 'f2.bL–c.bL') });
+  assert.deepStrictEqual(pathAs(p, d, d.N), { ...r, devs: 'N f1 f2 spd', wires: wires('main.N–N.N', 'N.N–spd.bN', 'N.N–f1.tN', 'N.N–f2.tN') });
+  assert.deepStrictEqual(pathAs(p, d, d.PE), { ...r, devs: 'PE spd', wires: wires('main.PE–PE.PE', 'PE.PE–spd.tPE') });
+});
+
+t('Áramút, PEN: a nulla útja a szétválasztáson, a PE kapcson át megy a betápig', () => {
+  const { p, d } = path1F('PEN'); assert.deepStrictEqual(pathAs(p, d, d.a), { devs: 'L N PE a f1 spd', wires: wires('main.PEN–PE.PE', 'PE.PE–N.N', ...UP1.filter(x => !/main\.(N|PE)/.test(x)), 'f1.bL–a.bL'), tines: '', live: true, empty: false });
+  assert.deepStrictEqual(pathAs(p, d, d.PE).devs, 'N PE f1 f2 spd', 'a PE kapocsról megy tovább a nulla is'); assert.deepStrictEqual(pathAs(p, d, d.N).wires, wires('main.PEN–PE.PE', 'PE.PE–N.N', 'N.N–spd.bN', 'N.N–f1.tN', 'N.N–f2.tN'));
+});
+
+t('Áramút, 3F: az 1P körnél csak a saját fázisa, a 3P-nél és az FI-nél mindhárom', () => {
+  const [p, l1, l2, l3, n, pe, spd, fi, a, b, c] = bare('3F', 'N+PE', ...terms('3F'), ['spd', { poles: '3P+N' }], ['fi', { poles: '4P' }], ['mcb'], ['mcb', { poles: '3P' }], ['mcb']), d = { L1: l1, L2: l2, L3: l3, N: n, PE: pe, spd, fi, a, b, c }, L = ['L1', 'L2', 'L3'];
+  link(p, ['main', 'N', n, 'N'], ['main', 'PE', pe, 'PE'], [n, 'N', spd, 'bN'], [pe, 'PE', spd, 'tPE'], [n, 'N', fi, 'tN'], [fi, 'bL2', a, 'bL'], [fi, 'bL3', c, 'bL']);
+  L.forEach(x => link(p, ['main', x, d[x], x], [d[x], x, spd, 't' + x], [spd, 't' + x, fi, 't' + x], [fi, 'b' + x, b, 'b' + x]));
+  const np = ['main.N–N.N', 'main.PE–PE.PE', 'N.N–spd.bN', 'PE.PE–spd.tPE', 'N.N–fi.tN'], ph = x => ['main.' + x + '–' + x + '.' + x, x + '.' + x + '–spd.t' + x, 'spd.t' + x + '–fi.t' + x];
+  assert.deepStrictEqual(pathAs(p, d, a), { devs: 'L2 N PE a fi spd', wires: wires(...np, ...ph('L2'), 'fi.bL2–a.bL'), tines: '', live: true, empty: false });
+  assert.deepStrictEqual(pathAs(p, d, b), { devs: 'L1 L2 L3 N PE b fi spd', wires: wires(...np, ...L.flatMap(ph), ...L.map(x => 'fi.b' + x + '–b.b' + x)), tines: '', live: true, empty: false });
+  assert.strictEqual(pathAs(p, d, fi).wires.length, p.wires.length); assert.strictEqual(pathAs(p, d, fi).devs, 'L1 L2 L3 N PE a b c fi spd');
+  assert.deepStrictEqual(pathAs(p, d, l3), { devs: 'L3 b c fi spd', wires: wires(...ph('L3'), 'fi.bL3–b.bL3', 'fi.bL3–c.bL'), tines: '', live: true, empty: false });
+});
+
+t('Áramút, villás sín: a fogadó és a saját villa; az első kismegszakítón csak átkötött pont az úté, az FI-nél minden villa', () => {
+  const { p, fi, c, link } = barPlan(true, 6), { bar } = ET.addBar(p, { kind: '3P', row: 0, side: 'bottom', pos: 4, len: 6 }); ['L1', 'L2', 'L3'].forEach((l, i) => link(fi, 'b' + l, c[i], 'bL'));
+  const r = ET.pathOf(p, c[4].id); assert.deepStrictEqual({ ...r.tines }, { [bar.id]: [1, 4] }); assert(r.live && r.devs[fi.id] && r.devs[c[4].id]); assert(r.points[c[1].id + '|bL'] && !r.devs[c[1].id], 'a másik kör csak a pontjával érintett'); assert(!r.points[c[1].id + '|tL'] && !r.points[c[0].id + '|bL']);
+  assert.deepStrictEqual({ ...ET.pathOf(p, c[1].id).tines }, {}); // hozzá a vezeték közvetlenül megy
+  const f = ET.pathOf(p, fi.id); assert.deepStrictEqual({ ...f.tines }, { [bar.id]: [0, 1, 2, 3, 4, 5] }); c.forEach(x => assert(f.devs[x.id]));
+  assert(ET.setTine(p, bar.id, 4, false).ok); const cut = ET.pathOf(p, c[4].id); assert(cut.empty && !cut.live && !cut.wires.length); assert.deepStrictEqual({ ...ET.pathOf(p, fi.id).tines }, { [bar.id]: [0, 1, 2, 3, 5] });
+});
+
+t('Áramút, kapcsoló és FI sorban: az FI tetejéről átkötött másik FI nem az első alatt van, a kapcsoló minden alatta lévőt kiemel', () => {
+  const [p, k, f1, f2, a, m] = bare('1F', 'N+PE', ['fokapcsolo', { poles: '2P' }], ['fi'], ['fi'], ['mcb'], ['magneskapcsolo', { contacts: '2 záró' }]), top = ET.pointsOf(p, k).map(x => x.id), d = { k, f1, f2, a, m }; assert.deepStrictEqual(top, ['tL', 'tN', 'bL', 'bN']);
+  link(p, ['main', 'L1', k, 'tL'], ['main', 'N', k, 'tN'], [k, 'bL', f1, 'tL'], [k, 'bN', f1, 'tN'], [f1, 'tL', f2, 'tL'], [f1, 'tN', f2, 'tN'], [f2, 'bL', a, 'bL'], [a, 'tL', m, 'tL'], [f2, 'bN', m, 'tN']);
+  assert.deepStrictEqual(pathAs(p, d, a), { devs: 'a f2 k m', wires: wires('main.L1–k.tL', 'main.N–k.tN', 'k.bL–f1.tL', 'k.bN–f1.tN', 'f1.tL–f2.tL', 'f1.tN–f2.tN', 'f2.bL–a.bL', 'a.tL–m.tL'), tines: '', live: true, empty: false });
+  assert.strictEqual(pathAs(p, d, f1).devs, 'f1 k'); assert.strictEqual(pathAs(p, d, f2).devs, 'a f2 k m'); assert.strictEqual(pathAs(p, d, k).devs, 'a f1 f2 k m'); assert.strictEqual(pathAs(p, d, k).wires.length, p.wires.length);
+  assert.strictEqual(pathAs(p, d, m).devs, 'a f2 k m'); assert.strictEqual(pathAs(p, d, m).wires.length, p.wires.length);
+});
+
+t('Áramút, gyűjtősín: a körnél a saját FI nullasínje is; a sín kiválasztva csak a rákötött vezetékeket emeli ki', () => {
+  const { p, d } = path1F(), n1 = bus(p, 'N'), n2 = bus(p, 'N'), g = bus(p, 'PE'); Object.assign(d, { n1, n2, g }); link(p, [d.f1, 'bN', n1, 'f3'], [d.f2, 'bN', n2, 'f1'], [d.PE, 'PE', g, 'f2']);
+  assert.deepStrictEqual(pathAs(p, d, d.a), { devs: 'L N PE a f1 n1 spd', wires: wires(...UP1, 'f1.bL–a.bL', 'f1.bN–n1.f3'), tines: '', live: true, empty: false });
+  assert.deepStrictEqual(pathAs(p, d, n1), { devs: 'f1 n1', wires: wires('f1.bN–n1.f3'), tines: '', live: true, empty: false }); assert(pathAs(p, d, d.f2).devs.includes('n2')); assert.strictEqual(pathAs(p, d, d.PE).devs, 'PE g spd');
+  // az FI a sínen át kapja a nullát, a furatok is az úté
+  const [q, l, n, f, a] = bare('1F', 'N+PE', ['fokapocs', { pole: 'L1' }], ['fokapocs', { pole: 'N' }], ['fi'], ['mcb']), s = bus(q, 'N'), e = { L: l, N: n, f, a, s }; link(q, ['main', 'L1', l, 'L1'], ['main', 'N', n, 'N'], [l, 'L1', f, 'tL'], [n, 'N', s, 'f1'], [s, 'f16', f, 'tN'], [f, 'bL', a, 'bL']);
+  assert.deepStrictEqual(pathAs(q, e, a).devs, 'L N a f s'); assert.strictEqual(pathAs(q, e, a).wires.length, 6); assert.deepStrictEqual(Object.keys(ET.pathOf(q, a.id).points).filter(x => x.startsWith(s.id)).sort(), [s.id + '|f1', s.id + '|f16']);
+  assert(ET.pathOf(q, bus(q, 'PE').id).empty);
+});
+
+t('Áramút, bekötetlen: vezeték nélkül üres; betáp nélkül a meglévő rész látszik a legfelső készülékig', () => {
+  const [p, l, f, a, b, v] = bare('1F', 'N+PE', ['fokapocs', { pole: 'L1' }], ['fi'], ['mcb'], ['mcb'], ['vakfedel']), d = { l, f, a, b }; [a, f, l, v].forEach(x => assert.deepStrictEqual(pathAs(p, { x }, x), { devs: 'x', wires: [], tines: '', live: false, empty: true }));
+  link(p, [f, 'bL', a, 'bL'], [f, 'bL', b, 'bL']); assert.deepStrictEqual(pathAs(p, d, a), { devs: 'a f', wires: wires('f.bL–a.bL'), tines: '', live: false, empty: false }); assert.strictEqual(pathAs(p, d, f).devs, 'a b f');
+  link(p, [l, 'L1', f, 'tL']); assert.deepStrictEqual(pathAs(p, d, a), { devs: 'a f l', wires: wires('f.bL–a.bL', 'l.L1–f.tL'), tines: '', live: false, empty: false }); assert.strictEqual(pathAs(p, d, l).devs, 'a b f l');
+  link(p, ['main', 'L1', l, 'L1']); assert.strictEqual(pathAs(p, d, a).live, true);
+});
+
+t('Áramút, hibás adat: ismeretlen készülék null, a hibás vezeték kimarad, a hurok nem akad el; minden sablon minden készüléke bejárható', () => {
+  const { p, d } = path1F(); ['', 'nincs', 'main', '__proto__', null, undefined, 5, {}].forEach(x => assert.strictEqual(ET.pathOf(p, x), null)); const good = pathAs(p, d, d.a), n = p.wires.length;
+  p.wires.push(null, 5, {}, { a: { dev: d.a.id }, b: null }, { a: { dev: 'x', pt: 'y' }, b: { dev: d.a.id, pt: 'bL' } }); assert.strictEqual(ET.pathOf(p, d.a.id).wires.length, good.wires.length); assert(ET.pathOf(p, d.a.id).wires.every(i => i < n));
+  p.wires.push({ a: { dev: d.f2.id, pt: 'bL' }, b: { dev: d.a.id, pt: 'bL' } }); assert(ET.pathOf(p, d.a.id).live); assert(ET.pathOf(p, d.f2.id).live); // kört záró fázisvezeték
+  p.wires = 'x'; assert(ET.pathOf(p, d.a.id).empty); delete p.wires; assert(ET.pathOf(p, d.a.id).empty);
+  const q = path1F(); link(q.p, [q.d.f1, 'tN', q.d.f2, 'tN']); assert(pathAs(q.p, q.d, q.d.f2).live); // nulla hurok
+  ET.TEMPLATES.forEach(x => { const z = npe(full(x)); ET.allDevices(z).filter(y => y.type !== 'vakfedel').forEach(y => { const r = pathAs(z, {}, y); if (y.feed) assert(r.live && !r.empty, y.type); ET.upstream(z, y).filter(u => u.type === 'fi').forEach(u => assert(ET.pathOf(z, y.id).devs[u.id])); }); });
+});
+
 console.log(n + ' teszt rendben.');

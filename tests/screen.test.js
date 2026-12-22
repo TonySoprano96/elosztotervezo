@@ -2061,6 +2061,62 @@ placed: ends.every(t => pts.some(d => d.key === t.key && t.x > d.b.left && t.x <
     const st = await page.evaluate(() => View3D.stat); assert.strictEqual(st.contexts, 1); assert(!st.full); assert.deepStrictEqual((await h.rows()).flat(), plan);
   });
 
+  // ---------- Áramút kiemelése ----------
+  // A kiemelt részek a rajzon; a tests/core.test.js ellenőrzi, hogy az ET.pathOf mit ad, itt az, hogy pontosan az látszik
+  const lit = page => page.evaluate(() => {
+    const cab = document.querySelector('.cab.tap'), op = e => { let o = 1; for (; e && e !== cab; e = e.parentElement) o *= +getComputedStyle(e).opacity; return o; }, veil = e => getComputedStyle(e, '::before').content !== 'none', q = s => [...cab.querySelectorAll(s)], ov = cab.querySelector('.wires .path');
+    return { focus: cab.classList.contains('focus'), devs: q('.dev').filter(e => !veil(e)).map(e => e.dataset.id).sort(), veiled: q('.dev').filter(veil).map(e => e.dataset.id).sort(), buses: q('.bb').filter(e => op(e) === 1).map(e => e.dataset.busbar).sort(), wires: q('.wire.hi').map(e => +e.dataset.wire).sort((a, b) => a - b), all: q('.wire').length,
+      lines: q('.wires .lines').map(op)[0], over: ov ? { n: ov.querySelectorAll('.halo line').length, op: op(ov), w: ov.querySelector('g:not(.halo) line') && parseFloat(getComputedStyle(ov.querySelector('g:not(.halo) line')).strokeWidth) } : null, segs: q('.wire.hi line').length, pts: q('.pt').filter(e => op(e) === 1).map(e => e.dataset.dev + '|' + e.dataset.pt), faint: Math.min(...q('.pt, .bb, .comb-g, .comb-t').map(op)) };
+  });
+  const wayOf = (page, id) => page.evaluate(id => { const p = JSON.parse(localStorage.getItem('et.p.' + location.hash.split('/')[2])), r = ET.pathOf(p, id), bus = x => (p.busbars || []).some(b => b.id === x); return { devs: Object.keys(r.devs).filter(x => !bus(x)).sort(), buses: Object.keys(r.devs).filter(bus).sort(), wires: r.wires, points: Object.keys(r.points), empty: r.empty }; }, id);
+  const plain = async page => { const x = await lit(page); assert(!x.focus && !x.over && !x.wires.length && !x.veiled.length && x.lines === 1 && x.faint === 1, 'maradt halvány vagy kiemelt rész: ' + JSON.stringify(x)); assert.strictEqual(await page.locator('.cab .hi').count(), 0); };
+  const shows = async (page, id) => {
+    const x = await lit(page), w = await wayOf(page, id); assert(x.focus); assert.deepStrictEqual([x.devs, x.buses, x.wires], [w.devs, w.buses, w.wires]); assert(x.over.op === 1 && x.over.n === x.segs && x.over.w > 3, JSON.stringify(x.over)); w.points.forEach(k => assert(x.pts.includes(k), 'halvány pont az úton: ' + k));
+    assert(x.lines >= .25 && x.lines < .6 && x.faint >= .35, 'olvashatatlanul halvány vagy nem halvány'); return x;
+  };
+  // Teljes 3F bekötés, FI-nként nullasínnel; a fázisjelző bekötetlen
+  const wayPlan = async page => {
+    const run = userWiring.toString().replaceAll('MODE', '"N+PE"'); await page.evaluate(src => { const k = 'et.p.' + location.hash.split('/')[2], p = JSON.parse(localStorage.getItem(k)); new Function('p', '(' + src + ')(p)')(p); ET.rcds(p).slice(0, 2).forEach((f, i) => { const b = ET.addBusbar(p, 'N').bar; ET.moveBusbar(p, b.id, i + 1, 0); const r = ET.connect(p, { dev: f.id, pt: 'bN' }, { dev: b.id, pt: 'f1' }); if (!r.ok) throw new Error(r.error); }); localStorage.setItem(k, JSON.stringify(p)); }, run);
+    await page.reload(); await page.waitForSelector('.dev'); return page.evaluate(() => JSON.parse(localStorage.getItem('et.p.' + location.hash.split('/')[2])));
+  };
+  for (const [label, device] of [['telefon', PHONE], ['iPad', IPAD]]) for (const d3 of [true, false]) {
+    await t('áramút, ' + label + ', ' + (d3 ? '3D' : '2D') + ': a készülék útja erős, a többi halvány; bezárva és üres helyre nyomva minden visszaáll, a rajz nem mozdul', device, 'haz3f', async (h, page) => {
+      const p = await wayPlan(page), all = p.rows.flat(), fi = all.find(d => d.type === 'fi'), mcb = all.filter(d => d.type === 'mcb'), own = mcb.filter(d => d.feed === fi.id), L2 = all.find(d => d.type === 'fokapocs' && d.params.pole === 'L2'), spd = all.find(d => d.type === 'spd'), lamp = all.find(d => d.type === 'fazisjelzo');
+      if (!d3) await h.press(page.locator('[data-act="fi3d"]')); assert.strictEqual(await page.locator('.cab .dev.d3').count() > 0, d3); await plain(page);
+      const places = () => page.$$eval('.cab .dev, .cab .pt, .cab .bb', x => { const c = document.querySelector('.cab').getBoundingClientRect(); return x.map(e => { const b = e.getBoundingClientRect(); return [b.left - c.left, b.top - c.top, b.width, b.height].map(Math.round).join(); }); }), was = await places();
+      await h.tap(own[1].id); let x = await shows(page, own[1].id); await h.visible(); assert.deepStrictEqual(await places(), was);
+      assert(x.devs.includes(fi.id) && x.devs.includes(spd.id) && x.buses.length === 1 && x.wires.length < x.all && x.veiled.includes(own[0].id));
+      // a készülék mellett az út egy darabja is látszik a fejléc és az ablak között
+      assert(await page.evaluate(() => { const top = document.querySelector('.topbar').getBoundingClientRect().bottom, s = document.querySelector('#sheet').getBoundingClientRect().top; return [...document.querySelectorAll('.wires .path .halo line')].filter(l => { const b = l.getBoundingClientRect(); return b.right > 0 && b.left < innerWidth && b.bottom > top && b.top < s; }).length >= 3; }), 'az útból nem látszik semmi');
+      await h.close(); await plain(page);
+      // az FI alatt minden köre is; a nyitott ablak mellett egy halvány készülék is megnyomható, és az ő útja látszik
+      await h.tap(fi.id); x = await shows(page, fi.id); own.forEach(d => assert(x.devs.includes(d.id))); assert(!x.devs.includes(mcb.find(d => d.feed !== fi.id).id));
+      if (lamp) { const b = await h.dev(lamp.id).boundingBox(); await poke(page, [b.x + b.width / 2, b.y + b.height / 2]); await h.settle(); assert.strictEqual(await h.selected(), lamp.id); await plain(page); } // bekötetlen: nincs mit kiemelni, nem halványul semmi
+      const gap = await page.evaluate(() => { const b = document.querySelector('.topbar').getBoundingClientRect(); return [3, b.bottom + 40]; }); await poke(page, gap); await h.settle(); assert(!(await h.open())); await plain(page);
+      await h.tap(L2.id); x = await shows(page, L2.id); assert(x.wires.length > 6 && x.devs.includes(fi.id)); await page.keyboard.press('Escape'); await h.settle(); await h.settle(); assert(!(await h.open())); await plain(page);
+      // a gyűjtősín a nevére nyomva: a rákötött vezeték és a másik vége
+      await h.press(page.locator('.bb .bb-h').first()); x = await shows(page, p.busbars[0].id); assert.deepStrictEqual([x.devs, x.wires.length], [[fi.id], 1]); await h.close(); await plain(page);
+    });
+  }
+  for (const [label, device] of [['telefon', PHONE], ['iPad', IPAD]]) await t('áramút, ' + label + ': kötés közben nincs halványítás, a szerkesztés közbeni változást követi, a nyomtatás mindig teljes színű', device, 'haz3f', async (h, page) => {
+    const p = await wayPlan(page), all = p.rows.flat(), fi = all.find(d => d.type === 'fi'), a = all.find(d => d.feed === fi.id && d.type === 'mcb');
+    await tapPt(h, page, fi.id, 'bL1'); assert.strictEqual(await page.locator('.cab.focus, .wires .path, .cab .hi').count(), 0); assert.strictEqual(await cls(page, fi.id, 'bL1'), 'src');
+    await page.locator('.dev[data-id="' + a.id + '"] .core').tap(); assert(await h.open()); assert.strictEqual(await page.locator('.cab.focus, .wires .path').count(), 0); await h.close(); await h.press(inBar(page, 'Mégse')); await nothing(page); await plain(page);
+    // az ablak mellől egy pont sávjára nyomva kezdődik a kötés, a halványítás megszűnik
+    await h.tap(a.id); const n = (await shows(page, a.id)).wires.length; await poke(page, await spot(page, a.id, 'bL')); await h.settle(); assert(!(await h.open())); assert.strictEqual(await page.locator('.cab.focus, .wires .path').count(), 0); assert.strictEqual(await cls(page, a.id, 'bL'), 'src'); await h.press(inBar(page, 'Mégse'));
+    // vezeték törlése az ablakból: az út rögtön követi, visszavonva visszajön
+    await h.tap(a.id); await h.press(page.locator('#sheet [data-act="cut"]').first()); await h.settle(); await plain(page); await h.close(); await h.press(page.locator('[data-act="undo"]')); await h.settle(); await h.tap(a.id); assert.strictEqual((await shows(page, a.id)).wires.length, n);
+    // nyomtatás nyitott szerkesztővel: semmi nem halvány; a dokumentációban nincs kiemelés
+    await page.emulateMedia({ media: 'print' }); const x = await lit(page); assert.strictEqual(x.veiled.length, 0); assert.strictEqual(x.lines, 1); assert.strictEqual(x.faint, 1); assert.strictEqual(await page.evaluate(() => getComputedStyle(document.querySelector('.wires .path')).display), 'none'); await page.emulateMedia({ media: null }); await shows(page, a.id);
+    await goTab(h, page, 'nyomtat'); assert(await page.locator('.cab .wire').count() > 40); assert.strictEqual(await page.locator('.focus, .hi, .wires .path').count(), 0);
+  });
+  await t('áramút, telefon: villás sínnél a fogadó és a saját villa erős; félig bekötött készüléknél a meglévő rész látszik', PHONE, 'lakas1f', async (h, page) => {
+    const d = await page.evaluate(() => { const k = 'et.p.' + location.hash.split('/')[2], p = JSON.parse(localStorage.getItem(k)); p.wires = []; ET.allDevices(p).forEach(x => { x.feed = null; }); const fi = ET.rcds(p)[0], b = ET.addBar(p, ET.suggestBar(p, '1P', fi.id)).bar, m = ET.barMap(p)[0].tines.filter(x => x.state === 'on' && x.dev !== fi.id); localStorage.setItem(k, JSON.stringify(p)); return { bar: b.id, on: m.map(x => [x.i, x.dev]), other: ET.rcds(p).find(x => x !== fi && !m.some(y => y.dev === x.id)).id }; });
+    await page.reload(); await page.waitForSelector('.dev'); const [, last] = d.on[d.on.length - 1]; await h.tap(last); const x = await lit(page); assert(x.focus && x.wires.length === 0);
+    const tines = await page.$$eval('.comb-g .tine', e => e.filter(y => getComputedStyle(y).opacity === '1').map(y => +y.dataset.tine)), way = await page.evaluate(id => ET.pathOf(JSON.parse(localStorage.getItem('et.p.' + location.hash.split('/')[2])), id).tines, last); assert.deepStrictEqual(tines, way[d.bar]); assert(tines.length >= 2); await h.close(); await plain(page);
+    await h.tap(d.other); await plain(page); await h.close();
+  });
+
   // ---------- Minden készüléktípus ----------
   // A katalógus összes típusa, a kivitelekkel együtt; új típusnál magától bővül
   const EACH = page => page.evaluate(() => Object.keys(ET.TYPES).map(k => [k, {}]).concat([['fokapcsolo', { style: 'forgókaros' }], ['idokapcsolo', { kind: 'analóg' }]]));

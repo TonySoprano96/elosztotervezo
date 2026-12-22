@@ -22,6 +22,8 @@ tervekben nem szerepelt, ezeket az Ellenőrzés hiányként jelzi, amíg be nem 
   rögtön jöhet a következő pár. Az „Innen többet is” gombbal a kiindulás megmarad, így egy pontról sorban több is köthető. Egy vezetéket megnyomva törölhető. Magától semmi nem kötődik be, hibás kötésnél (például L és N között) üzenet mondja meg az okot
 - Csatlakozópontok a készülékek tetején és alján: L (3 fázisnál L1, L2, L3), N és PE; az N kék, a PE zöld, a fázisok sötétek, eltérő vonallal.
   Az FI-k és a köreik azonos színű, számozott jelet kapnak. A bekötetlen készüléken ✕ van. A „Vezetékek” kapcsoló a nyomtatott rajzra is hat
+- Áramút kiemelése: egy készülék közepére nyomva, amíg a szerkesztője nyitva van, a hozzá vezető vezetékek a betáptól erős színűek, a többi elhalványul;
+  FI-nél, kapocsnál és kapcsolónál az általa táplált rész is látszik, nulla- vagy PE-sínnél a rákötött vezetékek
 - PEN betáp: az Adatok lapon választható; ilyenkor a szétválasztást a kapcsoknál te kötöd be
 - Főelosztó kapcsok: 1 fázisnál L, N, PE, 3 fázisnál L1, L2, L3, N, PE, külön mozgatható készülékek, egyenként 2 modullal (átállítható)
 - Villás elosztósín (1P, 2P, 3P, 3P+N): egy sor több készülékét köti össze egyszerre; a hossza modulban állítható, a villái egyenként kihagyhatók
