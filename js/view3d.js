@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var S = 11; // számok csúcsonként: hely, irány, szín, textúrahely
-  var BODY = [.95, .95, .925], TOP = [.99, .99, .965], DARK = [.13, .15, .18], WELL = [.20, .22, .26], LEVER = [.95, .52, .13], GRIP = [.56, .61, .68], STEEL = [.66, .69, .72], HOLE = [.10, .11, .12], BLUE = [.16, .40, .66],
+  var BODY = [.95, .95, .925], TOP = [.99, .99, .965], DARK = [.13, .15, .18], WELL = [.20, .22, .26], LEVER = [.95, .52, .13], STEEL = [.66, .69, .72], HOLE = [.10, .11, .12], BLUE = [.16, .40, .66],
     GRAY = [.80, .81, .82], GRAY2 = [.88, .89, .90], WHITE = [.97, .97, .97], WHITE2 = [.90, .91, .92], BLACK = [.13, .14, .16], SLATE = [.27, .30, .34], SLATE2 = [.33, .36, .40], GREEN = [.13, .60, .27], LCD2 = [.55, .68, .54], RED = [.90, .17, .13], RED2 = [.80, .20, .16], LCD = [.66, .73, .47], LED = [.20, .85, .35],
     CLAMP = [.87, .88, .87], TERM = { N: [.18, .45, .82], PE: [.31, .65, .17], L: [.62, .64, .67] }, LAMPS = [[.13, .72, .32], [.93, .70, .10], [.90, .20, .17]]; // a kapcsok és a lámpák színe a 2D rajzéval egyezik
   var stat = { contexts: 0, draws: 0, first: null }; // méréshez és teszthez
@@ -15,38 +15,78 @@
   var FS = 'precision mediump float;varying vec3 N,C,P;varying vec2 U;uniform sampler2D T;uniform float X;void main(){if(X>.5){gl_FragColor=texture2D(T,U);return;}' +
     'vec3 n=normalize(N);float k=max(dot(n,normalize(vec3(-.45,.65,.75))),0.),f=max(dot(n,normalize(vec3(.8,-.1,.5))),0.),s=pow(max(dot(n,normalize(vec3(-.25,.4,1.))),0.),24.);' +
     'float a=mix(.8,1.,smoothstep(0.,50.,P.z));gl_FragColor=vec4(C*(.62+.08*n.y+.48*k+.16*f)*a+.07*s,1.);}';
+  // Finom megjelenítés (TYPES: fine): valódi vetett árnyék, puha fények, matt műanyag és fém. A textúrahely itt anyagjelző: x = fém (1) vagy műanyag (0), y = takartság.
+  // K: a főfény iránya a készülékhez rögzítve; E: a szem helye (w = 1) vagy iránya (w = 0); Z: a műanyag szemcséssége
+  var KEY = [-.42, .60, .68], VS2 = 'attribute vec3 p,n,c;attribute vec2 u;uniform mat4 M,L;varying vec3 N,C,P,H;varying vec2 U;void main(){N=n;C=c;U=u;P=p;H=(L*vec4(p+n*.5,1.)).xyz*.5+.5;gl_Position=M*vec4(p,1.);}';
+  var FS2 = 'precision highp float;varying vec3 N,C,P,H;varying vec2 U;uniform sampler2D T,D;uniform mat3 R;uniform vec3 K;uniform vec4 E;uniform float X,Z;' +
+    'float h3(vec3 q){return fract(sin(dot(q,vec3(12.99,78.23,37.72)))*43758.55);}' +
+    'float vn(vec3 q){vec3 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);vec2 o=vec2(0.,1.);return mix(mix(mix(h3(i),h3(i+o.yxx),f.x),mix(h3(i+o.xyx),h3(i+o.yyx),f.x),f.y),mix(mix(h3(i+o.xxy),h3(i+o.yxy),f.x),mix(h3(i+o.xyy),h3(i+o.yyy),f.x),f.y),f.z);}' +
+    'float sh(){float s=0.;for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){float d=dot(texture2D(D,H.xy+vec2(float(i),float(j))*.0016),vec4(1.,1./255.,1./65025.,0.));s+=step(H.z-.0022,d);}return s/25.;}' +
+    // stúdió: világos ég, sötétebb padló, két lágy fénypanel
+    'vec3 env(vec3 r){float t=smoothstep(-.5,.9,r.y);vec3 e=mix(vec3(.20,.20,.21),vec3(.72,.74,.78),t);e+=1.5*smoothstep(.72,.9,dot(r,normalize(vec3(-.5,.6,.62))));e+=.7*smoothstep(.8,.93,dot(r,normalize(vec3(.85,.15,.5))));return e;}' +
+    'void main(){vec3 b=C;float al=1.,o=1.-U.y,m=U.x;if(X>.5){vec4 t=texture2D(T,U);if(t.a<.01)discard;b=t.rgb/t.a;al=t.a;o=1.;m=0.;}b=pow(b,vec3(2.2));vec3 n=normalize(N);' +
+    'if(Z>0.&&m<.5){vec3 q=P*4.5;float a=vn(q);n=normalize(n+Z*(vec3(vn(q+vec3(.35,0.,0.)),vn(q+vec3(0.,.35,0.)),vn(q+vec3(0.,0.,.35)))-a));}' +
+    'vec3 v=normalize(E.xyz-P*E.w),w=R*n,l=normalize(K);float nl=max(dot(n,l),0.),s=nl>0.?sh():0.,f=max(dot(w,normalize(vec3(.75,.05,.65))),0.),nv=max(dot(n,v),0.),fr=.04+.96*pow(1.-nv,5.);' +
+    'float amb=.31+.13*w.y+.10*w.z,sp=pow(max(dot(n,normalize(l+v)),0.),38.);vec3 rf=env(R*reflect(-v,n));' +
+    'vec3 pl=b*(o*(amb+.20*f)+.70*nl*s)+o*(rf*fr*.32+.10*sp*s),me=b*rf*o*(.45+.65*s)+.5*sp*s*b;vec3 k=mix(pl,me,m);' +
+    'k=k/(1.+max(k-.82,0.)*.75);gl_FragColor=vec4(pow(k,vec3(1./2.2))*al,al);}';
+  var VS3 = 'attribute vec3 p;uniform mat4 L;varying float d;void main(){gl_Position=L*vec4(p,1.);d=gl_Position.z*.5+.5;}';
+  var FS3 = 'precision highp float;varying float d;void main(){vec3 e=fract(clamp(d,0.,.99999)*vec3(1.,255.,65025.));gl_FragColor=vec4(e-e.yzz*vec3(1./255.,1./255.,0.),1.);}';
+  var NAMES = ['p', 'n', 'c', 'u'], SM = 1024;
+  function program(gl, vs, fs) {
+    var pr = gl.createProgram(); [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].forEach(function (q) { var o = gl.createShader(q[0]); gl.shaderSource(o, q[1]); gl.compileShader(o); gl.attachShader(pr, o); });
+    NAMES.forEach(function (n, i) { gl.bindAttribLocation(pr, i, n); }); gl.linkProgram(pr); return gl.getProgramParameter(pr, gl.LINK_STATUS) ? pr : null;
+  }
+  // Az első finom készüléknél készül el; ha a böngésző nem tudja, a finom modell is az egyszerű árnyalóval jelenik meg
+  function fineStart() {
+    if (G.fine !== undefined) return G.fine; var gl = G.gl, a = program(gl, VS2, FS2), b = program(gl, VS3, FS3), u = {}; G.fine = null; if (!a || !b) return null;
+    ['M', 'L', 'R', 'K', 'E', 'X', 'Z', 'T', 'D'].forEach(function (k) { u[k] = gl.getUniformLocation(a, k); });
+    var t = gl.createTexture(), fb = gl.createFramebuffer(), rb = gl.createRenderbuffer(), N = gl.NEAREST; gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, SM, SM, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    [[gl.TEXTURE_MIN_FILTER, N], [gl.TEXTURE_MAG_FILTER, N], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]].forEach(function (q) { gl.texParameteri(gl.TEXTURE_2D, q[0], q[1]); }); gl.activeTexture(gl.TEXTURE0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, SM, SM); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
+    var ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    if (ok) { gl.useProgram(a); gl.uniform1i(u.T, 0); gl.uniform1i(u.D, 1); gl.useProgram(G.pr); G.fine = { a: a, u: u, b: b, L: gl.getUniformLocation(b, 'L'), fb: fb }; }
+    return G.fine;
+  }
+  // A főfény felőli mélységkép; csak akkor készül újra, ha a modell változott
+  function shadowMap(n) {
+    var gl = G.gl, F = G.fine, r = 0, l = Math.sqrt(KEY[0] * KEY[0] + KEY[1] * KEY[1] + KEY[2] * KEY[2]), z = KEY.map(function (v) { return v / l; }), i, x, y; x = normal([0, 1, 0], z); y = normal(z, x);
+    for (i = 0; i < D.length; i += S) r = Math.max(r, D[i] * D[i] + D[i + 1] * D[i + 1] + (D[i + 2] - 34) * (D[i + 2] - 34)); r = 1 / (Math.sqrt(r) + 1);
+    F.Lm = []; for (i = 0; i < 3; i++) F.Lm.push(x[i] * r, y[i] * r, -z[i] * r, 0); F.Lm.push(-x[2] * 34 * r, -y[2] * 34 * r, z[2] * 34 * r, 1);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, F.fb); gl.viewport(0, 0, SM, SM); gl.useProgram(F.b); gl.uniformMatrix4fv(F.L, false, F.Lm); gl.disable(gl.BLEND); gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.drawArrays(gl.TRIANGLES, 0, n); gl.enable(gl.BLEND); gl.clearColor(0, 0, 0, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
   function start() {
     if (G) return G.gl.isContextLost() ? (G = null, start()) : G;
     if (failed) return null;
     var cv = document.createElement('canvas'), gl = null;
     try { gl = cv.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true }); } catch (e) { gl = null; }
     if (!gl) { failed = true; return null; }
-    var pr = gl.createProgram();
-    [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]].forEach(function (q) { var o = gl.createShader(q[0]); gl.shaderSource(o, q[1]); gl.compileShader(o); gl.attachShader(pr, o); });
-    gl.linkProgram(pr);
-    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { failed = true; return null; }
+    var pr = program(gl, VS, FS);
+    if (!pr) { failed = true; return null; }
     gl.useProgram(pr);
     var ext = gl.getExtension('EXT_texture_filter_anisotropic');
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     if (ext) gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, 4);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    [['p', 3, 0], ['n', 3, 12], ['c', 3, 24], ['u', 2, 36]].forEach(function (q) { var a = gl.getAttribLocation(pr, q[0]); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, q[1], gl.FLOAT, false, S * 4, q[2]); });
+    [[0, 3, 0], [1, 3, 12], [2, 3, 24], [3, 2, 36]].forEach(function (q) { var a = q[0]; gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, q[1], gl.FLOAT, false, S * 4, q[2]); });
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.clearColor(0, 0, 0, 0);
-    G = { cv: cv, gl: gl, M: gl.getUniformLocation(pr, 'M'), R: gl.getUniformLocation(pr, 'R'), X: gl.getUniformLocation(pr, 'X'), tex: document.createElement('canvas') };
+    G = { cv: cv, gl: gl, pr: pr, M: gl.getUniformLocation(pr, 'M'), R: gl.getUniformLocation(pr, 'R'), X: gl.getUniformLocation(pr, 'X'), tex: document.createElement('canvas') };
     G.tex.width = G.tex.height = 1024; stat.contexts++;
     return G;
   }
 
   // ---------- Testek ----------
   // D: a tömör testek, Q: a rájuk kerülő átlátszó lapok (árnyék, felirat); a méretek mm-ben, x jobbra, y fel, z a néző felé
-  var D, Q;
+  var D, Q, MAT = [0, 0]; // MAT: a következő testek anyaga a finom megjelenítéshez
   function sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
   function normal(a, b) { var x = a[1] * b[2] - a[2] * b[1], y = a[2] * b[0] - a[0] * b[2], z = a[0] * b[1] - a[1] * b[0], l = Math.sqrt(x * x + y * y + z * z) || 1; return [x / l, y / l, z / l]; }
   function poly(v, c, want, ns) {
     var n = normal(sub(v[1], v[0]), sub(v[2], v[0]));
     if (want && n[0] * want[0] + n[1] * want[1] + n[2] * want[2] < 0) n = [-n[0], -n[1], -n[2]];
-    for (var i = 1; i < v.length - 1; i++) [0, i, i + 1].forEach(function (j) { var q = ns ? ns[j] : n; D.push(v[j][0], v[j][1], v[j][2], q[0], q[1], q[2], c[0], c[1], c[2], 0, 0); });
+    for (var i = 1; i < v.length - 1; i++) [0, i, i + 1].forEach(function (j) { var q = ns ? ns[j] : n; D.push(v[j][0], v[j][1], v[j][2], q[0], q[1], q[2], c[0], c[1], c[2], MAT[0], MAT[1]); });
   }
   // Téglatest ch mm-es élletöréssel; tf: a csúcsok elmozgatása (a dőlő karhoz)
   function box(a, b, c, ch, tf) {
@@ -233,6 +273,153 @@
       housing(d, g, d.poles); levers(l.x, l.lw, g.y0 + (g.deep ? 2.4 : 1.1), g.lt, g, on, ang, { grip: grip });
       if (g.deep) text(-h + 1.6, h - 1.6, g.lt + 1.2, g.y1 - 3, g.zb + .12, lines(d), { max: [1000, 440] });
     };
+  }
+
+  // ---------- Finom kismegszakító ----------
+  // Lap csúcsonként megadott iránnyal és takartsággal (0 = szabad, 1 = teljesen sötét)
+  function tri(v, ns, c, occ) {
+    for (var i = 1; i < v.length - 1; i++) [0, i, i + 1].forEach(function (j) { var q = ns[0].length ? ns[j] : ns; D.push(v[j][0], v[j][1], v[j][2], q[0], q[1], q[2], c[0], c[1], c[2], MAT[0], occ ? (occ.length ? occ[j] : occ) : 0); });
+  }
+  // A fn által rajzolt testek és feliratok elforgatása vagy eltolása; tf irányra (dir = true) is hívódik
+  function moved(fn, tf) {
+    var a = D.length, b = Q.length; fn();
+    [[D, a], [Q, b]].forEach(function (q) { for (var L = q[0], i = q[1]; i < L.length; i += S) { var p = tf([L[i], L[i + 1], L[i + 2]]), n = tf([L[i + 3], L[i + 4], L[i + 5]], true); L[i] = p[0]; L[i + 1] = p[1]; L[i + 2] = p[2]; L[i + 3] = n[0]; L[i + 4] = n[1]; L[i + 5] = n[2]; } });
+  }
+  // Oldalnézeti zárt körvonal lekerekített sarkokkal; P: [y, z, sugár] az óramutatóval ellentétesen; vissza: [y, z, irány y, irány z]
+  function outline(P) {
+    var n = P.length, O = [];
+    P.forEach(function (p, i) {
+      var a = P[(i + n - 1) % n], b = P[(i + 1) % n], u = [p[0] - a[0], p[1] - a[1]], v = [b[0] - p[0], b[1] - p[1]], lu = Math.sqrt(u[0] * u[0] + u[1] * u[1]), lv = Math.sqrt(v[0] * v[0] + v[1] * v[1]);
+      var n1 = [u[1] / lu, -u[0] / lu], n2 = [v[1] / lv, -v[0] / lv], turn = Math.atan2(n1[0] * n2[1] - n1[1] * n2[0], n1[0] * n2[0] + n1[1] * n2[1]), k = Math.tan(Math.abs(turn) / 2), r = Math.min(p[2], .49 * Math.min(lu, lv) / (k || 1e-6));
+      var s = turn < 0 ? -1 : 1, q = s * r / (1 + n1[0] * n2[0] + n1[1] * n2[1]), c = [p[0] - (n1[0] + n2[0]) * q, p[1] - (n1[1] + n2[1]) * q], m = Math.max(1, Math.ceil(Math.abs(turn) / .27)), t0 = Math.atan2(n1[1], n1[0]);
+      for (var j = 0; j <= m; j++) { var t = t0 + turn * j / m, d = [Math.cos(t), Math.sin(t)]; O.push([c[0] + s * d[0] * r, c[1] + s * d[1] * r, d[0], d[1]]); }
+    });
+    return O;
+  }
+  // Homorú sokszög háromszögekre bontása: a csúcsok sorszámai hármasával
+  function ears(P) {
+    var I = P.map(function (p, i) { return i; }), T = [], guard = 0;
+    function cr(a, b, c) { return (P[b][0] - P[a][0]) * (P[c][1] - P[a][1]) - (P[b][1] - P[a][1]) * (P[c][0] - P[a][0]); }
+    for (var i = 0; I.length > 3 && guard < 2 * I.length; guard++) {
+      var n = I.length, a = I[(i + n - 1) % n], b = I[i % n], c = I[(i + 1) % n], k = cr(a, b, c);
+      if (k > -1e-9 && (k < 1e-9 || !I.some(function (j) { return j !== a && j !== b && j !== c && cr(a, b, j) > 1e-7 && cr(b, c, j) > 1e-7 && cr(c, a, j) > 1e-7; }))) { T.push(a, b, c); I.splice(i % n, 1); guard = 0; } else i++;
+      i %= I.length;
+    }
+    return I.length === 3 ? T.concat(I) : T;
+  }
+  // Test az O körvonalból x0 és x1 között, e sugarú legömbölyített oldaléllel. cuts: kivágások [x0, x1, tól, ig, irány, mélység]:
+  // 'z' = elölről (tól..ig az y mentén), 'y' = felülről vagy alulról (tól..ig a z mentén, a mélység előjele az oldal); az aljuk és a faluk is elkészül, a hetedik adat a 'z' kivágás felszíne (null: nem kell fal)
+  function solid(x0, x1, O, c, e, cuts) {
+    var n = O.length, xs = [x0 + e, x1 - e], i, j; cuts = cuts || [];
+    cuts.forEach(function (q) { xs.push(q[0], q[1]); }); xs.sort(function (a, b) { return a - b; });
+    for (var k = 0; k < xs.length - 1; k++) {
+      var a = xs[k], b = xs[k + 1], mid = (a + b) / 2, here = cuts.filter(function (q) { return q[0] < mid && q[1] > mid; }); if (b - a < 1e-4) continue;
+      for (i = 0; i < n; i++) {
+        var p = O[i], q = O[(i + 1) % n], free = [[0, 1]];
+        here.forEach(function (h) {
+          var front = h[4] === 'z', w = front ? 0 : 1; if (front ? p[3] < .7 || q[3] < .7 : p[2] * h[5] <= 0 || Math.abs(p[2]) < .7 || Math.abs(q[2]) < .7) return;
+          var d = q[w] - p[w], t = Math.abs(d) < 1e-9 ? [-1, -1] : [(h[2] - p[w]) / d, (h[3] - p[w]) / d].sort(function (a, b) { return a - b; });
+          free = free.reduce(function (r, f) { return r.concat([[f[0], Math.min(f[1], t[0])], [Math.max(f[0], t[1]), f[1]]].filter(function (s) { return s[1] - s[0] > 1e-6; })); }, []);
+        });
+        free.forEach(function (f) { var L = f.map(function (t) { return p.map(function (v, m) { return v + (q[m] - v) * t; }); }), u = L[0], w = L[1]; tri([[a, u[0], u[1]], [b, u[0], u[1]], [b, w[0], w[1]], [a, w[0], w[1]]], [[0, u[2], u[3]], [0, u[2], u[3]], [0, w[2], w[3]], [0, w[2], w[3]]], c); });
+      }
+    }
+    var T = null, R = 3;
+    [[x0, -1], [x1, 1]].forEach(function (s) {
+      function P(p, k) { var t = k / R * Math.PI / 2, m = e * (1 - Math.cos(t)); return [[s[0] - s[1] * e * (1 - Math.sin(t)), p[0] - p[2] * m, p[1] - p[3] * m], [s[1] * Math.sin(t), p[2] * Math.cos(t), p[3] * Math.cos(t)]]; }
+      for (i = 0; i < n; i++) for (j = 0; j < R; j++) { var v = [P(O[i], j), P(O[(i + 1) % n], j), P(O[(i + 1) % n], j + 1), P(O[i], j + 1)]; tri(v.map(function (q) { return q[0]; }), v.map(function (q) { return q[1]; }), c); }
+      var F = O.map(function (p) { return P(p, R)[0]; }); T = T || ears(F.map(function (p) { return [p[1], p[2]]; }));
+      for (i = 0; i < T.length; i += 3) tri([F[T[i]], F[T[i + 1]], F[T[i + 2]]], [s[1], 0, 0], c);
+    });
+    cuts.forEach(function (q) {
+      if (q[6] === null) return; // a csavar kerek nyílása (well) zárja le
+      var z = q[4] === 'z', top = z ? q[6] : 42.5 * (q[5] < 0 ? -1 : 1), sg = q[5] < 0 && !z ? -1 : 1, dk = [.35, .35, .85, .85], X = function (x, s, d) { return z ? [x, s, d] : [x, d, s]; }, V = function (s, d) { return z ? [0, s, d] : [0, d, s]; };
+      [[q[2], 1], [q[3], -1]].forEach(function (w) { tri([X(q[0], w[0], top), X(q[1], w[0], top), X(q[1], w[0], q[5]), X(q[0], w[0], q[5])], V(w[1], 0), c, dk); });
+      [[q[0], 1], [q[1], -1]].forEach(function (w) { tri([X(w[0], q[2], top), X(w[0], q[3], top), X(w[0], q[3], q[5]), X(w[0], q[2], q[5])], [w[1], 0, 0], c, dk); });
+      tri([X(q[0], q[2], q[5]), X(q[1], q[2], q[5]), X(q[1], q[3], q[5]), X(q[0], q[3], q[5])], V(0, sg), c, .88);
+    });
+  }
+  // Süllyesztett csavar: négyzetes kivágás kerek nyílású lappal lezárva, benne keresztes-hornyos fém fej
+  function well(x, y, z, r, half, c) {
+    var n = 32, i, dp = r * .75, P = function (t, R, zz) { return [x + Math.cos(t) * R, y + Math.sin(t) * R, zz]; }, sq = function (t) { return half / Math.max(Math.abs(Math.cos(t)), Math.abs(Math.sin(t))); }, b = r * .1;
+    for (i = 0; i < n; i++) {
+      var s = i / n * 2 * Math.PI, t = (i + 1) / n * 2 * Math.PI, u = [-Math.cos(s), -Math.sin(s), 0], w = [-Math.cos(t), -Math.sin(t), 0], k = function (q) { return [q[0] * .7, q[1] * .7, .7]; };
+      tri([P(s, r + b, z), P(s, sq(s), z), P(t, sq(t), z), P(t, r + b, z)], [0, 0, 1], c);
+      tri([P(s, r, z - b), P(s, r + b, z), P(t, r + b, z), P(t, r, z - b)], [k(u), k(u), k(w), k(w)], c);
+      tri([P(s, r, z - dp), P(s, r, z - b), P(t, r, z - b), P(t, r, z - dp)], [u, u, w, w], c, [.85, .3, .3, .85]);
+      tri([[x, y, z - dp], P(s, r, z - dp), P(t, r, z - dp)], [0, 0, 1], c, .9);
+    }
+    MAT = [1, 0]; var R = r * .84, h = z - r * .22, e = r * .13; cyl(x, y, z - dp, h - e, R, [.74, .75, .77], 0, 0, n);
+    for (i = 0; i < n; i++) { s = i / n * 2 * Math.PI; t = (i + 1) / n * 2 * Math.PI; var a = [Math.cos(s) * .45, Math.sin(s) * .45, .89], d = [Math.cos(t) * .45, Math.sin(t) * .45, .89]; tri([P(s, R, h - e), P(t, R, h - e), P(t, R * .8, h), P(s, R * .8, h)], [a, d, d, a], [.80, .81, .83]); tri([[x, y, h], P(s, R * .8, h), P(t, R * .8, h)], [0, 0, 1], [.78, .79, .81]); }
+    // a horony: sötét kereszt, szélén vékony fényes perem; csavaronként kicsit elfordítva, ahogy a valóságban is megáll
+    MAT = [0, .72]; var q = .35 + (x * 1.7 + y) % 1 * .5, cq = Math.cos(q), sq2 = Math.sin(q), tf = function (p) { return [x + p[0] * cq - p[1] * sq2, y + p[0] * sq2 + p[1] * cq, p[2]]; }, g = [.20, .21, .23];
+    [[.68, .12], [.12, .68]].forEach(function (v) { box([-R * v[0], -R * v[1], h - .3], [R * v[0], R * v[1], h + .03], g, 0, tf); }); box([-R * .2, -R * .2, h - .3], [R * .2, R * .2, h + .035], [.13, .14, .15], 0, tf); MAT = [0, 0];
+  }
+  // Rajz a feliratok textúralapjára: fn(x, w, h) rajzolja; a hely a textúrán, vagy null, ha betelt. w, h mm, R: képpont mm-enként
+  function art(key, w, h, R, fn) {
+    var r = A.done[key], W = Math.ceil(w * R), H = Math.ceil(h * R), x = A.x; if (r) return r;
+    if (A.at + W > 1024) { A.top += A.h + 4; A.at = A.h = 0; } if (A.top + H > 850) { stat.full = true; return null; }
+    r = A.done[key] = [A.at, A.top, A.at + W, A.top + H]; A.at += W + 4; A.h = Math.max(A.h, H); x.save(); x.beginPath(); x.rect(r[0], r[1], W, H); x.clip(); x.translate(r[0], r[1]); x.scale(R, R); fn(x, w, h); x.restore(); return r;
+  }
+  // Ívre simuló felirat az x tengely körüli r sugarú dobon, t0 és t1 szög között (0 = szembe, + = felfelé)
+  function curved(x0, x1, py, pz, r, t0, t1, R) {
+    if (!R) return; var n = 8, P = function (t) { return [py + Math.sin(t) * r, pz + Math.cos(t) * r, Math.sin(t), Math.cos(t)]; };
+    for (var i = 0; i < n; i++) { var a = i / n, b = (i + 1) / n, p = P(t0 + (t1 - t0) * a), q = P(t0 + (t1 - t0) * b); [[x0, p, 0, a], [x1, p, 1, a], [x1, q, 1, b], [x0, p, 0, a], [x1, q, 1, b], [x0, q, 0, b]].forEach(function (v) { Q.push(v[0], v[1][0], v[1][1], 0, v[1][2], v[1][3], 1, 1, 1, (R[0] + v[2] * (R[2] - R[0])) / 1024, (R[3] + v[3] * (R[1] - R[3])) / 1024); }); }
+  }
+  var SHELL = [.865, .87, .86], ARM = [.17, .185, .21], RAIL = [.80, .81, .82];
+  // Billenőkar: a házba süllyedő dob a kiálló fogóval egy darabban; a dobon felül zöld „O”, alul piros „I”, így mindig az állásnak megfelelő látszik
+  function rocker(x, lw, py, pz, r, len, ang, over) {
+    var t = r * .23, L = r * len, b = Math.asin(t * 1.25 / r), P = [], i, th = ang * .62, ca = Math.cos(th), sa = Math.sin(th);
+    for (i = 0; i <= 26; i++) { var a = b + (2 * Math.PI - 2 * b) * i / 26; P.push([Math.sin(a) * -r, Math.cos(a) * r, r]); } // a doboz íve a fogó egyik tövétől a másikig
+    P.push([t * 1.1, r * 1.25, r * .2], [t * .86, L, t * .75], [-t * .86, L, t * .75], [-t * 1.1, r * 1.25, r * .2]);
+    moved(function () {
+      solid(x - lw, x + lw, outline(P), ARM, Math.min(.7, lw * .14));
+      for (i = 0; i < 3; i++) [-1, 1].forEach(function (s) { box([x - lw * .74, s * t * .86 - .16, L - t * (1.15 + i * .62)], [x + lw * .74, s * t * .86 + .16, L - t * (.9 + i * .62)], [.24, .26, .29], .06); }); // bordák az ujjnak
+      [['I', '#C62B26', -1.02, -.34], ['O', '#1F8A48', .34, 1.02]].forEach(function (q) {
+        curved(x - lw * .84, x + lw * .84, 0, 0, r + .04, q[2], q[3], art('arm' + q[0] + lw.toFixed(2), lw * 1.68, r * .68, Math.min(22, 200 / lw), function (c, w, h) {
+          c.fillStyle = q[1]; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.textAlign = 'center'; var wide = w > 8; c.font = '800 ' + h * .56 + 'px Inter, Arial, sans-serif'; c.fillText(wide ? q[0] + (q[0] === 'I' ? ' ON' : ' OFF') : q[0], w / 2, h * .53, w * .9);
+        }));
+      });
+      if (over) over(L, t);
+    }, function (p, dir) { var y = p[1] * ca + p[2] * sa, z = p[2] * ca - p[1] * sa; return dir ? [p[0], y, z] : [p[0], py + y, pz + z]; });
+  }
+  // A megszakító rajzjele: vezeték, nyitott érintkező, hőkioldó és mágneses kioldó
+  function breakerSign(c, w, h) {
+    c.strokeStyle = '#374151'; c.lineWidth = .3; c.lineCap = 'round'; c.lineJoin = 'round'; var m = w * .55, u = h / 14;
+    function line(p) { c.beginPath(); p.forEach(function (q, i) { c[i ? 'lineTo' : 'moveTo'](m + q[0] * u, q[1] * u); }); c.stroke(); }
+    line([[0, .4], [0, 2.6]]); line([[-.6, 2], [.6, 3.2]]); line([[.6, 2], [-.6, 3.2]]); line([[-2.4, 2.8], [0, 6.4], [0, 7.4], [-1.5, 7.4], [-1.5, 9], [0, 9], [0, 10]]); c.beginPath(); c.arc(m, 11 * u, u, -Math.PI / 2, Math.PI / 2); c.stroke(); line([[0, 12], [0, 13.6]]);
+  }
+  function buildMcb(d, g, on, ang) {
+    var W = g.W, h = W / 2, deep = g.deep, zs = 46, zb = g.zb, nb = d.modules === 1 ? 1 : d.poles, col = W / nb, n = Math.max(d.top.length, d.bottom.length, 1), sc = Math.min(g.sc, W / n / 14), y0 = g.y0, y1 = g.y1, i;
+    var l = deep ? mcbLayout({ poles: nb, modules: 9 }, W) : mcbLayout(d, W), xs = l.x, lw = deep ? Math.min(5.5, col / 2 - 1.6) : l.lw; // a több pólusú, 1 modulos készüléknek egy közös karja van
+    if (!deep && nb < d.poles) { xs = [(xs[0] + xs[xs.length - 1]) / 2]; lw *= d.poles; }
+    var p0 = y0 + (deep ? 3.6 : 1.6), half = Math.min(9, (g.lt - .3 - p0) / 2 * (deep ? 1 : .78)) /* a szekrényrajzon a felkapcsolt fogó se takarja a feliratot */, py = p0 + half, r = (half - .4) / .8, pz = zb - r * .6, chin = deep ? 3 : .9;
+    var back = deep ? [[-42.5, 0, 1], [-17.9, 0, .8], [-17.9, 6.6, .5], [17.9, 6.6, .5], [17.9, 0, .8], [42.5, 0, 1]] : [[-42.5, 8, .6], [42.5, 8, .6]];
+    var O = outline(back.concat([[42.5, zs, 1.5], [y1 + 1, zs, 1.4], [y1, zb, 1.7], [y0 + chin, zb, chin], [y0, zb - chin * 1.1, chin], [y0 - 1, zs, 1.4], [-42.5, zs, 1.5]])), R = 4.5 * sc, H = 5.5 * sc, wells = [], cuts = [];
+    [[d.bottom, g.yb, -1], [d.top, g.yt, 1]].forEach(function (q) { q[0].forEach(function (p) {
+      var x = -h + p.x * W, o = Math.min(4.4, sc * 4.6); wells.push([x, q[1]]);
+      cuts.push([x - H, x + H, q[1] - H, q[1] + H, 'z', zs - R, null], [x - o, x + o, 29, 39.5, 'y', q[2] * 35.6]);
+    }); });
+    xs.forEach(function (x) { cuts.push([x - lw, x + lw, py - half, py + half, 'z', pz - r * .2, zb]); });
+    for (i = 0; i < nb; i++) (function (a, b) { solid(a + .07, b - .07, O, SHELL, deep ? .6 : .35, cuts.filter(function (q) { var m = (q[0] + q[1]) / 2; return m > a && m < b; })); }(-h + col * i, -h + col * (i + 1)));
+    wells.forEach(function (q) { well(q[0], q[1], zs, R, H + .25, SHELL); var s = q[1] > 0 ? 1 : -1, o = Math.min(3.7, sc * 3.8); MAT = [1, .25]; box([q[0] - o, Math.min(s * 37, s * 40), 30], [q[0] + o, Math.max(s * 37, s * 40), 31.6], [.78, .79, .81], .2); MAT = [0, 0]; });
+    // karok; több pólusnál közös fogóléc köti össze őket
+    var span = xs.length > 1 ? [xs[0] - lw * .8, xs[xs.length - 1] + lw * .8] : null;
+    xs.forEach(function (x, i) { rocker(x, lw - .3, py, pz, r, deep ? 1.98 : 1.7, ang, span && !i ? function (L, t) { solid(span[0], span[1], outline([[t * .95, L - t * 1.7, .5], [t * .95, L + t * .45, t * .6], [-t * .95, L + t * .45, t * .6], [-t * .95, L - t * 1.7, .5]]), ARM, .4); } : null); });
+    stripe(d, g, zb - .1);
+    if (!deep) return;
+    // feliratok a bal szélső póluson, a többin csak a rajzjel; a csatlakozók neve a csavaroknál
+    [[d.bottom, -41.4], [d.top, 37]].forEach(function (q) { q[0].forEach(function (p) { var m = -h + p.x * W; text(m - 3.4, m + 3.4, q[1], q[1] + 3.8, zs + .04, [[p.n, 1, '#374151']], { fill: .9 }); }); });
+    var yb = py + half + 1.2, yt = y1 - 3.2, z = zb + .04, L = -h + 1.7;
+    text(L, L + 14.6, yt - 6.6, yt, z, [[d.label, 1, '#111827']], { left: true });
+    text(L, L + 11.8, yt - 9.6, yt - 7.2, z, [[d.pole + '  230/400 V~', 1, '#374151', 1]], { left: true });
+    var kA = art('kA', 7.6, 2.9, 22, function (c, w, h) { c.strokeStyle = c.fillStyle = '#1F2937'; c.lineWidth = .22; c.strokeRect(.2, .2, w - .4, h - .4); c.textAlign = 'center'; c.font = '700 2.1px Inter, Arial, sans-serif'; c.fillText(String(d.kA * 1000), w / 2, h * .54, w - 1); });
+    if (kA) quad(L, L + 7.6, yb + .2, yb + 3.1, z, kA);
+    for (i = 0; i < nb && col > 14; i++) { var sign = art('sign', 4.6, 9, 22, breakerSign), sx = -h + col * (i + 1) - 6; if (sign) quad(sx, sx + 4.6, yb, yb + (i ? 9 : 7.6), z, sign); }
+    // szegecsek a két szélső oldalon, rögzítőfül alul, mögötte sín
+    [-1, 1].forEach(function (s) { [[-37, 8], [37, 8], [-37, 24], [37, 24], [0, 14], [-18, 52], [18, 52]].forEach(function (q) { moved(function () { cyl(0, 0, -.3, .04, 1.9, SHELL.map(function (v) { return v * .8; }), 1.5, SHELL, 20); MAT = [1, 0]; cyl(0, 0, -.3, .12, 1.4, [.72, .73, .75], 0, 0, 20); MAT = [0, 0]; }, function (p, dir) { return dir ? [s * p[2], p[1], -s * p[0]] : [s * (h - .07 + p[2]), q[0] + p[1], q[1] - s * p[0]]; }); }); });
+    for (i = 0; i < nb; i++) { var cx = -h + col * (i + .5); solid(cx - 4, cx + 4, outline([[-46, 1.6, .8], [-30, 1.6, .5], [-30, 4.4, .5], [-46, 4.4, .8]]), [.88, .66, .10], .4); }
+    var e = 6.2, k = 5.2; MAT = [1, 0]; solid(-h - 15, h + 15, outline([[-17.5, k, .3], [-13.4, k, .8], [-13.4, -1.3, .8], [13.4, -1.3, .8], [13.4, k, .8], [17.5, k, .3], [17.5, e, .3], [12.4, e, .8], [12.4, -.3, .8], [-12.4, -.3, .8], [-12.4, e, .8], [-17.5, e, .3]]), RAIL, .1); MAT = [0, 0];
   }
 
   // ---------- Forgókaros főkapcsoló ----------
@@ -513,7 +700,7 @@
   var fits = function (px, w, share, n) { return Math.max(7, Math.min(px, w * share / n / .64)); }; // betűméret, amellyel n betű elfér a szélesség share részén
   var TYPES = {
     fi: { name: 'FI-relé', lever: true, build: buildFi, key: function (d) { return [d.In, d.idn, d.rtype]; }, about: function (d) { return [d.poles + ' pólus', d.In + ' A', d.idn + ' mA', d.rtype + ' típus']; } },
-    mcb: { name: 'Kismegszakító', lever: true, sw: true, build: buildSwitch(GRIP, function (d) { return [[d.label, 1.5, '#1F2937'], [d.pole + '  ' + d.kA + ' kA', .6, '#4B5563']]; }), about: function (d) { return [d.pole, d.label, d.kA + ' kA']; } },
+    mcb: { name: 'Kismegszakító', lever: true, sw: true, fine: true, build: buildMcb, about: function (d) { return [d.pole, d.label, d.kA + ' kA']; } },
     fokapcsolo: { name: 'Főkapcsoló', lever: true, sw: true, build: buildSwitch(RED2, function (d) { return [[d.In + ' A', 1.5, '#1F2937'], [d.pole, .8, '#4B5563']]; }), about: function (d) { return [d.pole, d.In + ' A']; } },
     forgo: { name: 'Forgókaros főkapcsoló', lever: true, dark: true, build: buildTurn, about: function (d) { return [d.pole, d.In + ' A']; }, place: function (d, W, w) {
       var l = turnLayout(d, W, .72), n = d.poles, side = (1 + l.x) / 2 * 100 + 7, L = (l.x - 18 * l.k / W) * 50;
@@ -555,13 +742,17 @@
     vakfedel: { name: 'Vakfedél', build: buildBlank, about: function (d) { return [d.modules + ' modul']; }, place: function () { return {}; } },
     egyeb: { name: 'Egyéb készülék', build: buildOther, about: function (d) { return [d.label]; }, place: function (d, W, w) { return { t: [50, 58, fits(16, w, .84, d.label.length)], fib: [50, 78.5], nofeed: [50, 28.5] }; } }
   };
-  function build(d, g, on, ang) { D = []; Q = []; wipe(); TYPES[d.kind].build(d, g, on, ang); var gl = G.gl; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, G.tex); gl.generateMipmap(gl.TEXTURE_2D); }
+  var fine = false, fresh = false; // fine: a mostani modell a finom árnyalóval készül; fresh: az árnyékképe még nincs kész
+  function build(d, g, on, ang) { D = []; Q = []; wipe(); fine = !!TYPES[d.kind].fine && !!fineStart(); fresh = true; TYPES[d.kind].build(d, g, on, ang); var gl = G.gl; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, G.tex); gl.generateMipmap(gl.TEXTURE_2D); }
   function upload() { var gl = G.gl; gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(D.concat(Q)), gl.DYNAMIC_DRAW); }
-  function draw(w, h, M, R) {
+  // eye: a szem helye a készülékhez képest; nélküle párhuzamos vetítés
+  function draw(w, h, M, R, eye) {
     var gl = G.gl, n = D.length / S; if (G.cv.width !== w || G.cv.height !== h) { G.cv.width = w; G.cv.height = h; }
-    gl.viewport(0, 0, w, h); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.uniformMatrix4fv(G.M, false, M); gl.uniformMatrix3fv(G.R, false, R);
-    gl.uniform1f(G.X, 0); gl.drawArrays(gl.TRIANGLES, 0, n); gl.depthMask(false); gl.uniform1f(G.X, 1); gl.drawArrays(gl.TRIANGLES, n, Q.length / S); gl.depthMask(true);
+    if (fine && fresh) shadowMap(n); fresh = false;
+    var U = fine ? G.fine.u : G; gl.useProgram(fine ? G.fine.a : G.pr); gl.viewport(0, 0, w, h); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.uniformMatrix4fv(U.M, false, M); gl.uniformMatrix3fv(U.R, false, R);
+    if (fine) { gl.uniformMatrix4fv(U.L, false, G.fine.Lm); gl.uniform3fv(U.K, KEY); gl.uniform4fv(U.E, eye ? eye.concat(1) : [R[2], R[5], R[8], 0]); gl.uniform1f(U.Z, eye ? .16 : 0); }
+    gl.uniform1f(U.X, 0); gl.drawArrays(gl.TRIANGLES, 0, n); gl.depthMask(false); gl.uniform1f(U.X, 1); gl.drawArrays(gl.TRIANGLES, n, Q.length / S); gl.depthMask(true);
     stat.draws++;
   }
 
@@ -648,7 +839,7 @@
       t[2] -= (Math.max(225, (W * .45 + 34) * 3.4 / asp) + 35) / zm; var far = Math.max(1200, 400 - t[2]); // a leghosszabb blokk vége se vágódjon le
       var A = (far + near) / (near - far), B = 2 * far * near / (near - far), M = [];
       for (var j = 0; j < 4; j++) { var a = j < 3 ? [R[j * 3], R[j * 3 + 1], R[j * 3 + 2], 0] : [t[0], t[1], t[2], 1]; M.push(a[0] * fo / asp, a[1] * fo, a[2] * A + a[3] * B, -a[2]); }
-      draw(w, h, M, R); cv.width = w; cv.height = h; x.drawImage(G.cv, 0, 0);
+      draw(w, h, M, R, [0, 1, 2].map(function (i) { return -(R[i * 3] * t[0] + R[i * 3 + 1] * t[1] + R[i * 3 + 2] * t[2]); })); cv.width = w; cv.height = h; x.drawImage(G.cv, 0, 0);
       cv.setAttribute('aria-label', '3D ' + (/^(FI|DIN|N\/PE)/.test(T.name) ? T.name : T.name.charAt(0).toLowerCase() + T.name.slice(1)) + T.about(d).concat(T.states ? T.states[step][0] + ' állás' : T.lever ? on ? 'bekapcsolva' : 'kikapcsolva' : []).map(function (a, i) { return (i ? ', ' : ': ') + a; }).join(''));
       if (ang !== to) ask();
     }
