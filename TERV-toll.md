@@ -35,7 +35,7 @@ Szilveszter 2026-12-22-én („Következő lépés”) elindította.
 - A beírt vagy bediktált adatot a program magától nem írja át; amit a felhasználó maga húz vagy ír át, az változik. Nem tilt, csak figyelmeztet, ahogy ma is.
 - Minden új művelet egy lépésben visszavonható. Ujjal, egérrel és telefonon is használható, de a mostani mozdulatok megmaradnak.
 
-- [ ] 4. Megfogható pontok a kijelölt elemen
+- [x] 4. Megfogható pontok a kijelölt elemen
   - Kész, ha: Kijelölésnél egy koppintás kijelöli a szobát (vagy a falat, nyílást, szerelvényt), és ezen megfogható pontok jelennek meg: a szoba minden falának közepén a fal tolásához, a nyílás két végén a szélességéhez; a pont tollal és egérrel azonnal, ujjal is tartás nélkül húzható; látható mérete legalább 14, a megfogható területe legalább 44 képpont, és kis elemnél sem takarják egymást úgy, hogy valamelyik ne lenne elérhető; húzás közben élőben látszik a méret; a nyílás szélessége nem lóghat le a falról és nem lóghat a szomszéd nyílásba; tollal lebegtetve előre kiemelődik, amit a toll megfogna, és ez a tervet nem módosítja
 - [ ] 5. A rajzon lévő méretszám megnyomható, és helyben átírható
   - Kész, ha: Kijelölésnél a falak és a kijelölt nyílás méretszámára koppintva a szám mellett kis ablak nyílik nagy (legalább 48 képpontos) számbillentyűkkel, vesszővel, törléssel, Mégse és Kész gombbal, iPaden a rendszer billentyűzete nélkül; a 4,2, a 4,20 és a 420 cm-ben is megadható; ugyanazt az utat járja, mint az adatlap mezője (szomszéd szobák, záró hiba, figyelmeztetés); érvénytelen értéknél a terv nem változik, és érthető szöveg jön; az ablak a képernyőn belül marad, a számot nem takarja; gépen billentyűzettel is írható
@@ -44,7 +44,7 @@ Szilveszter 2026-12-22-én („Következő lépés”) elindította.
 - [ ] 7. Két ujjal koppintva visszavonás, hárommal újra
   - Kész, ha: a Lakás és a Szekrény rajzán is működik; két ujjas nagyítás vagy tolás soha nem von vissza; tenyér és toll nem váltja ki; rövid szöveg jelzi, mi történt; félkész falnál és csőnél az utolsó pontot veszi vissza, mint a gomb
 - [ ] 8. iPaden több hely a rajznak
-  - Kész, ha: 900 képponttól szélesebb képernyőn a bal menü egy gombbal ikonsávvá csukható, és ez megmarad; a Lakás fülön visszavonás és újra gomb a rajz mellett, kézközelben is van; a rajz a felszabadult helyet kitölti; telefonon nincs változás
+  - Kész, ha: 900 képponttól szélesebb képernyőn a bal menü egy gombbal ikonsávvá csukható, és ez megmarad; a Lakás fülön visszavonás és újra gomb a rajz mellett, kézközelben is van; a rajz a felszabadult helyet kitölti; a Lakás fülön a rajztól balra lapozható elemlista van (szobák, bennük az ajtók, ablakok, szerelvények, külön a csövek), amelyre koppintva az elem a rajzon kijelölődik és láthatóvá válik; a kijelölt elem adatlapja jobbra nyílik; mindkét oldal becsukható, és a rajznak 1194 képpont szélesen legalább 560 képpont marad; telefonon nincs változás
 - [ ] 9. Próbaverzió iPadre, teljes teszt
 
 **Megálló: a felhasználó az iPadjén kipróbálja a 2. lépést.**

@@ -202,4 +202,43 @@
     var a = ET.acrossOf(home, id), l; if (!a) return null; l = a.opening ? ET.linkDoors(home, id, a.opening) : ET.linkToWall(home, id, a.wall); if (!l) return null;
     if (!a.opening) ET.twinOf(home, id).opening.left = a.left; l.thick = a.gap || null; return l;
   };
+
+  /* Az ajtó, ablak egyik végének húzása; a másik vége marad. end: 'bal' | 'jobb', to: ide kerülne a vége a bal saroktól. o: { grid: a szélesség lépése,
+     tol: a sarok és a szomszéd nyílás széle ennyiről vonz (0: nem) }. twin: a közös ajtó túloldala { room, opening }, ott is el kell férnie.
+     → { left, width, tleft: a túloldali helye, ha ismert }, vagy null, ha a maradó vége sincs szabad helyen. Nem módosít. */
+  ET.sizeOpening = function (room, x, end, to, twin, o) {
+    var MIN = ET.DRAW_GRID, left = end === 'bal', was = left ? x.left : x.left + x.width, fix = left ? x.left + x.width : x.left, lo, hi, t = twin && twin.opening, sum = null;
+    // a szabad szakasznak az a része, ahová a vége kerülhet, ha az f vége marad; down: a kisebb értékek felé nyílik
+    function reach(list, f, down) { var g = list.filter(function (s) { return down ? f > s.from && f <= s.to : f >= s.from && f < s.to; })[0]; return g ? down ? [g.from, f - MIN] : [f + MIN, g.to] : null; }
+    var a = reach(ET.freeSpots(room, x.wall, x.id), fix, left); if (!a) return null; lo = a[0]; hi = a[1];
+    if (t && t.left !== null && t.wall) { // a túloldalon ugyanaz a pont sum - érték; eltérő szélességnél a közepük van egymás előtt (ET.homeLayout)
+      sum = x.left + t.left + Math.round((x.width + (t.width === null ? x.width : t.width)) / 2); a = reach(ET.freeSpots(twin.room, t.wall, t.id), sum - fix, !left); if (!a) return null;
+      lo = Math.max(lo, sum - a[1]); hi = Math.min(hi, sum - a[0]);
+    } else if (t && t.wall) {
+      var most = ET.freeSpots(twin.room, t.wall, t.id).reduce(function (m, g) { return Math.max(m, g.to - g.from); }, 0); if (left) lo = Math.max(lo, fix - most); else hi = Math.min(hi, fix + most);
+    }
+    if (lo > hi) return null; var end0 = left ? lo : hi, w = Math.max(MIN, Math.round(Math.abs(to - fix) / o.grid) * o.grid);
+    if (left ? to > fix : to < fix) w = MIN;
+    if (was >= lo && was <= hi && Math.abs(to - was) < o.grid / 2) to = was; else if (Math.abs(to - end0) <= o.tol) to = end0; else to = Math.min(Math.max(left ? fix - w : fix + w, lo), hi);
+    return { left: left ? to : fix, width: Math.abs(to - fix), tleft: sum === null ? null : sum - Math.max(to, fix) };
+  };
+
+  /* A megfogható pontok helye a rajzon, képpontban, hogy egyik se takarja a másikat. list: [{ x, y: ahol lennie kellene, dir: a fal iránya, out: kifelé,
+     half: a fal fele, busy: [[tól, ig]] a falon lévő ajtók, ablakok, szerelvények, a pont helyétől mérve }]. Két pont legalább gap távolságra kerül, a foglalt
+     helytől gap felére: ehhez a falon odébb csúszik, vagy kijjebb kerül. Ahol erre nincs hely, ott a lehető legtávolabbra. → [{ x, y }], a list sorrendjében */
+  ET.spreadGrips = function (list, gap) {
+    var out = [], STEP = 4, EDGE = 12;
+    list.map(function (q, i) { return i; }).sort(function (a, b) { return list[a].half - list[b].half || a - b; }).forEach(function (i) {
+      var q = list[i], best = null, t, d, max = Math.max(0, Math.floor((q.half - EDGE) / STEP) * STEP);
+      function test(t, d) {
+        var x = q.x + q.dir.x * t + q.out.x * d, y = q.y + q.dir.y * t + q.out.y * d, cost = Math.abs(t) + d;
+        q.busy.forEach(function (b) { var far = Math.max(b[0] - t, t - b[1]); if (far < gap / 2) cost += far < gap / 5 ? 600 : 200; });
+        out.forEach(function (p) { var far = Math.hypot(p.x - x, p.y - y); if (far < gap) cost += 1000 + (gap - far) * 20; });
+        if (!best || cost < best.cost) best = { x: x, y: y, cost: cost };
+      }
+      test(0, 0); if (best.cost) for (t = 0; t <= max; t += STEP) for (d = 0; d <= gap * 1.5; d += STEP) { test(t, d); if (t) test(0 - t, d); }
+      out[i] = { x: best.x, y: best.y };
+    });
+    return out;
+  };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
