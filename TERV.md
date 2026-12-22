@@ -1,6 +1,6 @@
 # Terv: lakástervező
 
-Állapot: **jóváhagyásra vár**. Fejlesztés csak a felhasználó jóváhagyása után indulhat.
+Állapot: a felhasználó az 1. szakaszt (1–8. feladat) elindította, 2026-12-22. A 2. szakasz az ő külön jelzésére indul.
 
 Cél: a felhasználó a helyszínen lemért lakásból alaprajzot és 3D nézetet kap, bejelöli az elosztót, a szerelvényeket és a csövek útját, a program pedig kiszámolja, mennyi gégecső és vezeték kell, és ezt összeköti az elosztó köreivel.
 Teszt: `for f in tests/*.test.js; do node "$f" || exit 1; done`
