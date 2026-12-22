@@ -51,6 +51,8 @@ tervekben nem szerepelt, ezeket az Ellenőrzés hiányként jelzi, amíg be nem 
 - Anyagjegyzék tartozékokkal, saját árlista (ár, gyártó/cikkszám), munkadíj, ÁFA, Excel (CSV) export. Fésűs sínt csak azokra a sorokra becsül,
   amelyek nincsenek vezetékkel vagy villás sínnel bekötve; a régi, csak fázissal bekötött tervek becslése változatlan
 - Kötési lista a dokumentációban: vezetékenként, szerelési sorrendben, honnan hová megy; külön a villás sínek és a bekötetlen pontok
+- Egyvonalas rajz: a tényleges kötésekből magától készül (betáp, főbiztosító, kapcsok, levezető, FI-k, kismegszakítók, körönként a név, fázis, kábel, hossz, teljesítmény), egyezményes rajzjelekkel.
+  Mindig egy álló A4-es lapra fér, sok körnél arányosan kisebb. Az Anyag lapról külön is nyomtatható, és a dokumentációban is benne van; ami nincs bekötve, a rajz alján külön szerepel
 - Nyomtatható / PDF dokumentáció (a szekrényrajz a jelmagyarázattal egy oldalra kerül, nagy szekrénynél sorok között törik) és valós méretű feliratcsík (17,5 mm/modul)
 - Sablonok („Lakás 1F”, „Családi ház 3F”), automatikus mentés a böngészőbe, mentés és megnyitás fájlból,
   visszavonás, teljes biztonsági mentés
@@ -65,6 +67,7 @@ Nincs külső függőség és nincs fordítási lépés, sima HTML/CSS/JavaScrip
 | `css/app.css` | megjelenés (világos és sötét mód, nyomtatás) |
 | `js/data.js` | készülékkatalógus, kör-típusok, alapbeállítások, sablonok |
 | `js/core.js` | adatmodell, ellenőrzések, anyagjegyzék – képernyőtől független, más rendszerbe átvehető |
+| `js/oneline.js` | az egyvonalas rajz (SVG), képernyőtől független |
 | `js/app.js` | képernyők és kezelés |
 | `sw.js`, `manifest.webmanifest`, `icons/` | telepíthetőség és offline működés |
 | `tests/core.test.js` | a számítások tesztjei, köztük a kézzel kiszámolt, jóváhagyott számpéldák |
@@ -96,6 +99,6 @@ A repó Settings → Pages oldalán: Source = „Deploy from a branch”, Branch
 Pár perc múlva elérhető: `https://<felhasználónév>.github.io/elosztotervezo/`.
 
 Új változat kiadásakor az `sw.js` elején a `VERSION` értékét növelni kell, hogy a telepített
-alkalmazások is frissüljenek (most `v6`). Ha új fájl kerül a programba, a `FILES` listába is fel kell venni, különben hálózat
+alkalmazások is frissüljenek (most `v7`). Ha új fájl kerül a programba, a `FILES` listába is fel kell venni, különben hálózat
 nélkül hiányozni fog. A telepített alkalmazás az első megnyitáskor még a régi változatot mutatja, közben letölti az újat;
 a következő megnyitáskor már az új indul.

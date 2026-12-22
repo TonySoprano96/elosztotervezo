@@ -2,6 +2,7 @@
 const assert = require('assert');
 require('../js/data.js');
 require('../js/core.js');
+require('../js/oneline.js');
 const ET = globalThis.ET;
 const S = ET.mergeSettings(null);
 let n = 0;
@@ -2002,6 +2003,50 @@ t('Kábelerek: mentés, törlés, másolás, pólusváltás, furatszám, sín t�
   ET.removeDevice(p, d.b.id); assert.strictEqual(p.wires.filter(ET.isCoreWire).length, 1); assert.strictEqual(ET.busbarUsed(p, d.g.id), 2); ET.removeBusbar(p, d.g.id); assert.strictEqual(p.wires.filter(ET.isCoreWire).length, 0);
   // régi tervben nincs ilyen vezeték, és nem is keletkezik
   ET.TEMPLATES.forEach(x => assert(!npe(full(x)).wires.some(ET.isCoreWire)));
+});
+
+// ---- Egyvonalas rajz ----
+// A fa szövegként: készüléktípus vagy körszám, zárójelben ami mögötte van
+const tree = (p, g) => g.kids.map(x => (x.dev.circuit ? ET.circuits(p).find(c => c.dev === x.dev).no : x.dev.type) + (x.kids.length ? '(' + tree(p, x) + ')' : '')).join(' ');
+function plan1(supply, rows) { const p = ET.newProject(S, { meta: { supply, mainFuse: 32 }, cabinet: { rows: rows.length, modules: 24 }, rows }); return { p, all: ET.allDevices(p) }; }
+const lk = (p, ...list) => list.forEach(([a, x, b, y]) => { const r = ET.connect(p, { dev: a.id || a, pt: x }, { dev: b.id || b, pt: y }); assert(r.ok, r.error); });
+const M = name => ({ type: 'mcb', params: { char: 'B', In: 16, poles: '1P', kA: 6 }, circuit: { name, ctype: 'dugalj', phase: 'L1', cable: 'NYM-J', cs: 2.5, length: 10, power: 2 } });
+const D = (type, params) => ({ type, params: params || {} });
+
+t('Egyvonalas: a sablonok bekötve egyetlen fát adnak, minden kör egyszer szerepel', () => {
+  const [a, b] = ET.TEMPLATES.map(x => npe(full(x))), one = ET.oneLine(a), three = ET.oneLine(b);
+  assert.strictEqual(one.count + three.count, 0); assert(/fi\(1 2 3 4 5\) fi\(6 7 8\)$/.test(tree(a, one.root)), tree(a, one.root));
+  assert(/fi\(1 2 3 4\) fi\(5 6 7 8 9 10\) fi\(11 12 13\) fi\(14\)$/.test(tree(b, three.root)), tree(b, three.root));
+  assert.deepStrictEqual(three.root.terms.map(d => d.params.pole), ['L1', 'L2', 'L3', 'N', 'PE']);
+  const fi = three.root.kids.filter(x => x.dev.type === 'fi')[1]; assert.deepStrictEqual(fi.phases, ['L1', 'L2', 'L3']); assert.deepStrictEqual(fi.kids.map(x => x.phases.join('')), ['L2', 'L3', 'L1', 'L2', 'L3', 'L1L2L3']);
+});
+
+t('Egyvonalas: a tovább fűzött kötés párhuzamos ág, a készüléken átmenő soros; a villás sín is számít', () => {
+  const { p, all: [L, N, PE, fk, spd, f1, a, b, c, rel] } = plan1('1F', [[D('fokapocs', { ph: '1F', pole: 'L1' }), D('fokapocs', { ph: '1F', pole: 'N' }), D('fokapocs', { ph: '1F', pole: 'PE' }), D('fokapcsolo'), D('spd')], [D('fi'), M('a'), M('b'), M('c'), D('impulzusrele')]]);
+  // betáp → főkapcsoló → kapocs → levezető teteje → FI teteje; a és b aljáról fűzve; c → relé
+  lk(p, ['main', 'L1', fk, 'tL'], [fk, 'bL', L, 'L1'], [L, 'L1', spd, 'tL'], [spd, 'tL', f1, 'tL'], [f1, 'bL', a, 'bL'], [a, 'bL', b, 'bL'], [b, 'bL', c, 'bL'], [c, 'tL', rel, 'tL']);
+  const o = ET.oneLine(p); assert.strictEqual(tree(p, o.root), 'fokapcsolo(spd fi(1 2 3(impulzusrele)))'); assert.strictEqual(o.count, 0);
+  assert.deepStrictEqual(o.root.kids[0].terms.map(d => d.params.pole), ['L1', 'N', 'PE']); assert.deepStrictEqual(o.root.terms, []);
+  const svg = ET.oneLineSVG(p).svg; assert(/data-type="fokapcsolo"[^>]*rotate\(90\)/.test(svg), 'a főkapcsoló a fővonalon van');
+  ET.disconnect(p, { dev: a.id, pt: 'bL' }, { dev: b.id, pt: 'bL' }); ET.disconnect(p, { dev: b.id, pt: 'bL' }, { dev: c.id, pt: 'bL' });
+  assert(ET.addBar(p, { kind: '1P', row: 1, side: 'bottom', pos: 2, len: 3 }).ok); assert(/fi\(1 2 3\(impulzusrele\)\)/.test(tree(p, ET.oneLine(p).root)), tree(p, ET.oneLine(p).root));
+});
+
+t('Egyvonalas: amihez a betáp nem jut el, külön szerepel, és bekötés után a helyére kerül', () => {
+  const p = ET.newProject(S, ET.TEMPLATES[0]), n = ET.allDevices(p).filter(ET.takesFeed).length, o = ET.oneLine(p);
+  assert.strictEqual(o.root.kids.length, 0); assert.strictEqual(o.count, n); assert.strictEqual(ET.oneLineSVG(p).loose, n); assert(ET.oneLineSVG(p).svg.includes('Nincs bekötve'));
+  // betáp nélküli FI alatt a köre
+  const all = ET.allDevices(p), fi = all.find(d => d.type === 'fi'), m = all.find(d => d.circuit); lk(p, [fi, 'bL', m, 'bL']);
+  assert(ET.oneLine(p).loose.some(g => tree(p, g) === 'fi(1)'));
+  lk(p, ['main', 'L1', fi, 'tL']); assert.strictEqual(tree(p, ET.oneLine(p).root), 'fi(1)'); assert.strictEqual(ET.oneLine(p).count, n - 2);
+});
+
+t('Egyvonalas: minden kör a rajzon van, és sok körnél is a megadott magasságban marad', () => {
+  ET.TEMPLATES.forEach(x => { const p = npe(full(x)), r = ET.oneLineSVG(p, { height: 900 }); assert.strictEqual(r.count, ET.circuits(p).length); assert(r.height <= 900); assert(!/NaN|undefined/.test(r.svg)); });
+  const rows = [[D('fokapocs', { ph: '1F', pole: 'L1' }), D('fi')]]; for (let i = 0; i < 6; i++) rows.push(Array.from({ length: 24 }, (_, k) => M('Kör <' + i + '/' + k + '> & nagyon hosszú megnevezés, ami biztosan nem fér ki')));
+  const { p, all } = plan1('1F', rows); lk(p, ['main', 'L1', all[0], 'L1'], [all[0], 'L1', all[1], 'tL']); all.slice(2).forEach(d => lk(p, [all[1], 'bL', d, 'bL']));
+  const r = ET.oneLineSVG(p, { height: 800 }); assert.strictEqual(r.count, 144); assert(r.height <= 801, String(r.height)); assert(!r.svg.includes('Kör <')); assert.strictEqual(r.loose, 0);
+  ET.TYPE_ORDER.forEach(type => { const q = plan1('1F', [[ET.newDevice(type, S, '1F')]]).p; assert(!/NaN|undefined/.test(ET.oneLineSVG(q).svg), type); });
 });
 
 console.log(n + ' teszt rendben.');

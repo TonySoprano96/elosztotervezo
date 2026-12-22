@@ -1,8 +1,8 @@
 /* Offline működés: a program fájljait a készülék eltárolja.
    Új változat kiadásakor a VERSION számot növelni kell. */
-var VERSION = 'v6';
+var VERSION = 'v7';
 var CACHE = 'elosztotervezo-' + VERSION;
-var FILES = ['./', 'index.html', 'css/app.css', 'js/data.js', 'js/core.js', 'js/view3d.js', 'js/app.js', 'manifest.webmanifest',
+var FILES = ['./', 'index.html', 'css/app.css', 'js/data.js', 'js/core.js', 'js/oneline.js', 'js/view3d.js', 'js/app.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-512-maskable.png'];
 
 // reload: a böngésző saját gyorsítótárából ne kerülhessen régi fájl az új változatba

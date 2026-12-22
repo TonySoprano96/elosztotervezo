@@ -124,7 +124,7 @@
     if (h[0] === 'p' && h[1]) {
       if (!P || P.id !== h[1]) { if (!openProject(h[1])) { toast('A terv nem található.'); go('#/'); return; } }
       var tab = h[2] || 'szekreny';
-      if (tab === 'nyomtat' || tab === 'felirat') view = { name: tab };
+      if (tab === 'nyomtat' || tab === 'felirat' || tab === 'egyvonalas') view = { name: tab };
       else view = { name: 'proj', tab: TABS.some(function (t) { return t.id === tab; }) ? tab : 'szekreny' };
     } else if (h[0] === 'beallitasok') view = { name: 'settings' };
     else { view = { name: 'home' }; P = null; }
@@ -156,7 +156,7 @@
     if (!wiring.wire) { wiring.linked = false; wiring.tap = null; }
     if (wiring.done && wireIndex(wiring.done) < 0) wiring.done = null;
     document.body.classList.toggle('wiring', barShown()); document.body.classList.toggle('wiring-pick', barShown() && !!(wiring.src || wiring.wire)); document.body.classList.toggle('wiring-src', !!wiring.src);
-    var html = view.name === 'home' ? homeView() : view.name === 'settings' ? settingsView() : view.name === 'nyomtat' ? docView() : view.name === 'felirat' ? labelsView() : projView();
+    var html = view.name === 'home' ? homeView() : view.name === 'settings' ? settingsView() : view.name === 'nyomtat' ? docView() : view.name === 'felirat' ? labelsView() : view.name === 'egyvonalas' ? oneLineView() : projView();
     var wrap = app.querySelector('.cab-wrap'), left = wrap ? wrap.scrollLeft : 0;
     app.innerHTML = html; paint3d(); paintPath();
     if (left && (wrap = app.querySelector('.cab-wrap'))) wrap.scrollLeft = left;
@@ -916,6 +916,7 @@
       '<div class="grand"><span>Végösszeg</span><span>' + ET.money(t.gross) + '</span></div></div>' + noCo + '</section>' +
       '<div class="h2">Kimenetek</div><div class="outs">' +
       '<a class="out" href="#/p/' + P.id + '/nyomtat"><span class="oi">' + ic('pdf') + '</span><span style="flex:1"><b>Dokumentáció (PDF)</b><span>Rajz, áramkörök, anyagjegyzék, ellenőrzés</span></span></a>' +
+      '<a class="out" href="#/p/' + P.id + '/egyvonalas"><span class="oi">' + ic('link') + '</span><span style="flex:1"><b>Egyvonalas rajz</b><span>A tervből magától készül, egy A4-es lapon</span></span></a>' +
       '<button class="out" data-act="csv"><span class="oi">' + ic('sheet') + '</span><span style="flex:1"><b>Excel export</b><span>Anyagjegyzék és munkadíj táblázatként</span></span></button>' +
       '<a class="out" href="#/p/' + P.id + '/felirat"><span class="oi">' + ic('tag') + '</span><span style="flex:1"><b>Feliratcsík</b><span>Valós méretben, 17,5 mm / modul</span></span></a></div>';
   }
@@ -1025,9 +1026,38 @@
     }).join('') };
   }
 
-  function docView() {
-    var res = ET.analyze(P, settings), b = ET.bom(P, settings), co = settings.company, m = P.meta, c = P.cabinet;
+  // A nyomtatott lapok fejléce: cím, cégadatok, tervadatok, megjegyzés; height: a becsült magassága képpontban
+  function docHead(title) {
+    var co = settings.company, m = P.meta, c = P.cabinet, noteRows = m.note ? String(m.note).split('\n').reduce(function (n, l) { return n + Math.ceil((l.length + 1) / 100); }, 0) : 0;
     var coHtml = co.name ? '<div class="co"><b>' + esc(co.name) + '</b><br>' + [co.address, co.tax ? 'Adószám: ' + co.tax : '', co.phone, co.email].filter(Boolean).map(esc).join('<br>') + '</div>' : '';
+    // a rajz fölötti rész becsült magassága: cím vagy cégadatok, tervadatok, megjegyzés
+    var headH = 130 + Math.max(52, co.name ? 18 * (1 + [co.address, co.tax, co.phone, co.email].filter(Boolean).length) : 0) + (noteRows ? 14 + noteRows * 18 : 0)
+      + 20 * [m.customer, m.address].reduce(function (n, x) { return n + Math.floor(String(x || '').length / 36); }, 0);
+    return { height: headH, html: '<div class="head"><div><h1>' + title + '</h1><div>' + esc(m.customer || 'Névtelen terv') + (m.address ? ' · ' + esc(m.address) : '') + '</div></div>' + coHtml + '</div>' +
+      '<div class="kv"><span>Megrendelő</span><b>' + esc(m.customer) + '</b><span>Dátum</span><b>' + esc(m.date) + '</b>' +
+      '<span>Cím</span><b>' + esc(m.address) + '</b><span>Betáp</span><b>' + esc(m.supply === '3F' ? '3 fázis, 3×' : '1 fázis, ') + esc(m.mainFuse) + ' A, ' + (m.earthing === 'PEN' ? 'PEN' : 'N + PE') + '</b>' +
+      '<span>Szekrény</span><b>' + c.rows + '×' + c.modules + ' modul, ' + esc(String(c.mount).toLowerCase()) + ', ' + esc(c.ip) + '</b><span>Egyidejűség</span><b>' + fmt(num(m.simultaneity), 2) + '</b></div>' +
+      (m.note ? '<p>' + esc(m.note) + '</p>' : '') };
+  }
+
+  // Egyvonalas rajz (js/oneline.js): height a lapon a rajznak jutó hely; sok körnél arányosan kisebb, de mindig egy lapra fér
+  function oneLineHTML(p, height, title) {
+    var r = ET.oneLineSVG(p, { height: height - 14 });
+    return '<section class="one-sheet">' + (title ? '<h2>' + title + '</h2>' : '') + '<div class="one-wrap">' + r.svg + '</div></section>';
+  }
+  function docBar() {
+    return '<div class="doc-toolbar no-print"><a class="btn" href="#/p/' + P.id + '/anyag">' + ic('back', 'sm') + ' Vissza</a><span class="sp"></span>' +
+      '<button class="btn primary" data-act="print">' + ic('print', 'sm') + ' Nyomtatás / PDF</button></div>' +
+      '<p class="note no-print" style="text-align:center;margin:8px 16px 0">PDF-hez a nyomtatási ablakban válaszd a „Mentés PDF-ként” lehetőséget (iPhone-on: Megosztás → Nyomtatás → két ujjal széthúzni → Megosztás).</p>';
+  }
+  function oneLineView() {
+    var head = docHead('Egyvonalas kapcsolási rajz'), open = ET.oneLine(P).count;
+    return docBar() + (open ? '<p class="note no-print one-open">' + open + ' készülékhez még nem jut el a betáp, ezek a rajz alján külön szerepelnek. A <a href="#/p/' + P.id + '/szekreny">Szekrény</a> lapon kösd be őket, és a rajz magától a helyükre teszi.</p>' : '') +
+      '<article class="doc">' + head.html + oneLineHTML(P, SHEET_H - head.height) + '</article>';
+  }
+
+  function docView() {
+    var res = ET.analyze(P, settings), b = ET.bom(P, settings), m = P.meta, head = docHead('Elosztószekrény dokumentáció');
     var circs = ET.circuits(P).map(function (cc) {
       var d = cc.dev, ci = d.circuit, vd = ET.vdrop(d);
       return '<tr><td>' + cc.no + '</td><td>' + esc(ci.name) + '</td><td>' + esc((ET.CIRCUIT_TYPES[ci.ctype] || {}).name) + '</td><td>' + esc(d.params.char + d.params.In) + '</td><td>' + (ET.is3P(d) ? '3F' : m.supply === '1F' ? 'L1' : esc(ci.phase)) + '</td>' +
@@ -1045,26 +1075,17 @@
     var fis = ET.rcds(P).map(function (f, i) { return '<tr><td>FI ' + (i + 1) + '</td><td>' + esc(ET.TYPES.fi.bom(f.params)) + '</td></tr>'; }).join('');
     var bomRows = b.items.map(function (i) { return '<tr><td>' + esc(i.name) + (i.detail ? '<br><span style="color:#475569">' + esc(i.detail) + '</span>' : '') + (i.article ? '<br><span style="color:#475569">' + esc(i.article) + '</span>' : '') + '</td><td class="r">' + fmt(i.qty, 2) + ' ' + esc(i.unit) + '</td><td class="r">' + (i.price ? ET.money(i.price) : '') + '</td><td class="r">' + (i.price ? ET.money(i.total) : '') + '</td></tr>'; }).join('') +
       b.labor.map(function (i) { return '<tr><td>Munkadíj: ' + esc(i.name) + '</td><td class="r">' + fmt(i.qty, 2) + ' ' + esc(i.unit) + '</td><td class="r">' + (i.price ? ET.money(i.price) : '') + '</td><td class="r">' + (i.price ? ET.money(i.total) : '') + '</td></tr>'; }).join('');
-    var t = b.totals, noteRows = m.note ? String(m.note).split('\n').reduce(function (n, l) { return n + Math.ceil((l.length + 1) / 100); }, 0) : 0;
-    // a rajz fölötti rész becsült magassága: cím vagy cégadatok, tervadatok, megjegyzés
-    var headH = 130 + Math.max(52, co.name ? 18 * (1 + [co.address, co.tax, co.phone, co.email].filter(Boolean).length) : 0) + (noteRows ? 14 + noteRows * 18 : 0)
-      + 20 * [m.customer, m.address].reduce(function (n, x) { return n + Math.floor(String(x || '').length / 36); }, 0);
+    var t = b.totals;
     var issues = res.issues.length ? '<table><thead><tr><th style="width:28mm">Szint</th><th>Megállapítás</th></tr></thead><tbody>' + res.issues.map(function (i) {
       return '<tr><td class="lvl ' + i.level + '">' + { error: 'Hiba', warn: 'Figyelmeztetés', tip: 'Javaslat' }[i.level] + '</td><td><b>' + esc(i.title) + '</b><br>' + esc(i.text) + '</td></tr>';
     }).join('') + '</tbody></table>' : '<p>Az ellenőrzés nem talált hibát.</p>';
-    var sheet = sheetHTML(P, headH);
+    var sheet = sheetHTML(P, head.height), one = oneLineHTML(P, SHEET_H - 34, 'Egyvonalas rajz');
     var rcds = fis ? '<h2>FI-relék</h2><table><tbody>' + fis + '</tbody></table>' : '';
     var lines = '<h2>Áramkörök</h2><div class="doc-wide"><table class="circs"><thead><tr><th>#</th><th>Megnevezés</th><th>Típus</th><th>Védelem</th><th>Fázis</th><th>Kábel (mm²)</th><th class="r">Hossz</th><th class="r">Telj.</th><th>FI</th><th class="r">ΔU</th></tr></thead><tbody>' + circs + '</tbody></table></div>';
-    return '<div class="doc-toolbar no-print"><a class="btn" href="#/p/' + P.id + '/anyag">' + ic('back', 'sm') + ' Vissza</a><span class="sp"></span>' +
-      '<button class="btn primary" data-act="print">' + ic('print', 'sm') + ' Nyomtatás / PDF</button></div>' +
-      '<p class="note no-print" style="text-align:center;margin:8px 16px 0">PDF-hez a nyomtatási ablakban válaszd a „Mentés PDF-ként” lehetőséget (iPhone-on: Megosztás → Nyomtatás → két ujjal széthúzni → Megosztás).</p>' +
-      '<article class="doc"><div class="head"><div><h1>Elosztószekrény dokumentáció</h1><div>' + esc(m.customer || 'Névtelen terv') + (m.address ? ' · ' + esc(m.address) : '') + '</div></div>' + coHtml + '</div>' +
-      '<div class="kv"><span>Megrendelő</span><b>' + esc(m.customer) + '</b><span>Dátum</span><b>' + esc(m.date) + '</b>' +
-      '<span>Cím</span><b>' + esc(m.address) + '</b><span>Betáp</span><b>' + esc(m.supply === '3F' ? '3 fázis, 3×' : '1 fázis, ') + esc(m.mainFuse) + ' A, ' + (m.earthing === 'PEN' ? 'PEN' : 'N + PE') + '</b>' +
-      '<span>Szekrény</span><b>' + c.rows + '×' + c.modules + ' modul, ' + esc(String(c.mount).toLowerCase()) + ', ' + esc(c.ip) + '</b><span>Egyidejűség</span><b>' + fmt(num(m.simultaneity), 2) + '</b></div>' +
-      (m.note ? '<p>' + esc(m.note) + '</p>' : '') +
+    return docBar() +
+      '<article class="doc">' + head.html +
       // ha a rajz a fejléc alá nem fér, az első oldalt a táblázatok töltik ki, és a rajz utánuk, külön oldalon jön
-      (sheet.own ? rcds + lines + sheet.html + wiringListHTML(P) : sheet.html + rcds + wiringListHTML(P) + lines) +
+      (sheet.own ? rcds + lines + sheet.html + one + wiringListHTML(P) : sheet.html + one + rcds + wiringListHTML(P) + lines) +
       (own ? '<h2>Készülékek saját adatai</h2><div class="doc-wide"><table class="own"><thead><tr><th>Hely</th><th>Készülék</th><th>Felirat</th><th>Gyártó, cikkszám</th><th>Megjegyzés</th></tr></thead><tbody>' + own + '</tbody></table></div>' : '') +
       '<h2>Ellenőrzés</h2><p class="disc">Az ellenőrzés tájékoztató jellegű, az MSZ HD 60364 szabványsorozat és a tervező saját szabályai alapján készült. Nem helyettesíti a szakszerű tervezést és a kivitelezés utáni mérést, felülvizsgálatot.</p>' + issues +
       '<h2>Anyagjegyzék</h2><table class="mat"><thead><tr><th>Megnevezés</th><th class="r">Mennyiség</th><th class="r">Nettó egységár</th><th class="r">Nettó összesen</th></tr></thead><tbody>' + bomRows +
