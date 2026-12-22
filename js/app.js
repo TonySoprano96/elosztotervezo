@@ -121,7 +121,7 @@
   ];
   function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
   function route() {
-    if (sheet && (sheet.kind === 'room' || sheet.kind === 'dict')) leaveField();
+    if (sheet && HomeUI.owns(sheet)) leaveField();
     var h = location.hash.replace(/^#\/?/, '').split('/');
     V3.close(); closeSheet(); dropGrab(); dropPull(); wiring = noWiring(); if (h[2] !== 'szekreny') aim = null;
     if (h[0] === 'p' && h[1]) {
@@ -1226,7 +1226,7 @@
   }
   function renderSheet() {
     var title = '', sub = '', lead = '', body = '', foot = '';
-    if (sheet.kind === 'room' || sheet.kind === 'dict') {
+    if (HomeUI.owns(sheet)) {
       var room = HomeUI.sheet(P, sheet); if (!room) { closeSheet(); return; }
       title = room.title; lead = room.lead; body = room.body; foot = room.foot;
     } else if (sheet.kind === 'device') {
@@ -1552,7 +1552,7 @@
       case 'labordel': commit(function (p) { p.labor = p.labor.filter(function (l) { return l.id !== id; }); }); break;
       case 'deflaboradd': settings.labor.push({ name: 'Új munkadíj sor', unit: 'db', price: 0, auto: null }); saveSettings(); render(); break;
       case 'deflabordel': settings.labor.splice(parseInt(el.getAttribute('data-i'), 10), 1); saveSettings(); render(); break;
-      default: HomeUI.click(a, el);
+      default: HomeUI.click(a, el, e);
     }
   });
 
@@ -2056,7 +2056,7 @@
   });
   // Az éppen írt mező értéke sem veszhet el, ha az ablak a telefon Vissza gombjával vagy Escape-pel záródik
   function leaveField() { var el = document.activeElement; if (el && dlg.contains(el)) el.blur(); }
-  dlg.addEventListener('cancel', function () { if (sheet && (sheet.kind === 'room' || sheet.kind === 'dict')) leaveField(); sheet = null; setTimeout(render, 0); });
+  dlg.addEventListener('cancel', function () { if (sheet && HomeUI.owns(sheet)) leaveField(); sheet = null; setTimeout(render, 0); });
   dlg.addEventListener('close', sheetClosed);
 
   window.addEventListener('hashchange', route);

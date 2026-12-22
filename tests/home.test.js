@@ -394,6 +394,64 @@ t('Javítás: bármilyen szerkesztés után minden javítás vagy érvényes, va
   }
 });
 
+// ---- Nyílások ----
+const hall = (ops, height = 2700) => ({ id: 'h', name: 'Szoba', height, walls: [4000, 3000, 4000, 3000].map((len, i) => ({ id: 'w' + (i + 1), len, turn: 'jobb' })), openings: ops.map((o, i) => ({ id: 'o' + (i + 1), type: 'ajto', wall: 'w1', left: null, width: null, height: null, ...o })) });
+const issues = r => r.openings.map(o => ET.openingIssues(r, o).map(x => x.code + ': ' + x.text));
+
+t('Nyílás: két nyílás nem lóghat egymásba, a falról sem lóghat le; ami egymás mellé ér, az jó', () => {
+  assert.deepStrictEqual(issues(hall([{ left: 0, width: 900 }, { left: 900, width: 3100, type: 'ablak' }, { left: 0, width: 3000, wall: 'w2' }])), [[], [], []]);
+  assert.deepStrictEqual(issues(hall([{ left: 800, width: 900 }, { left: 1600, width: 900 }, { left: 100, width: 710, type: 'ablak' }])), [['utkozik: 10 cm-rel belelóg egy másik ajtóba.', 'utkozik: 1 cm-rel belelóg egy ablakba.'], ['utkozik: 10 cm-rel belelóg egy másik ajtóba.'], ['utkozik: 1 cm-rel belelóg egy ajtóba.']]);
+  assert.deepStrictEqual(issues(hall([{ left: 3200, width: 905 }, { left: 0, width: 4001, wall: 'w3' }, { left: null, width: 5000, wall: 'w2' }])), [['lelog: 10,5 cm-rel lelóg az 1. falról.'], ['lelog: 0,1 cm-rel lelóg a 3. falról.'], ['hianyos: hiányzik a helye.', 'lelog: 200 cm-rel szélesebb, mint a 2. fal.']]);
+});
+
+t('Nyílás: a hiányzó adatot megnevezi, nem találja ki; a hiányos nyílás a jót nem rontja el', () => {
+  const r = hall([{}, { type: null, wall: null }, { left: 1000 }, { left: 800, width: 900 }, { wall: null, left: 100, width: 100 }, { wall: 'nincs', left: 9000, width: 900 }]), was = copy(r);
+  assert.deepStrictEqual(issues(r), [['hianyos: hiányzik a helye és a szélessége.'], ['hianyos: hiányzik a fajtája, a fal, a helye és a szélessége.'], ['hianyos: hiányzik a szélessége.', 'utkozik: beleesik egy másik ajtóba.'], [], ['hianyos: hiányzik a fal.'], ['hianyos: hiányzik a fal.']]);
+  assert.deepStrictEqual(r, was); r.walls[0].len = null; assert.deepStrictEqual(ET.openingIssues(r, r.openings[3]), []);
+});
+
+t('Nyílás: a belmagasság fölé nem érhet; ismeretlen belmagasságnál nem jelez', () => {
+  const o = { left: 0, width: 900, height: 1500, type: 'ablak', sill: 1300 };
+  assert.deepStrictEqual(issues(hall([o])), [['magas: 10 cm-rel a belmagasság fölé ér.']]); assert.deepStrictEqual(issues(hall([o], null)), [[]]); assert.deepStrictEqual(issues(hall([{ ...o, sill: 1200 }])), [[]]);
+  assert.deepStrictEqual(issues(hall([{ ...o, sill: null, height: 2700 }])), [[]]); assert.deepStrictEqual(issues(hall([{ ...o, type: 'ajto' }])), [[]]); // ajtónál nincs parapet
+});
+
+t('Nyílás: szabad helyek a falon, a húzott nyílás a legközelebbi szabad helyre kerül', () => {
+  const r = hall([{ left: 1000, width: 900 }, { left: 2500, width: 500 }, { left: 0, width: 600, wall: 'w2' }]), o = r.openings[1];
+  assert.deepStrictEqual(ET.freeSpots(r, 'w1'), [{ from: 0, to: 1000 }, { from: 1900, to: 2500 }, { from: 3000, to: 4000 }]); assert.deepStrictEqual(ET.freeSpots(r, 'w1', 'o2'), [{ from: 0, to: 1000 }, { from: 1900, to: 4000 }]);
+  for (const [to, want] of [[2700, 2700], [-300, 0], [9000, 3500], [1500, 1900], [700, 500], [1199, 500], [1201, 1900]]) assert.strictEqual(ET.slideOpening(r, o, to), want, String(to));
+  assert.strictEqual(ET.slideOpening(r, { ...o, width: 2200 }, 0), null); assert.strictEqual(ET.slideOpening(r, { ...o, width: null }, 1200), 1000); assert.strictEqual(ET.slideOpening(r, { ...o, wall: null }, 0), null);
+  // véletlen elhelyezéssel: a kapott hely mindig hibátlan, és nincs nála közelebbi
+  let seed = 7; const next = n => (seed = seed * 48271 % 2147483647) % n;
+  for (let i = 0; i < 300; i++) {
+    const h = hall([0, 1, 2, 3].map(() => ({ left: next(400) * 10, width: 100 + next(120) * 10 }))), x = h.openings[0], to = next(5000) - 500, at = ET.slideOpening(h, x, to), ok = left => !ET.openingIssues(h, { ...x, left }).length;
+    if (at !== null) assert(ok(at)); for (let l = 0; l <= 4000; l += 10) if (at === null || Math.abs(l - to) < Math.abs(at - to)) assert(!ok(l), JSON.stringify([h.openings, to, at, l]));
+  }
+});
+
+t('Nyílás a rajzon: mind a négy falon a bal saroktól mér; az ajtólap a pánt oldalán, befelé vagy kifelé nyílik', () => {
+  const at = (wall, o) => { const r = hall([{ wall, left: 500, width: 900, ...o }]), s = ET.roomShape(r); return ET.openingPlace(r, s.walls.find(w => w.id === wall), r.openings[0]); }, p = q => [q.x, q.y];
+  assert.deepStrictEqual(['w1', 'w2', 'w3', 'w4'].map(w => { const x = at(w, {}); return [p(x.from), p(x.to)]; }), [[[500, 0], [1400, 0]], [[4000, 500], [4000, 1400]], [[3500, 3000], [2600, 3000]], [[0, 2500], [0, 1600]]]);
+  const leaf = (w, hinge, swing) => { const l = at(w, { hinge, swing }).leaf; return [p(l.hinge), p(l.tip), p(l.end), l.cw]; };
+  assert.deepStrictEqual(leaf('w1', 'bal', 'be'), [[500, 0], [500, 900], [1400, 0], false]); assert.deepStrictEqual(leaf('w1', 'jobb', 'be'), [[1400, 0], [1400, 900], [500, 0], true]);
+  assert.deepStrictEqual(leaf('w1', 'bal', 'ki'), [[500, 0], [500, -900], [1400, 0], true]); assert.deepStrictEqual(leaf('w3', 'jobb', 'ki'), [[2600, 3000], [2600, 3900], [3500, 3000], false]);
+  // az ív iránya a vektorszorzatból is ez
+  for (const w of ['w1', 'w2', 'w3', 'w4']) for (const h of ['bal', 'jobb']) for (const s of ['be', 'ki']) { const l = at(w, { hinge: h, swing: s }).leaf, a = [l.tip.x - l.hinge.x, l.tip.y - l.hinge.y], b = [l.end.x - l.hinge.x, l.end.y - l.hinge.y]; assert.strictEqual(l.cw, a[0] * b[1] - a[1] * b[0] > 0, w + h + s); }
+  assert.strictEqual(at('w1', { hinge: 'bal' }).leaf, null); assert.strictEqual(at('w1', { left: null }), null); assert.strictEqual(at('w1', { type: 'ablak', hinge: 'bal', swing: 'be' }).leaf, null);
+  const over = at('w1', { left: 3900, hinge: 'bal', swing: 'be' }); assert.deepStrictEqual([over.bad, over.leaf, p(over.from), p(over.to)], [true, null, [3900, 0], [4250, 0]]);
+});
+
+t('Nyílás: a kifelé nyíló ajtó is befér a rajzra, és nem lóg a szomszéd szobára', () => {
+  const a = hall([{ left: 500, width: 900, hinge: 'bal', swing: 'ki' }, { wall: 'w2', left: 0, width: 800, hinge: 'jobb', swing: 'ki' }]), b = hall([]), lay = ET.homeLayout([a, b]);
+  assert.deepStrictEqual(ET.roomBox(a, lay.rooms[0].shape), { l: 0, t: -900, r: 4800, b: 3000 }); assert.deepStrictEqual([lay.rooms[0].x, lay.rooms[0].y], [0, 900]);
+  const one = ET.homeLayout([a]); assert.deepStrictEqual([one.w, one.h], [4800, 3900]);
+});
+
+t('Ajtó nyitása mentéskor megmarad; a hibás érték ismeretlen lesz; régi tervbe nem kerül új mező', () => {
+  const h = { rooms: [hall([{ hinge: 'bal', swing: 'ki' }, { hinge: 'fel', swing: 3 }, {}])] }, o = opened(copy(h)).home.rooms[0].openings;
+  assert.deepStrictEqual([o[0].hinge, o[0].swing, o[1].hinge, o[1].swing, 'hinge' in o[2], 'swing' in o[2]], ['bal', 'ki', null, null, false, false]);
+});
+
 // tests/home-baseline.json: a lakástervező előtti program eredménye. Csak akkor cserélhető, ha az elosztó számítása szándékosan változik.
 t('Mindkét sablonnál az ellenőrzés és az anyagjegyzék a lakástervező előttivel egyezik, lakással a tervben is', () => {
   const was = JSON.parse(fs.readFileSync(path.join(__dirname, 'home-baseline.json'), 'utf8'));

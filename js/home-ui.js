@@ -1,4 +1,4 @@
-/* Lakástervező – a „Lakás” fül képernyője: alaprajz, szobalista, a szoba szerkesztője.
+/* Lakástervező – a „Lakás” fül képernyője: alaprajz, szobalista, a szoba és a nyílások szerkesztője, diktálás.
    A közös segédeket az app.js adja át (HomeUI.init): kirajzolás, mentés, visszavonás és ablak csak azokon keresztül. */
 (function (root) {
   'use strict';
@@ -27,30 +27,65 @@
     return t ? { level: 'error', title: t[0], short: t[1], text: e.text } : { level: 'warn', title: 'Még nincs kész a szoba', short: 'még nincs kész', text: e.text };
   }
 
+  // ---- Nyílás szövegben ----
+  function openingName(o) { return o.type ? ET.OPENINGS[o.type].name : 'Nyílás'; }
+  function wallNo(r, id) { return r.walls.map(function (w) { return w.id; }).indexOf(id) + 1; }
+  function errorsOf(r, o) { return ET.openingIssues(r, o).filter(function (x) { return x.level === 'error'; }); }
+  // „Ajtó, 1. fal: ”, így egy szobában több ajtó között is azonosítható
+  function openingLabel(r, o) { var n = wallNo(r, o.wall); return openingName(o) + (n ? ', ' + n + '. fal' : ''); }
+  function openingText(r, o) {
+    var q = function (mm) { return mm === null || mm === undefined ? '?' : num(mm); }, sizes = o.width === null && o.height === null ? '' : q(o.width) + ' × ' + q(o.height) + ' m', parts = [o.left === null ? '' : 'bal saroktól ' + metres(o.left), sizes];
+    if (o.type && ET.OPENINGS[o.type].sill) parts.push('parapet ' + (q(o.sill) === '?' ? '?' : metres(o.sill)));
+    if (o.type === 'ajto') parts.push(o.hinge && o.swing ? (o.swing === 'be' ? 'befelé' : 'kifelé') + ' nyílik, pánt ' + o.hinge + 'ra' : 'nyitásirány\u00a0?');
+    return parts.filter(Boolean).join(' · ');
+  }
+
   // ---------- Rajz ----------
   /* A rajz két rétegű: a falak mm-ben vannak, a feliratok képernyőpontban. Nagyításkor csak a helyük változik (place), az elemek maradnak,
      így az ujjal megkezdett mozdulat nem szakad meg. */
   function line(a, b, cls, id) {
     return '<line class="' + cls + '"' + (id ? ' data-wall="' + ui.esc(id) + '"' : '') + ' x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y + '"/>';
   }
-  // Egy szoba: o = { shape, x, y, problem, room (alaprajzon), numbers: a falak sorszáma is }
+  /* Egy nyílás a szoba rajzán: { geo: mm-ben, mark: „?” jel, ha a szélessége vagy az ajtó nyitása még nem ismert }. sel: ez van kijelölve */
+  function openingSVG(room, wall, o, sel, x, y) {
+    var p = ET.openingPlace(room, wall, o); if (!p) return { geo: '', mark: '' };
+    var geo = '', w = o.width, mid = { x: (p.from.x + p.to.x) / 2, y: (p.from.y + p.to.y) / 2 };
+    function jamb(a) { var n = wall.inside, J = 60; return line({ x: a.x - n.x * J, y: a.y - n.y * J }, { x: a.x + n.x * J, y: a.y + n.y * J }, 'jamb'); }
+    if (w !== null) {
+      geo = line(p.from, p.to, 'cut') + (p.bad ? line(p.from, p.to, 'over') : o.type === 'ablak' ? line(p.from, p.to, 'glass') + line(p.from, p.to, 'pane')
+        : o.type === 'ajto' ? (p.leaf ? '<path class="arc" d="M' + p.leaf.tip.x + ' ' + p.leaf.tip.y + 'A' + w + ' ' + w + ' 0 0 ' + (p.leaf.cw ? 1 : 0) + ' ' + p.leaf.end.x + ' ' + p.leaf.end.y + '"/>' + line(p.leaf.hinge, p.leaf.tip, 'leaf') : line(p.from, p.to, 'shut'))
+          : line(p.from, p.to, 'pass')) + jamb(p.from) + jamb(p.to);
+      geo = '<g class="op ' + (o.type || '') + (p.bad ? ' bad' : '') + (sel ? ' on' : '') + '" data-op="' + ui.esc(o.id) + '">' + geo + '</g>';
+    }
+    return { geo: geo, mark: w === null || !p.bad && (!o.type || o.type === 'ajto' && !p.leaf) ? '<g class="mark' + (sel ? ' on' : '') + '" data-op="' + ui.esc(o.id) + '" data-x="' + (x + mid.x) + '" data-y="' + (y + mid.y) + '"><circle r="9"/><text>?</text></g>' : '' };
+  }
+  // A méretfelirat a fal leghosszabb szabad szakaszának közepére kerül, hogy a nyílást ne takarja; ha oda nem fér, a fal közepére
+  function dimSpot(room, w) {
+    var best = null; if (room) ET.freeSpots(room, w.id).forEach(function (g) { if (!best || g.to - g.from > best.to - best.from) best = g; });
+    return best && best.to - best.from < w.len ? { at: (best.from + best.to) / 2, len: best.to - best.from } : null;
+  }
+  // Egy szoba: o = { shape, x, y, problem, room (alaprajzon), of: a szoba, amelynek a nyílásait mutatja, sel: a kijelölt nyílás, wall: a kijelölt fal, numbers: a falak sorszáma is }
   function roomSVG(o) {
-    var s = o.shape, walls = s.walls, last = walls[walls.length - 1].to, open = last.x !== 0 || last.y !== 0, bad = o.problem && o.problem.level === 'error';
+    var s = o.shape, walls = s.walls, last = walls[walls.length - 1].to, open = last.x !== 0 || last.y !== 0, bad = o.problem && o.problem.level === 'error', src = o.of || o.room, ops = [];
+    // a hibás nyílás kerül felülre
+    walls.forEach(function (w) { if (src) src.openings.forEach(function (x) { if (x.wall === w.id) ops.push(openingSVG(src, w, x, o.sel === x.id, o.x, o.y)); }); });
+    ops.sort(function (a, b) { return / bad/.test(a.geo) - / bad/.test(b.geo); });
     var d = 'M' + s.corners.map(function (c) { return c.x + ' ' + c.y; }).join('L') + (open ? 'L' + last.x + ' ' + last.y : '') + 'Z';
     var geo = '<g transform="translate(' + o.x + ' ' + o.y + ')"><path class="floor" d="' + d + '"/>' +
-      walls.map(function (w) { return line(w.from, w.to, 'wl', w.id); }).join('') + (open && bad ? line(last, walls[0].from, 'gap') : '') + '</g>';
+      walls.map(function (w) { return line(w.from, w.to, 'wl' + (o.wall === w.id ? ' pick' : ''), w.id); }).join('') + (open && bad ? line(last, walls[0].from, 'gap') : '') + ops.map(function (p) { return p.geo; }).join('') + '</g>';
     var core = o.room ? ET.roomCore(s) : null;
     var labels = (core ? '<g class="nm" data-x="' + (o.x + core.x + core.w / 2) + '" data-y="' + (o.y + core.y + core.h / 2) + '" data-w="' + core.w + '" data-h="' + core.h + '">' +
       '<text class="n1" y="-3" data-full="' + ui.esc(roomName(o.room)) + '">' + ui.esc(roomName(o.room)) + '</text><text class="n2" y="13">' + ui.esc(o.problem ? o.problem.short : sqm(s.area)) + '</text></g>' : '') +
       walls.map(function (w, i) {
-        return '<text class="dim" data-wall="' + ui.esc(w.id) + '" data-x="' + (o.x + (w.from.x + w.to.x) / 2) + '" data-y="' + (o.y + (w.from.y + w.to.y) / 2) + '" data-nx="' + w.inside.x + '" data-ny="' + w.inside.y + '" data-len="' + w.len + '">' +
+        var g = dimSpot(src, w), alt = g ? ' data-gap="' + g.len + '" data-gx="' + (o.x + w.from.x + w.dir.x * g.at) + '" data-gy="' + (o.y + w.from.y + w.dir.y * g.at) + '"' : '';
+        return '<text class="dim" data-wall="' + ui.esc(w.id) + '" data-x="' + (o.x + (w.from.x + w.to.x) / 2) + '" data-y="' + (o.y + (w.from.y + w.to.y) / 2) + '" data-nx="' + w.inside.x + '" data-ny="' + w.inside.y + '" data-len="' + w.len + '"' + alt + '>' +
           (o.numbers ? '<tspan class="no">' + (i + 1) + '.</tspan><tspan class="v"> ' + num(w.len) + '</tspan>' : num(w.len)) + '</text>';
-      }).join('');
-    return { geo: '<g class="pr' + (bad ? ' bad' : '') + '"' + (o.room ? ' data-act="room" data-id="' + ui.esc(o.room.id) + '"' : '') + '>' + geo + '</g>', labels: labels };
+      }).join('') + ops.map(function (p) { return p.mark; }).join('');
+    return { geo: '<g class="pr' + (bad ? ' bad' : '') + '">' + geo + '</g>', labels: labels };
   }
   // box: a teljes rajz mm-ben
   function drawing(parts, box, cls, label) {
-    return '<svg class="plan ' + cls + '" role="img" aria-label="' + ui.esc(label) + '" data-box="' + [box.x, box.y, box.w, box.h].join(' ') + '"><g class="geo">' +
+    return '<svg class="plan ' + cls + '"' + (cls === 'home-plan' ? ' data-act="plan"' : '') + ' role="img" aria-label="' + ui.esc(label) + '" data-box="' + [box.x, box.y, box.w, box.h].join(' ') + '"><g class="geo">' +
       parts.map(function (x) { return x.geo; }).join('') + '</g><g class="labels">' + parts.map(function (x) { return x.labels; }).join('') + '</g></svg>';
   }
 
@@ -98,11 +133,19 @@
       g.setAttribute('transform', 'translate(' + X(at(g, 'x')) + ' ' + Y(at(g, 'y')) + ')');
       if (one) claim(X(at(g, 'x')), Y(at(g, 'y')), Math.max(a.getComputedTextLength(), two ? g.w2 : 0) + 4, two ? 34 : 18);
     });
+    // a „?” jel előbb: a méret arrébb is kerülhet a fal mentén
+    svg.querySelectorAll('.mark').forEach(function (g) {
+      var x = X(at(g, 'x')), y = Y(at(g, 'y')), on = claim(x, y, 16, 16); g.setAttribute('transform', 'translate(' + x + ' ' + y + ')'); show(g.firstChild, on); show(g.lastChild, on);
+    });
     // a hosszabb fal mérete előbb kap helyet
     Array.prototype.slice.call(svg.querySelectorAll('.dim')).sort(function (a, b) { return at(b, 'len') - at(a, 'len'); }).forEach(function (t) {
       if (t.w1 === undefined) { t.w1 = t.getComputedTextLength(); t.w0 = t.firstElementChild ? t.firstElementChild.getComputedTextLength() : 0; }
-      var nx = at(t, 'nx'), ny = at(t, 'ny'), x = X(at(t, 'x')) + nx * 12, y = Y(at(t, 'y')) + ny * 12;
-      function fits(w) { return w + 6 <= at(t, 'len') * c.k && claim(x, y, nx ? 15 : w + 6, nx ? w + 6 : 15); }
+      var nx = at(t, 'nx'), ny = at(t, 'ny'), len = at(t, 'len'), x, y, mid = [at(t, 'x'), at(t, 'y')], spots = [[mid[0], mid[1], len]];
+      if (t.hasAttribute('data-gap')) spots.unshift([at(t, 'gx'), at(t, 'gy'), at(t, 'gap')]);
+      [-.25, .25].forEach(function (k) { spots.push([mid[0] + ny * len * k, mid[1] + nx * len * k, len / 2]); }); // ha középen más van, a fal negyedénél
+      function fits(w) {
+        return spots.some(function (s) { x = X(s[0]) + nx * 12; y = Y(s[1]) + ny * 12; return w + 6 <= s[2] * c.k && claim(x, y, nx ? 15 : w + 6, nx ? w + 6 : 15); });
+      }
       var on = fits(t.w1); if (t.w0) t.lastElementChild.style.display = on ? '' : 'none'; // ha a méret nem fér ki, a fal sorszáma még kiférhet
       if (!on && t.w0) on = fits(t.w0);
       t.setAttribute('transform', 'translate(' + x + ' ' + y + ')' + (nx ? ' rotate(-90)' : '')); show(t, on); if (!on) hidden++;
@@ -112,6 +155,30 @@
   }
   function planSVG() { return document.querySelector('#app .home-plan'); }
 
+  /* Mi van az alaprajznak ezen a pontján (képernyő)? { room, wall, op, at: a fal bal sarkától, item: a szoba helye a rajzon }; csak ami eltalálható, vagy null.
+     A fal sávja legalább 44 képpont széles. Kicsinek látszó szobában a sáv nagyobb része kívülre esik, hogy a szoba közepe a szobáé maradjon. */
+  var BAND = 44;
+  function pick(svg, sx, sy) {
+    var S = sizeOf(svg), k = camOf(svg, S).k, m = pointAt(svg, S, sx, sy), lay = ET.homeLayout(rooms(ui.plan())), best = null, home = null;
+    lay.rooms.forEach(function (it) {
+      var s = it.shape, x = m.x - it.x, y = m.y - it.y, pts = s.corners.concat(s.walls[s.walls.length - 1].to), core = ET.roomCore(s), inner = Math.min(BAND / 2, Math.min(core.w, core.h) * k / 4), inside = false;
+      pts.forEach(function (a, i) { var b = pts[(i + 1) % pts.length]; if (a.y > y !== b.y > y && x < a.x + (y - a.y) * (b.x - a.x) / (b.y - a.y)) inside = !inside; });
+      if (inside) home = { room: it.room, item: it };
+      s.walls.forEach(function (w) {
+        var dx = x - w.from.x, dy = y - w.from.y, along = dx * w.dir.x + dy * w.dir.y, on = Math.min(Math.max(along, 0), w.len), d = Math.hypot(dx - w.dir.x * on, dy - w.dir.y * on) * k;
+        if (d <= (inside ? inner : BAND - inner) && (!best || d < best.d)) best = { d: d, inside: inside, room: it.room, item: it, wall: w, at: Math.round(on / 10) * 10, op: null, along: along };
+      });
+    });
+    // a szoba belseje előbbre való, mint a szomszéd szoba kívülre eső sávja
+    if (!best || home && home.room !== best.room) return home;
+    best.at = Math.min(best.at, best.wall.len);
+    var near = Infinity; best.room.openings.forEach(function (o) {
+      if (o.wall !== best.wall.id || o.left === null) return;
+      var w = o.width || 0, half = Math.max(w / 2, BAND / 2 / k), d = Math.abs(best.along - o.left - w / 2); if (d <= half && d < near) { near = d; best.op = o; }
+    });
+    return best;
+  }
+
   // ---------- A fül ----------
   function roomRow(r) {
     var parts = [r.height === null ? 'belmagasság hiányzik' : 'belmagasság ' + metres(r.height), r.walls.length + ' fal'], bad = problem(r, ET.roomShape(r));
@@ -119,8 +186,15 @@
       var n = r.openings.filter(function (o) { return o.type === type; }).length;
       if (n) parts.push(n + ' ' + ET.OPENINGS[type].name.toLowerCase());
     });
+    var n = r.openings.filter(function (o) { return !o.type; }).length; if (n) parts.push(n + ' nyílás');
     return '<li><button type="button" class="room" data-act="room" data-id="' + ui.esc(r.id) + '"><b>' + ui.esc(roomName(r)) + '</b><span>' + ui.esc(parts.join(' · ')) + '</span></button>' +
-      (bad ? '<p class="room-bad ' + bad.level + '">' + ui.esc(bad.text) + '</p>' : '') + '</li>';
+      (bad ? '<p class="room-bad ' + bad.level + '">' + ui.esc(bad.text) + '</p>' : '') + r.openings.filter(function (o) { return ET.openingIssues(r, o).length; }).map(function (o) { return openingRow(r, o, true); }).join('') + '</li>';
+  }
+  // Egy nyílás a listában, a hibáival; megnyomva a szerkesztője nyílik. short: csak a neve és a hibája
+  function openingRow(r, o, short) {
+    var bad = ET.openingIssues(r, o), level = bad.some(function (x) { return x.level === 'error'; }) ? 'error' : bad.length ? 'warn' : '';
+    return '<button type="button" class="op-row ' + level + (short ? ' short' : '') + '" data-act="op" data-room="' + ui.esc(r.id) + '" data-id="' + ui.esc(o.id) + '">' + (bad.length ? ui.ic(level === 'error' ? 'xc' : 'alert', 'sm') : '') +
+      '<span class="tx"><b>' + ui.esc(openingLabel(r, o)) + '</b>' + (short ? '' : '<span>' + ui.esc(openingText(r, o)) + '</span>') + bad.map(function (x) { return '<span class="why">' + ui.esc(upper(x.text)) + '</span>'; }).join('') + '</span></button>';
   }
   var ADD = function (p) {
     var text = draftOf(p.id).text.trim();
@@ -133,7 +207,7 @@
     var parts = lay.rooms.map(function (o) { return roomSVG({ room: o.room, shape: o.shape, x: o.x, y: o.y, problem: problem(o.room, o.shape) }); });
     return '<section class="card plan-card"><div class="plan-head"><div class="h2">Alaprajz</div><button class="btn" data-act="planfit">Egész lakás</button></div>' +
       drawing(parts, { x: 0, y: 0, w: lay.w, h: lay.h }, 'home-plan', 'Alaprajz: ' + lay.rooms.map(function (o) { return roomName(o.room); }).join(', ')) +
-      '<p class="note">A méretek méterben. Két ujjal, gépen görgővel nagyítható és húzással mozgatható. Egy szobára koppintva szerkeszthető.<span class="plan-more" hidden> A ki nem férő méretek nagyítva látszanak.</span>' +
+      '<p class="note">A méretek méterben. Két ujjal, gépen görgővel nagyítható és húzással mozgatható. A szoba közepére koppintva a szoba szerkeszthető, a falára koppintva ajtó, ablak vagy átjáró vehető fel. A meglévő ujjal nyomva tartva, egérrel rögtön arrébb húzható.<span class="plan-more" hidden> A ki nem férő méretek nagyítva látszanak.</span>' +
       (lay.rooms.length > 1 ? ' A szobák még nincsenek egymáshoz illesztve.' : '') + '</p></section>';
   }
   function tab(p) {
@@ -174,13 +248,14 @@
       '<div class="turn' + (w.turn === null ? ' need' : '') + '">' + ui.segF((i === n - 1 && n > 3 ? 'A végén, az 1. fal felé' : 'A végén') + (w.turn === null ? ' – melyik irányba?' : ''), 'room:turn:' + w.id, w.turn, [{ v: 'bal', t: 'Balra fordul' }, { v: 'jobb', t: 'Jobbra fordul' }]) + '</div></div>';
   }
   // Egy szoba rajza a falak sorszámával; üres, ha még nincs mit rajzolni
-  function miniPlan(r, bad) {
+  function miniPlan(r, bad, mark) {
     var path = ET.wallPath(r.walls); if (!path.walls.length) return '';
-    var xs = [0].concat(path.walls.map(function (w) { return w.to.x; })), ys = [0].concat(path.walls.map(function (w) { return w.to.y; })), x = Math.min.apply(null, xs), y = Math.min.apply(null, ys);
-    return drawing([roomSVG({ shape: path, x: 0, y: 0, problem: bad, numbers: true })], { x: x, y: y, w: Math.max.apply(null, xs) - x, h: Math.max.apply(null, ys) - y }, 'room-plan', 'A szoba rajza');
+    var b = ET.roomBox(r, path);
+    return drawing([roomSVG({ shape: path, x: 0, y: 0, problem: bad, numbers: true, of: r, sel: mark && mark.op, wall: mark && mark.wall })], { x: b.l, y: b.t, w: b.r - b.l, h: b.b - b.t }, 'room-plan', 'A szoba rajza');
   }
   function sheetView(p, s) {
     if (s.kind === 'dict') return dictView(p);
+    if (s.kind === 'opening') return openingView(p, s);
     var r = find(p, s.id); if (!r) return null;
     if (!s.mode) s.mode = ET.isRect(r) ? 'rect' : 'walls'; // írás közben a szerkesztő fajtája nem vált át magától
     var shape = ET.roomShape(r), bad = problem(r, shape), rect = ET.isRect(r), byWall = !rect || s.mode === 'walls';
@@ -196,11 +271,125 @@
       body: '<section class="card">' + ui.inputF('Szoba neve', 'room:name', r.name, { ph: 'pl. Nappali' }) +
         (rect ? ui.segF('Méretek', 'room:mode', byWall ? 'walls' : 'rect', [{ v: 'rect', t: 'Téglalap' }, { v: 'walls', t: 'Falanként' }]) : '') +
         '<div class="' + (byWall ? '' : 'grid3') + '">' + (byWall ? '' : lengthF(s, 'Hossz', 'room:length', r.walls[0].len) + lengthF(s, 'Szélesség', 'room:width', r.walls[1].len)) +
-        lengthF(s, 'Belmagasság', 'room:height', r.height) + '</div>' + (byWall ? '' : badText(s)) + size + '</section>' + (bad ? fixHTML(r, bad) : ''),
+        lengthF(s, 'Belmagasság', 'room:height', r.height) + '</div>' + (byWall ? '' : badText(s)) + size + '</section>' + (bad ? fixHTML(r, bad) : '') +
+        '<section class="card ops"><div class="h2">Ajtók, ablakok, átjárók</div>' + (r.openings.length ? '<div class="op-list">' + r.openings.map(function (o) { return openingRow(r, o); }).join('') + '</div>' : '') +
+        '<button class="btn" data-act="opadd">' + ui.ic('plus', 'sm') + ' Ajtó, ablak, átjáró</button></section>',
       foot: '<div class="sheet-foot three"><button class="btn danger" data-act="roomdel" data-key="act:Törlés">' + ui.ic('trash', 'sm') + '<span>Törlés</span></button>' +
         '<button class="btn" data-act="roomcopy" data-key="act:Másolás">' + ui.ic('copy', 'sm') + '<span>Másolás</span></button>' +
         '<button class="btn primary" data-act="close" data-key="act:Kész">' + ui.ic('check', 'sm') + '<span>Kész</span></button></div>'
     };
+  }
+
+  // ---------- A nyílás szerkesztője ----------
+  /* s = { kind: 'opening', id: a szoba, op: a nyílás (hiányzik, amíg a fajtáját nem választották ki), wall, at: a megkoppintott fal és hely,
+           tap: a helye még csak a koppintásból van, itt a közepe, back: a szoba szerkesztőjéből nyílt,
+           bad: a nem elfogadott beírások mezőnként, why: az okuk, wait: ezek közül a mérete már érthető }
+     A mező: 'room:op:type', 'room:op:wall:<fal>', 'room:op:left', 'room:op:width', 'room:op:height', 'room:op:sill', 'room:op:hinge', 'room:op:swing' */
+  var editing = null; // a nyitott nyílásszerkesztő; bezáráskor innen tudjuk, maradt-e el nem fogadott beírás
+  function needSeg(html, need) { return need ? '<div class="need-seg">' + html + '</div>' : html; }
+  function doubtText(r, o) {
+    var L = ET.DICT_LIMITS, list = [];
+    if (o.width !== null && (o.width < L.width.min || o.width > L.width.max)) list.push('szélesség ' + metres(o.width));
+    if (o.height !== null && r.height === null && o.height > L.height.max) list.push('magasság ' + metres(o.height));
+    return list.length ? '<p class="room-bad warn">Biztosan ennyi: ' + list.join(', ') + '? A méreteket méterben írd, például 0,90.</p>' : '';
+  }
+  function openingView(p, s) {
+    var r = find(p, s.id), o = r && s.op ? byId(r.openings, s.op) : null; if (!r || s.op && !o) return null; editing = s;
+    var n = wallNo(r, o ? o.wall : s.wall), shape = ET.roomShape(r), pre = miniPlan(r, problem(r, shape), { op: s.op, wall: o ? o.wall : s.wall });
+    if (!o) return {
+      title: (n ? n + '. fal' : 'Új nyílás') + ' – ' + roomName(r), lead: pre ? '<div class="room-pre">' + pre + '</div>' : '',
+      body: '<section class="card"><div class="h2">Mit vegyek fel ide?</div><div class="op-types">' + Object.keys(ET.OPENINGS).map(function (k) { return '<button class="btn big" data-act="opnew" data-type="' + k + '">' + ET.OPENINGS[k].name + '</button>'; }).join('') + '</div>' +
+        '<p class="note">' + (n ? 'Oda kerül, ahová koppintottál. A pontos helyét és a méretét utána írhatod be.' : 'A falat, a helyét és a méretét utána adhatod meg.') + '</p></section>' + (s.back ? '' : '<button class="btn" data-act="opback">' + ui.ic('edit', 'sm') + ' Inkább a szobát szerkesztem</button>'),
+      foot: '<div class="sheet-foot one"><button class="btn" data-act="' + (s.back ? 'opback' : 'close') + '" data-key="act:Mégse">' + ui.ic('x', 'sm') + '<span>Mégse</span></button></div>'
+    };
+    var len = n ? r.walls[n - 1].len : null, right = len !== null && o.left !== null && o.width !== null ? len - o.left - o.width : null, bad = ET.openingIssues(r, o), why = Object.keys(s.why || {}).map(function (k) { return s.why[k]; }).filter(function (x, i, l) { return l.indexOf(x) === i; });
+    function L(label, key, mm) { return lengthF(s, label, 'room:op:' + key, mm === undefined ? null : mm); }
+    return {
+      title: openingName(o) + ' – ' + roomName(r), lead: pre ? '<div class="room-pre">' + pre + '</div>' : '',
+      body: bad.map(function (x) { return '<article class="issue ' + x.level + ' one"><span class="ii">' + ui.ic(x.level === 'error' ? 'xc' : 'alert', 'sm') + '</span><div class="ib"><p>' + ui.esc(upper(x.text)) + '</p></div></article>'; }).join('') +
+        '<section class="card">' + needSeg(ui.segF('Fajta', 'room:op:type', o.type, Object.keys(ET.OPENINGS).map(function (k) { return { v: k, t: ET.OPENINGS[k].name }; })), !o.type) +
+        '<div class="grid2">' + L('Bal saroktól', 'left', o.left) + L('Szélesség', 'width', o.width) + L('Magasság', 'height', o.height) + (o.type === 'ablak' ? L('Parapet', 'sill', o.sill) : '') + '</div>' +
+        why.map(function (x) { return '<p class="room-bad error" role="alert">' + ui.esc(x) + ' Addig a korábbi érték marad.</p>'; }).join('') + doubtText(r, o) +
+        '<p class="note">' + (s.tap !== undefined ? 'A helye most a koppintásból van, csak hozzávetőleges: írd be a mértet. ' : '') + 'A bal saroktól a nyílás bal széléig mérj, a szobából a falra nézve.' + (right !== null && right >= 0 ? ' A jobb saroktól így ' + metres(right) + '.' : '') + (o.type === 'ablak' ? ' A parapet a kész padlótól az ablak aljáig ér.' : '') + '</p></section>' +
+        (o.type === 'ajto' ? '<section class="card">' + needSeg(ui.segF('Pánt, a szobából nézve', 'room:op:hinge', o.hinge, [{ v: 'bal', t: 'Bal oldalon' }, { v: 'jobb', t: 'Jobb oldalon' }]), !o.hinge) +
+          needSeg(ui.segF('Merre nyílik', 'room:op:swing', o.swing, [{ v: 'be', t: 'Ebbe a szobába' }, { v: 'ki', t: 'Innen kifelé' }]), !o.swing) + '</section>' : '') +
+        '<section class="card"><div class="field' + (n ? '' : ' need') + '">Melyik falon van?<div class="chips">' + r.walls.map(function (w, i) {
+          return '<button class="chip" data-act="opwall" data-wall="' + ui.esc(w.id) + '" aria-pressed="' + (w.id === o.wall) + '">' + (i + 1) + '. fal' + (w.len === null ? '' : ' · ' + num(w.len)) + '</button>';
+        }).join('') + '</div>' + (r.walls.length ? '' : 'Előbb a szoba falai kellenek.') + '</div></section>',
+      foot: '<div class="sheet-foot two"><button class="btn danger" data-act="opdel" data-key="act:Törlés">' + ui.ic('trash', 'sm') + '<span>Törlés</span></button>' +
+        '<button class="btn primary" data-act="' + (s.back ? 'opback' : 'close') + '" data-key="act:Kész">' + ui.ic('check', 'sm') + '<span>Kész</span></button></div>'
+    };
+  }
+  // Bezáráskor az el nem fogadott beírás ne tűnjön el szó nélkül
+  function leaveOpening() {
+    var s = editing, keys = s && Object.keys(s.bad || {}) || []; editing = null; if (!keys.length) return;
+    ui.toast('Nem került a tervbe: ' + keys.map(function (k) { return '„' + s.bad[k] + '”'; }).join(', ') + '. ' + s.why[keys[0]], 7000);
+  }
+
+  function readField(key, v) { return /^(left|sill)$/.test(key) && /^0([.,]0*)?\s*(m|cm|mm)?$/i.test(v.trim()) ? 0 : ET.readLength(v); } // csak ez a kettő lehet nulla
+  /* A beírt méretek (set) a nyíláson, ha így a helyére kerülhet: { set }, különben { why }. Olyan hely és méret, amellyel a falról lelógna
+     vagy másik nyílásba érne, nem kerülhet a tervbe. */
+  function tryOpening(s, r, o, set) {
+    var x = ET.util.clone(o), place = set.left !== undefined || set.width !== undefined, tall = set.height !== undefined || set.sill !== undefined, key;
+    set = ET.util.clone(set);
+    if (s.tap !== undefined && set.width && set.left === undefined) { // a megkoppintott hely a nyílás közepe legyen
+      x.width = set.width; var at = ET.slideOpening(r, x, Math.round((s.tap - set.width / 2) / 10) * 10); if (at !== null) set.left = at;
+    }
+    for (key in set) x[key] = set[key];
+    var e = ET.openingIssues(r, x).filter(function (i) { return place && /^(lelog|utkozik)$/.test(i.code) || tall && i.code === 'magas'; })[0]; if (!e) return { set: set };
+    if (e.code === 'magas') return { why: 'Így ' + e.text.replace(/\.$/, '') + ' (' + metres(r.height) + ').' };
+    var free = ET.freeSpots(r, x.wall, x.id), hint = '';
+    if (set.width && set.left === undefined) {
+      var g = x.left === null ? free : free.filter(function (f) { return x.left >= f.from && x.left < f.to; }), most = g.reduce(function (m, f) { return Math.max(m, f.to - (s.tap === undefined && x.left !== null ? x.left : f.from)); }, 0);
+      if (most) hint = (s.tap === undefined && x.left !== null ? 'Itt' : 'Ezen a falon') + ' legfeljebb ' + metres(most) + ' széles fér el.';
+    } else {
+      var ok = free.filter(function (f) { return f.to - f.from >= (x.width || 0); }).map(function (f) { return num(f.from) + '–' + num(f.to - (x.width || 0)); });
+      hint = ok.length ? 'A bal saroktól ennyire lehet: ' + ok.join(', ') + ' m.' : 'Ezen a falon ekkora nem fér el.';
+    }
+    return { why: 'Így ' + e.text + (hint ? ' ' + hint : '') };
+  }
+  function openingField(s, key, v) {
+    var r = find(ui.plan(), s.id), o = r && byId(r.openings, s.op); if (!o) return;
+    function put(set) { change(s.id, function (r) { var x = byId(r.openings, s.op), n = 0; for (var k in set) if ((x[k] === undefined ? null : x[k]) !== set[k]) { x[k] = set[k]; n++; } return n > 0; }); }
+    if (key === 'type') { put(v === 'ablak' && o.sill === undefined ? { type: v, sill: null } : { type: v }); return; }
+    if (key === 'hinge' || key === 'swing') { var one = {}; one[key] = v; put(one); return; }
+    var mm = readField(key, v), full = 'room:op:' + key, set = {}, all; s.bad = s.bad || {}; s.why = s.why || {}; s.wait = s.wait || {};
+    delete s.bad[full]; delete s.why[full]; delete s.wait[key];
+    if (mm === undefined) { s.bad[full] = v; s.why[full] = 'Nem értem ezt a méretet: „' + v + '”. Írd méterben, például 0,90.'; ui.render(); return; }
+    set[key] = mm; all = ET.util.clone(s.wait); all[key] = mm;
+    // ami előbb nem fért el, az ezzel együtt már elférhet
+    var got = tryOpening(s, r, o, all); if (!got.set) { got = tryOpening(s, r, o, set); all = set; }
+    if (!got.set) { s.bad[full] = v; s.why[full] = got.why; s.wait[key] = mm; ui.render(); return; }
+    Object.keys(all).forEach(function (k) { delete s.wait[k]; delete s.bad['room:op:' + k]; delete s.why['room:op:' + k]; });
+    if (all.left !== undefined) delete s.tap;
+    put(got.set);
+  }
+  function openingClick(act, el) {
+    var s = ui.sheet(), wall = el.getAttribute('data-wall');
+    switch (act) {
+      case 'op': leaveOpening(); ui.openSheet({ kind: 'opening', id: el.getAttribute('data-room'), op: el.getAttribute('data-id'), back: !!s && s.kind === 'room' }); break;
+      case 'opadd': ui.openSheet({ kind: 'opening', id: s.id, back: true }); break;
+      case 'opback': leaveOpening(); ui.openSheet({ kind: 'room', id: s.id }); document.querySelector('#sheet .ops').scrollIntoView({ block: 'nearest' }); break;
+      case 'opnew': {
+        var made = null, r = find(ui.plan(), s.id), at = s.at === undefined ? null : s.at;
+        if (change(s.id, function (r) { made = ET.newOpening(r, { type: el.getAttribute('data-type'), wall: s.wall || null, left: at }); r.openings.push(made); })) {
+          var next = { kind: 'opening', id: r.id, op: made.id, back: s.back }; if (at !== null) next.tap = at; ui.openSheet(next);
+        } break;
+      }
+      case 'opwall': {
+        var lost = false; s.bad = {}; s.why = {}; s.wait = {};
+        if (change(s.id, function (r) {
+          var o = byId(r.openings, s.op); if (o.wall === wall) return false;
+          o.wall = wall; lost = o.left !== null && ET.openingIssues(r, o).some(function (x) { return x.code === 'lelog' || x.code === 'utkozik'; }); if (lost) o.left = null; // a régi helyén itt nem fér el: a helyét újra kérdezi
+        })) { delete s.tap; if (lost) ui.toast('Ezen a falon a régi helyén nem fér el. Add meg, milyen messze van a bal saroktól.', 6000); } break;
+      }
+      case 'opdel': {
+        var room = s.id, back = s.back; s.bad = {}; s.wait = {};
+        if (change(room, function (r) { var o = byId(r.openings, s.op); if (!o) return false; r.openings.splice(r.openings.indexOf(o), 1); })) {
+          if (back) ui.openSheet({ kind: 'room', id: room }); else ui.closeSheet(); ui.toast('Törölve – a visszavonás gombbal visszahozhatod.');
+        } break;
+      }
+    }
   }
 
   // ---------- Diktálás ----------
@@ -285,7 +474,7 @@
         if (key === 'type' && ask(id, 'type') < 0 || key === 'sill' && raw.openings[k].type !== 'ablak') return;
         add(id, key, FACT[key], key === 'wall' ? (at < 0 ? null : at) : o[key]);
       });
-      html += '<div class="dict-op"><h4>' + (o.type ? ET.OPENINGS[o.type].name : 'Nyílás') + '</h4>' + facts(list) + '</div>';
+      html += '<div class="dict-op"><h4>' + openingName(o) + '</h4>' + facts(list) + errorsOf(r, o).map(function (x) { return '<p class="room-bad error">' + ui.esc(upper(x.text)) + ' A felvétel után is javítható.</p>'; }).join('') + '</div>';
     });
     return html + '</article>';
   }
@@ -300,9 +489,12 @@
     if (!dict.said) return '<p class="room-bad error" role="alert">Ezt a szöveget most nem sikerült értelmezni. A szöveg megmaradt: írd át, vagy folytasd.</p>';
     var qs = dict.said.questions, rooms = dict.now.rooms, odds = [], lost = dict.now.lost, parts; dict.shown = {};
     qs.forEach(function (q, i) { if (q.code === 'nemertett') odds.push(unknown(q, i, d.text)); });
-    var cards = rooms.map(roomCard).join(''), open = qs.filter(function (q, i) { return q.code !== 'nemertett' && !quiet(q) && !answered(i); }).length;
+    var cards = rooms.map(roomCard).join(''), left = qs.filter(function (q, i) { return q.code !== 'nemertett' && !quiet(q) && !answered(i); }), open = left.length;
+    // a hiányzó és a nem egyértelmű adat üres marad, a hihetetlen méret viszont értékkel kerül be
+    var odd = left.filter(function (q) { return q.code === 'hihetetlen'; }).length;
+    var hint = 'Ha most nem tudod, hagyd nyitva: ' + (!odd ? 'üresen kerül a tervbe, később pótolhatod.' : (odd < open ? 'a hiányzó adat üresen, ' : '') + 'a hihetetlen méret az elhangzott értékkel kerül a tervbe, később javíthatod.');
     parts = [rooms.length + ' szoba', open ? open + ' kérdés' : '', odds.length ? odds.length + ' nem értett rész' : ''].filter(Boolean).join(' · ');
-    return (rooms.length || !odds.length ? '<div class="dict-sum' + (open || odds.length ? ' warn' : '') + '"><b>' + (rooms.length ? parts : 'Ebben még nincs szoba') + '</b><span>' + (!rooms.length ? 'Kezdd a szoba nevével, utána a hossza és a szélessége.' : open ? 'Ha most nem tudod, hagyd nyitva: üresen kerül a tervbe, később pótolhatod.' : 'A tervbe csak a „Rendben” után kerül.') + '</span></div>' : '') +
+    return (rooms.length || !odds.length ? '<div class="dict-sum' + (open || odds.length ? ' warn' : '') + '"><b>' + (rooms.length ? parts : 'Ebben még nincs szoba') + '</b><span>' + (!rooms.length ? 'Kezdd a szoba nevével, utána a hossza és a szélessége.' : open ? hint : 'A tervbe csak a „Rendben” után kerül.') + '</span></div>' : '') +
       (lost.length ? '<section class="card dict-lost" role="status"><b>A szöveg megváltozott, ezek a javításaid már nem érvényesek:</b><ul>' + lost.map(function (f) { return '<li>' + ui.esc(f.label) + '</li>'; }).join('') + '</ul><button type="button" class="btn" data-act="dictlost">Értem</button></section>' : '') +
       (odds.length ? '<section class="card dict-odd"><b>Ezt nem értettem, kimarad a tervből:</b>' + odds.join('') + '<p class="note">Rákoppintva a szövegben kijelölődik, és átírhatod.</p></section>' : '') + cards;
   }
@@ -362,7 +554,7 @@
     v = v.trim(); delete dict.bad[i + ':' + k];
     if (q.key === 'name') to = v || undefined;
     else {
-      to = /^(left|sill)$/.test(q.key) && /^0([.,]0*)?\s*(m|cm|mm)?$/i.test(v) ? 0 : ET.readLength(v);
+      to = readField(q.key, v);
       if (to === undefined) dict.bad[i + ':' + k] = v;
       else if (q.key === 'walls') { var two = f ? f.value.slice() : [null, null]; two[k] = to; to = two[0] === null && two[1] === null ? undefined : two; }
       else if (to === null) to = undefined;
@@ -397,11 +589,20 @@
   // ---------- Módosítások ----------
   // fn(szoba, terv) false-t ad vissza, ha nincs mit változtatni: akkor visszavonható lépés sem készül
   function change(id, fn) {
-    var res = ui.commitOp(function (p) { var r = find(p, id); return { ok: !!r && fn(r, p) !== false }; });
+    var fresh = [];
+    var res = ui.commitOp(function (p) {
+      var r = find(p, id), was = {}; if (!r) return { ok: false };
+      r.openings.forEach(function (o) { errorsOf(r, o).forEach(function (x) { was[o.id + x.code] = true; }); });
+      if (fn(r, p) === false) return { ok: false };
+      r.openings.forEach(function (o) { errorsOf(r, o).forEach(function (x) { if (!was[o.id + x.code]) fresh.push(openingLabel(r, o) + ': ' + x.text); }); });
+      return { ok: true };
+    });
+    // ha a szoba változása miatt egy nyílás hibás helyre került, szólunk; magától nem változik
+    if (fresh.length) setTimeout(function () { ui.toast('Figyelem! ' + fresh[0] + (fresh.length > 1 ? ' És még ' + (fresh.length - 1) + '.' : ''), 7000); }, 0);
     if (!res.ok) ui.render(); return res.ok;
   }
   function field(key, v) {
-    var s = ui.sheet(); if (!s || s.kind !== 'room') return;
+    var s = ui.sheet(); if (s && s.kind === 'opening') { openingField(s, key.split(':')[2], v); return; } if (!s || s.kind !== 'room') return;
     var parts = key.split(':'), what = parts[1], wall = parts.slice(2).join(':');
     if (what === 'mode') { s.mode = v; ui.render(); return; }
     if (what === 'name') { v = v.trim(); change(s.id, function (r) { if (r.name === v) return false; r.name = v; }); return; }
@@ -416,11 +617,18 @@
     });
   }
   function newWall() { return { id: ET.util.uid(), len: null, turn: null }; }
-  function click(act, el) {
+  function planClick(svg, e) {
+    var at = pick(svg, e.clientX, e.clientY); if (!at) return;
+    ui.openSheet(at.op ? { kind: 'opening', id: at.room.id, op: at.op.id } : at.wall ? { kind: 'opening', id: at.room.id, wall: at.wall.id, at: at.at } : { kind: 'room', id: at.room.id });
+  }
+  // e: a kattintás
+  function click(act, el, e) {
     var s = ui.sheet(), id = el.getAttribute('data-id'), wall = el.getAttribute('data-wall');
     if (act.indexOf('dict') === 0) { dictClick(act, el); return; }
+    if (act.indexOf('op') === 0) { openingClick(act, el); return; }
     switch (act) {
       case 'planfit': { cam = null; var svg = planSVG(); if (svg) place(svg); break; }
+      case 'plan': planClick(el, e); break;
       case 'room': ui.openSheet({ kind: 'room', id: id }); break;
       case 'roomgo': document.querySelector('#sheet .room-fix').scrollIntoView({ block: 'start' }); break;
       case 'roomadd': {
@@ -465,6 +673,50 @@
     document.querySelectorAll('#sheet .room-plan [data-wall]').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-wall') === id); });
   }
 
+  // ---------- Nyílás húzása ----------
+  /* Ujjal HOLD_MS nyomva tartás után, egérrel azonnal. Húzás közben csak a rajz fölé kerül egy másolat, a terv az elengedéskor változik, egy lépésben.
+     A megfogott elem a helyén marad (láthatatlanul), különben elveszne az érintés. */
+  var HOLD_MS = 400, SLOP = 10, held = null;
+  function hold(svg, x, y) {
+    var at = pick(svg, x, y); if (!at || !at.op) return null;
+    return { svg: svg, room: at.room, item: at.item, wall: at.wall, op: at.op, x: x, y: y, off: at.along - at.op.left, to: at.op.left, on: false, timer: null };
+  }
+  function lift() {
+    var h = held; if (!h || h.on || !h.svg.isConnected) return; h.on = true;
+    h.svg.classList.add('moving'); h.svg.querySelectorAll('[data-op="' + CSS.escape(h.op.id) + '"]').forEach(function (g) { g.style.display = 'none'; });
+    h.svg.querySelectorAll('.dim[data-wall="' + CSS.escape(h.wall.id) + '"]').forEach(function (t) { t.setAttribute('visibility', 'hidden'); });
+    h.tip = document.createElement('div'); h.tip.className = 'plan-tip'; h.svg.parentNode.appendChild(h.tip); showHeld();
+  }
+  function drop() {
+    var h = held; held = null; if (!h) return null; clearTimeout(h.timer); if (!h.on) return h;
+    h.tip.remove(); h.svg.classList.remove('moving'); h.svg.querySelectorAll('.drag').forEach(function (g) { g.remove(); }); h.svg.querySelectorAll('[data-op]').forEach(function (g) { g.style.display = ''; });
+    if (h.svg.isConnected) place(h.svg); return h;
+  }
+  function moveHeld(x, y) {
+    var h = held, m = pointAt(h.svg, sizeOf(h.svg), x, y), along = (m.x - h.item.x - h.wall.from.x) * h.wall.dir.x + (m.y - h.item.y - h.wall.from.y) * h.wall.dir.y;
+    var to = ET.slideOpening(h.room, h.op, Math.round((along - h.off) / 10) * 10); h.none = to === null; if (to !== null) h.to = to;
+    showHeld(y);
+  }
+  function showHeld(y) {
+    var h = held, svg = h.svg, S = sizeOf(svg), c = camOf(svg, S), w = h.wall, o = ET.util.clone(h.op), NS = 'http://www.w3.org/2000/svg', L = h.to, R = w.len - h.to - (o.width || 0); o.left = h.to;
+    var d = openingSVG(h.room, w, o, true, 0, 0);
+    svg.querySelectorAll('.drag').forEach(function (g) { g.remove(); });
+    function layer(sel, html, move) { var g = document.createElementNS(NS, 'g'); g.setAttribute('class', 'drag'); if (move) g.setAttribute('transform', move); g.innerHTML = html; svg.querySelector(sel).appendChild(g); }
+    layer('.geo', line(w.from, w.to, 'wl pick') + d.geo, 'translate(' + h.item.x + ' ' + h.item.y + ')');
+    function px(mm) { return { x: (h.item.x + w.from.x + w.dir.x * mm - c.x) * c.k + S.w / 2 + w.inside.x * 13, y: (h.item.y + w.from.y + w.dir.y * mm - c.y) * c.k + S.h / 2 + w.inside.y * 13 }; }
+    // a két távolság a fal mellett, ahová kifér; a rajz szélén lévő sávban mindig
+    function dist(from, to) { var p = px((from + to) / 2); return to - from > 0 && (to - from) * c.k >= 32 ? '<text class="dist" transform="translate(' + p.x + ' ' + p.y + ')' + (w.inside.x ? ' rotate(-90)' : '') + '">' + num(to - from) + '</text>' : ''; }
+    var at = px(h.to), n = w.inside; at.x -= n.x * 13; at.y -= n.y * 13;
+    layer('.labels', dist(0, L) + dist(w.len - R, w.len) + (o.width === null ? '<g class="mark on" transform="translate(' + at.x + ' ' + at.y + ')"><circle r="9"/><text>?</text></g>' : ''));
+    h.tip.innerHTML = h.none ? '<b>Ezen a falon ekkora nem fér el</b>' : '<span>Bal saroktól <b>' + metres(L) + '</b></span><span>jobb saroktól <b>' + metres(Math.max(R, 0)) + '</b></span>';
+    if (y !== undefined) h.low = y < S.top + 110; // az ujj ne takarja
+    h.tip.style.top = S.top - svg.parentNode.getBoundingClientRect().top - svg.parentNode.clientTop + (h.low ? S.h - h.tip.offsetHeight - 8 : 8) + 'px';
+  }
+  function finishHeld() {
+    var h = drop(); if (!h || !h.on || h.none || h.to === h.op.left) return;
+    change(h.room.id, function (r) { var o = byId(r.openings, h.op.id); if (!o) return false; o.left = h.to; });
+  }
+
   // ---------- Nagyítás és mozgatás ----------
   // Egy ujjal az oldal görög, két ujjal a rajz mozog. Egérrel húzható, görgővel nagyítható.
   function listen() {
@@ -473,17 +725,26 @@
     function pair(t) { return { x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2, d: Math.max(20, Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY)) }; }
     // a rajzon lévő két ujj; a harmadik nem számít
     function start(e) {
-      var svg = plan(e); touch = null; if (!svg || e.targetTouches.length < 1 || e.touches.length !== 2) return;
+      var svg = plan(e); touch = null; drop();
+      if (svg && e.touches.length === 1 && (held = hold(svg, e.touches[0].clientX, e.touches[0].clientY))) held.timer = setTimeout(function () { lift(); if (navigator.vibrate) { try { navigator.vibrate(15); } catch (er) { /* nem kritikus */ } } }, HOLD_MS);
+      if (!svg || e.targetTouches.length < 1 || e.touches.length !== 2) return;
       if (e.cancelable) e.preventDefault();
       var S = sizeOf(svg), t = pair(e.touches), c = camOf(svg, S); touch = { svg: svg, k: c.k, d: t.d, at: pointAt(svg, S, t.x, t.y) };
     }
     document.addEventListener('touchstart', start, { passive: false });
     document.addEventListener('touchmove', function (e) {
+      if (held && e.touches.length === 1) {
+        var f = e.touches[0]; if (!held.svg.isConnected) { drop(); return; }
+        if (held.on) { if (e.cancelable) e.preventDefault(); moveHeld(f.clientX, f.clientY); } else if (Math.max(Math.abs(f.clientX - held.x), Math.abs(f.clientY - held.y)) > SLOP) drop(); // görgetés
+        return;
+      }
       if (!touch || e.touches.length !== 2 || !touch.svg.isConnected) return;
       if (e.cancelable) e.preventDefault();
       var t = pair(e.touches); zoomAt(touch.svg, sizeOf(touch.svg), touch.k * t.d / touch.d, touch.at.x, touch.at.y, t.x, t.y);
     }, { passive: false });
-    ['touchend', 'touchcancel'].forEach(function (n) { document.addEventListener(n, function () { touch = null; }); });
+    document.addEventListener('touchend', function (e) { touch = null; if (held && held.on) { if (e.cancelable) e.preventDefault(); finishHeld(); } else drop(); }, { passive: false }); // húzás után nincs kattintás
+    document.addEventListener('touchcancel', function () { touch = null; drop(); });
+    document.addEventListener('contextmenu', function (e) { if (held) e.preventDefault(); });
     document.addEventListener('gesturestart', function (e) { if (plan(e)) e.preventDefault(); }); // iPhone: az oldal nagyítása
 
     document.addEventListener('wheel', function (e) {
@@ -493,24 +754,29 @@
     }, { passive: false });
     document.addEventListener('pointerdown', function (e) {
       eat = false; drag = null; var svg = e.pointerType !== 'touch' && e.button === 0 && plan(e); if (!svg) return;
+      if ((held = hold(svg, e.clientX, e.clientY))) return;
       var S = sizeOf(svg), c = camOf(svg, S); drag = { svg: svg, x: e.clientX, y: e.clientY, k: c.k, cx: c.x, cy: c.y, on: false };
     });
     document.addEventListener('pointermove', function (e) {
+      if (held && e.pointerType !== 'touch') {
+        if (!(e.buttons & 1) || !held.svg.isConnected) { drop(); return; }
+        if (!held.on && Math.max(Math.abs(e.clientX - held.x), Math.abs(e.clientY - held.y)) >= 5) lift(); if (held.on) moveHeld(e.clientX, e.clientY); return;
+      }
       if (!drag) return; if (!(e.buttons & 1) || !drag.svg.isConnected) { drag = null; return; }
       var dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!drag.on && Math.max(Math.abs(dx), Math.abs(dy)) < 5) return;
       drag.on = true; setCam(drag.svg, sizeOf(drag.svg), drag.k, drag.cx - dx / drag.k, drag.cy - dy / drag.k);
     });
-    document.addEventListener('pointerup', function () { eat = !!drag && drag.on; drag = null; });
+    document.addEventListener('pointerup', function (e) { eat = !!drag && drag.on; drag = null; if (held && e.pointerType !== 'touch') { eat = held.on; finishHeld(); } });
     document.addEventListener('click', function (e) { if (eat && e.detail) { e.stopPropagation(); e.preventDefault(); } eat = false; }, true); // húzás után nem nyílik meg a szoba
     window.addEventListener('resize', paint);
     document.addEventListener('input', function (e) { if (e.target.id === 'dict-text') dictText(e.target); });
     document.addEventListener('change', function (e) { var k = e.target.getAttribute('data-key') || ''; if (k.indexOf('dict:') === 0) dictField(k.split(':'), e.target.value); });
-    document.getElementById('sheet').addEventListener('focusin', markWall);
+    document.getElementById('sheet').addEventListener('focusin', markWall); document.getElementById('sheet').addEventListener('close', leaveOpening);
   }
   function paint() {
     var box = document.getElementById('dict-text'); if (box && box.scrollHeight > box.clientHeight) box.style.height = box.scrollHeight + 'px'; // a hosszabb szöveg is látszódjon, a max-height-ig
-    document.querySelectorAll('svg.plan').forEach(place); markWall();
+    drop(); document.querySelectorAll('svg.plan').forEach(place); markWall();
   }
 
-  root.HomeUI = { init: function (helpers) { ui = helpers; listen(); }, tab: tab, sheet: sheetView, field: field, click: click, find: find, paint: paint, forget: forgetDraft };
+  root.HomeUI = { owns: function (s) { return s.kind === 'room' || s.kind === 'opening' || s.kind === 'dict'; }, init: function (helpers) { ui = helpers; listen(); }, tab: tab, sheet: sheetView, field: field, click: click, find: find, paint: paint, forget: forgetDraft };
 })(window);

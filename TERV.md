@@ -117,7 +117,7 @@ A darabszám minden csőszakaszon átírható.
 - [x] 5. Diktálás a képernyőn
   - Kész, ha: a szövegmezőbe bediktált vagy beírt szövegből előnézet készül a szobákkal és méretekkel; a kérdéses adat kiemelve, egy koppintással javítható; a tervbe csak a „Rendben” után kerül; a szöveg hiba esetén sem vész el; hálózat nélkül is működik
   - A felhasználó 3–5 valódi, bediktált mondata tesztként bekerül, ha addig megadja. Ha nem, a feladat elkészülhet, de a zárójelentésben szerepeljen
-- [ ] 6. Ajtó, ablak, átjáró
+- [x] 6. Ajtó, ablak, átjáró
   - Ajtó: helye a falon, szélesség, magasság, nyitásirány. Ablaknál parapetmagasság is
   - Kész, ha: falra koppintva felvehető, ujjal arrébb húzható, számmal is átírható; két nyílás nem lóghat egymásba és a falról sem lóghat le; az alaprajzon az ajtó nyitása is látszik
 - [ ] 7. Szobák egymáshoz illesztése

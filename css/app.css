@@ -95,8 +95,25 @@ svg.i.sm { width: 18px; height: 18px; }
 .plan .floor { fill: var(--surface); } .plan .pr.bad .floor { fill: var(--err-soft); }
 .plan line { vector-effect: non-scaling-stroke; stroke-linecap: round; } .plan .wl { stroke: var(--text); stroke-width: 4px; } .plan .bad .wl { stroke: var(--err); } .plan .gap { stroke: var(--err); stroke-width: 2px; stroke-dasharray: 4 5; }
 .plan .wl.on { stroke: var(--accent); stroke-width: 7px; } .plan .labels { pointer-events: none; }
-.plan text { text-anchor: middle; fill: var(--text); font-size: 12px; } .plan .dim { dominant-baseline: central; font-weight: 500; } .plan .dim.on { fill: var(--accent); font-weight: 700; } .plan .no { font-weight: 700; fill: var(--accent); }
+.plan text { text-anchor: middle; fill: var(--text); font-size: 12px; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; } .plan .dim { dominant-baseline: central; font-weight: 500; } .plan .dim.on { fill: var(--accent); font-weight: 700; } .plan .no { font-weight: 700; fill: var(--accent); }
 .plan .n1 { font-size: 14px; font-weight: 700; } .plan .n2 { fill: var(--muted); }
+/* Nyílások a rajzon (openingSVG): a fal kivágása, rajta az ablak, az ajtólap és az íve, vagy az átjáró szaggatott vonala */
+.plan .op line, .plan .op path { vector-effect: non-scaling-stroke; stroke-linecap: butt; fill: none; stroke: var(--text); }
+.plan .op .cut { stroke: var(--surface); stroke-width: 6px; } .plan .op .jamb { stroke-width: 2px; } .plan .op .glass { stroke-width: 6px; } .plan .op .pane { stroke: var(--surface); stroke-width: 3px; }
+.plan .op .leaf { stroke-width: 2.5px; } .plan .op .arc { stroke-width: 1.2px; } .plan .op .pass { stroke-width: 1.5px; stroke-dasharray: 3 3; } .plan .op .shut { stroke: var(--warn); stroke-width: 2.5px; }
+.plan .op.bad line { stroke: var(--err); } .plan .op.bad .over { stroke-width: 8px; opacity: .75; } .plan .op.bad .cut { stroke: var(--err-soft); }
+.plan .op.on .leaf, .plan .op.on .arc, .plan .op.on .jamb, .plan .op.on .glass, .plan .op.on .pass, .plan .op.on .shut { stroke: var(--accent); } .plan .op.on .jamb { stroke-width: 3px; } .plan .op.bad.on line { stroke: var(--err); } .plan .wl.pick { stroke: var(--accent); }
+.plan .mark circle { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.5px; } .plan .mark text { dominant-baseline: central; font-weight: 700; fill: var(--warn); stroke: none; } .plan .mark.on circle { stroke-width: 3px; }
+.plan .dist { dominant-baseline: central; font-weight: 700; font-size: 13px; fill: var(--accent); } .plan-card { position: relative; } .home-plan { -webkit-touch-callout: none; } .home-plan.moving { cursor: grabbing; }
+.plan-tip { position: absolute; left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 0 14px; width: max-content; max-width: calc(100% - 40px); padding: 8px 14px; border-radius: 12px; background: var(--accent); color: var(--on-accent); font-size: 14px; pointer-events: none; font-variant-numeric: tabular-nums; }
+@media (pointer: coarse) { .home-plan { cursor: pointer; } }
+/* Nyílások listája és szerkesztője */
+.op-list { display: flex; flex-direction: column; } .op-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 8px 0; border: 0; border-top: 1px solid var(--border); background: none; text-align: left; overflow-wrap: anywhere; } .op-list .op-row:first-child { border-top: 0; }
+.op-row .tx { display: flex; flex-direction: column; min-width: 0; font-size: 13px; color: var(--muted); } .op-row b { font-size: 15px; color: var(--text); } .op-row.error .i, .op-row.error .why { color: var(--err); } .op-row.warn .i, .op-row.warn .why { color: var(--warn); }
+.op-row.short { min-height: 44px; margin-bottom: 8px; padding: 6px 12px; border: 0; border-radius: 10px; } .op-row.short b { font-size: 14px; } .op-row.short.error { background: var(--err-soft); } .op-row.short.warn { background: var(--warn-soft); }
+.issue.one { align-items: center; } .op-types { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .op-types .btn { padding: 0 4px; } .sheet-foot.one { grid-template-columns: 1fr; }
+.seg [data-key^="room:op:"] { min-height: 44px; } .need-seg .field, .field.need { color: var(--warn); } .need-seg .seg { box-shadow: 0 0 0 1px var(--warn); }
+.chip[data-act="opwall"] { min-height: 44px; color: var(--text); } .chip[data-act="opwall"][aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 /* A szoba szerkesztője: a rajz a görgethető rész fölött áll */
 .room-pre { flex-shrink: 0; padding: 8px 16px; background: var(--bg); border-bottom: 1px solid var(--border); } .room-plan { height: clamp(130px, 24vh, 230px); }
 .room-plan.none { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 14px; }

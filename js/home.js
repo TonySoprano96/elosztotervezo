@@ -6,7 +6,10 @@
             A falak abban a sorrendben állnak, ahogy a szobából a falakra nézve balról jobbra körbeérünk (felülről nézve az
             óramutató járása szerint). A fal bal sarka így mindig az eleje; a szoba szokásos sarka 'jobb', a beugró sarok 'bal'.
    nyílás = { id, type: az ET.OPENINGS egyike, wall: a fal azonosítója, left: a fal bal sarkától a nyílás bal széléig, width, height,
-              sill: parapetmagasság (csak ablaknál) }
+              sill: parapetmagasság (csak ablaknál),
+              hinge: a pánt oldala, 'bal' vagy 'jobb', swing: 'be' = ebbe a szobába nyílik, 'ki' = innen kifelé (csak ajtónál) }
+            A left, a hinge és a swing mindig a nyílás saját szobájából nézve értendő. A közös ajtó a másik szobából nézve
+            ugyanaz az ajtó, fordított hinge és swing értékkel, ezért elég egy helyen tárolni.
 
    Minden méret egész milliméter. null = még nem ismert: a program nem talál ki helyette értéket, a hiányt a képernyő jelzi.
    A nyílás a fal azonosítójára hivatkozik, nem a sorszámára, így fal beszúrásakor és törlésekor is a helyén marad.
@@ -45,6 +48,9 @@
     o.wall = walls[text(o.wall)] || null;
     o.left = whole(o.left, 0); o.width = whole(o.width, 1); o.height = whole(o.height, 1);
     if (o.type && ET.OPENINGS[o.type].sill) o.sill = whole(o.sill, 0);
+    // a korábban mentett ajtóban még nincs ilyen mező: a hiánya is „nem ismert”
+    if (o.hinge !== undefined && o.hinge !== 'bal' && o.hinge !== 'jobb') o.hinge = null;
+    if (o.swing !== undefined && o.swing !== 'be' && o.swing !== 'ki') o.swing = null;
   }
   function fixRoom(r, ids) {
     var walls = Object.create(null);
@@ -204,6 +210,85 @@
     });
   };
 
+  // ---- Nyílások a falon ----
+
+  function wallIndex(room, id) { return room.walls.map(function (w) { return w.id; }).indexOf(id); }
+  var INTO = { ajto: 'ajtóba', ablak: 'ablakba', atjaro: 'átjáróba' };
+  function hasSill(o) { return !!o.type && !!ET.OPENINGS[o.type].sill; }
+  // A többi nyílás, amelynek ezen a falon ismert a helye és a szélessége
+  function placed(room, wall, except) { return room.openings.filter(function (x) { return x.id !== except && x.wall === wall && x.left !== null && x.width !== null; }); }
+
+  /* Ami egy nyílással baj van: [{ code, level, text }]. Nem módosít, semmit nem dob el.
+       'hianyos' (warn): nem ismert a fajtája, a fala, a helye vagy a szélessége, ezért még nem rajzolható
+       'lelog'   (error): túllóg a falon
+       'utkozik' (error): egy másik nyílással közös része van. Az egymás mellé érő nyílás nem hiba.
+       'magas'   (error): a teteje a belmagasság fölött lenne
+     A szöveg kisbetűvel kezdődik, hogy a nyílás neve után állhasson. */
+  ET.openingIssues = function (room, o) {
+    var out = [], i = wallIndex(room, o.wall), len = i < 0 ? null : room.walls[i].len, w = o.width || 0, over, top;
+    function add(code, text) { out.push({ code: code, level: code === 'hianyos' ? 'warn' : 'error', text: text }); }
+    var miss = [o.type ? '' : 'a fajtája', i < 0 ? 'a fal' : '', o.left === null ? 'a helye' : '', o.width === null ? 'a szélessége' : ''].filter(Boolean), last = miss.pop();
+    if (last) add('hianyos', 'hiányzik ' + (miss.length ? miss.join(', ') + ' és ' : '') + last + '.');
+    if (len !== null && (over = (o.left || 0) + w - len) > 0) {
+      add('lelog', o.left === null ? centi(over) + '-rel szélesebb, mint ' + the(i + 1) + ' fal.' : centi(over) + '-rel lelóg ' + the(i + 1) + ' falról.');
+    }
+    if (i >= 0 && o.left !== null) placed(room, o.wall, o.id).forEach(function (x) {
+      if (o.left >= x.left + x.width || x.left >= o.left + w) return;
+      var common = Math.min(o.left + w, x.left + x.width) - Math.max(o.left, x.left);
+      add('utkozik', (w ? centi(common) + '-rel belelóg ' : 'beleesik ') + (x.type && x.type === o.type ? 'egy másik ' : 'egy ') + (INTO[x.type] || 'nyílásba') + '.');
+    });
+    top = (hasSill(o) && o.sill || 0) + (o.height || 0);
+    if (room.height !== null && top > room.height) add('magas', centi(top - room.height) + '-rel a belmagasság fölé ér.');
+    return out;
+  };
+
+  // A fal szabad szakaszai a bal saroktól: [{ from, to }]. except: ez a nyílás nem számít. Ha a fal hossza nem ismert, üres
+  ET.freeSpots = function (room, wall, except) {
+    var i = wallIndex(room, wall), at = 0, out = [], len = i < 0 ? null : room.walls[i].len; if (len === null) return out;
+    placed(room, wall, except).sort(function (a, b) { return a.left - b.left; }).concat({ left: len, width: 0 }).forEach(function (x) {
+      var to = Math.min(x.left, len); if (to > at) out.push({ from: at, to: to }); at = Math.max(at, x.left + x.width);
+    });
+    return out;
+  };
+
+  // A left-hez legközelebbi hely, ahol a nyílás elfér a falon, és nem ér bele másikba; null, ha sehol. Hiányzó szélességnél a bal széle számít
+  ET.slideOpening = function (room, o, left) {
+    var w = o.width || 0, best = null;
+    ET.freeSpots(room, o.wall, o.id).forEach(function (g) {
+      if (g.to - g.from < w) return;
+      var at = Math.min(Math.max(left, g.from), g.to - w); if (best === null || Math.abs(at - left) < Math.abs(best - left)) best = at;
+    });
+    return best;
+  };
+
+  /* Egy nyílás rajza. wall: a fal az ET.wallPath / ET.roomShape eredményéből. A pontok a szoba rajzán, mm-ben.
+       from, to: a bal és a jobb széle (hiányzó szélességnél ugyanaz)
+       bad:      hibás helyen van; ilyenkor a falon túllógó része rövidítve látszik
+       leaf:     a kinyitott ajtólap { hinge: a pánt, tip: a lap vége, end: idáig csukódik, cw: a tip → end ív az óramutató járása szerinti }, vagy null
+     null: még nem rajzolható */
+  ET.openingPlace = function (room, wall, o) {
+    if (!wall || o.left === null) return null;
+    var OVER = 250, w = o.width || 0, bad = ET.openingIssues(room, o).some(function (x) { return x.code === 'lelog' || x.code === 'utkozik'; });
+    function at(mm) { return { x: wall.from.x + wall.dir.x * mm, y: wall.from.y + wall.dir.y * mm }; }
+    var out = { from: at(Math.min(o.left, wall.len)), to: at(Math.min(o.left + w, wall.len + OVER)), bad: bad, leaf: null };
+    if (o.type === 'ajto' && w && !bad && o.hinge && o.swing) {
+      var left = o.hinge === 'bal', hinge = left ? out.from : out.to, k = o.swing === 'be' ? w : -w;
+      out.leaf = { hinge: hinge, end: left ? out.to : out.from, tip: { x: hinge.x + wall.inside.x * k, y: hinge.y + wall.inside.y * k }, cw: left !== (o.swing === 'be') };
+    }
+    return out;
+  };
+
+  // Ekkora helyet foglal a szoba a rajzon, a kifelé nyíló ajtókkal együtt: { l, t, r, b }
+  ET.roomBox = function (room, shape) {
+    var b = { l: 0, t: 0, r: 0, b: 0 };
+    function add(p) { b.l = Math.min(b.l, p.x); b.t = Math.min(b.t, p.y); b.r = Math.max(b.r, p.x); b.b = Math.max(b.b, p.y); }
+    shape.walls.forEach(function (w) {
+      add(w.to);
+      room.openings.forEach(function (o) { var p = o.wall === w.id && ET.openingPlace(room, w, o); if (p) [p.from, p.to].concat(p.leaf ? p.leaf.tip : []).forEach(add); });
+    });
+    return b;
+  };
+
   // A szoba legnagyobb belső téglalapja: ide fér a neve. { x, y, w, h } mm-ben; nem összezáró alaknál a befoglaló téglalap
   ET.roomCore = function (shape) {
     var pts = shape.walls.map(function (w) { return w.from; }).concat(shape.walls.map(function (w) { return w.to; }));
@@ -233,9 +318,9 @@
   ET.homeLayout = function (rooms) {
     var out = { rooms: [], w: 0, h: 0 }, G = ET.ROOM_GAP, sum = 0, x = 0, y = 0, tall = 0;
     var list = rooms.map(function (r) {
-      var s = ET.roomShape(r), l = 0, t = 0, R = 0, b = 0; if (!s.walls.length) return null;
-      s.walls.forEach(function (w) { l = Math.min(l, w.to.x); t = Math.min(t, w.to.y); R = Math.max(R, w.to.x); b = Math.max(b, w.to.y); });
-      sum += (R - l + G) * (b - t + G); return { room: r, shape: s, l: l, t: t, w: R - l, h: b - t };
+      var s = ET.roomShape(r); if (!s.walls.length) return null;
+      var b = ET.roomBox(r, s), w = b.r - b.l, h = b.b - b.t;
+      sum += (w + G) * (h + G); return { room: r, shape: s, l: b.l, t: b.t, w: w, h: h };
     }).filter(Boolean);
     var width = list.reduce(function (m, b) { return Math.max(m, b.w); }, Math.sqrt(sum)); // nagyjából négyzetes elrendezés, telefonon így a legnagyobb
     list.forEach(function (b) {
