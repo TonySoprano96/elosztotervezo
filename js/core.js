@@ -197,14 +197,13 @@
   };
 
   // A kapocs vezetőjének átállítása. A régi pontja megszűnik, ezért a rá kötött vezetékek is (cut: hány darab); ami emiatt nem kap
-  // betápot, az „nincs bekötve” lesz (unwired). Ha nullából vagy PE-ből lesz fázis, a hiányos készlethez csatlakozik.
+  // betápot, az „nincs bekötve” lesz (unwired). Új vezeték nem készül.
   ET.setPole = function (p, id, pole) {
-    var f = ET.find(p, id), was = f && isPhase(f.dev), fed;
+    var f = ET.find(p, id), fed;
     if (!f || f.dev.type !== 'fokapocs') return FAIL;
     fed = fedDirectly(p, f.dev);
-    var cut = wireOp(p, false, function () { f.dev.params.pole = pole; });
+    var cut = wireOp(p, function () { f.dev.params.pole = pole; });
     if (!isPhase(f.dev)) f.dev.feed = null;
-    else if (!was) { delete f.dev.feed; f.dev.feed = ET.feedOf(p, f.dev); wireFeeds(p, false); }
     return { ok: true, dev: f.dev, unwired: nowOpen(p, fed), cut: cut };
   };
 
@@ -214,13 +213,19 @@
   // A kapcsok a betáphoz igazítva, betápváltáskor; csak ET.reflow-n belül hívható.
   // 3F: minden L kapocs mellé L2 és L3 kerül. 1F: az L2 és az L3 megszűnik, kivéve ha olyan saját adata van, ami az elsőnek nincs meg.
   function matchTerminals(p) {
+    // félkész bekötésnél az összetartozó kapcsok betápja még eltérhet: az egymást kiegészítő készletek itt egynek számítanak
+    var sets = [];
     ET.phaseSets(p).forEach(function (set) {
+      var pair = sets.filter(function (s) { return !s.some(function (a) { return set.some(function (b) { return a.params.pole === b.params.pole; }); }); })[0];
+      if (pair) { set.forEach(function (d) { pair.push(d); }); pair.sort(function (a, b) { return a.params.pole < b.params.pole ? -1 : 1; }); } else sets.push(set.slice());
+    });
+    sets.forEach(function (set) {
       var first = set[0], prev = first, own = ET.ownData(first);
       if (p.meta.supply === '3F') {
         ['L1', 'L2', 'L3'].forEach(function (pole) {
           var d = set.filter(function (x) { return x.params.pole === pole; })[0], f = ET.find(p, prev.id);
           if (!d) {
-            d = { id: freeId(p, first.id + '-' + pole), type: 'fokapocs', params: Object.assign(clone(first.params), { pole: pole }), feed: first.feed };
+            d = { id: freeId(p, first.id + '-' + pole), type: 'fokapocs', params: Object.assign(clone(first.params), { pole: pole }), feed: null };
             ['brand', 'article'].forEach(function (k) { if (own[k]) d[k] = own[k]; }); // ugyanaz a gyártmány
             insert(p, f.r, f.i + 1, d, f.dev.pos + ET.modulesOf(f.dev));
           }
@@ -232,7 +237,6 @@
       set.slice(1).forEach(function (d) {
         var o = ET.ownData(d); if (OWN.some(function (k) { return o[k] && o[k] !== own[k]; })) return;
         var f = ET.find(p, d.id), row = p.rows[f.r], m = ET.modulesOf(d), end = d.pos + m;
-        ET.allDevices(p).forEach(function (x) { if (x.feed === d.id) x.feed = first.id; });
         row.splice(f.i, 1);
         // a közvetlenül mögötte álló kapcsok visszazárnak, a többi készülék a helyén marad
         for (var j = f.i; row[j] && row[j].type === 'fokapocs' && row[j].pos === end; j++) { end += ET.modulesOf(row[j]); row[j].pos -= m; }
@@ -241,24 +245,23 @@
   }
 
   // Betáp váltása 1F és 3F között. over: azok a sorok, amelyek az új kapcsok miatt teltek túl (készülék nem vész el);
-  // cut: hány vezeték szűnt meg. A készülékek betápja megmarad: amelyiknek megszűnt a fázisa, az az L-re kerül át.
+  // cut: hány vezeték szűnt meg a megszűnő fázisokkal. Ami megmaradt ponton van, az marad; új vezeték nem készül.
   ET.setSupply = function (p, supply) {
-    wireFeeds(p, false);
-    var before = p.wires, over = ET.reflow(p, function () {
-      var change = p.meta.supply !== supply;
-      p.meta.supply = supply;
-      if (change) matchTerminals(p);
-      syncTerminals(p);
-      if (supply === '1F') ET.allDevices(p).forEach(function (d) { if (d.circuit) d.circuit.phase = 'L1'; });
+    var over, cut = wireOp(p, function () {
+      over = ET.reflow(p, function () {
+        var change = p.meta.supply !== supply;
+        p.meta.supply = supply;
+        if (change) matchTerminals(p);
+        syncTerminals(p);
+        if (supply === '1F') ET.allDevices(p).forEach(function (d) { if (d.circuit) d.circuit.phase = 'L1'; });
+      });
     });
-    wireFeeds(p, false);
-    var now = {}; p.wires.forEach(function (w) { now[wireKey(w)] = true; });
-    return { ok: true, over: over, cut: before.filter(function (w) { return !now[wireKey(w)]; }).length };
+    return { ok: true, over: over, cut: cut };
   };
 
   // A betáp módjának váltása: a megszűnő betáppontok és a PEN szétválasztásának vezetékei eltűnnek (cut: hány darab)
   ET.setEarthing = function (p, mode) {
-    return { ok: true, cut: wireOp(p, false, function () { p.meta.earthing = mode === 'PEN' ? 'PEN' : 'N+PE'; }) };
+    return { ok: true, cut: wireOp(p, function () { p.meta.earthing = mode === 'PEN' ? 'PEN' : 'N+PE'; }) };
   };
 
   // meta.earthing: hogyan érkezik a betáp: 'PEN' = közös vezetőn, 'N+PE' = már szétválasztva. Ettől függnek a betáp pontjai, ellenőrzés nem épül rá.
@@ -279,8 +282,7 @@
       while (p.rows.length < p.cabinet.rows) p.rows.push([]);
       syncTerminals(p);
       ET.reflow(p, function () {});
-      storeFeeds(p);
-      wireFeeds(p, true);
+      ET.allDevices(p).forEach(function (d) { d.feed = null; }); // a sablon is vezeték nélkül indul, a felhasználó köti be
     }
     return p;
   };
@@ -337,11 +339,9 @@
     while (p.rows.length < p.cabinet.rows) p.rows.push([]);
     syncTerminals(p); // előbb a szélesség, utána a helyek
     ET.reflow(p, function () {});
-    // Amelyik készüléknek nincs tárolt betápja, de a terv már vezetékes, annál a vezetékek döntenek; vezeték nélküli régi tervnél fordítva
-    if (Array.isArray(p.wires)) { var t = ET.trace(p); ET.allDevices(p).forEach(function (d) { if (d.feed === undefined) d.feed = t.feed[d.id] || null; }); }
-    else p.wires = [];
-    storeFeeds(p);
-    wireFeeds(p, true);
+    // Vezetékes tervnél a vezetékek döntenek, új nem készül. A vezetékek előtti terv „honnan kap betápot” adatából itt, egyszer lesznek vezetékek.
+    if (Array.isArray(p.wires)) { var t = ET.trace(p); ET.allDevices(p).forEach(function (d) { if (d.feed === undefined) d.feed = t.feed[d.id] || null; }); storeFeeds(p); wireOp(p, function () {}); }
+    else { p.wires = []; storeFeeds(p); wireFeeds(p, true); }
     return p;
   };
 
@@ -364,7 +364,7 @@
   // Ha a készülék pontjai is változnak, a megszűnő pontok vezetékei eltűnnek (cut: hány darab), a többi marad.
   ET.setParam = function (p, id, key, v) {
     var f = ET.find(p, id), d = f && f.dev, cut; if (!d) return FAIL;
-    cut = wireOp(p, false, function () {
+    cut = wireOp(p, function () {
       ET.reflow(p, function () {
         var m = ET.defaultModules(d);
         d.params[key] = v;
@@ -374,12 +374,15 @@
     if (key === 'poles' && d.circuit) d.circuit.phase = ET.is3P(d) ? '3F' : d.circuit.phase === '3F' ? 'L1' : d.circuit.phase;
     return { ok: true, dev: d, cut: cut };
   };
-  // Az 1P kör fázisának átállítása: a vezetéke is átkerül, ha onnan, ahonnan betápot kap, ez a fázis is elérhető
+  // Az 1P kör fázisának átállítása, amíg nincs fázisra kötve; utána a vezetéke adja meg a fázisát (ET.wiredPhase)
   ET.setPhase = function (p, id, phase) {
-    var f = ET.find(p, id); if (!f || !f.dev.circuit) return FAIL;
-    f.dev.circuit.phase = phase; wireFeeds(p, false);
+    var f = ET.find(p, id), ph = f && f.dev.circuit && ET.wiredPhase(p, f.dev); if (!f || !f.dev.circuit) return FAIL;
+    if (ph && ph !== phase) return { ok: false, error: 'A kör a vezetéke szerint az ' + ph + ' fázison van. Másik fázishoz a Szekrény fülön, Kötés módban kösd át.' };
+    f.dev.circuit.phase = phase;
     return { ok: true, dev: f.dev };
   };
+  // Melyik fázisra van kötve a kör a vezetékek szerint; null: nincs, vagy még nem tudni
+  ET.wiredPhase = function (p, dev) { return ET.trace(p).phase[dev.id] || null; };
 
   // ---- Készülékek mozgatása, másolása, törlése ----
   // Mindegyik { ok: true, dev, cut } vagy { ok: false } eredményt ad; cut: hány vezeték szűnt meg, ami mozgatáskor és másoláskor
@@ -401,12 +404,12 @@
 
   // Új készülék az afterId készülék mögé, vagy ha abban a sorban nem fér el (vagy nincs ilyen): az első helyre, ahol egybefüggően elfér.
   // packed: annak a sornak a száma, amelyikben csak szétszórva volt elég hely, ezért össze kellett tolni; különben null.
-  // A betápja a derivedFeed szabálya szerint adódik (kör: a balra eső FI; FI: a főelosztó kapocs), és rögtön el is tárolódik.
+  // Bekötetlenül kerül be: vezeték csak a felhasználó kötéséből lesz (ET.connect).
   ET.addDevice = function (p, dev, afterId) {
     var f = afterId ? ET.find(p, afterId) : null, m = ET.modulesOf(dev), r = 0, gap = null, packed = null;
+    dev.feed = null;
     if (f && ET.fits(p, f.r, dev)) {
       packed = insertAfter(p, f, dev);
-      dev.feed = ET.feedOf(p, dev); wireFeeds(p, false);
       return { ok: true, dev: dev, packed: packed };
     }
     while (r < p.cabinet.rows && !(ET.fits(p, r, dev) && (gap = firstGap(p, r, m)))) r++;
@@ -420,7 +423,6 @@
       if (!gap) { arrange(row, p.cabinet.modules, true).forEach(function (x, i) { row[i].pos = x; }); gap = { k: row.length, pos: ET.rowUsed(row) }; }
       insert(p, r, gap.k, dev, gap.pos);
     });
-    dev.feed = ET.feedOf(p, dev); wireFeeds(p, false);
     return { ok: true, dev: dev, packed: packed };
   };
   // Közvetlenül a megtalált (f) készülék mögé; a szomszédok csak annyira mozdulnak, amennyire kell. A sorban legyen elég hely.
@@ -489,13 +491,13 @@
     return { ok: true, dev: f.dev, cut: 0 };
   };
 
-  // Másolat közvetlenül az eredeti mellé, új azonosítóval; ugyanonnan kap betápot. packed: lásd addDevice
+  // Másolat közvetlenül az eredeti mellé, új azonosítóval, bekötetlenül. packed: lásd addDevice
   ET.duplicateDevice = function (p, id) {
     var f = ET.find(p, id);
     if (!f || !ET.fits(p, f.r, f.dev)) return FAIL;
     var copy = clone(f.dev);
-    copy.id = freeId(p, uid());
-    var packed = insertAfter(p, f, copy); wireFeeds(p, false);
+    copy.id = freeId(p, uid()); copy.feed = null;
+    var packed = insertAfter(p, f, copy);
     return { packed: packed, ok: true, dev: copy, cut: 0 };
   };
 
@@ -503,7 +505,7 @@
   // át máshová; amelyikhez más fáziskapocsról is megy vezeték, az onnan kap tovább betápot.
   ET.removeDevice = function (p, id) {
     var f = ET.find(p, id); if (!f) return FAIL;
-    var fed = fedDirectly(p, f.dev), cut = wireOp(p, false, function () {
+    var fed = fedDirectly(p, f.dev), cut = wireOp(p, function () {
       ET.reflow(p, function () { p.rows[f.r].splice(f.i, 1); }); // a többi a helyén marad
     });
     return { ok: true, dev: f.dev, unwired: nowOpen(p, fed), cut: cut };
@@ -528,11 +530,11 @@
   // ---- Kapcsolatok: honnan kap betápot a készülék ----
   // dev.feed: egy másik készülék azonosítója, 'main' = főbetáp, null = nincs bekötve. A fázisvezetékek bejárásának tárolt eredménye
   // (lásd lentebb, Vezetékek pontról pontra), a rajz és a számítások ezt olvassák.
-  // Ha nincs feed mező (régi terv, sablon, még el nem helyezett készülék), a betáp a régi szabályból adódik:
+  // Ha nincs feed mező (régi terv), a betáp a régi szabályból adódik:
   // kör adatainál választott FI, vagy „auto” = a sorban balra eső legközelebbi FI; az FI és a kombi a főelosztó kapocsról
   // kap betápot, ha van a tervben (több közül az elsőről), különben a főbetápról; az új fázis kapocs ahhoz a készlethez
-  // csatlakozik, amelyikből ez a fázis hiányzik. Megnyitáskor és hozzáadáskor
-  // ez el is tárolódik (storeFeeds, addDevice); onnantól csak a feed számít, a circuit.rcd nem.
+  // csatlakozik, amelyikből ez a fázis hiányzik. Megnyitáskor
+  // ez el is tárolódik (storeFeeds); onnantól csak a feed számít, a circuit.rcd nem.
   function derivedFeed(p, dev) {
     if (!ET.takesFeed(dev)) return null;
     if (dev.type === 'fokapocs') {
@@ -575,6 +577,7 @@
 
   // Bekötés; source: készülék azonosítója, 'main' vagy null. Eredmény: { ok: true, dev } vagy { ok: false, reason }
   // A fázis kapcsa a készletével együtt kap betápot, és forrásként is a készletet jelenti. A megfelelő fázisvezetékeket teszi be és veszi ki.
+  // A képernyő nem használja (az pontról pontra köt); a régi adatokhoz és a tesztekhez való.
   // Utána minden készülék betápja tárolva van, nem függ a helyétől, ezért későbbi mozgatás sem hozhat létre önmagába visszatérő kötést.
   ET.setFeed = function (p, id, source) {
     function no(reason) { return { ok: false, reason: reason }; }
@@ -593,7 +596,7 @@
     return { ok: true, dev: f.dev };
   };
 
-  // Megnyitáskor és sablonból induláskor minden készülék kötését eltárolja: a régi tervekét a régi szabály szerint,
+  // Megnyitáskor minden készülék kötését eltárolja: a régi tervekét a régi szabály szerint,
   // a meglévőket változatlanul; érvénytelen vagy önmagába visszatérő kötés helyett „nincs bekötve”.
   function storeFeeds(p) {
     var devs = ET.allDevices(p);
@@ -611,7 +614,8 @@
   // ---- Vezetékek pontról pontra ----
   // p.wires: [{ a: { dev, pt }, b: { dev, pt } }], irány nélkül; dev: készülék azonosítója vagy 'main' (a betáp), pt: a pont azonosítója.
   // Egy pontra több vezeték is mehet. A lista mindig rendezett és hibátlan (network), ezért ugyanaz a bekötés ugyanazt a fájlt adja.
-  // A fázis útja (dev.feed) ebből adódik. A képernyő egyelőre a dev.feed szerint köt (setFeed): az ennek megfelelő vezetékeket a wireFeeds teszi be.
+  // A fázis útja (dev.feed) ebből adódik. A képernyő pontról pontra köt (connect, disconnect).
+  // Magától csak a vezetékek előtti terv megnyitásakor készül vezeték (wireFeeds).
 
   // A készülék (vagy 'main': a betáp) csatlakozópontjai: felül balról jobbra, utána alul balról jobbra.
   // { id, side: 'top' | 'bottom' | 'both' (kapocs: egy közös pont, mindkét oldalról elérhető), at: a pont közepe modulban a készülék bal
@@ -821,11 +825,19 @@
   }
 
   // Olyan változtatás, amelyben a vezetékek döntenek: a megszűnő pontok vezetékei eltűnnek, és amelyik készülék bekötése ettől változott,
-  // annak a betápja és az 1P kör fázisa a vezetékekből adódik. x: plan(p, all), ha már megvan. Eredmény: hány vezeték szűnt meg.
-  function wireOp(p, all, change, x) {
-    x = x || plan(p, all); store(p, x);
+  // annak a betápja és az 1P kör fázisa a vezetékekből adódik. Új vezetéket nem tesz be. Eredmény: hány vezeték szűnt meg.
+  // x: state(p), ha már megvan.
+  function state(p) {
+    var net = network(p, p.wires), feeds = {}, t;
+    ET.allDevices(p).filter(ET.takesFeed).forEach(function (d) { feeds[d.id] = d.feed === undefined ? undefined : ET.feedOf(p, d); });
+    t = trace(net, feeds);
+    for (var id in feeds) if (feeds[id] === undefined && t.feed[id]) feeds[id] = t.feed[id];
+    return { net: net, feeds: feeds, t: t };
+  }
+  function wireOp(p, change, x) {
+    x = x || state(p); store(p, x);
     change();
-    var had = p.wires.length, net = network(p, p.wires), t = trace(net, x.feeds), feeds = {}, wish = {}, wishes = 0;
+    var had = p.wires.length, net = network(p, p.wires), t = trace(net, x.feeds), feeds = {}, wish = {};
     p.wires = net.wires;
     var devs = ET.allDevices(p).filter(ET.takesFeed);
     // előbb a fáziskapcsok: ezek betápjától függ, hogy mi számít azonos forrásnak
@@ -833,12 +845,11 @@
     devs.forEach(function (d) {
       var old = x.feeds[d.id], was = x.t.feed[d.id] || null, now = t.feed[d.id] || null; if (old === undefined && !now) return;
       var keep = old === null || old === 'main' || (old && net.devs[old]), ph = t.phase[d.id];
-      // a vezetékkel eddig sem megvalósítható, régi kötés megmarad, amíg a készülék bekötése nem változik
-      if (keep && now === was && !sameSource(x.net, was, old, x.feeds)) { wish[d.id] = true; wishes++; }
+      // a vezetékkel nem megvalósítható, régi kötés megmarad, amíg a készülék vezetéket nem kap
+      if (keep && old && !now && !was) wish[d.id] = true;
       else if (!keep || !(isPhase(d) ? now === was : sameSource(net, now, old, feeds))) old = now;
       d.feed = feeds[d.id] = old;
       if (ph && ph !== x.t.phase[d.id]) d.circuit.phase = p.meta.supply === '3F' ? ph : 'L1';
-      else if (ph && ph !== d.circuit.phase) wishes++;
     });
     // a betáp nélküli részeken az irány a már új adatoktól is függhet: addig ismételve, amíg változik
     for (var k = 0, more = true; more && k < 5; k++) {
@@ -846,24 +857,29 @@
       devs.forEach(function (d) { if (feeds[d.id] !== undefined && !wish[d.id] && !sameSource(net, t.feed[d.id], feeds[d.id], feeds)) { d.feed = feeds[d.id] = t.feed[d.id] || null; more = true; } });
     }
     ET.allDevices(p).forEach(function (d) { if (d.feed && !ET.takesFeed(d)) d.feed = null; });
-    if (wishes) wireFeeds(p, false); // egy régi kötés a változás után már megvalósítható lehet
     return had - net.wires.length;
   }
 
   // Két pont összekötése; a és b: { dev: készülék azonosítója vagy 'main', pt: pont azonosítója }, a sorrendjük mindegy.
   // Eredmény: { ok: true } vagy { ok: false, error: az ok magyarul }; elutasításkor a terv nem változik.
   ET.connect = function (p, a, b) {
-    var x = plan(p, true), error = wireProblem(x.net, p, a, b);
+    var x = state(p), error = wireProblem(x.net, p, a, b);
     if (error) return { ok: false, error: error };
-    wireOp(p, true, function () { p.wires = p.wires.concat(ordered(a, b)); }, x);
+    wireOp(p, function () { p.wires = p.wires.concat(ordered(a, b)); }, x);
     return { ok: true };
+  };
+  // Mivel köthető össze az a pont? Pontonként ('készülék|pont' kulccsal): null = összeköthető, különben az ok
+  ET.connectable = function (p, a) {
+    var net = network(p, p.wires), res = {};
+    net.list.forEach(function (n) { res[n.id + '|' + n.pt.id] = wireProblem(net, p, a, { dev: n.id, pt: n.pt.id }); });
+    return res;
   };
   // Vezeték levétele: disconnect(p, a, b) vagy disconnect(p, vezeték)
   ET.disconnect = function (p, a, b) {
     if (a && a.a) { b = a.b; a = a.a; }
-    var x = plan(p, true), key = a && b && wireKey(ordered(a, b));
+    var x = state(p), key = a && b && wireKey(ordered(a, b));
     if (!key || !x.net.wires.some(function (w) { return wireKey(w) === key; })) return { ok: false, error: 'Ez a két pont nincs összekötve.' };
-    wireOp(p, true, function () { p.wires = p.wires.filter(function (w) { return wireKey(w) !== key; }); }, x);
+    wireOp(p, function () { p.wires = p.wires.filter(function (w) { return wireKey(w) !== key; }); }, x);
     return { ok: true };
   };
 
@@ -1050,12 +1066,15 @@
         add('error', '3 fázisú készülék 1 fázisú betápnál', ET.typeOf(d).name + ': ' + ET.typeOf(d).bom(d.params) + '. Állítsd át, vagy módosítsd a betápot 3 fázisra.', d.id);
     });
 
-    // Bekötetlen készülékek; a fázis kapcsai készletenként egyszer
+    // Bekötetlen készülékek; a fázis kapcsai készletenként egyszer. Amíg egyetlen vezeték sincs, egy összefoglaló jelzés szól az egészről,
+    // és a bekötéstől függő ellenőrzések (FI-védelem, az FI-k körei) kimaradnak
     var fis = ET.rcds(p), open = devs.filter(function (d) { return ET.takesFeed(d) && !ET.feedOf(p, d) && ET.sourceId(p, d.id) === d.id; });
-    open.forEach(function (d) {
+    var blank = open.length > 0 && !(p.wires || []).length && devs.every(function (d) { return !ET.feedOf(p, d); });
+    if (blank) add('error', 'Még nincs bekötve semmi', open.length + ' készülék vár bekötésre. A Szekrény fülön, Kötés módban nyomd meg az egyik csatlakozópontot, utána a másikat. Az FI-védelmet a program a bekötés után ellenőrzi.');
+    else open.forEach(function (d) {
       var c = circs.filter(function (x) { return x.dev === d; })[0], n = ET.circuitsUnder(p, d).length;
       add('error', (c ? cname(c) : d.type === 'fi' ? 'FI ' + (fis.indexOf(d) + 1) : ET.typeOf(d).name) + ': nincs bekötve',
-        'Nincs megadva, honnan kap betápot.' + (n ? ' Rajta keresztül ' + n + ' kör kapna betápot.' : '') + ' A készülék adatainál vagy a Szekrény fülön, Kötés módban adható meg.', d.id);
+        'Nem érkezik hozzá fázisvezeték.' + (n ? ' Rajta keresztül ' + n + ' kör kapna betápot.' : '') + ' A Szekrény fülön, Kötés módban köthető be.', d.id);
     });
     if (devs.length && !open.length) passed.push('Minden készülék be van kötve');
 
@@ -1065,7 +1084,7 @@
     });
     blocks.forEach(function (d, i) { if (blocks.some(function (x, j) { return j < i && x.params.pole === d.params.pole; })) twin.push(d); });
     function poleList(list) { return list.filter(function (x, i) { return list.indexOf(x) === i; }).join(', '); }
-    if (twin.length) add('tip', 'Több azonos főelosztó kapocs: ' + poleList(twin.map(function (d) { return ET.poleName(d.params); })), 'A betáp vezetőnként egy főelosztó kapocsba érkezik. Ha a másikra nincs szükség, töröld, vagy állítsd át a vezetőjét. Az újonnan felvett FI-relék az elsőről kapnak betápot.', twin[0].id);
+    if (twin.length) add('tip', 'Több azonos főelosztó kapocs: ' + poleList(twin.map(function (d) { return ET.poleName(d.params); })), 'A betáp vezetőnként egy főelosztó kapocsba érkezik. Ha a másikra nincs szükség, töröld, vagy állítsd át a vezetőjét.', twin[0].id);
     if (blocks.length && lack.length) add('tip', 'Hiányzó főelosztó kapocs: ' + poleList(lack.map(function (x) { return ET.poleName({ pole: x, ph: supply }); })), (supply === '3F' ? '3 fázisnál öt' : '1 fázisnál három') + ' kapocs kell, vezetőnként egy. A Szekrény fülön, a Továbbiak közül vehető fel.', blocks[0].id);
 
     // Körönkénti ellenőrzések
@@ -1087,7 +1106,8 @@
       if (vd !== null && vd > lim) { vdOk = false; add('warn', cname(c) + ': nagy feszültségesés', 'Feszültségesés ' + fmt(vd) + ' % (' + fmt(num(ci.length), 0) + ' m, ' + fmt(cs) + ' mm², ' + fmt(num(ci.power)) + ' kW). A határ ' + lim + ' %. Vastagabb kábel javasolt.', d.id); }
       // FI
       var rcds = ET.rcdsOf(p, d), rcd = rcds[0], has30 = rcds.some(function (f) { return num(f.params.idn) <= 30; });
-      if (ct.rcd30 && !has30) { rcdOk = false; add('error', cname(c) + ': hiányzó 30 mA-es FI', ct.name + ' körnél kötelező a legfeljebb 30 mA-es áram-védőkapcsoló.', d.id); }
+      if (blank) rcdOk = false;
+      else if (ct.rcd30 && !has30) { rcdOk = false; add('error', cname(c) + ': hiányzó 30 mA-es FI', ct.name + ' körnél kötelező a legfeljebb 30 mA-es áram-védőkapcsoló.', d.id); }
       else if (ct.light && !has30) { rcdOk = false; add('warn', cname(c) + ': világítás FI nélkül', 'Lakásban a világítási köröket is 30 mA-es FI-vel kell védeni (MSZ HD 60364-4-41).', d.id); }
       if (ct.ev && rcd && !(rcd.params.rtype === 'B' || ((rcd.params.rtype === 'A' || rcd.params.rtype === 'F') && ci.ev6))) { rcdOk = false; add('error', cname(c) + ': EV-töltő FI típusa', 'EV-töltőhöz B típusú FI kell, vagy A típus + 6 mA DC-hibaáram-érzékelés (ezt a kör adatainál jelöld, ha a töltőben megvan).', d.id); }
       if (rcd && rcd.params.rtype === 'AC') add('tip', cname(c) + ': AC típusú FI', 'Mai készülékeknél (inverteres, elektronikus) A típusú FI ajánlott.', rcd.id);
@@ -1103,7 +1123,8 @@
     ET.rcds(p).forEach(function (f, idx) {
       var under = ET.circuitsUnder(p, f), own = under.filter(function (c) { return ET.rcdOf(p, c.dev) === f; }); // own: ezeket ez az FI kapcsolja le
       var name = 'FI ' + (idx + 1);
-      if (!under.length) { add('tip', name + ' alatt nincs kör', 'Ehhez az FI-relához nem tartozik kör. Az FI-től jobbra, ugyanabba a sorba felvett új kör automatikusan alá kerül, a meglévő körök pedig a kör adatainál vagy Kötés módban köthetők át.', f.id); return; }
+      if (blank) { fiOk = false; return; }
+      if (!under.length) { add('tip', name + ' alatt nincs kör', 'Ehhez az FI-relához nem tartozik kör. A Szekrény fülön, Kötés módban kösd az FI alsó pontját a kismegszakítókhoz.', f.id); return; }
       if (own.length > R.maxPerFi) { fiOk = false; add('tip', name + ' alatt ' + own.length + ' kör van', 'Egy hiba az összes kört lekapcsolja. Érdemes több FI-re bontani (saját határ: ' + R.maxPerFi + ' kör).', f.id); }
       var ph = ET.loadsUnder(p, f);
       var maxI = Math.max(ph.L1, ph.L2, ph.L3);

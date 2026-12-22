@@ -393,13 +393,13 @@
   function dev(type, params) { return { type: type, params: params || {} }; }
   function terminals(supply) { return ET.poles(supply).map(function (x) { return dev('fokapocs', { ph: supply, pole: x }); }); }
 
-  // Üresen induló új terv: betáp, főelosztó kapcsok, és innen mennek majd az FI-relék
+  // Üresen induló új terv: főelosztó kapcsok, bekötetlenül
   ET.NEW_PLAN = {
     meta: { supply: '1F' }, cabinet: { rows: 2, modules: 12, mount: 'Falon kívüli', ip: 'IP40' },
     rows: [terminals('1F'), []]
   };
 
-  // A betáp a főelosztó kapcsokba érkezik, az FI-relék onnan kapnak betápot (derivedFeed a core.js-ben)
+  // A készülékek a helyükön vannak, vezeték nélkül: a bekötést a felhasználó csinálja meg pontról pontra
   ET.TEMPLATES = [
     {
       id: 'lakas1f', name: 'Lakás 1F', desc: '3×12 modul · 2 FI · 8 kör',

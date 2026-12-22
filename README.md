@@ -75,7 +75,7 @@ node tests/screen.test.js
 ```
 
 A képernyőtesztekhez Playwright és Chromium kell; ha nincs a gépen, a teszt üzenettel kihagyja magát.
-Név szerint szűrhető, és részekre bontva egyszerre is futtatható, például `node tests/screen.test.js "teljes folyamat"` vagy `node tests/screen.test.js ujjal`.
+Név szerint szűrhető, és részekre bontva egyszerre is futtatható, például `node tests/screen.test.js "teljes folyamat"` vagy `node tests/screen.test.js ujjal`. A teljes futtatás sorszám szerint is felosztható: `--resz=2/6` a tesztek hat részéből a másodikat futtatja.
 
 ## Közzététel (GitHub Pages)
 
