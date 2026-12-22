@@ -144,14 +144,14 @@ A darabszám minden csőszakaszon átírható.
 - [ ] 9. Szerelvények és az elosztó elhelyezése (előtte: K2)
   - Dugalj (1–5-ös sorolva), kapcsolók a K5 táblázat szerint, lámpahely falon és mennyezeten, egyfázisú és háromfázisú kiállás, kötődoboz, elosztószekrény, egyéb saját névvel
   - Kész, ha: alaprajzon falra vagy mennyezetre koppintva letehető, az alapmagassággal; a helye és magassága számmal is átírható; ujjal húzható; elosztóból csak egy lehet; nyílásba tett szerelvényt jelez
-- [ ] 10. Falnézet
-  - Kész, ha: bármelyik fal szemből megnyitható, a nyílások és szerelvények mérethelyesen, a saroktól és padlótól mért méretekkel látszanak; itt is letehető és húzható szerelvény; a falak között lapozni lehet; az alaprajz és a falnézet mindig ugyanazt mutatja
 - [ ] 11. Nyomvonal adatmodellje és hossza (előtte: K3)
   - Csőszakasz két pont között, töréspontokkal, felület szerint: fal, aljzat, födém. Szerelvény, doboz és elosztó a csomópont; csőből csak csomópontban lehet elágazni
   - Kész, ha: a „Számpéldák” 1–4. nyers hosszai kijönnek; egy szakasz a felületek között is válthat, a függőleges részekkel együtt; nincs lebegő vagy nulla hosszú szakasz; szerelvény mozgatásakor a cső vége követi, törlésekor a program megmondja, mely szakaszok szűnnek meg
 - [ ] 12. Nyomvonal rajzolása
   - Kézi rajzolás: a felhasználó választja a felületet (fal, aljzat, födém), és pontról pontra ő rajzolja a csövet oda, ahová akarja; a pontok utólag ujjal húzhatók, törölhetők, beszúrhatók. A függőleges fel- és leállás a felületváltásból adódik. Automatikus útvonal nincs
   - Kész, ha: telefonon, tetszőleges töréspontokkal berajzolható egy cső a dugaljtól az elosztóig; a pont a közeli szerelvényhez, falhoz és derékszöghöz igazodik, de ez kikapcsolható; sorban több szerelvény is felfűzhető; a három felület színben és vonalfajtában is eltér, fekete-fehérben is megkülönböztethető; felületenként ki-be kapcsolható; nyíláson átmenő fali csövet jelez
+- [ ] 10. Falnézet (a 12. után, mert a felhasználó előbb a szerelvényeket és a nyomvonalat kérte)
+  - Kész, ha: bármelyik fal szemből megnyitható, a nyílások és szerelvények mérethelyesen, a saroktól és padlótól mért méretekkel látszanak; itt is letehető és húzható szerelvény; a falak között lapozni lehet; az alaprajz és a falnézet mindig ugyanazt mutatja
 - [ ] 13. Körök hozzárendelése és nyomvonal 3D-ben
   - Kész, ha: szerelvényhez a terv meglévő köre rendelhető, vagy innen új kör vehető fel; a kör törlésekor a szerelvény megmarad „nincs körhöz rendelve” jellel; egy kör kiválasztásakor az összes szerelvénye és csöve kiemelődik alaprajzon, falnézeten és 3D-ben; 3D-ben az aljzatban és födémben futó cső is látszik
 
