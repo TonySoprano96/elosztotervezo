@@ -1,6 +1,6 @@
 # Terv: lakástervező
 
-Állapot: a felhasználó az 1. szakaszt (1–8. feladat) elindította, 2026-12-22. A 2. szakasz az ő külön jelzésére indul.
+Állapot: a felhasználó az 1. szakaszt (1–8. feladat) elindította, 2026-12-22. A 2. szakasz (9–13. feladat) is elindult, 2026-12-22, a felhasználó kérésére.
 
 Cél: a felhasználó a helyszínen lemért lakásból alaprajzot és 3D nézetet kap, bejelöli az elosztót, a szerelvényeket és a csövek útját, a program pedig kiszámolja, mennyi gégecső és vezeték kell, és ezt összeköti az elosztó köreivel.
 Teszt: `for f in tests/*.test.js; do node "$f" || exit 1; done`
@@ -48,6 +48,8 @@ Az 1. szakaszt egyik sem akadályozza. Az „Előtte” oszlop mutatja, melyik f
 | K4 | Melyik csőméreteket használod, és melyikbe mennyi vezeték fér? | A csőméretet te választod szakaszonként. Telítettséget csak a te táblázatod alapján jelez a program | 14. |
 | K5 | Hány vezeték megy a kapcsolókhoz és a lámpákhoz? | Lásd a „Vezetékek száma” táblázatot | 14. |
 | K6 | A feszültségeséshez a 20%-kal növelt hosszal számoljunk? | Igen, ez a biztonságosabb | 17. |
+
+K2 és K3: a felhasználó még nem válaszolt (kártya nála van). A 2. szakasz addig a javasolt értékekkel készül, `js/home-data.js`-ben egy helyen, „javaslat, nem jóváhagyott” megjegyzéssel, tervenként átírhatóan.
 
 ### Vezetékek száma (K5, jóváhagyandó)
 
