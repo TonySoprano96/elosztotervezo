@@ -33,10 +33,16 @@
 
   // ---- Készülékek ----
   ET.typeOf = function (dev) { return ET.TYPES[dev.type] || ET.TYPES.egyeb; };
-  ET.modulesOf = function (dev) { return Math.max(1, Math.ceil(num(ET.typeOf(dev).modules(dev.params || {}), 1))); };
+  // Alapszélesség modulban, a készülék adatai szerint
+  ET.defaultModules = function (dev) { return Math.max(1, Math.ceil(num(ET.typeOf(dev).modules(dev.params || {}), 1))); };
+  // dev.width: ettől eltérő, tárolt szélesség. Kézzel állítva megmarad; dev.kept: a korábbi változattal mentett tervből maradt, az alapszélesség
+  // változásakor (pl. más pólusszám) megszűnik. Aminek a szélessége a mezői között van (sized), annál nincs dev.width.
+  ET.modulesOf = function (dev) { return dev.width || ET.defaultModules(dev); };
+  ET.MAX_WIDTH = 24;
   ET.rowUsed = function (row) { return row.reduce(function (s, d) { return s + ET.modulesOf(d); }, 0); };
   ET.isCircuit = function (dev) { return !!ET.typeOf(dev).circuit; };
-  ET.is3P = function (dev) { return dev.type === 'mcb' && dev.params.poles === '3P'; };
+  // Háromfázisú kör: a védelme mindhárom fázist viszi. A 2P (mint az 1P+N) egyfázisú
+  ET.is3P = function (dev) { return (dev.type === 'mcb' && /^[34]P$/.test(dev.params.poles)) || (dev.type === 'kombi' && dev.params.poles === '3P+N'); };
 
   // Készülékenként megadható, nem kötelező adatok: dev.label (felirat), dev.brand (gyártó), dev.article (típus/cikkszám), dev.note
   var OWN = ['label', 'brand', 'article', 'note'];
@@ -65,7 +71,7 @@
 
   ET.newDevice = function (type, settings, supply) {
     var t = ET.TYPES[type];
-    var dev = { id: uid(), type: type, params: clone(t.defaults || {}) };
+    var dev = { id: uid(), type: type, params: Object.assign(clone(t.defaults || {}), t.create) };
     if (type === 'fokapcsolo' && supply === '3F') dev.params.poles = '4P';
     if (type === 'spd' && supply === '3F') dev.params.poles = '3P+N';
     if ((type === 'almero' || type === 'fokapocs') && supply === '3F') dev.params.ph = '3F';
@@ -160,8 +166,9 @@
   // Az összetartozó fázisok kapcsai (egy készlet, ET.phaseSet) együtt számítanak egy forrásnak, és együtt kapnak betápot;
   // a készletet az első kapcsa képviseli (ET.sourceId).
   function isPhase(d) { return d.type === 'fokapocs' && /^L[123]$/.test(d.params.pole); }
+  function npeOnly(d) { return d.type === 'npeblokk' || (d.type === 'fokapocs' && !isPhase(d)); }
   // Kell-e betápot megadni a készüléknek, és lehet-e forrás?
-  ET.takesFeed = function (d) { return d.type !== 'vakfedel' && (d.type !== 'fokapocs' || isPhase(d)); };
+  ET.takesFeed = function (d) { return d.type !== 'vakfedel' && !npeOnly(d); };
   ET.terminalBlocks = function (p) { return ET.allDevices(p).filter(function (d) { return d.type === 'fokapocs'; }); };
   function syncTerminals(p) { ET.terminalBlocks(p).forEach(function (d) { d.params.ph = p.meta.supply === '3F' ? '3F' : '1F'; }); }
 
@@ -246,9 +253,10 @@
   };
 
   // meta.earthing: hogyan érkezik a betáp: 'PEN' = közös vezetőn, 'N+PE' = már szétválasztva. Csak tárolt adat, ellenőrzés nem épül rá.
+  // v: 2 = a szélességek a felhasználó táblázata szerint. A korábbi (v: 1) tervet az ET.normalize alakítja át.
   ET.newProject = function (settings, tpl) {
     var p = {
-      v: 1, id: uid(), created: Date.now(), updated: Date.now(),
+      v: 2, id: uid(), created: Date.now(), updated: Date.now(),
       meta: { customer: '', address: '', date: today(), supply: '1F', earthing: 'N+PE', mainFuse: 32, simultaneity: 0.7, note: '' },
       cabinet: { rows: 2, modules: 12, mount: 'Falon kívüli', ip: 'IP40' },
       rows: [[], []],
@@ -286,10 +294,17 @@
     });
   }
 
+  // A tárolt szélesség rendbetétele megnyitáskor. old: a táblázat előtti terv, a készülékei a mostani szélességüket tartják meg
+  function fixWidth(d, old) {
+    var t = ET.typeOf(d), w = num(d.width), before = old && t.oldModules ? t.oldModules(d.params) : 0;
+    if (t.sized || w % 1 || w < 1 || w > ET.MAX_WIDTH) { delete d.width; delete d.kept; } else d.width = w;
+    if (before && !d.width && before !== ET.defaultModules(d)) { d.width = before; d.kept = true; }
+  }
+
   // Régebbi vagy kézzel szerkesztett fájl betöltésekor hiányzó részek pótlása
   ET.normalize = function (p, settings) {
     if (!p || typeof p !== 'object' || !Array.isArray(p.rows)) throw new Error('Ez nem elosztószekrény-terv fájl.');
-    var base = ET.newProject(settings);
+    var base = ET.newProject(settings), old = !(p.v >= 2);
     p.meta = Object.assign(base.meta, p.meta || {});
     p.cabinet = Object.assign(base.cabinet, p.cabinet || {});
     if (!Array.isArray(p.labor)) p.labor = base.labor;
@@ -301,11 +316,13 @@
       return row.filter(function (d) { return ET.TYPES[d.type]; }).map(function (d) {
         d.id = d.id || uid(); d.params = Object.assign(clone(ET.TYPES[d.type].defaults || {}), d.params || {});
         if (d.type === 'fokapocs' && ET.poles('3F').indexOf(d.params.pole) < 0) d.params.pole = 'L1';
+        fixWidth(d, old);
         OWN.forEach(function (k) { if (d[k] === null || typeof d[k] === 'object') delete d[k]; else if (d[k] !== undefined) d[k] = String(d[k]); });
         if (ET.TYPES[d.type].circuit) d.circuit = Object.assign({ name: '', ctype: 'egyeb', phase: 'L1', cable: 'NYM-J', cs: 2.5, length: 0, power: 0, rcd: 'auto', ev6: false }, d.circuit || {});
         return d;
       });
     });
+    if (old) p.v = base.v;
     while (p.rows.length < p.cabinet.rows) p.rows.push([]);
     syncTerminals(p); // előbb a szélesség, utána a helyek
     ET.reflow(p, function () {});
@@ -320,6 +337,26 @@
 
   ET.allDevices = function (p) { var a = []; p.rows.forEach(function (row) { a = a.concat(row); }); return a; };
 
+  // ---- Készülék adatainak átírása ----
+  // Mindkettő { ok, dev } eredményt ad; a sor közben túltelhet, készülék nem vész el.
+  // Szélesség kézzel, modulban; 0: vissza az alapszélességre, onnantól az adatait követi
+  ET.setWidth = function (p, id, w) {
+    var f = ET.find(p, id); if (!f || ET.typeOf(f.dev).sized) return FAIL;
+    ET.reflow(p, function () { delete f.dev.kept; if (w >= 1) f.dev.width = Math.min(ET.MAX_WIDTH, Math.round(w)); else delete f.dev.width; });
+    return { ok: true, dev: f.dev };
+  };
+  // Egy adat (params) átírása: a szélesség követi, ha nincs kézzel átállítva; a kör fázisa a pólusszámot követi
+  ET.setParam = function (p, id, key, v) {
+    var f = ET.find(p, id), d = f && f.dev; if (!d) return FAIL;
+    ET.reflow(p, function () {
+      var m = ET.defaultModules(d);
+      d.params[key] = v;
+      if (d.kept && ET.defaultModules(d) !== m) { delete d.width; delete d.kept; }
+    });
+    if (key === 'poles' && d.circuit) d.circuit.phase = ET.is3P(d) ? '3F' : d.circuit.phase === '3F' ? 'L1' : d.circuit.phase;
+    return { ok: true, dev: d };
+  };
+
   // ---- Készülékek mozgatása, másolása, törlése ----
   // Mindegyik { ok: true, dev } vagy { ok: false } eredményt ad; ha nem sikerül, a terv változatlan marad.
   var FAIL = { ok: false };
@@ -327,6 +364,14 @@
   // Elfér-e még a készülék a sorban? A szekrényen kívüli sorba semmi nem fér.
   ET.fits = function (p, r, dev) {
     return r >= 0 && r < p.cabinet.rows && ET.rowUsed(p.rows[r] || []) + ET.modulesOf(dev) <= p.cabinet.modules;
+  };
+
+  // Miért nem fér be a készülék? null, ha van neki hely valamelyik sorban
+  ET.roomProblem = function (p, dev) {
+    var m = ET.modulesOf(dev), M = p.cabinet.modules;
+    for (var r = 0; r < p.cabinet.rows; r++) if (ET.fits(p, r, dev)) return null;
+    return m > M ? ET.typeOf(dev).name + ': ' + m + ' modul széles, de ebben a szekrényben egy sorba csak ' + M + ' modul fér. Az Adatok fülön válassz legalább ' + m + ' modulos sort.'
+      : 'Nincs elég hely. Növeld a sorok vagy modulok számát az Adatok fülön.';
   };
 
   // Új készülék az afterId készülék mögé, vagy ha abban a sorban nem fér el (vagy nincs ilyen): az első helyre, ahol egybefüggően elfér.
@@ -680,7 +725,7 @@
 
     // 1F betáp, de 3 fázisú készülék
     if (supply === '1F') devs.forEach(function (d) {
-      if ((d.type === 'mcb' && d.params.poles === '3P') || (d.type === 'fi' && d.params.poles === '4P') || (d.type === 'fokapcsolo' && /3P|4P/.test(d.params.poles)) || (d.type === 'spd' && d.params.poles === '3P+N') || (d.type === 'fokapocs' && /L2|L3/.test(d.params.pole)))
+      if (ET.is3P(d) || (d.type === 'fi' && d.params.poles === '4P') || (d.type === 'fokapcsolo' && /3P|4P/.test(d.params.poles)) || (d.type === 'spd' && d.params.poles === '3P+N') || (d.type === 'fokapocs' && /L2|L3/.test(d.params.pole)))
         add('error', '3 fázisú készülék 1 fázisú betápnál', ET.typeOf(d).name + ': ' + ET.typeOf(d).bom(d.params) + '. Állítsd át, vagy módosítsd a betápot 3 fázisra.', d.id);
     });
 
@@ -694,7 +739,9 @@
     if (devs.length && !open.length) passed.push('Minden készülék be van kötve');
 
     // Egy szekrénybe egy főelosztó kapocs készlet való, vezetőnként egy kapoccsal; az eltérést nem tiltjuk, csak jelezzük
-    var blocks = ET.terminalBlocks(p), twin = [], lack = ET.poles(supply).filter(function (x) { return !blocks.some(function (d) { return d.params.pole === x; }); });
+    var blocks = ET.terminalBlocks(p), twin = [], lack = ET.poles(supply).filter(function (x) {
+      return !blocks.some(function (d) { return d.params.pole === x; }) && !devs.some(function (d) { return (ET.typeOf(d).carries || []).indexOf(x) >= 0; });
+    });
     blocks.forEach(function (d, i) { if (blocks.some(function (x, j) { return j < i && x.params.pole === d.params.pole; })) twin.push(d); });
     function poleList(list) { return list.filter(function (x, i) { return list.indexOf(x) === i; }).join(', '); }
     if (twin.length) add('tip', 'Több azonos főelosztó kapocs: ' + poleList(twin.map(function (d) { return ET.poleName(d.params); })), 'A betáp vezetőnként egy főelosztó kapocsba érkezik. Ha a másikra nincs szükség, töröld, vagy állítsd át a vezetőjét. Az újonnan felvett FI-relék az elsőről kapnak betápot.', twin[0].id);
@@ -802,7 +849,7 @@
       items[key].qty += qty;
     }
     var devs = ET.allDevices(p);
-    var order = ['fokapocs', 'fokapcsolo', 'spd', 'fi', 'kombi', 'mcb'];
+    var order = ['fokapocs', 'fosorkapocs', 'npeblokk', 'fokapcsolo', 'spd', 'fi', 'kombi', 'mcb'];
     devs.slice().sort(function (a, b) {
       var ia = order.indexOf(a.type), ib = order.indexOf(b.type);
       return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || (a.type === 'fokapocs' ? (a.params.pole > b.params.pole) - (a.params.pole < b.params.pole) : 0);

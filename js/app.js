@@ -254,21 +254,26 @@
   // Készülék előlapja: valósághű kinézet (sorkapocs-csavarok, kar, kijelző, árnyék)
   function faceHTML(d, lab, no) {
     var t = d.type, m = ET.modulesOf(d), P_ = d.params, inner = '';
+    // a karok és kijelzők száma a pólusszámot követi, nem az átállítható szélességet
+    var poles = Math.min({ '1P': 1, '1P+N': 2, '2P': 2, '3P': 3, '4P': 4, '3P+N': 4 }[P_.poles] || m, m * 2);
     var lever = function (cls, n) {
-      n = n || m; var one = '<span class="lever' + (cls ? ' ' + cls : '') + '"><i></i></span>', all = '';
+      n = n || poles; var one = '<span class="lever' + (cls ? ' ' + cls : '') + '"><i></i></span>', all = '';
       for (var j = 0; j < n; j++) all += one;
       return '<span class="levers' + (n > 1 ? ' tied' : '') + '">' + all + '</span>';
     };
     var txt = function (a, b) { return '<span class="t">' + esc(a) + '</span>' + (b ? '<span class="c">' + esc(b) + '</span>' : ''); };
     switch (t) {
       case 'mcb': inner = txt(lab.t, '') + lever() + '<span class="no">' + esc(no) + '</span>'; break;
-      case 'kombi': inner = txt(lab.t, P_.idn + 'mA') + lever('rcd', 1) + '<span class="testb">T</span><span class="no">' + esc(no) + '</span>'; break;
+      case 'kombi': inner = txt(lab.t, P_.idn + 'mA') + lever('rcd', P_.poles === '3P+N' ? poles : 1) + '<span class="testb">T</span><span class="no">' + esc(no) + '</span>'; break;
       case 'fi': inner = txt(P_.idn + ' mA', P_.In + 'A · ' + P_.rtype) + lever('rcd') + '<span class="testb">T</span>'; break;
       case 'fokapcsolo': inner = txt(P_.In + ' A', 'I / O') + lever('main'); break;
-      case 'spd': var w = ''; for (var i = 0; i < m; i++) w += '<i></i>'; inner = txt(P_.cls, 'SPD') + '<span class="wins">' + w + '</span>'; break;
+      case 'spd': var w = ''; for (var i = 0; i < poles; i++) w += '<i></i>'; inner = txt(P_.cls, 'SPD') + '<span class="wins">' + w + '</span>'; break;
       case 'almero': inner = '<span class="lcd">0000.0</span>' + txt('kWh', P_.ph) + '<span class="led"></span>'; break;
       case 'idokapcsolo': inner = (P_.kind === 'analóg' ? '<span class="dial"></span>' : '<span class="lcd sm">12:00</span>') + txt('Idő', ''); break;
       case 'fazisjelzo': inner = '<span class="leds"><i class="l1"></i><i class="l2"></i><i class="l3"></i></span>' + txt('L1-3', ''); break;
+      case 'jelzolampa': inner = '<span class="lamp"></span>'; break;
+      case 'dindugalj': inner = '<span class="sock"><i></i><i></i></span>'; break;
+      case 'atkapcsolo': inner = txt(lab.t, lab.c) + '<span class="knob"></span>'; break;
       case 'vakfedel': inner = ''; break;
       default: inner = txt(lab.t, lab.c) + '<span class="led"></span>';
     }
@@ -277,6 +282,9 @@
     // sorkapocs szemből: színes tető két oszlopban négy-négy vezetéknyílással, jel, alul nagyobb nyílás.
     // A nulla teteje kék, a PE-é zöld; a fázisé semleges szürke, mert a színe nincs megadva
     if (t === 'fokapocs') return '<span class="tb' + (P_.pole === 'N' ? ' n' : P_.pole === 'PE' ? ' pe' : '') + '"><span class="top">' + '<i></i>'.repeat(8) + '</span><span class="t">' + esc(lab.t) + '</span><i class="big"></i></span>';
+    // sorkapocs-tömbök: vezetőnként egy rész, ugyanazokkal a színekkel
+    if (t === 'fosorkapocs') return ['L1', 'L2', 'L3', 'N'].map(function (x) { return '<span class="tb' + (x === 'N' ? ' n' : '') + '"><span class="top">' + '<i></i>'.repeat(4) + '</span><span class="t">' + x + '</span><i class="big"></i></span>'; }).join('');
+    if (t === 'npeblokk') return ['N', 'PE'].map(function (x) { return '<span class="bar ' + x.toLowerCase() + '"><b class="t">' + x + '</b><span>' + '<i></i>'.repeat(16) + '</span></span>'; }).join('');
     return '<span class="term">' + screws + '</span><span class="face">' + inner + '</span><span class="term">' + screws + '</span>';
   }
   function stripText(p, d, nos) {
@@ -760,18 +768,21 @@
       ET.places(P, r).forEach(function (at, i) {
         // a készülékek közti üres hely a csíkon is kimarad; a sor végén lévő nem kell
         while (end < at) { var gap = Math.min(at - end, w < MAXM ? MAXM - w : MAXM); put({ gap: gap }, gap); end += gap; }
-        put(row[i], ET.modulesOf(row[i])); end = at + ET.modulesOf(row[i]);
+        // ami a papírnál szélesebb, több darabban készül, mindegyiken rajta a felirat
+        var m = ET.modulesOf(row[i]), n = Math.ceil(m / MAXM);
+        for (var k = 0; k < n; k++) { var part = Math.floor(m / n) + (k < m % n ? 1 : 0); put({ dev: row[i], m: part, of: n > 1 ? ' ' + (k + 1) + '/' + n : '' }, part); }
+        end = at + m;
       });
       chunks.forEach(function (ch, ci) {
-        var cells = ch.map(function (d) {
-          if (d.gap) return '<div class="cell gap" style="width:' + d.gap * 17.5 + 'mm"></div>';
-          var t = ET.typeOf(d), lab = t.label(d.params), m = ET.modulesOf(d), own = ET.labelOf(d), top, bottom;
+        var cells = ch.map(function (x) {
+          if (x.gap) return '<div class="cell gap" style="width:' + x.gap * ET.MODULE_MM + 'mm"></div>';
+          var d = x.dev, t = ET.typeOf(d), lab = t.label(d.params), own = ET.labelOf(d), top, bottom;
           if (d.circuit) { top = nos[d.id] + ' · ' + d.params.char + d.params.In; bottom = own; }
           else if (d.type === 'vakfedel') { top = own; bottom = ''; }
           else if (d.type === 'fi') { top = 'FI ' + (ET.rcds(P).indexOf(d) + 1); bottom = d.params.idn + ' mA ' + d.params.rtype; if (own) { top += ' · ' + bottom; bottom = own; } }
           else if (d.type === 'fokapocs') { top = own || t.name; bottom = [lab.t]; }
           else { top = t.name; bottom = own || lab.c || ''; }
-          return '<div class="cell" style="width:' + (m * 17.5) + 'mm"><b>' + esc(top) + '</b>' + (Array.isArray(bottom) ? '<span class="terms">' + bottom.map(function (x) { return '<i>' + x + '</i>'; }).join('') : '<span>' + esc(bottom)) + '</span></div>';
+          return '<div class="cell" style="width:' + (x.m * ET.MODULE_MM) + 'mm"><b>' + esc(top + x.of) + '</b>' + (Array.isArray(bottom) ? '<span class="terms">' + bottom.map(function (x) { return '<i>' + x + '</i>'; }).join('') : '<span>' + esc(bottom)) + '</span></div>';
         }).join('');
         strips += '<div class="strip-cap">' + (r + 1) + '. sor' + (chunks.length > 1 ? ' (' + (ci + 1) + '. rész)' : '') + '</div><div class="strip">' + cells + '</div>';
       });
@@ -833,12 +844,16 @@
       var d = f.dev, t = ET.typeOf(d), nos = circuitNos(P);
       title = d.circuit ? nos[d.id] + '. kör' : t.name;
       sub = (f.r + 1) + '. sor, ' + (f.i + 1) + '. készülék';
-      var flds = t.fields.map(function (fd) {
+      var flds = t.fields.filter(function (fd) { return !fd.show || fd.show(d.params); }).map(function (fd) {
         var key = 'dev:params.' + fd.key;
         if (fd.type === 'text') return inputF(fd.label, key, d.params[fd.key]);
         return selectF(fd.label, key, d.params[fd.key], typeof fd.options === 'function' ? fd.options(d.params) : fd.options, { attrs: fd.num ? ' data-num="1"' : '' });
       }).join('');
-      body = '<section class="card"><div class="h2">' + esc(t.name) + '</div><div class="grid2">' + flds + '</div><div class="small muted">' + esc(d.type === 'vakfedel' ? '' : fullName(d)) + ' · ' + ET.modulesOf(d) + ' modul</div></section>';
+      if (!t.sized) {
+        var widths = [{ v: 0, t: ET.defaultModules(d) + ' (alapérték)' }]; for (var w = 1; w <= ET.MAX_WIDTH; w++) widths.push(w);
+        flds += selectF('Szélesség (modul)', 'dev:width', d.width || 0, widths, { attrs: ' data-num="1"' });
+      }
+      body = '<section class="card"><div class="h2">' + esc(t.name) + '</div>' + (t.hint ? '<p class="note" style="margin:0">' + esc(t.hint) + '</p>' : '') + '<div class="grid2">' + flds + '</div><div class="small muted">' + esc(d.type === 'vakfedel' ? '' : fullName(d)) + ' · ' + ET.modulesOf(d) + ' modul</div></section>';
       if (d.circuit) {
         var ci = d.circuit, I = ET.currentOf(d), vd = ET.vdrop(d);
         var phases = ET.is3P(d) ? '' : P.meta.supply === '3F' ? selectF('Fázis', 'dev:circuit.phase', ci.phase, ['L1', 'L2', 'L3']) : '';
@@ -870,7 +885,7 @@
       title = 'Készülék hozzáadása';
       body = '<div class="types">' + ET.TYPE_ORDER.map(function (k) {
         var t = ET.TYPES[k], m = ET.modulesOf(ET.newDevice(k, settings, P.meta.supply));
-        return '<button class="type" data-act="add" data-type="' + k + '"><i style="background:' + ET.CATEGORIES[t.cat].color + '"></i><span><b>' + esc(t.name) + '</b><span>' + m + ' modul' + (k === 'fokapocs' ? ', most: ' + ET.poleName({ pole: ET.nextPole(P), ph: P.meta.supply }) : '') + '</span></span></button>';
+        return '<button class="type" data-act="add" data-type="' + k + '"><i style="background:' + ET.CATEGORIES[t.cat].color + '"></i><span><b>' + esc(t.menu || t.name) + '</b><span>' + m + ' modul' + (m > P.cabinet.modules ? ', nem fér egy sorba' : '') + (k === 'fokapocs' ? ', most: ' + ET.poleName({ pole: ET.nextPole(P), ph: P.meta.supply }) : '') + '</span>' + (t.hint ? '<span>' + esc(t.hint) + '</span>' : '') + '</span></button>';
       }).join('') + '</div>';
     } else if (sheet.kind === 'pmenu') {
       var it = index.filter(function (x) { return x.id === sheet.id; })[0] || { title: '' };
@@ -893,7 +908,7 @@
     var dev = ET.newDevice(type, settings, P.meta.supply);
     if (type === 'fokapocs') dev.params.pole = ET.nextPole(P); // egymás után felvéve összeáll a készlet
     var res = commitOp(function (p) { return ET.addDevice(p, dev, sel); });
-    if (!res.ok) { toast('Nincs elég hely. Növeld a sorok vagy modulok számát az Adatok fülön.'); return; }
+    if (!res.ok) { toast(ET.roomProblem(P, dev), 6000); return; }
     sel = dev.id; tellPacked(res);
     if (ET.isCircuit(dev)) openSheet({ kind: 'device', id: dev.id }); else closeSheet();
     if (type === 'fokapocs' && ET.takesFeed(dev) && ET.rcds(P).some(function (d) { return fedFrom(P, d) !== ET.sourceId(P, dev.id); })) toast('A meglévő FI-relék kötése nem változott. A „Kötés mód” gombbal kötheted át őket a kapocsra.', 6000);
@@ -1065,8 +1080,9 @@
       var d = f.dev;
       if (path === 'params.pole') { var cut = ET.setPole(p, id, v); if (cut.unwired.length) setTimeout(function () { toast('Ez a kapocs már nem fázist visz, ezért ' + cut.unwired.length + ' készülék nincs bekötve.', 6000); }, 50); return cut; }
       if (path === 'circuit.ctype') { ET.applyCircuitDefaults(d, v, settings); return { ok: true }; }
-      ET.reflow(p, function () { setp(d, path, v); }); // a szélesség is változhat
-      if (path === 'params.poles' && d.circuit) d.circuit.phase = v === '3P' ? '3F' : (d.circuit.phase === '3F' ? 'L1' : d.circuit.phase);
+      if (path === 'width') ET.setWidth(p, id, v);
+      else if (path.indexOf('params.') === 0) ET.setParam(p, id, path.slice(7), v);
+      else setp(d, path, v);
       if (ET.rowUsed(p.rows[f.r]) > p.cabinet.modules) setTimeout(function () { toast('Figyelem: a sorban így nem fér el minden készülék.'); }, 50);
       return { ok: true };
     }, typing);

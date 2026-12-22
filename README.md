@@ -24,9 +24,11 @@ változatlanul megnyílnak, a körök ugyanahhoz az FI-hez tartoznak, mint eddig
 - Főelosztó kapcsok: ide érkezik a betáp, és innen mennek a vezetékek az FI-relékhez; 1 fázisnál 3 (L, N, PE), 3 fázisnál 5 külön,
   egyenként mozgatható kapocs (L1, L2, L3, N, PE), egyenként 2 modullal számolva (átállítható). A fázisok kapcsai együtt egy forrásnak számítanak.
   Az új terv és a sablonok ezzel indulnak, a régi tervekbe kézzel vehető fel; a korábbi, egybefüggő kapocs megnyitáskor külön kapcsokra bomlik
-- Készülékek: főelosztó kapocs, főkapcsoló, túlfeszültség-levezető, FI-relé, FI/kismegszakító kombi, kismegszakító,
-  fázisjelző, almérő, mágneskapcsoló, impulzusrelé, időkapcsoló, lépcsőházi automata,
-  csengőtrafó, tápegység, vakfedél, egyéb
+- Készülékek: főelosztó kapocs, főelosztó sorkapocs 4P, N/PE sorkapocs-blokk, főkapcsoló, kézi átkapcsoló, túlfeszültség-levezető,
+  FI-relé, FI/kismegszakító kombi (1P+N, 3P+N), kismegszakító (1P–4P), fázisjelző, jelzőlámpa, fogyasztásmérő, mágneskapcsoló,
+  impulzusrelé, időkapcsoló, lépcsőházi automata, csengőtrafó, DIN dugalj, tápegység, vakfedél, egyéb
+- A készülékek szélessége a felhasználó táblázata szerinti (`js/data.js`, `ET.WIDTH_MM`), készülékenként átállítható;
+  a korábban mentett tervek készülékei a régi szélességüket tartják meg
 - Készülékenként saját felirat (üresen a kör megnevezése kerül a rajzra és a feliratcsíkra), gyártó, típus/cikkszám és megjegyzés;
   az anyagjegyzékben az eltérő gyártójú vagy cikkszámú készülékek külön sorba kerülnek, külön árral
 - Áramkörök táblázata: megnevezés, típus, fázis, kábel, hossz, teljesítmény, védő FI
