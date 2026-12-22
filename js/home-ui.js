@@ -1072,9 +1072,9 @@
       var all = p.home.rooms.slice(); // a közös ajtó a másik szobában is változhat
       all.forEach(function (q) { q.openings.forEach(function (o) { errorsOf(q, o).forEach(function (x) { was[o.id + x.code] = true; }); }); });
       fitErrors(p.home).forEach(function (x) { was[x.id] = true; });
-      var was0 = all.some(function (q) { return q.at; }) ? layout(p) : null;
+      var corners = ET.pipeCorners(p.home), was0 = all.some(function (q) { return q.at; }) ? layout(p) : null;
       if (fn(r, p) === false) return { ok: false };
-      ET.fixLinks(p.home); ET.dropFittings(p.home); // a törölt fal, nyílás vagy szoba kötése, szerelvénye is megszűnik
+      corners(); ET.fixLinks(p.home); ET.dropFittings(p.home); ET.dropPipes(p.home); // a törölt fal, nyílás vagy szoba kötése, szerelvénye, csöve is megszűnik
       if (was0) { ET.followHome(p.home, was0, id); var now = layout(p); if (parts(now) < parts(was0)) note = shiftedText(p, was0, now); }
       all.forEach(function (q) { q.openings.forEach(function (o) { errorsOf(q, o).forEach(function (x) { if (!was[o.id + x.code]) fresh.push((q === r ? '' : roomName(q) + ', ') + openingLabel(q, o) + ': ' + x.text); }); }); });
       fitErrors(p.home).forEach(function (x) { if (!was[x.id]) fresh.push(x.text); });
@@ -1086,7 +1086,11 @@
     if (!res.ok) ui.render(); return res.ok;
   }
   function fitErrors(home) {
-    return ET.fittings(home).reduce(function (l, f) { return l.concat(ET.fittingIssues(home, f).filter(function (e) { return e.level === 'error'; }).map(function (e) { return { id: f.id + e.code, text: ET.fittingName(f) + ', ' + ET.roomLabel(home.rooms, byId(home.rooms, f.room)) + ': ' + e.text }; })); }, []);
+    return ET.fittings(home).reduce(function (l, f) { return l.concat(ET.fittingIssues(home, f).filter(function (e) { return e.level === 'error'; }).map(function (e) { return { id: f.id + e.code, text: ET.fittingName(f) + ', ' + ET.roomLabel(home.rooms, byId(home.rooms, f.room)) + ': ' + e.text }; })); }, []).concat(pipeErrors(home));
+  }
+  function pipeErrors(home) {
+    var lay = home.pipes && home.pipes.length ? ET.homeLayout(home.rooms, home.links) : null; if (!lay) return [];
+    return home.pipes.reduce(function (l, c) { return l.concat(ET.pipeIssues(home, c, lay).filter(function (e) { return e.level === 'error'; }).map(function (e) { return { id: c.id + e.code + (e.pt || e.opening || ''), text: 'Cső, ' + ET.pipeName(home, c) + ': ' + e.text }; })); }, []);
   }
   // Hány egymástól független részből áll a lakás: ha fogy, két rész most állt össze (a kötés hiányzó adatával is lehet)
   function parts(lay) { var by = {}; lay.rooms.forEach(function (it) { by[it.part] = true; }); return Object.keys(by).length; }
@@ -1168,7 +1172,7 @@
         ui.now(); focusKey('room:len:' + w.id); break;
       }
       case 'walldel': {
-        var gone = 0; lost = lostText(function (f) { return f.on === 'fal' && f.wall === wall; }); s.mode = 'walls'; if (s.bad) delete s.bad['room:len:' + wall];
+        var gone = 0; lost = lostText(function (f) { return f.wall === wall; }); s.mode = 'walls'; if (s.bad) delete s.bad['room:len:' + wall];
         if (change(s.id, function (r) {
           var on = r.openings.filter(function (o) { return o.wall === wall; }); gone = on.length;
           r.walls = r.walls.filter(function (x) { return x.id !== wall; }); r.openings = r.openings.filter(function (o) { return on.indexOf(o) < 0; });
@@ -1552,7 +1556,8 @@
     var on = back && t.querySelector('[aria-checked="true"]'); if (on && t.scrollWidth > t.clientWidth && !toolsAt[group]) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     t.classList.toggle('hf-more', t.scrollLeft + t.clientWidth < t.scrollWidth - 2); t.classList.toggle('hf-less', t.scrollLeft > 2);
   }
-  function lostText(test) { return ET.fittingSum(ET.fittings(ui.plan().home).filter(test)); }
+  // Ami a test szerinti szerelvényekkel és töréspontokkal együtt eltűnik: „1 dugalj, 2 cső (…)”
+  function lostText(test) { var h = ui.plan().home; return [ET.fittingSum(ET.fittings(h).filter(test)), ET.pipeSum(h, ET.pipesLost(h, test))].filter(Boolean).join(', '); }
   // A koppintott szerelvény; ha az ajtó vagy az ablak közelebb van az ujjhoz, akkor az az érvényes
   function fitHit(svg, x, y, at) {
     var hit = pickFit(svg, x, y); if (hit && hit.d > 11 && at && at.op && at.along >= at.op.left && at.along <= at.op.left + (at.op.width || 0)) return null; return hit;
@@ -1722,9 +1727,9 @@
         f = ET.fittingById(p.home, s.ft); leaveOpening(); origin = null; ui.closeSheet(); group = 'villany'; pickTool(ET.FITTINGS[f.kind].tool); stamp = { kind: f.kind, name: f.name }; if (f.count) stamp.count = f.count; if (f.height) stamp.height = f.height; ui.render(); break;
       }
       case 'ftdel': {
-        f = ET.fittingById(p.home, s.ft); var back = s.back, room = s.id; s.bad = {};
+        f = ET.fittingById(p.home, s.ft); var back = s.back, room = s.id, pipes = ET.pipeSum(p.home, ET.pipesLost(p.home, function (x) { return x.id === s.ft; })); s.bad = {};
         if (change(room, function (r, p) { p.home.fittings = p.home.fittings.filter(function (x) { return x.id !== s.ft; }); })) {
-          if (back) ui.openSheet({ kind: 'room', id: room, tab: 'fits' }); else ui.closeSheet(); ui.toast(ET.fittingName(f) + ' törölve. Visszavonható.');
+          if (back) ui.openSheet({ kind: 'room', id: room, tab: 'fits' }); else ui.closeSheet(); ui.toast(ET.fittingName(f) + ' törölve' + (pipes ? ', vele együtt: ' + pipes : '') + '. Visszavonható.', pipes ? 6000 : undefined);
         } break;
       }
     }

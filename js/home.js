@@ -17,6 +17,11 @@
               on: 'fal':       wall: a fal azonosítója, at: a fal bal sarkától a szerelvény közepéig (a szobából nézve), height: a kész padlótól a közepéig
               on: 'mennyezet': x, y: a helye a szobában: x az 1. fal mentén annak bal sarkától, y az 1. faltól befelé (a szoba elforgatásától független) }
               A szobához és a falhoz képest van megadva, ezért velük együtt mozog és fordul.
+   cső    = { id, a, b: két szerelvény azonosítója (csomópont), runs: [{ on: 'fal' | 'aljzat' | 'fodem', pts: [töréspont] }] }
+            – p.home.pipes, csak ha a felhasználó rajzolt csövet; depths: { aljzat, fodem } a tervben átírt mélység. Elágazni csak csomópontban lehet: ott új cső indul.
+            A runs az a-tól a b-ig sorban a felületek, mindegyiken a letett töréspontok; pont nélkül egyenesen megy. A falban:
+              { id, room, wall, at: a fal bal sarkától, height: a kész padlótól }, az aljzatban és a födémben { id, room, x, y }, mint a mennyezeti szerelvénynél.
+            A felületváltás függőleges része és a hossz ezekből számolódik: ET.pipeShape (js/home-pipe.js).
    kötés  = két szobát illeszt egymáshoz. A sorrendjük számít: ellentmondásnál a korábban megadott érvényes.
             { id, type: 'ajto', a, b: a két nyílás azonosítója, thick: falvastagság }
               A közös ajtó (átjáró) mindkét szobában megvan, mindkettőben a saját bal sarkától mért left értékkel. A fajtája, a mérete
@@ -111,13 +116,52 @@
       Object.keys(home.heights).forEach(function (k) { var v = has(ET.FITTING_HEIGHTS, k) ? whole(home.heights[k], 1) : null; if (v === null) delete home.heights[k]; else home.heights[k] = v; });
       if (!Object.keys(home.heights).length) delete home.heights;
     }
-    if (home.fittings === undefined) return; if (!Array.isArray(home.fittings)) { delete home.fittings; return; }
+    var nodes = Object.create(null); // { a szerelvény azonosítója a fájlban: a mostani }
+    if (home.fittings === undefined) return nodes; if (!Array.isArray(home.fittings)) { delete home.fittings; return nodes; }
     home.fittings = objects(home.fittings).filter(function (f) {
-      if (!fixFitting(f, where)) return false; fixId(f, ids);
+      var was = text(f.id); if (!fixFitting(f, where)) return false; fixId(f, ids); if (was && !nodes[was]) nodes[was] = f.id;
       if (f.kind === 'eloszto') { if (board) { f.kind = 'egyeb'; f.name = f.name || ET.FITTINGS.eloszto.name; } board = true; } // a második nem vész el, de elosztóból egy van
       return true;
     });
+    return nodes;
   }
+
+  function samePlace(a, b) { return a.room === b.room && a.wall === b.wall && a.at === b.at && a.height === b.height && a.x === b.x && a.y === b.y; }
+  /* Egy cső javítása, helyben. nodes: mint a fixFittings eredménye. false: lebeg, vagyis nincs meg a két külön csomópontja, így nem menthető.
+     Az ismeretlen felület és hely null marad; az egymás utáni azonos pont, az üres falrész és a kettévágott azonos felület összevonva. */
+  ET.fixPipe = function (c, ids, where, nodes) {
+    c.a = nodes[text(c.a)]; c.b = nodes[text(c.b)]; if (!c.a || !c.b || c.a === c.b) return false;
+    fixId(c, ids); var runs = objects(c.runs);
+    runs.forEach(function (r) {
+      if (r.on !== 'fal' && !has(ET.PIPE_DEPTHS, r.on)) r.on = null;
+      r.pts = objects(r.pts); r.pts.forEach(function (q) {
+        var w = where[text(q.room)], wall = r.on ? r.on === 'fal' : 'wall' in q; fixId(q, ids); q.room = w ? w.room.id : null;
+        if (wall) { q.wall = w && w.walls[text(q.wall)] || null; q.at = whole(q.at, 0); q.height = whole(q.height, 0); delete q.x; delete q.y; }
+        else { q.x = whole(q.x, -Infinity); q.y = whole(q.y, -Infinity); delete q.wall; delete q.at; delete q.height; }
+      });
+    });
+    runs = runs.filter(function (r) { return r.on !== 'fal' || r.pts.length || runs.length === 1; });
+    c.runs = runs.filter(function (r, i) {
+      for (var k = i - 1; k >= 0 && runs[k].gone; k--); if (k < 0 || !r.on || runs[k].on !== r.on) return true;
+      runs[k].pts = runs[k].pts.concat(r.pts); r.gone = true; return false;
+    });
+    c.runs.forEach(function (r) { r.pts = r.pts.filter(function (q, i) { return !i || !samePlace(q, r.pts[i - 1]); }); });
+    return true;
+  };
+  function fixPipes(home, ids, where, nodes) {
+    if (home.depths !== undefined) {
+      if (!isObj(home.depths)) home.depths = {};
+      Object.keys(home.depths).forEach(function (k) { var v = has(ET.PIPE_DEPTHS, k) ? whole(home.depths[k], 0) : null; if (v === null) delete home.depths[k]; else home.depths[k] = v; });
+      if (!Object.keys(home.depths).length) delete home.depths;
+    }
+    if (home.pipes === undefined) return; if (!Array.isArray(home.pipes)) { delete home.pipes; return; }
+    home.pipes = objects(home.pipes).filter(function (c) { return ET.fixPipe(c, ids, where, nodes); });
+  }
+  // A lakás szobái a javításokhoz, a mostani azonosítókkal: { szoba: { room, walls } }
+  ET.roomIndex = function (home) {
+    var where = Object.create(null);
+    home.rooms.forEach(function (r) { var walls = Object.create(null); r.walls.forEach(function (w) { walls[w.id] = w.id; }); where[r.id] = { room: r, walls: walls }; }); return where;
+  };
 
   // A terv megnyitásakor (ET.normalize): a hibás vagy hiányos lakás is használható alakba kerül, a jó változatlan marad.
   // Ha nincs lakás a tervben, nem hoz létre.
@@ -127,7 +171,7 @@
     var ids = Object.create(null);
     var where = Object.create(null); p.home.rooms = objects(p.home.rooms);
     p.home.rooms.forEach(function (r) { var was = text(r.id), walls = fixRoom(r, ids); if (was && !where[was]) where[was] = { room: r, walls: walls }; });
-    fixFittings(p.home, ids, where);
+    fixPipes(p.home, ids, where, fixFittings(p.home, ids, where));
     if (p.home.thick !== undefined && (p.home.thick = whole(p.home.thick, 0)) === null) delete p.home.thick;
     fixSizes(p.home);
     if (Array.isArray(p.home.links)) ET.fixLinks(p.home, ids); else delete p.home.links;
@@ -155,8 +199,7 @@
   ET.fittingById = function (home, id) { return ET.fittings(home).filter(function (f) { return f.id === id; })[0] || null; };
   // Új szerelvény a megadott adatokból; a magassága az alapérték, ha van. Nem kerül be a tervbe
   ET.newFitting = function (home, data) {
-    var f = { id: uid() }, d = ET.util.clone(data), where = Object.create(null), k, order = ['kind', 'count', 'room', 'on', 'wall', 'at', 'height', 'x', 'y', 'name', 'circuit'];
-    home.rooms.forEach(function (r) { var walls = Object.create(null); r.walls.forEach(function (w) { walls[w.id] = w.id; }); where[r.id] = { room: r, walls: walls }; });
+    var f = { id: uid() }, d = ET.util.clone(data), where = ET.roomIndex(home), k, order = ['kind', 'count', 'room', 'on', 'wall', 'at', 'height', 'x', 'y', 'name', 'circuit'];
     if (d.height === undefined) d.height = ET.defaultHeight(home, d.kind); order.forEach(function (key) { f[key] = d[key]; });
     if (!fixFitting(f, where)) return null; for (k in f) if (f[k] === undefined) delete f[k]; return f;
   };
@@ -187,10 +230,16 @@
     });
     return gone;
   };
-  // A from szoba szerelvényei a másolatában (to) is; az elosztó nem, és a másolat még egyik körhöz sem tartozik
+  // A from szoba szerelvényei a másolatában (to) is; az elosztó nem, és a másolat még egyik körhöz sem tartozik.
+  // A cső akkor másolódik, ha mindkét vége másolódott, és végig ebben a szobában megy
   ET.copyFittings = function (home, from, to) {
+    var twin = Object.create(null); function wallTo(id) { var i = wallIndex(from, id); return i < 0 ? null : to.walls[i].id; }
     ET.fittings(home).filter(function (f) { return f.room === from.id && !ET.FITTINGS[f.kind].single; }).forEach(function (f) {
-      var c = ET.util.clone(f), i = f.on === 'fal' ? wallIndex(from, f.wall) : -1; c.id = uid(); c.room = to.id; c.circuit = null; if (f.on === 'fal') c.wall = i < 0 ? null : to.walls[i].id; home.fittings.push(c);
+      var c = ET.util.clone(f); twin[f.id] = c.id = uid(); c.room = to.id; c.circuit = null; if (f.on === 'fal') c.wall = wallTo(f.wall); home.fittings.push(c);
+    });
+    (home.pipes || []).slice().forEach(function (c) {
+      if (!twin[c.a] || !twin[c.b] || c.runs.some(function (r) { return r.pts.some(function (q) { return q.room !== from.id; }); })) return;
+      c = ET.util.clone(c); c.id = uid(); c.a = twin[c.a]; c.b = twin[c.b]; c.runs.forEach(function (r) { r.pts.forEach(function (q) { q.id = uid(); q.room = to.id; if ('wall' in q) q.wall = wallTo(q.wall); }); }); home.pipes.push(c);
     });
   };
 
