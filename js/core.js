@@ -625,8 +625,8 @@
     function get(x) { return typeof x === 'function' ? x(P_) : x; }
     function line(list, side) {
       list = get(list) || [];
-      var fix = side === 'bottom' && get(spec.bottomModule), key = { top: 't', bottom: 'b', both: '' }[side];
-      return list.map(function (w, i) { return pt(key + w, side, fix ? Math.min(fix, m) - .5 : (i + .5) * m / list.length, w, one && w === 'L1' && list.indexOf('L2') < 0 ? 'L' : w); });
+      var pole = side === 'bottom' && get(spec.bottomPole), of = pole && get(spec.top).length, key = { top: 't', bottom: 'b', both: '' }[side];
+      return list.map(function (w, i) { return pt(key + w, side, pole ? (pole - .5) * m / of : (i + .5) * m / list.length, w, one && w === 'L1' && list.indexOf('L2') < 0 ? 'L' : w); });
     }
     return spec.common ? line(spec.common, 'both') : line(spec.poles || spec.top, 'top').concat(line(spec.poles || spec.bottom, 'bottom'));
   };
@@ -890,10 +890,42 @@
     return rcd ? ET.rcdName(p, rcd, dev) + (open ? ', nincs bekötve' : '') : open ? 'nincs bekötve' : 'nincs FI';
   };
 
-  // A kirajzolandó vezetékek. links: { from: készülék azonosítója vagy 'main', to: készülék azonosítója, group: csoport kulcsa }.
+  // A terv vezetékei a rajzhoz, irányítva. wires: [{ wire: a p.wires eleme, from, to: { dev, pt }, kind: a vezető, amelyet visz }];
+  // from a betáphoz közelebbi vég (a nullánál és a PE-nél is), betáp nélküli résznél a tápláló készülék felőli. kind: 'L1' | 'L2' | 'L3' |
+  // 'N' | 'PE' | 'PEN' | 'L' (ismeretlen fázis). Az N- és a PE-kapocs közti (PEN-t szétválasztó) vezeték azé a vezetőé, amelyik kapocshoz a betáptól odaér.
+  // kinds: a bármelyik fázisra köthető (L) pontok tényleges fázisa a vezetékek szerint, 'készülék|pont' kulccsal.
+  ET.wireMap = function (p) {
+    var net = network(p, p.wires), done = [], list = [], kinds = {}, own = {}, queue;
+    (p.wires || []).forEach(function (w) { if (w && w.a && w.b) own[wireKey(ordered(w.a, w.b))] = w; });
+    net.list.forEach(function (n) { n.seen = null; });
+    function kindOf(x, y) {
+      var a = x.pt.wire, b = y.pt.wire;
+      return x.phase ? phaseOf(x) || 'L' : a === 'PEN' || b === 'PEN' ? 'PEN' : b;
+    }
+    function run(start) {
+      queue = start.filter(function (n) { return !n.seen; }); queue.forEach(function (n) { n.seen = true; });
+      for (var i = 0; i < queue.length; i++) {
+        var n = queue[i];
+        if (n.mate && !n.mate.seen) { n.mate.seen = true; queue.push(n.mate); }
+        n.links.forEach(function (l) {
+          if (done.indexOf(l.wire) >= 0) return;
+          done.push(l.wire); list.push({ wire: own[wireKey(l.wire)], from: { dev: n.id, pt: n.pt.id }, to: { dev: l.to.id, pt: l.to.pt.id }, kind: kindOf(n, l.to) });
+          if (!l.to.seen) { l.to.seen = true; queue.push(l.to); }
+        });
+      }
+    }
+    run(net.list.filter(function (n) { return n.id === 'main'; }));
+    // ami nem éri el a betápot: a saját betáp nélküli készülék (előbb a kapcsok, aztán a több vezetékű pontok) felől
+    function rank(n) { return (n.dev.feed ? 1e6 : 0) - (isTerminal(n.dev) ? 1e4 : 0) - n.links.length; }
+    net.list.filter(function (n) { return n.dev && n.links.length; }).sort(function (a, b) { return rank(a) - rank(b); }).forEach(function (n) { if (!n.seen) run([n]); });
+    net.list.forEach(function (n) { if (n.pt.wire === 'L' && phaseOf(n)) kinds[n.id + '|' + n.pt.id] = phaseOf(n); });
+    return { wires: list, kinds: kinds };
+  };
+
+  // Mi honnan kap betápot (készülékenként egy kapcsolat, a kötés mód, a kötési lista és az FI-jelek alapja). links: { from: készülék azonosítója vagy 'main', to: készülék azonosítója, group: csoport kulcsa }.
   // Egy vezeték ahhoz az FI-hez (vagy kombihoz) tartozik, amelyik a forrás felől haladva a legközelebb védi; az FI saját
   // betápja ezért még az előtte lévő csoporté. groups: csak a használt csoportok; key: az FI azonosítója, 'main' = FI nélkül
-  // a főbetápról, a főelosztó kapocs azonosítója (ET.sourceId) = FI nélkül a kapocsról (block: hányadik készlet), 'open' = FI nélkül, bekötetlen készülék felől; label: a vezetékre írt jel; no: a sorrend, FI-nél a szín sorszáma (FI 1 = 0).
+  // a főbetápról, a főelosztó kapocs azonosítója (ET.sourceId) = FI nélkül a kapocsról (block: hányadik készlet), 'open' = FI nélkül, bekötetlen készülék felől; label: a csoport jele (FI-nél a száma, FI nélkül L); fi: FI vagy kombi csoportja; no: a sorrend, FI-nél a szín sorszáma (FI 1 = 0).
   // open: a bekötetlen készülékek. Aminek nem kell betáp (ET.takesFeed), az egyikben sem szerepel.
   ET.wires = function (p) {
     var fis = ET.rcds(p), kombis = ET.allDevices(p).filter(function (d) { return d.type === 'kombi'; }), blocks = ET.phaseSets(p).map(function (s) { return s[0].id; });
@@ -906,11 +938,11 @@
       var up = ET.upstream(p, d), rcd = up.filter(function (x) { return ET.typeOf(x).rcd; })[0];
       if (rcd) {
         var fi = fis.indexOf(rcd), name = ET.rcdName(p, rcd, d);
-        key = use(rcd.id, fi >= 0 ? { label: String(fi + 1), name: name, no: fi } : { label: 'K' + parseInt(name, 10), name: name, no: fis.length + kombis.indexOf(rcd) });
+        key = use(rcd.id, fi >= 0 ? { label: String(fi + 1), name: name, no: fi, fi: true } : { label: 'K' + parseInt(name, 10), name: name, no: fis.length + kombis.indexOf(rcd), fi: true });
       } else if ((block = up.filter(function (x) { return x.type === 'fokapocs'; })[0])) {
         var id = ET.sourceId(p, block.id), b = blocks.indexOf(id), many = blocks.length > 1, at = ET.find(p, id);
-        key = use(id, { label: 'E' + (many ? b + 1 : ''), name: 'Főelosztó kapocsról' + (many ? ' (' + (at.r + 1) + '. sor, ' + (at.i + 1) + '.)' : '') + ', FI nélkül', no: b - blocks.length, block: b });
-      } else if (!up.length || ET.feedOf(p, up[up.length - 1]) === 'main') key = use('main', { label: 'B', name: 'Főbetápról, FI nélkül', no: -1 - blocks.length });
+        key = use(id, { label: 'L', name: 'Főelosztó kapocsról' + (many ? ' (' + (at.r + 1) + '. sor, ' + (at.i + 1) + '.)' : '') + ', FI nélkül', no: b - blocks.length, block: b });
+      } else if (!up.length || ET.feedOf(p, up[up.length - 1]) === 'main') key = use('main', { label: 'L', name: 'Főbetápról, FI nélkül', no: -1 - blocks.length });
       else key = use('open', { label: '?', name: 'Bekötetlen készülékről', no: 1e6 });
       links.push({ from: from, to: d.id, group: key });
     });

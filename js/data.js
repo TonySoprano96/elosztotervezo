@@ -254,7 +254,8 @@
   // poles: a pólusok balról jobbra, mindegyiknek felül és alul is van egy pontja, a kettő a készüléken belül össze van kötve;
   // input: a fázis szokásos bejövő oldala (alapból felül); a „honnan kap betápot” adatból készülő vezetékek ide mennek;
   // common: vezetőnként egyetlen közös pont, felülről és alulról is elérhető (kapcsok);
-  // top, bottom: egymástól független pontok, a készülék nem viszi tovább a fázist (levezető); bottomModule: hányadik modulnál van az alsó pont.
+  // top, bottom: egymástól független pontok, a készülék nem viszi tovább a fázist (levezető); bottomPole: hányadik pólus alatt van az alsó pont
+  // (a pólusok száma a felső pontoké), így a szélesebb kivitelnél is ugyanaz alatt a pólus alatt marad.
   // Az itt nem szereplő típusoknak L és N pólusa van. Mindegyik tömb vagy a params függvénye. A pontok listája: ET.pointsOf.
   // A felhasználó szabálya szerinti: kapcsok, levezető, FI (felül jön a betáp), kismegszakító (alul); a többi kiosztás semleges feltételezés.
   var LN = ['L', 'N'], LLL = ['L1', 'L2', 'L3'], LLLN = LLL.concat('N');
@@ -263,7 +264,7 @@
     fokapocs: { common: function (p) { return [p.pole]; } },
     fosorkapocs: { common: LLLN },
     npeblokk: { common: ['N', 'PE'] },
-    spd: { top: function (p) { return p.poles === '3P+N' ? LLL.concat('PE') : ['L', 'PE']; }, bottom: ['N'], bottomModule: function (p) { return p.poles === '3P+N' ? 2 : 0; } },
+    spd: { top: function (p) { return p.poles === '3P+N' ? LLL.concat('PE') : ['L', 'PE']; }, bottom: ['N'], bottomPole: function (p) { return p.poles === '3P+N' ? 2 : 0; } },
     fokapcsolo: { poles: byPoles },
     fi: { poles: byPoles },
     kombi: { poles: byPoles },
@@ -276,6 +277,20 @@
   ET.pointSpec = function (type) { return ET.POINTS[type] || { poles: LN }; };
   // A betáp pontjai; earthing: 'PEN' vagy 'N+PE'
   ET.supplyPoles = function (supply, earthing) { return (supply === '3F' ? LLL : ['L1']).concat(earthing === 'PEN' ? ['PEN'] : ['N', 'PE']); };
+
+  // ---- A vezetékek és a csatlakozópontok színe a rajzon ----
+  // Itt, egy helyen állítható. color: a vonal és a pont színe; dash: a vonal mintája (stroke-dasharray, üres = folytonos);
+  // under: a minta hézagaiban látszó második szín. A fázis színe csak a rajz jelölése (a felhasználó még nem döntött róla),
+  // ezért mindhárom fázis sötét, és a minta meg a felirat különbözteti meg őket. L: az egyfázisú vagy még ismeretlen fázis.
+  ET.WIRE_LOOK = {
+    L: { color: '#1F2937', dash: '' },
+    L1: { color: '#1F2937', dash: '' },
+    L2: { color: '#1F2937', dash: '9 3.5' },
+    L3: { color: '#1F2937', dash: '2.5 2.5' },
+    N: { color: '#1D63D8', dash: '' },
+    PE: { color: '#15803D', dash: '' },
+    PEN: { color: '#15803D', dash: '6 6', under: '#1D63D8' }
+  };
 
   // A „Készülék hozzáadása” lista sorrendje
   ET.TYPE_ORDER = ['mcb', 'fi', 'kombi', 'fokapocs', 'fosorkapocs', 'npeblokk', 'fokapcsolo', 'atkapcsolo', 'spd', 'fazisjelzo', 'jelzolampa', 'almero',
