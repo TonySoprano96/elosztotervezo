@@ -130,7 +130,7 @@ A darabszám minden csőszakaszon átírható.
 
 - [x] 8/b. A Lakás fül új felülete a jóváhagyott látványterv szerint (`docs/lakas-ful-latvanyterv.png`)
   - Kész, ha: felül Alaprajz / 3D / Szobák váltó van; az alaprajz kitölti a helyet, valós falvastagsággal, a szobákon kívüli méretvonalakkal, hosszú magyarázó szöveg nélkül; a szoba és a nyílás adatai alulról nyíló, a rajzot szabadon hagyó lapon, soronként egy adattal szerkeszthetők, számozott falakkal; a Szobák lista összesítést és hiányzó adatot mutat; minden korábbi művelet megmarad
-- [ ] 8/c. Szobák, falak, nyílások rajzolása kézzel (a felhasználó kérése, 2026-12-22: „Én szeretnék kézzel berajzolni mindent”)
+- [x] 8/c. Szobák, falak, nyílások rajzolása kézzel (a felhasználó kérése, 2026-12-22: „Én szeretnék kézzel berajzolni mindent”)
   - Eszközválasztó a rajz fölött: Kijelölés, Szoba, Falak, Ajtó, Ablak, Átjáró; ide kerülnek később a szerelvények, a cső és az elosztó
   - Kész, ha: ujjal kihúzva téglalap szoba, sarokról sarokra koppintva bármilyen derékszögű szoba rajzolható oda, ahová a felhasználó akarja; rajzolás közben látszik a méret, utána számmal pontosítható; a szoba ott marad, ahová rajzolták, és arrébb húzható; meglévő falhoz igazodik; a fal ujjal eltolható; ajtó és ablak az eszközzel a falra tehető; minden lépés visszavonható
   - A diktálás mellette megmarad

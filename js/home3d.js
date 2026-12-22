@@ -42,7 +42,7 @@
       sides = sides.concat(r.sides); return r;
     });
     // Ennél közelebb egymással szemben álló falak között egyetlen tömör fal van
-    var lim = Math.max.apply(null, [3 * D].concat((links || []).map(function (l) { return l.thick || 0; })));
+    var lim = Math.max.apply(null, [3 * D].concat(lay.rooms.some(function (it) { return it.fixed; }) ? ET.WALL_NEAR : [], (links || []).map(function (l) { return l.thick || 0; })));
     sides.forEach(function (s) {
       s.facing = sides.filter(function (q) { return q !== s && q.item.group === s.item.group && q.axis === s.axis && q.out === -s.out; }).map(function (q) {
         return { lo: Math.max(s.lo, q.lo), hi: Math.min(s.hi, q.hi), gap: (q.at - s.at) * s.out };
@@ -152,7 +152,7 @@
       }
     });
     top = top.map(function (x) { return Object.assign({ level: x[0], title: x[1], text: x[2], what: x[3] }, x[4]); });
-    lay.issues.forEach(function (e) { if (!only || e.rooms.indexOf(only) >= 0) top.push({ level: e.level, title: e.title, text: e.code === 'vastagsag' ? 'hiányzik a falvastagság. A két szoba közti fal addig jelképes, vékony lap.' : e.text, what: 'link', link: e.link, room: e.rooms[1] }); });
+    lay.issues.forEach(function (e) { if (!only || e.rooms.indexOf(only) >= 0) top.push({ level: e.level, title: e.title, text: e.code === 'vastagsag' ? 'hiányzik a falvastagság. A két szoba közti fal addig jelképes, vékony lap.' : e.text, what: 'link', link: e.link, room: e.rooms[e.walls ? 0 : 1], walls: e.walls }); });
     out.issues = top.concat(out.issues);
 
     // ---- Rács: minden sík egyszer, így a szomszédos felületek pontosan összeérnek ----

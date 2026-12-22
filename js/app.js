@@ -147,7 +147,7 @@
   function release() { clearTimeout(tapTimer); pressing = false; if (renderQueued) setTimeout(flushRender, 0); }
   // Az Android a kattintást a szomszédos gombra igazíthatja, ha az közelebb van: a rajzon a megnyomás valódi helye számít
   var press = null;
-  document.addEventListener('pointerdown', function (e) { press = { x: e.clientX, y: e.clientY, target: e.target }; clearTimeout(tapTimer); pressing = !!(e.target.closest && e.target.closest('button, .cab.tap')); }, true);
+  document.addEventListener('pointerdown', function (e) { press = { x: e.clientX, y: e.clientY, target: e.target }; clearTimeout(tapTimer); pressing = !!(e.target.closest && e.target.closest('button, .cab.tap, .hd-pen')); }, true);
   document.addEventListener('pointerup', function (e) { if (pressing && e.pointerType === 'touch') tapTimer = setTimeout(release, TAP_MS); else release(); }, true);
   document.addEventListener('pointercancel', release, true); document.addEventListener('click', release, true);
   function render(top) {
@@ -262,6 +262,7 @@
   HomeUI.init({
     esc: esc, ic: ic, inputF: inputF, selectF: selectF, segF: segF, toast: toast, commitOp: commitOp, openSheet: openSheet, closeSheet: closeSheet, render: scheduleRender,
     store: LS, pressing: function () { return pressing; },
+    release: release, // rajzolás után nem kell a kattintásra várni
     now: flushRender, // azonnali kirajzolás: a kattintás közben kapott fókusztól jelenik meg a telefon billentyűzete
     plan: function () { return P; }, sheet: function () { return sheet; }
   });
