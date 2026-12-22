@@ -23,7 +23,7 @@
     kombi: { '1P+N': 36, '3P+N': 72 },
     fi: { '2P': 36, '4P': 72 },
     spd: { '1P+N': 70, '3P+N': 140 },
-    fokapcsolo: { '1P': 18, '2P': 36, '3P': 54, '4P': 72 },
+    fokapcsolo: { '1P': 18, '2P': 36, '3P': 54, '4P': 72, '3P forgókaros': 90 }, // a forgókaros a felhasználó fotóján lévő termék szélessége; más pólusszámra nincs adat
     impulzusrele: 18,
     fazisjelzo: 18,
     jelzolampa: 18,
@@ -103,11 +103,11 @@
     },
     fokapcsolo: {
       name: 'Főkapcsoló', cat: 'fo',
-      fields: [sel('poles', 'Pólus', ['1P', '2P', '3P', '4P']), sel('In', 'Névleges áram (A)', [25, 32, 40, 63, 80, 100], { num: true })],
-      defaults: { poles: '2P', In: 40 },
-      modules: function (p) { return wide('fokapcsolo', p.poles, 2); },
+      fields: [sel('poles', 'Pólus', ['1P', '2P', '3P', '4P']), sel('In', 'Névleges áram (A)', [25, 32, 40, 63, 80, 100], { num: true }), sel('style', 'Kivitel', ['billenőkaros', 'forgókaros'])],
+      defaults: { poles: '2P', In: 40 }, // style: ha nincs megadva, billenőkaros
+      modules: function (p) { return wide('fokapcsolo', p.style === 'forgókaros' ? p.poles + ' forgókaros' : p.poles, wide('fokapcsolo', p.poles, 2)); },
       label: function (p) { return { t: 'FK', c: p.In + ' A' }; },
-      bom: function (p) { return 'Főkapcsoló ' + p.poles + ' ' + p.In + ' A'; }
+      bom: function (p) { return 'Főkapcsoló ' + p.poles + ' ' + p.In + ' A' + (p.style === 'forgókaros' ? ' forgókaros' : ''); }
     },
     spd: {
       name: 'Túlfeszültség-levezető', cat: 'tv',

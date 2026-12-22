@@ -18,7 +18,7 @@
   var index = LS.get('et.index', []);
   var P = null, hist = [], fut = [], sel = null, sheet = null, view = { name: 'home' };
   var wiresOn = LS.get('et.wires', true) !== false; // vezetékek a rajzon: a nézet beállítása, nem a tervé
-  var fi3d = LS.get('et.fi3d', true) !== false; // az FI-relék és a kismegszakítók 3D képe a rajzon; ez is csak nézet
+  var fi3d = LS.get('et.fi3d', true) !== false; // a készülékek 3D képe a rajzon; ez is csak nézet
   // Kötés a rajzon. src: a kijelölt pont ({ dev, pt }) vagy null; hold: a kiindulás az összekötés után is megmarad; done: az utolsó összekötés
   // ({ a: a kiindulás, b }), amíg másba nem kezd; wire: a kijelölt vezeték ({ a, b }) vagy null, linked: két már összekötött pont megnyomása jelölte ki,
   // tap: a vezeték megnyomásának helye és a közeli vezetékek. A tervben nem tárolódik, fül- vagy tervváltáskor megszűnik.
@@ -171,18 +171,20 @@
     document.title = (P && view.name !== 'home' ? (P.meta.customer || 'Névtelen terv') + ' – ' : '') + 'Elosztótervező';
   }
 
-  // ---------- 3D FI-relé és kismegszakító (js/view3d.js) ----------
-  var IN_3D = { fi: true, mcb: true };
+  // ---------- 3D készülékek (js/view3d.js) ----------
+  function kind3d(d) { return turned(d) ? 'forgo' : d.type; }
   function data3d(d) {
-    var q = d.params, o = { kind: d.type, poles: { '1P': 1, '3P': 3, '4P': 4 }[q.poles] || 2, pole: q.poles, In: q.In, modules: ET.modulesOf(d), color: rgb(ET.CATEGORIES[d.type].color), names: ET.pointsOf(P, d).filter(function (x) { return x.side === 'top'; }).map(function (x) { return x.name; }) };
-    if (d.type === 'fi') { o.idn = q.idn; o.rtype = q.rtype; } else { o.label = ET.typeOf(d).label(q).t; o.kA = q.kA; }
-    return o;
+    var q = d.params, m = ET.modulesOf(d), pts = ET.pointsOf(P, d), side = function (s) { return pts.filter(function (x) { return x.side === s; }).map(function (x) { return { n: x.name, x: x.at / m }; }); }, top = side('top');
+    return { kind: kind3d(d), poles: { '1P': 1, '1P+N': 2, '2P': 2, '3P': 3, '4P': 4, '3P+N': 4 }[q.poles] || top.length, pole: q.poles, In: q.In, idn: q.idn, rtype: q.rtype, kA: q.kA, label: ET.typeOf(d).label(q).t, q: q, modules: m,
+      color: rgb(ET.CATEGORIES[ET.typeOf(d).cat].color), top: top, bottom: side('bottom') };
   }
+  function turned(d) { return d.type === 'fokapcsolo' && d.params.style === 'forgókaros'; }
   function rgb(hex) { return [1, 3, 5].map(function (i) { return parseInt(hex.substr(i, 2), 16) / 255; }); }
   // A szerkeszthető rajzon ezek helyére a 3D kép kerül; a nyomtatott lap rajza 2D marad
   function paint3d() {
     if (!fi3d || view.name !== 'proj' || view.tab !== 'szekreny') return;
-    V3.paint(Array.prototype.slice.call(app.querySelectorAll('.cab.tap .dev.k-fi, .cab.tap .dev.k-mcb')), function (el) { return data3d(ET.find(P, el.getAttribute('data-id')).dev); });
+    var dev = function (el) { return ET.find(P, el.getAttribute('data-id')).dev; };
+    V3.paint(Array.prototype.slice.call(app.querySelectorAll('.cab.tap .dev[data-id]')).filter(function (el) { return V3.has(kind3d(dev(el))); }), function (el) { return data3d(dev(el)); });
   }
   var paintTimer = null;
   window.addEventListener('resize', function () { clearTimeout(paintTimer); paintTimer = setTimeout(paint3d, 150); }); // elforgatáskor a hely mérete változik
@@ -306,7 +308,7 @@
       case 'mcb': inner = txt(lab.t, '') + lever() + '<span class="no">' + esc(no) + '</span>'; break;
       case 'kombi': inner = txt(lab.t, P_.idn + 'mA') + lever('rcd', P_.poles === '3P+N' ? poles : 1) + '<span class="testb">T</span><span class="no">' + esc(no) + '</span>'; break;
       case 'fi': inner = txt(P_.idn + ' mA', P_.In + 'A · ' + P_.rtype) + lever('rcd') + '<span class="testb">T</span>'; break;
-      case 'fokapcsolo': inner = txt(P_.In + ' A', 'I / O') + lever('main'); break;
+      case 'fokapcsolo': inner = txt(P_.In + ' A', turned(d) ? '' : 'I / O') + (turned(d) ? '<span class="knob turn"></span>' : lever('main')); break;
       case 'spd': var w = ''; for (var i = 0; i < poles; i++) w += '<i></i>'; inner = txt(P_.cls, 'SPD') + '<span class="wins">' + w + '</span>'; break;
       case 'almero': inner = '<span class="lcd">0000.0</span>' + txt('kWh', P_.ph) + '<span class="led"></span>'; break;
       case 'idokapcsolo': inner = (P_.kind === 'analóg' ? '<span class="dial"></span>' : '<span class="lcd sm">12:00</span>') + txt('Idő', ''); break;
@@ -324,7 +326,7 @@
     // sorkapocs-tömbök: vezetőnként egy rész, ugyanazokkal a színekkel
     if (t === 'fosorkapocs') return ['L1', 'L2', 'L3', 'N'].map(function (x) { return '<span class="tb' + (x === 'N' ? ' n' : '') + '"><span class="top">' + '<i></i>'.repeat(4) + '</span><span class="t">' + x + '</span><i class="big"></i></span>'; }).join('') + pts;
     if (t === 'npeblokk') return ['N', 'PE'].map(function (x) { return '<span class="bar ' + x.toLowerCase() + '"><b class="t">' + x + '</b><span>' + '<i></i>'.repeat(16) + '</span></span>'; }).join('') + pts;
-    return '<span class="term"></span><span class="face">' + inner + '</span><span class="term"></span>' + pts;
+    return '<span class="term"></span><span class="face' + (turned(d) ? ' turned' : '') + '">' + inner + '</span><span class="term"></span>' + pts;
   }
   function stripText(p, d, nos) {
     var own = ET.labelOf(d);
@@ -1138,7 +1140,7 @@
         flds += selectF('Szélesség (modul)', 'dev:width', d.width || 0, widths, { attrs: ' data-num="1"' });
       }
       body = '<section class="card"><div class="h2">' + esc(t.name) + '</div>' + (t.hint ? '<p class="note" style="margin:0">' + esc(t.hint) + '</p>' : '') + '<div class="grid2">' + flds + '</div><div class="small muted">' + esc(d.type === 'vakfedel' ? '' : fullName(d)) + ' · ' + ET.modulesOf(d) + ' modul</div>' +
-        (IN_3D[d.type] && V3.ready() ? '<button class="btn" data-act="rotate3d" data-id="' + d.id + '" data-key="act:rotate3d">' + ic('box', 'sm') + ' Forgatás 3D-ben</button>' : '') + '</section>';
+        (V3.has(kind3d(d)) && V3.ready() ? '<button class="btn" data-act="rotate3d" data-id="' + d.id + '" data-key="act:rotate3d">' + ic('box', 'sm') + ' Forgatás 3D-ben</button>' : '') + '</section>';
       if (d.circuit) {
         var ci = d.circuit, I = ET.currentOf(d), vd = ET.vdrop(d);
         var wiredPh = ET.wiredPhase(P, d); // bekötött körnél a vezeték adja meg a fázist, itt csak látszik

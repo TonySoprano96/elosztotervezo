@@ -1226,6 +1226,17 @@ t('Szélesség: a táblázat minden sora, új készülékként hozzáadva', () =
   assert.deepStrictEqual([other('mcb', { poles: '1P+N' }), other('lepcsohazi', {}), ...[15, 30, 60, 100].map(w => other('tapegyseg', { w })), ...[['2 záró', 20], ['2 záró', 40], ['4 záró', 20]].map(([contacts, In]) => other('magneskapcsolo', { contacts, In }))], [2, 1, 2, 3, 4, 6, 1, 3, 2]);
 });
 
+t('Főkapcsoló kivitele: a forgókaros 3P 90 mm, más pólusszámnál a billenőkaros szélessége marad; hiánya billenőkarost jelent; az anyagjegyzékben szerepel', () => {
+  const m = (poles, style) => ET.modulesOf({ type: 'fokapcsolo', params: { poles, In: 40, ...(style && { style }) } }), all = ['1P', '2P', '3P', '4P'];
+  assert.deepStrictEqual(all.map(x => m(x)), [1, 2, 3, 4]); assert.deepStrictEqual(all.map(x => m(x, 'billenőkaros')), [1, 2, 3, 4]); assert.deepStrictEqual(all.map(x => m(x, 'forgókaros')), [1, 2, 5, 4]); assert.strictEqual(ET.toModules(90), 5);
+  // régi terv: a mező nem kerül bele, a méret és a megnevezés nem változik
+  [1, 2].forEach(v => { const d = ET.normalize(widthPlan(v, [[{ id: 'k', type: 'fokapcsolo', params: { poles: '3P', In: 63 } }]]), S).rows[0][0]; assert.deepStrictEqual(d.params, { poles: '3P', In: 63 }); assert.strictEqual(ET.modulesOf(d), 3); assert.strictEqual(d.width, undefined); });
+  // átállításkor a szélesség követi, a pontok maradnak, a kézzel állított szélesség is
+  const p = ET.newProject(S), d = ET.newDevice('fokapcsolo', S, '3F'), bom = () => ET.bom(p, S).items.map(x => x.name).filter(x => /^Főkapcsoló/.test(x)); p.cabinet.modules = 18; assert(ET.addDevice(p, d, null).ok); ET.setParam(p, d.id, 'poles', '3P'); const pts = ET.pointsOf(p, d).map(x => x.id);
+  assert.deepStrictEqual(bom(), ['Főkapcsoló 3P 40 A']); assert(ET.setParam(p, d.id, 'style', 'forgókaros').ok); assert.strictEqual(ET.modulesOf(ET.find(reopen(p), d.id).dev), 5); assert.deepStrictEqual(ET.pointsOf(p, d).map(x => x.id), pts); assert.deepStrictEqual(bom(), ['Főkapcsoló 3P 40 A forgókaros']);
+  ET.setParam(p, d.id, 'style', 'billenőkaros'); assert.strictEqual(ET.modulesOf(d), 3); assert.deepStrictEqual(bom(), ['Főkapcsoló 3P 40 A']); ET.setWidth(p, d.id, 4); ET.setParam(p, d.id, 'style', 'forgókaros'); assert.strictEqual(ET.modulesOf(d), 4);
+});
+
 t('Szélesség: készülékenként átállítható; pólus vagy kivitel váltásakor a táblázatot követi, ha nincs kézzel átállítva', () => {
   const p = ET.newProject(S), d = ET.newDevice('spd', S, '3F'), n = ET.newDevice('mcb', S, '3F'); p.cabinet.modules = 18; assert(ET.addDevice(p, d, null).ok && ET.addDevice(p, n, null).ok);
   const m = () => { checkPlaces(p); assert.strictEqual(ET.modulesOf(ET.find(reopen(p), d.id).dev), ET.modulesOf(d)); return [ET.modulesOf(d), n.pos]; };
