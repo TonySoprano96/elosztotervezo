@@ -1605,6 +1605,21 @@ placed: ends.every(t => pts.some(d => d.key === t.key && t.x > d.b.left && t.x <
     await page.setViewportSize(A4); await page.emulateMedia({ media: 'print' }); const s = await sheets(page); assert.strictEqual(s.length, 1); assert(s[0].h <= A4.height && s[0].zoom >= .73 && s[0].legend === 2 && s[0].avoid, JSON.stringify(s)); await checkBars(h, page, '.doc .cab', s[0].zoom);
   }, true);
 
+  // ---- Egyvonalas rajz ----
+  const wireAll2 = async page => { const back = await page.evaluate(() => { const x = location.hash; location.hash = x.replace(/[^/]+$/, 'szekreny'); return x; }); await page.waitForSelector('.dev'); await wireAll(page); await page.evaluate(x => { location.hash = x; }, back); await page.waitForSelector('.oneline'); };
+  for (const tpl of ['lakas1f', 'haz3f']) for (const [label, device] of [['telefon', PHONE], ['gép', DESKTOP]]) await t('egyvonalas rajz, ' + label + ', ' + tpl + ': az Anyag lapról nyílik, minden kör rajta van, a feliratok nem érnek össze, egy A4-es lapra fér; a dokumentációban is benne van', device, tpl, async (h, page) => {
+    await goTab(h, page, 'anyag'); await h.press(page.locator('a.out', { hasText: 'Egyvonalas rajz' })); await page.waitForSelector('.oneline'); assert(await page.locator('.one-open').count(), 'nincs jelezve a bekötetlen készülék');
+    await wireAll2(page); assert.strictEqual(await page.locator('.one-open').count(), 0);
+    const n = (await h.rows()).flat().filter(d => d.circuit).length;
+    const check = async () => {
+      const r = await page.evaluate(() => { const s = document.querySelector('.oneline'), S = s.getBoundingClientRect(), b = [...s.querySelectorAll('text')].filter(x => !x.closest('.sym')).map(x => ({ t: x.textContent, b: x.getBoundingClientRect() })), hit = [];
+        b.forEach((x, i) => { if (x.b.left < S.left - 1 || x.b.right > S.right + 1 || x.b.bottom > S.bottom + 1) hit.push('kilóg: ' + x.t); b.slice(i + 1).forEach(y => { if (Math.min(x.b.right, y.b.right) - Math.max(x.b.left, y.b.left) > 1 && Math.min(x.b.bottom, y.b.bottom) - Math.max(x.b.top, y.b.top) > 3) hit.push(x.t + ' / ' + y.t); }); });
+        return { hit, circuits: s.querySelectorAll('.sym[data-type="mcb"], .sym[data-type="kombi"]').length, h: document.querySelector('.one-sheet').getBoundingClientRect().height, bottom: document.querySelector('.one-sheet').getBoundingClientRect().bottom - document.querySelector('.doc').getBoundingClientRect().top, over: document.documentElement.scrollWidth - innerWidth }; });
+      assert.deepStrictEqual(r.hit, []); assert.strictEqual(r.circuits, n); assert(r.over <= 0, 'vízszintesen kilóg'); return r;
+    };
+    await check(); const old = page.viewportSize(), print = async () => { await page.setViewportSize(A4); await page.emulateMedia({ media: 'print' }); const r = await check(); await page.emulateMedia({ media: null }); await page.setViewportSize(old); return r; };
+    assert((await print()).bottom <= A4.height, 'nem fér egy lapra'); await goTab(h, page, 'nyomtat'); assert((await print()).h <= A4.height, 'nem fér egy lapra');
+  }, true);
   for (const tpl of ['lakas1f', 'haz3f']) await t('nyomtatás, ' + tpl + ': bekötött tervnél sem marad csak a fejléc az 1. oldalon, az utolsó oldalra nem csak a záró sor jut', PHONE, tpl, async (h, page) => {
     await wireAll(page); await goTab(h, page, 'nyomtat'); await page.setViewportSize(A4); await page.emulateMedia({ media: 'print' }); const [s] = await sheets(page); assert(s.h <= A4.height);
     const at = await page.evaluate(() => { const y = q => { const b = document.querySelector(q).getBoundingClientRect(); return [b.top + scrollY, b.bottom + scrollY]; }; return { kv: y('.doc .kv'), circs: y('.doc .circs'), last: document.querySelector('.doc').lastElementChild.className, glue: getComputedStyle(document.querySelector('.doc .mat tr:last-child')).breakBefore, disc: !!document.querySelector('h2 + .disc') }; });

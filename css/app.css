@@ -504,6 +504,11 @@ body.wiring > #toast { bottom: auto; top: calc(64px + env(safe-area-inset-top));
 .doc .cab { box-shadow: none; --u: 7mm; min-width: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .doc .cab, .doc .dev { color-scheme: light; }
 .print-only { display: none; }
+/* Egyvonalas rajz (js/oneline.js) */
+.one-sheet { break-inside: avoid; } .one-wrap { margin-top: 3mm; } .oneline { display: block; width: 100%; height: auto; }
+.oneline path, .oneline circle, .oneline ellipse, .oneline rect { stroke: #000; stroke-width: 1.1; } .oneline path:not([fill]), .oneline circle:not([fill]), .oneline ellipse { fill: none; }
+.oneline .bus { stroke-width: 3; } .oneline .g { stroke: #CBD5E1; stroke-width: .6; } .oneline .g2 { stroke: #000; stroke-width: 1; } .oneline .loose path.l { stroke-dasharray: 3 2; }
+.one-open { text-align: center; margin: 8px 16px 0; color: #B54708; font-weight: 600; }
 .doc .lvl { font-weight: 700; white-space: nowrap; }
 .doc .lvl.error { color: #B42318; } .doc .lvl.warn { color: #B54708; } .doc .lvl.tip { color: #1D4ED8; }
 .doc .disc { font-size: 8pt; color: #475569; margin: 0 0 2mm; break-after: avoid; }
@@ -572,6 +577,7 @@ body.wiring > #toast { bottom: auto; top: calc(64px + env(safe-area-inset-top));
   .doc .head { flex-direction: column; gap: 3mm; }
   .doc .co { text-align: left; }
   .cab-sheet { overflow-x: auto; } .doc .cab { --u: 24px; min-width: calc(var(--m) * var(--u) + 48px + var(--gutter, 0px)); }
+  .one-wrap { overflow-x: auto; } .one-wrap .oneline { min-width: 640px; }
   .doc-wide { overflow-x: auto; } .doc-wide .circs { min-width: 640px; } .doc .circs td:first-child { overflow-wrap: normal; }
   .doc th.r { white-space: normal; } .doc .circs td:nth-child(9) { min-width: 16mm; overflow-wrap: break-word; } .doc td { overflow-wrap: anywhere; }
   .doc .wlist th:first-child { width: 14mm; } .doc .wlist thead th:nth-child(2) { width: 36%; }

@@ -1411,6 +1411,61 @@
     return { links: links, groups: groups, open: open };
   };
 
+  // ---- Egyvonalas rajz ----
+  // A terv ágai a betáptól a körökig, a tényleges kötések szerint. Egy csomópont: { dev: készülék (a betápnál null), phases: a hozzá érkező fázisok,
+  // terms: a mögötte lévő kapcsok, kids: a mögötte lévő készülékek }. A készüléken átmenő fázis új csomópontot ad; ami csak tovább van fűzve
+  // ugyanarról a pontról (levezető tetejéről az FI, kismegszakító aljáról a következő), az párhuzamosan, azonos ágon van.
+  // Eredmény: { root, loose: a betáptól el nem ért részek csomópontjai, count: ezek készülékeinek száma }
+  ET.oneLine = function (p) {
+    var net = network(p, p.wires), devs = ET.allDevices(p), placed = {}, group = {}, seen = [], order = {};
+    devs.forEach(function (d, i) { order[d.id] = i; });
+    function branch(d) { return { dev: d, phases: [], terms: [], kids: [] }; }
+    // egyforma feszültségű pontok bejárása; queue: [{ n: pont, g: a csomópont, amelyik mögött van, ph: fázis }]
+    function flood(queue) {
+      for (var i = 0; i < queue.length; i++) {
+        var q = queue[i], n = q.n, g = q.g, d = n.dev; if (seen.indexOf(n) >= 0) continue;
+        seen.push(n);
+        if (d && isTerminal(d)) { if (g.terms.indexOf(d) < 0) g.terms.push(d); group[d.id] = group[d.id] || g; }
+        else if (d && g.dev !== d) {
+          var x = placed[d.id];
+          if (!x) { x = placed[d.id] = branch(d); g.kids.push(x); group[d.id] = n.mate ? x : g; }
+          if (q.ph && x.phases.indexOf(q.ph) < 0) x.phases.push(q.ph);
+          if (n.mate) queue.push({ n: n.mate, g: x, ph: q.ph });
+        }
+        n.links.forEach(function (l) { queue.push({ n: l.to, g: g, ph: q.ph }); });
+      }
+    }
+    function phaseNodes(id) { return Object.keys(net.nodes[id]).map(function (k) { return net.nodes[id][k]; }).filter(function (n) { return n.phase; }); }
+    function enter(d, g) { // vezeték nélkül kerül a csomópont mögé
+      var nodes = phaseNodes(d.id).filter(function (n) { return n.input || !n.mate; });
+      flood(isTerminal(d) ? nodes.map(function (n) { return { n: n, g: g, ph: phaseOf(n) }; }) : (function () {
+        var x = placed[d.id] = branch(d); g.kids.push(x); group[d.id] = nodes.some(function (n) { return n.mate; }) ? x : g;
+        nodes.forEach(function (n) { seen.push(n); });
+        return nodes.filter(function (n) { return n.mate; }).map(function (n) { return { n: n.mate, g: x, ph: phaseOf(n) }; });
+      })());
+    }
+    function waiting() { return devs.filter(function (d) { return ET.takesFeed(d) && !group[d.id]; }); }
+    var root = branch(null), loose = [], more = true;
+    group.main = root;
+    flood(phaseNodes('main').map(function (n) { return { n: n, g: root, ph: n.pt.wire }; }));
+    // régi tervből maradt, vezetékkel meg nem valósítható forrás: a számítás is ezzel dolgozik
+    while (more) more = waiting().some(function (d) { var f = ET.feedOf(p, d); if (!f || !group[f]) return false; enter(d, group[f]); return true; });
+    // amihez a betáp nem jut el: előbb a kapcsok, aztán a forrás nélküli készülékek, hogy ami rajtuk lóg, mögéjük kerüljön
+    var rest = waiting();
+    [isTerminal, function (d) { return !ET.feedOf(p, d); }, function () { return true; }].forEach(function (first) {
+      rest.forEach(function (d) { if (group[d.id] || !first(d)) return; var g = branch(null); enter(d, g); loose.push(g); });
+    });
+    // a nulla és a PE kapcsa a fáziséi mellé
+    devs.forEach(function (d) { if (d.type !== 'fokapocs' || isPhase(d)) return; var f = devs.filter(function (x) { return isPhase(x) && group[x.id]; })[0]; (f ? group[f.id] : root).terms.push(d); });
+    // sorrend: levezető, a kör nélküli végpontok, aztán a többi a szekrénybeli helye szerint
+    function rank(x) { return x.dev.type === 'spd' ? 0 : !x.kids.length && !x.dev.circuit ? 1 : 2; }
+    [root].concat(loose).forEach(function s(g) {
+      g.phases.sort(); g.terms.sort(function (a, b) { return order[a.id] - order[b.id]; });
+      g.kids.sort(function (a, b) { return rank(a) - rank(b) || order[a.dev.id] - order[b.dev.id]; }).forEach(s);
+    });
+    return { root: root, loose: loose, count: rest.length };
+  };
+
   // ---- Nevek ----
   // A készülék neve üzenetekben és listákban; az egyforma, felirat nélküli készülékeknél a helye is
   ET.devName = function (p, d) {
