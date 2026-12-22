@@ -5,6 +5,7 @@
 const assert = require('assert');
 const path = require('path');
 const { pathToFileURL } = require('url');
+const pencil = require('./pencil.js');
 const URL_ = pathToFileURL(path.join(__dirname, '..', 'index.html')).href;
 // --resz=2/6: a (névszűrővel kiválasztott) tesztek közül minden hatodik, a másodiktól; a hat rész együtt minden tesztet pontosan egyszer futtat.
 const args = process.argv.slice(2).map(s => s.toLowerCase()).filter(Boolean), only = args.filter(s => !s.startsWith('--')), flag = args.find(s => s.startsWith('--'));
@@ -867,6 +868,84 @@ const takesFeed = d => d.type !== 'vakfedel' && d.type !== 'npeblokk' && !(d.typ
     await spot(page, bus, 'f1'); await poke(page, await ptAt(page, bus, 'f1')); await after(h, page); assert.strictEqual(await cls(page, bus, 'f1'), 'src'); await page.evaluate(id => { document.querySelector('.cab-wrap').scrollLeft = 60; scrollBy(0, document.querySelector('.bb').getBoundingClientRect().top - 400); }, bus); await f.wait(120); await f.down(await ptAt(page, bus, 'f1')); const low = await ptAt(page, fis[2], 'tN'); await f.to([low[0] - 20, low[1]]); await f.to(low); await f.to([low[0] + 4, low[1]]); await f.wait(260); await f.go(() => ptAt(page, fis[3], 'tN')); await f.up(); await h.settle();
     assert.deepStrictEqual(await wiresOf(page), [key(bus + '.f1', fis[2] + '.tN'), key(bus + '.f2', rows[3].find(d => d.type === 'csengotrafo').id + '.tN'), key(bus + '.f3', fis[3] + '.tN')].sort()); // a két FI közti trafó is útba esik
   }, true);
+
+  // ---- Toll és tenyér: a küldő segéd a tests/pencil.js-ben ----
+  const devAt = (page, id, k = .5) => page.$eval('.dev[data-id="' + id + '"]', (d, k) => { const b = d.getBoundingClientRect(); return [b.left + b.width * k, b.top + b.height / 2]; }, k);
+  const planOf = page => page.evaluate(() => JSON.parse(localStorage.getItem('et.p.' + location.hash.split('/')[2]))); // a teljes tárolt terv
+  const held = page => page.locator('.ghost .dev, .ghost .bb').count();
+
+  await t('toll, iPad: a készülék tartás nélkül húzható; a húzás előtt, közben és utána letett tenyér nem számít; megszakítva nem változik semmi', IPAD, 'lakas1f', async (h, page) => {
+    const c = await pencil(page), f = await finger(page), ids = await h.ids(), [a, b] = ids[0], palm = await devAt(page, ids[1][1]), palm2 = await devAt(page, ids[2][0]), swapped = [[b, a, ...ids[0].slice(2)], ids[1], ids[2]];
+    const back = async () => { await page.click('[data-act="undo"]'); await h.settle(); assert.deepStrictEqual(await h.ids(), ids); assert(await undoOff(page), 'egynél több lépés készült'); };
+    const pull = async () => { await c.to('toll', await devAt(page, b, .9)); assert.strictEqual(await held(page), 1, 'nem emelkedett meg'); assert.strictEqual(await page.locator('.drop-mark').count(), 1); };
+    const placed = async () => { await h.settle(); assert.deepStrictEqual(await h.ids(), swapped); assert.deepStrictEqual(await h.drawn(), swapped); await f.clean(); assert(!(await h.open())); };
+    // csak a toll
+    assert.strictEqual(await c.down('toll', await devAt(page, a)), true, 'a böngésző görgethetne'); assert.strictEqual(await page.locator('.cab.tap [draggable="true"]').count(), 0, 'a böngésző saját húzása indulhat'); await pull(); await c.up('toll'); await placed(); await back();
+    // közben leérő, mozgó, majd felemelt vagy a rendszer által elvett tenyér; a toll után is marad egy
+    await c.down('toll', await devAt(page, a)); await c.to('toll', await devAt(page, a, .9)); assert.strictEqual(await c.down('tenyér', palm), true); await c.down('él', palm2); await pull(); await c.to('tenyér', [palm[0] + 40, palm[1] + 30]); assert.strictEqual(await held(page), 1); await c.cancel('tenyér'); assert.strictEqual(await held(page), 1, 'a tenyér elvette a készüléket');
+    await c.down('tenyér', palm); await c.up('tenyér'); assert.strictEqual(await held(page), 1); await c.up('toll'); await placed(); await c.wait(700); assert.strictEqual(await held(page), 0, 'a lent maradt tenyér megfogott valamit'); await c.up('él'); await placed(); await back();
+    // előtte letett tenyér: rövid ideje, és olyan régen, hogy már megemelt egy készüléket
+    for (const ms of [50, HOLD]) { await c.rest(); await c.down('tenyér', palm); await c.wait(ms); await c.down('toll', await devAt(page, a)); assert.strictEqual(await held(page), 0); await pull(); await c.up('toll'); await c.up('tenyér'); await placed(); await back(); }
+    // megszakadt mozdulat: toll elvéve, háttérbe kerülés
+    await c.down('toll', await devAt(page, a)); await pull(); await c.cancel('toll'); await h.settle(); await f.clean(); assert.deepStrictEqual(await h.ids(), ids);
+    await c.down('toll', await devAt(page, a)); await pull(); await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; }); await f.clean(); await c.to('toll', await devAt(page, b, .9)); await c.up('toll'); await h.settle(); await f.clean(); assert.deepStrictEqual(await h.ids(), ids); assert(await undoOff(page)); assert(!(await h.open()));
+  });
+
+  await t('toll, iPad: a gyűjtősín tartás nélkül húzható, letett tenyérrel is', IPAD, 'haz3f', async (h, page) => {
+    const id = await page.evaluate(() => { const k = 'et.p.' + location.hash.split('/')[2], p = JSON.parse(localStorage.getItem(k)), b = ET.addBusbar(p, 'N').bar; ET.moveBusbar(p, b.id, 1, 0); localStorage.setItem(k, JSON.stringify(p)); return b.id; }); await page.reload(); await page.waitForSelector('.bb');
+    const c = await pencil(page), bus = async () => (await planOf(page)).busbars.find(b => b.id === id), o = await bus(), grip = async () => { const b = await page.locator('.bb .bb-b').boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+    const p = await grip(), one = await page.$eval('.cab .rail', r => r.getBoundingClientRect().width - 5) / (await planOf(page)).cabinet.modules;
+    await c.down('tenyér', await devAt(page, (await h.ids())[2][1])); await c.down('toll', p); await c.to('toll', [p[0] + one * 2, p[1]]); assert.strictEqual(await held(page), 1, 'nem emelkedett meg'); await c.up('toll'); await c.up('tenyér'); await h.settle();
+    const n = await bus(); assert.strictEqual(n.pos, o.pos + 2); assert.strictEqual(n.lane, o.lane); assert.strictEqual(await page.locator('.ghost, .drop-mark, .pt.src').count(), 0); assert(!(await h.open()));
+  });
+
+  await t('toll, iPad: a rövid koppintás pontosan egyszer hat, letett tenyérrel is; a tenyér egyedül semmit nem tesz, az ujj kicsit később megint él', IPAD, 'haz3f', async (h, page) => {
+    const c = await pencil(page), row = (await h.rows())[1], fi = row.find(d => d.type === 'fi').id, own = row.filter(d => d.circuit).map(d => d.id), ids = await h.ids(), low = ids[2][1]; await showRow(page, fi);
+    const src = () => cls(page, fi, 'bL1'), tapPen = async (dev, pt) => c.tap('toll', await ptAt(page, dev, pt)), top = () => page.evaluate(() => [scrollY, document.querySelector('.cab-wrap').scrollLeft]);
+    // pont: kijelöl, újra megnyomva megszűnik; pár: egy vezeték
+    await tapPen(fi, 'bL1'); assert.strictEqual(await src(), 'src'); await tapPen(fi, 'bL1'); await nothing(page);
+    await c.down('tenyér', await devAt(page, low)); await tapPen(fi, 'bL1'); assert.strictEqual(await src(), 'src'); await tapPen(own[0], 'bL'); await c.up('tenyér'); await h.settle(); const w = [key(fi + '.bL1', own[0] + '.bL')]; assert.deepStrictEqual(await wiresOf(page), w); await nothing(page); assert(!(await h.open()));
+    // a kézremegés még koppintás
+    await c.down('toll', await ptAt(page, fi, 'bL1')); const q = await ptAt(page, fi, 'bL1'); await c.to('toll', [q[0] + 4, q[1] - 3], 2); await c.up('toll'); assert.strictEqual(await src(), 'src');
+    // a tenyér egyedül, a toll után: nem köt, nem szünteti meg a kijelölést, nem nyit és nem fog meg semmit, akármeddig marad
+    const before = await planOf(page), same = async () => { await h.settle(); assert.deepStrictEqual(await planOf(page), before); assert.strictEqual(await src(), 'src'); assert(!(await h.open())); assert.strictEqual(await held(page), 0); };
+    await c.tap('tenyér', await ptAt(page, own[1], 'bL')); await same(); await tapPen(fi, 'bL1'); await tapPen(fi, 'bL1'); await c.tap('tenyér', await devAt(page, own[2])); await same();
+    await tapPen(fi, 'bL1'); await tapPen(fi, 'bL1'); await c.down('tenyér', await devAt(page, own[2])); await c.wait(700); await same(); await c.up('tenyér'); await same();
+    await tapPen(fi, 'bL1'); await tapPen(fi, 'bL1'); const undo = await page.locator('[data-act="undo"]').boundingBox(); await c.tap('tenyér', [undo.x + undo.width / 2, undo.y + undo.height / 2]); await same();
+    // kicsivel később az ujj megint köt, görget, és középen a szerkesztőt nyitja
+    await c.rest(); await poke(page, await ptAt(page, own[1], 'bL')); await h.settle(); assert.strictEqual((await wiresOf(page)).length, 2, 'az ujj nem köt'); await nothing(page);
+    const f = await finger(page), p = await devAt(page, own[2]), s = await top(); await tapPen(fi, 'bL1'); await tapPen(fi, 'bL1'); await c.rest(); await f.down(p); await f.to([p[0] - 120, p[1] - 150]); await f.up(); const e = await top(); assert(Math.max(e[0] - s[0], e[1] - s[1]) > 60, 'az ujj nem görget'); await showRow(page, fi);
+    await tapPen(fi, 'bL1'); await c.tap('toll', await devAt(page, own[2])); assert(await h.open(), 'a toll nem nyitotta meg a szerkesztőt'); assert.strictEqual(await h.selected(), own[2]); await h.settle(); assert(await h.open()); await c.rest(); await h.close();
+    // ahol a böngésző nem adja meg az érintés fajtáját (Android), ott is egyszer számít
+    await page.evaluate(() => { window.noTouchType = true; }); await showRow(page, fi); assert.strictEqual(await src(), 'src', 'a szerkesztő megszüntette a kijelölést'); await tapPen(fi, 'bL1'); await nothing(page); await tapPen(fi, 'bL1'); assert.strictEqual(await src(), 'src'); await c.down('toll', await ptAt(page, fi, 'bL1')); await c.down('tenyér', await devAt(page, low)); await c.up('toll'); await c.up('tenyér'); await nothing(page);
+  }, true);
+
+  await t('toll, iPad: sorba kötés a kijelölt pontról azonnal, más pontról rövid tartás után; a tenyér előtte, közben és utána sem szakítja meg', IPAD, 'haz3f', async (h, page) => {
+    const c = await pencil(page), row = (await h.rows())[1], fi = row.find(d => d.type === 'fi').id, own = row.filter(d => d.circuit).map(d => d.id), low = (await h.ids())[2][1], want = own.map(x => key(fi + '.bL1', x + '.bL')).sort(); await showRow(page, fi);
+    const sweep = async mid => { for (let i = 0; i < own.length; i++) { await c.to('toll', await ptAt(page, own[i], 'bL')); if (i === 1 && mid) await mid(); } assert.strictEqual(await page.locator('.pull-layer b').innerText(), '4 vezeték'); };
+    const done = async () => { await h.settle(); assert.deepStrictEqual(await wiresOf(page), want); assert.strictEqual(await page.locator(PULL).count(), 0); await nothing(page); assert(!(await h.open())); await page.click('[data-act="undo"]'); await h.settle(); assert.deepStrictEqual(await wiresOf(page), []); assert(await undoOff(page)); await showRow(page, fi); };
+    await c.tap('toll', await ptAt(page, fi, 'bL1')); await c.down('toll', await ptAt(page, fi, 'bL1')); await sweep(); await c.up('toll'); await done();
+    await c.tap('toll', await ptAt(page, fi, 'bL1')); await c.down('tenyér', await devAt(page, low)); await c.down('toll', await ptAt(page, fi, 'bL1')); await sweep(async () => { await c.down('él', await ptAt(page, own[3], 'bL')); await c.to('él', await devAt(page, own[0])); await c.cancel('tenyér'); }); await c.up('toll'); await c.up('él'); await done();
+    await c.down('toll', await ptAt(page, fi, 'bL1')); await c.wait(320); await sweep(); await c.up('toll'); await done();
+    // tartás nélkül más pontról a készülék mozdul; megszakítva nem köt, a kijelölés marad
+    await c.down('toll', await ptAt(page, own[3], 'bL')); await c.to('toll', await devAt(page, own[0], .2)); assert.strictEqual(await held(page), 1); await c.cancel('toll');
+    await c.tap('toll', await ptAt(page, fi, 'bL1')); await c.down('toll', await ptAt(page, fi, 'bL1')); await sweep(); await c.cancel('toll'); await h.settle(); assert.strictEqual(await page.locator(PULL).count(), 0); assert.deepStrictEqual(await wiresOf(page), []); assert.strictEqual(await cls(page, fi, 'bL1'), 'src');
+    // Escape után a mozdulat maradéka sem fog meg semmit
+    await c.down('toll', await ptAt(page, fi, 'bL1')); await sweep(); await page.keyboard.press('Escape'); await c.to('toll', await devAt(page, own[0])); assert.strictEqual(await held(page), 0); await c.up('toll'); await h.settle(); assert.deepStrictEqual(await wiresOf(page), []); assert(!(await h.open()));
+  }, true);
+
+  await t('toll, gép: touch események nélküli toll is húz és koppint, a böngésző saját húzása nem indul el', DESKTOP, 'lakas1f', async (h, page) => {
+    const cdp = await page.context().newCDPSession(page), ids = await h.ids(), [a, b] = ids[0], send = (type, [x, y], down) => cdp.send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' && !down ? 'none' : 'left', buttons: down ? 1 : 0, clickCount: type === 'mouseMoved' ? 0 : 1, pointerType: 'pen' });
+    await page.evaluate(() => { window.native = 0; document.addEventListener('dragstart', () => { window.native++; }, true); });
+    const p = await devAt(page, a), q = await devAt(page, b, .9); await send('mouseMoved', p); await send('mousePressed', p, true); for (let i = 1; i <= 8; i++) await send('mouseMoved', [p[0] + (q[0] - p[0]) * i / 8, p[1]], true); await page.waitForTimeout(40); assert.strictEqual(await held(page), 1); await send('mouseReleased', q); await h.settle();
+    assert.deepStrictEqual((await h.ids())[0].slice(0, 2), [b, a]); assert.strictEqual(await page.evaluate(() => window.native), 0); assert(!(await h.open()));
+    const r = await devAt(page, a); await send('mouseMoved', r); await send('mousePressed', r, true); await send('mouseReleased', r); await h.settle(); assert(await h.open()); assert.strictEqual(await h.selected(), a);
+  });
+
+  await t('toll, iPad: a Körök fülön az érintések szűrés nélkül mennek tovább', IPAD, 'lakas1f', async (h, page) => {
+    const c = await pencil(page); await goTab(h, page, 'korok'); await page.evaluate(() => { window.got = []; ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click'].forEach(n => document.addEventListener(n, e => window.got.push(n), true)); });
+    const p = [400, 20]; await c.down('toll', p); await c.down('ujj', p); await c.up('ujj'); await c.up('toll'); const one = ['pointerdown', 'touchstart'], end = ['pointerup', 'touchend', 'click']; assert.deepStrictEqual(await page.evaluate(() => window.got), [...one, ...one, ...end, ...end]);
+  });
 
   await t('sorba kötés, gép, egérrel: kijelölt pontról azonnal, más pontról rövid tartás után; tartás nélkül a készülék mozdul; Escape megszakítja', DESKTOP, 'haz3f', async (h, page) => {
     const row = (await h.rows())[1], fi = row.find(d => d.type === 'fi').id, own = row.filter(d => d.circuit).map(d => d.id), want = own.map(x => key(fi + '.bL1', x + '.bL')).sort(), clean = async () => { await h.settle(); assert.strictEqual(await page.locator(PULL).count(), 0); await nothing(page); assert(!(await h.open())); };

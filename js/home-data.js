@@ -38,13 +38,13 @@
   };
 
   /* Alapmagasság eszközönként, mm: a kész padlótól a szerelvény közepéig.
-     JAVASLAT, NEM JÓVÁHAGYOTT (TERV.md, K2 kérdés): a felhasználó még nem válaszolt. Tervenként átírható (p.home.heights).
+     Forrás: a felhasználó jóváhagyta, 2026-12-22 (TERV.md, K2). Tervenként átírható (p.home.heights).
      Amelyik eszköz nincs itt (fali lámpa, kiállás, doboz, egyéb), annál a program kérdez. */
   ET.FITTING_HEIGHTS = { dugalj: 300, kapcsolo: 1100, eloszto: 1500 };
-  ET.COUNTER_HEIGHT = 1100; // konyhapult fölötti dugalj; ez is javaslat, nem jóváhagyott
+  ET.COUNTER_HEIGHT = 1100; // konyhapult fölötti dugalj; jóváhagyva ugyanakkor
 
   /* Milyen mélyen megy a cső, mm: az aljzatban a kész padló alatt, a födémben a mennyezet fölött.
-     JAVASLAT, NEM JÓVÁHAGYOTT (TERV.md, K3 kérdés): a felhasználó még nem válaszolt. Tervenként átírható (p.home.depths). */
+     Forrás: a felhasználó jóváhagyta, 2026-12-22 (TERV.md, K3). Tervenként átírható (p.home.depths). */
   ET.PIPE_DEPTHS = { aljzat: 80, fodem: 50 };
 
   // A diktálásban felismert szobanevek, ékezet nélkül, kisbetűvel. Más név is lehet: a mondat elején, a méretek előtt.
