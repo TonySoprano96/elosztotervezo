@@ -82,6 +82,66 @@ t('Új szoba és nyílás: a megadott adatokkal, a többi ismeretlen; megnyitás
   r.openings.push(o); assert.deepStrictEqual(opened({ rooms: [copy(r)] }).home.rooms[0], r);
 });
 
+// falak: hossz mm-ben, a beugró (balra forduló) sarkú fal után 'b'
+const shape = spec => ET.roomShape(ET.newRoom({ walls: spec.split(' ').map((x, i) => ({ id: 'f' + (i + 1), len: parseInt(x, 10), turn: x.endsWith('b') ? 'bal' : 'jobb' })) }));
+const xy = list => list.map(c => [c.x, c.y]);
+
+t('Téglalap szoba: 4,00 × 3,00 m = 12,00 m², sarkok és falak a helyükön', () => {
+  const room = ET.newRoom({ walls: ET.rectWalls(4000, 3000) }), was = JSON.stringify(room), s = ET.roomShape(room);
+  assert.deepStrictEqual([s.area, s.gap, s.error], [12e6, { x: 0, y: 0 }, null]);
+  assert.deepStrictEqual(xy(s.corners), [[0, 0], [4000, 0], [4000, 3000], [0, 3000]]);
+  assert.deepStrictEqual(s.walls.map(w => w.id), room.walls.map(w => w.id));
+  s.walls.forEach((w, i) => { assert.deepStrictEqual(w.from, s.corners[i]); assert.deepStrictEqual(w.to, s.corners[(i + 1) % 4]); });
+  assert.deepStrictEqual(s.walls.map(w => [w.dir, w.inside]), [[{ x: 1, y: 0 }, { x: 0, y: 1 }], [{ x: 0, y: 1 }, { x: -1, y: 0 }], [{ x: -1, y: 0 }, { x: 0, y: -1 }], [{ x: 0, y: -1 }, { x: 1, y: 0 }]]);
+  assert.strictEqual(JSON.stringify(room), was); // a kiszámolt adat nem kerül a tervbe
+});
+
+t('L alakú szoba: 5,00 – 3,00 – 2,00 – 1,50 – 3,00 – 4,50 m = 19,50 m², bármelyik falnál kezdve', () => {
+  const s = ET.roomShape(HOME().rooms[0]);
+  assert.deepStrictEqual([s.area, s.error], [19.5e6, null]);
+  assert.deepStrictEqual(xy(s.corners), [[0, 0], [5000, 0], [5000, 3000], [3000, 3000], [3000, 4500], [0, 4500]]);
+  const walls = '5000 3000 2000b 1500 3000 4500'.split(' ');
+  walls.forEach((_, i) => { const r = shape([...walls.slice(i), ...walls.slice(0, i)].join(' ')); assert.deepStrictEqual([r.area, r.error], [19.5e6, null], i + 1 + '. faltól'); });
+});
+
+t('Ha a falak nem zárnak össze, megmondja, melyik irányban hány centi az eltérés, és melyik fal a hosszabb', () => {
+  let s = shape('4000 3000 3950 3000');
+  assert.deepStrictEqual([s.error.code, s.gap, s.area], ['nyitott', { x: 50, y: 0 }, null]);
+  assert.strictEqual(s.error.text, 'A falak nem zárnak össze. Az 1. fallal párhuzamosan 5 cm az eltérés: az 1. fal hosszabb, mint a 3. fal.');
+  assert.deepStrictEqual(xy(s.corners), [[0, 0], [4000, 0], [4000, 3000], [50, 3000]]); assert.deepStrictEqual(s.walls[3].to, { x: 50, y: 0 }); // így is rajzolható
+  s = shape('4000 3000 4000 3012');
+  assert.deepStrictEqual(s.gap, { x: 0, y: -12 });
+  assert.strictEqual(s.error.text, 'A falak nem zárnak össze. Az 1. falra merőlegesen 1,2 cm az eltérés: a 4. fal hosszabb, mint a 2. fal.');
+  s = shape('5000 3000 2000b 1500 3100 4480'); // mindkét irányban
+  assert.deepStrictEqual([s.error.code, s.gap], ['nyitott', { x: -100, y: 20 }]);
+  assert.strictEqual(s.error.text, 'A falak nem zárnak össze. Az 1. fallal párhuzamosan 10 cm az eltérés: a 3. és az 5. fal együtt hosszabb, mint az 1. fal. Az 1. falra merőlegesen 2 cm az eltérés: a 2. és a 4. fal együtt hosszabb, mint a 6. fal.');
+  assert.deepStrictEqual(shape('4000 3000 4000 3001').gap, { x: 0, y: -1 }); // 1 mm sem tűnik el
+});
+
+t('Az önmagát metsző vagy önmagához érő alakzatot elutasítja, és megnevezi a két falat', () => {
+  const u = notch => `6000 4000 2000 ${notch}b 2000b ${notch} 2000 4000`; // U alak, notch mély beugróval
+  assert.deepStrictEqual([shape(u(3000)).area, shape(u(3999)).error], [18e6, null]);
+  [[u(5000), 1, 4],                             // a beugró átmetszi az 1. falat
+    [u(4000), 1, 4],                            // a beugró éppen hozzáér
+    ['4000 2000 2000 4000b 2000b 2000b', 1, 4], // nyolcas
+    ['4000 3000 4000 3000 4000 3000 4000 3000', 1, 4] // kétszer körbe
+  ].forEach(([spec, a, b]) => {
+    const s = shape(spec);
+    assert.deepStrictEqual([s.error.code, s.area, s.gap], ['metszi', null, { x: 0, y: 0 }], spec);
+    assert.match(s.error.text, new RegExp('^A szoba falai keresztezik vagy érintik egymást: az? ' + a + '\\. és az? ' + b + '\\. fal\\. '));
+  });
+});
+
+t('Rossz irányú sarok, kevés fal, hiányzó adat: érthető üzenet, terület nélkül', () => {
+  let s = shape('5000 3000 2000 1500 3000 4500'); assert.deepStrictEqual([s.error.code, s.area], ['sarkok', null]);
+  s = shape('4000b 3000b 4000b 3000b'); assert.strictEqual(s.error.code, 'sarkok'); // fordított körüljárás
+  s = shape('4000 3000 4000 3000b'); assert.strictEqual(s.error.code, 'sarkok');
+  assert.strictEqual(shape('4000 3000').error.code, 'keves'); assert.strictEqual(ET.roomShape(ET.newRoom()).error.code, 'keves');
+  s = ET.roomShape(ET.newRoom({ walls: [{ len: 4000, turn: 'jobb' }, { turn: 'jobb' }, { len: 4000 }, { len: 3000, turn: 'jobb' }] }));
+  assert.deepStrictEqual(s, { corners: [], walls: [], area: null, gap: null, error: { code: 'hianyos', text: 'Hiányzik a 2. fal hossza és a 3. fal végén a sarok iránya.' } });
+  assert.strictEqual(ET.roomShape(ET.newRoom({ walls: ET.rectWalls(4000, null) })).error.text, 'Hiányzik a 2. és a 4. fal hossza.');
+});
+
 // tests/home-baseline.json: a lakástervező előtti program eredménye. Csak akkor cserélhető, ha az elosztó számítása szándékosan változik.
 t('Mindkét sablonnál az ellenőrzés és az anyagjegyzék a lakástervező előttivel egyezik, lakással a tervben is', () => {
   const was = JSON.parse(fs.readFileSync(path.join(__dirname, 'home-baseline.json'), 'utf8'));

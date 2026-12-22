@@ -1,4 +1,4 @@
-/* Lakástervező – a lakás adatmodellje. Nincs benne képernyőkezelés, ezért külön is tesztelhető (tests/home.test.js).
+/* Lakástervező – a lakás adatmodellje és a szobák mértana. Nincs benne képernyőkezelés, ezért külön is tesztelhető (tests/home.test.js).
 
    p.home = { rooms: [szoba] }   – csak akkor van a tervben, ha a felhasználó vett fel lakást
    szoba  = { id, name, height: belmagasság, level: szint (0 = földszint), walls: [fal], openings: [nyílás] }
@@ -74,5 +74,84 @@
   ET.newOpening = function (room, data) {
     var o = ET.util.clone(data), walls = Object.create(null); room.walls.forEach(function (w) { walls[w.id] = w.id; });
     fixOpening(o, Object.create(null), walls); return o;
+  };
+
+  // ---- A szoba mértana ----
+
+  // Téglalap szoba falai; az 1. fal a length hosszú
+  ET.rectWalls = function (length, width) {
+    return [length, width, length, width].map(function (len) { return { len: len, turn: 'jobb' }; });
+  };
+
+  // A négy irány az óramutató járása szerint; jobbra fordulva a következő jön
+  var DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+  function vec(i) { return { x: DIRS[i % 4][0], y: DIRS[i % 4][1] }; }
+  function the(n) { return (n === 1 || n === 5 || (n >= 50 && n < 60) ? 'az ' : 'a ') + n + '.'; }
+  // „a 2. és a 4. fal”
+  function wallList(numbers) {
+    var names = numbers.map(the), last = names.pop();
+    return (names.length ? names.join(', ') + ' és ' : '') + last + ' fal';
+  }
+  function centi(mm) { return String(mm / 10).replace('.', ',') + ' cm'; }
+
+  // Egy irány záró hibája szövegben. axis: 'x' = az 1. fallal párhuzamos, 'y' = rá merőleges
+  function gapText(walls, axis, diff) {
+    var longer = [], shorter = [];
+    walls.forEach(function (w, i) { if (w.dir[axis]) (w.dir[axis] * diff > 0 ? longer : shorter).push(i + 1); });
+    return ' Az 1. ' + (axis === 'x' ? 'fallal párhuzamosan ' : 'falra merőlegesen ') + centi(Math.abs(diff)) + ' az eltérés: ' +
+      wallList(longer) + (longer.length > 1 ? ' együtt' : '') + ' hosszabb, mint ' + wallList(shorter) + (shorter.length > 1 ? ' együtt' : '') + '.';
+  }
+
+  // Tengelyirányú szakaszoknál a befoglaló téglalapok pontosan akkor érnek össze, ha a szakaszok is
+  function touches(a, b) {
+    return ['x', 'y'].every(function (k) {
+      return Math.max(Math.min(a.from[k], a.to[k]), Math.min(b.from[k], b.to[k])) <= Math.min(Math.max(a.from[k], a.to[k]), Math.max(b.from[k], b.to[k]));
+    });
+  }
+  // Az első két nem szomszédos fal sorszáma, amelyik összeér, vagy null. Csak összezáró falakra
+  function crossing(walls) {
+    for (var i = 0; i < walls.length; i++) for (var j = i + 2; j < walls.length; j++) {
+      if (!(i === 0 && j === walls.length - 1) && touches(walls[i], walls[j])) return [i + 1, j + 1];
+    }
+    return null;
+  }
+
+  /* A szoba alakja a falhosszakból és a sarkokból. Nem módosítja a szobát.
+     Felülnézet, mm-ben: az 1. fal a (0, 0) pontból indul x irányban, y lefelé nő, mint a képernyőn.
+       corners: [{ x, y }]  – a falak kezdőpontjai sorban
+       walls:   [{ id, len, from, to, dir, inside }]  – dir: a fal iránya, inside: a falra merőlegesen a szoba belseje felé (egységvektorok)
+       area:    mm², vagy null, ha az alak hibás
+       gap:     { x, y }: az utolsó fal vége ennyire esik az 1. fal elejétől; { 0, 0 }, ha összezár. Bármilyen kis eltérés megmarad.
+       error:   null, vagy { code, text }: 'keves' | 'hianyos' | 'metszi' | 'sarkok' | 'nyitott'
+     'keves' és 'hianyos' esetén nincs mit rajzolni: corners és walls üres, gap null. A többi hibánál az alak így is megrajzolható. */
+  ET.roomShape = function (room) {
+    var s = { corners: [], walls: [], area: null, gap: null, error: null };
+    function fail(code, message) { s.error = { code: code, text: message }; return s; }
+    function lacking(key) { return room.walls.map(function (w, i) { return w[key] === null ? i + 1 : 0; }).filter(Boolean); }
+
+    if (room.walls.length < 4) return fail('keves', 'Legalább négy fal kell a szobához.');
+    var noLen = lacking('len'), noTurn = lacking('turn');
+    if (noLen.length || noTurn.length) {
+      return fail('hianyos', 'Hiányzik ' + [noLen.length ? wallList(noLen) + ' hossza' : '', noTurn.length ? wallList(noTurn) + ' végén a sarok iránya' : ''].filter(Boolean).join(' és ') + '.');
+    }
+
+    var at = { x: 0, y: 0 }, d = 0, turns = 0, twice = 0;
+    room.walls.forEach(function (w) {
+      var dir = vec(d), to = { x: at.x + dir.x * w.len, y: at.y + dir.y * w.len };
+      s.corners.push(at);
+      s.walls.push({ id: w.id, len: w.len, from: at, to: to, dir: dir, inside: vec(d + 1) });
+      twice += at.x * to.y - to.x * at.y;
+      turns += w.turn === 'jobb' ? 1 : -1; d = (d + (w.turn === 'jobb' ? 1 : 3)) % 4; at = to;
+    });
+    s.gap = at;
+
+    // Nyitott alaknál a kereszteződés lehet puszta mérési hiba, ezért ott előbb a záró hibát kell javítani
+    var closed = !at.x && !at.y, cross = closed && crossing(s.walls);
+    if (cross) return fail('metszi', 'A szoba falai keresztezik vagy érintik egymást: ' + the(cross[0]) + ' és ' + the(cross[1]) + ' fal. Ellenőrizd a falak hosszát és a sarkok irányát.');
+    if (turns !== 4) return fail('sarkok', 'A sarkok iránya nem ad ki zárt szobát: a jobbra forduló sarokból néggyel több kell, mint a balra fordulóból. Most ' +
+      (room.walls.length + turns) / 2 + ' fordul jobbra és ' + (room.walls.length - turns) / 2 + ' balra.');
+    if (!closed) return fail('nyitott', 'A falak nem zárnak össze.' + (at.x ? gapText(s.walls, 'x', at.x) : '') + (at.y ? gapText(s.walls, 'y', at.y) : ''));
+    s.area = twice / 2;
+    return s;
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
