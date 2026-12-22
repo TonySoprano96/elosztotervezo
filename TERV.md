@@ -77,8 +77,12 @@ A felhasználó szabályai:
   - Kész, ha: minden készüléknek megvannak a felső és alsó pontjai a vezető nevével; két pont közé vezeték tehető és levehető; a fáziskötésekből a program kiszámolja, mi honnan kap betápot, és a terhelések, az ellenőrzések és a jóváhagyott számpéldák ebből ugyanazt adják; a régi tervek „honnan kap betápot” adata fázisvezetékké alakul, a számításuk nem változik; különböző vezetők (például L és N) összekötését érthető üzenettel elutasítja
 - [ ] 16. Pontok és vezetékek a rajzon
   - Kész, ha: a pontok a készülékek tetején és alján a helyükön látszanak, az L, N, PE vezetékek a megfelelő pontból indulnak és külön színűek, a levezető pontjai a szabály szerintiek, a betáp L, N, PE vagy L, PEN jelekkel érkezik
+  - A felhasználó hibajelzése (2026-12-22): a kijelölt készülék kék kerete rálóg a szomszédra, és eltakarja a jelző pontját. Semmilyen keret, jel vagy pont ne lógjon át a szomszédos készülékre
 - [ ] 17. Kötés mód pontról pontra
   - Kész, ha: telefonon két pont megnyomása összeköti őket, a vezeték megnyomása után törölhető, van visszavonás, a pontok ujjal biztosan eltalálhatók; az új tervek, a sablonok és az új készülékek vezeték nélkül indulnak; a felhasználó fenti bekötése 1F és 3F tervben is végigköthető
+- [ ] 17/b. Villás elosztósín (a felhasználó kérése, 2026-12-22, a képe alapján)
+  - Négyféle: 1P (L, L, L…), 2P (L1, L2 váltakozva), 3P (L1, L2, L3 váltakozva), 3P+N (N, L1, L2, L3 váltakozva); modulonként egy villa, darabolható; a képen lévő 2P-s: Schneider Easy9 R9XFH218, 18 modul, 320 mm, 63 A
+  - Kész, ha: a négy sín hozzáadható a szekrényhez, egy sorban több készülék azonos oldali pontjait köti össze egyszerre, a hossza modulban állítható, a rajzon sínként látszik, törölhető, a számítás ugyanúgy kezeli, mint a vezetéket, és az anyagjegyzékben szerepel
 - [ ] 18. Ellenőrzés, kötési lista és nyomtatás az új kötéshez
   - Kész, ha: az Ellenőrzés lap jelzi, melyik pont nincs bekötve, a kötési lista pontonként írja le a vezetékeket, és a nyomtatott rajz ugyanezt mutatja
 - [ ] 19. Végső ellenőrzés
