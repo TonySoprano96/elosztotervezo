@@ -43,6 +43,10 @@
   ET.FITTING_HEIGHTS = { dugalj: 300, kapcsolo: 1100, eloszto: 1500 };
   ET.COUNTER_HEIGHT = 1100; // konyhapult fölötti dugalj; ez is javaslat, nem jóváhagyott
 
+  /* Milyen mélyen megy a cső, mm: az aljzatban a kész padló alatt, a födémben a mennyezet fölött.
+     JAVASLAT, NEM JÓVÁHAGYOTT (TERV.md, K3 kérdés): a felhasználó még nem válaszolt. Tervenként átírható (p.home.depths). */
+  ET.PIPE_DEPTHS = { aljzat: 80, fodem: 50 };
+
   // A diktálásban felismert szobanevek, ékezet nélkül, kisbetűvel. Más név is lehet: a mondat elején, a méretek előtt.
   ET.ROOM_WORDS = ('nappali konyha halo haloszoba furdo furdoszoba wc vece mosdo eloszoba eloter folyoso kozlekedo etkezo gyerekszoba vendegszoba dolgozo dolgozoszoba ' +
     'kamra spajz eleskamra gardrob garazs terasz erkely loggia lepcsohaz mosokonyha tarolo pince padlas iroda kazanhaz szoba helyiseg').split(' ');
