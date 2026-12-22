@@ -327,6 +327,34 @@
       i += add(stops[k - 1], stops[k], i); add(stops[k], stops[k + 1], i + 1); return q;
     });
   };
+  /* Egy szerelvény új helye. to: a megváltozó mezők: { at }, vagy az egész hely: { room, on, wall, at } vagy { room, on, x, y }. false, ha nem változott.
+     A cső vége követi. Ha a szerelvény ugyanazon a falon marad, a fali cső pontosan fölötte vagy alatta lévő töréspontjai is vele mennek a
+     magasságukon, így a szár függőleges marad; a többi pont nem mozdul. Másik falnál útvonalat nem talál ki: azt az ET.pipeShape jelzi */
+  ET.moveFitting = function (home, id, to) {
+    var f = ET.fittingById(home, id), was = f && Object.assign({}, f), moved = false, k; if (!f) return false;
+    if (to.on && f.on !== to.on) { ['wall', 'at', 'height', 'x', 'y'].forEach(function (x) { delete f[x]; }); if (to.on === 'fal') f.height = ET.defaultHeight(home, f.kind); moved = true; }
+    for (k in to) if (f[k] !== to[k]) { f[k] = to[k]; moved = true; }
+    if (f.on === 'fal' && was.on === 'fal' && f.wall === was.wall && n(was.at) && n(f.at) && f.at !== was.at) (home.pipes || []).forEach(function (c) { if (c.a === id || c.b === id) plumb(home, c, f, was.at); });
+    return moved;
+  };
+  // A c cső f szerelvénynél lévő függőleges szára a régi (at) helyéről a szerelvényhez
+  function plumb(home, c, f, at) {
+    var back = c.b === f.id, r = c.runs[back ? c.runs.length - 1 : 0], l, k = 0, top, twin, end; if (!r || r.on !== 'fal') return;
+    l = back ? r.pts.slice().reverse() : r.pts.slice(); while (k < l.length && l[k].wall === f.wall && l[k].at === at) k++; if (!k) return;
+    top = l[k - 1]; end = k === l.length && c.runs.length === 1 && ET.fittingById(home, back ? c.a : c.b);
+    if (end && end.on === 'fal' && end.wall === f.wall && end.at === at && end.height !== top.height) { twin = Object.assign({}, top); twin.id = uid(); l.push(twin); } // a szár a másik szerelvényé is: ott is marad egy
+    l.slice(0, k).forEach(function (q) { q.at = f.at; });
+    if (l[k] && same(top, l[k])) l.splice(k - 1, 1); // egybeesne a következővel
+    r.pts = back ? l.reverse() : l;
+  }
+  /* Azoknak a csöveknek az azonosítói, amelyek másképp mennek, mint eddig, ha a szobák helye vagy fala változott. was, now: az előtte és utána érvényes
+     ET.homeLayout, own: a módosított szoba. A közös fal túloldalán vezetett cső is ilyen: a másik szoba nyílásán is átmehet */
+  ET.pipesMoved = function (home, was, now, own) {
+    var set = {}, near = {}; set[own] = true;
+    now.rooms.forEach(function (it) { var o = itemOf(was, it.room.id); if (!o || o.x !== it.x || o.y !== it.y || o.rot !== it.rot) set[it.room.id] = true; });
+    [was, now].forEach(function (lay) { ET.wallContacts(lay).forEach(function (c) { var a = c.a.item.room.id, b = c.b.item.room.id; if (set[a]) near[b] = true; if (set[b]) near[a] = true; }); });
+    return ET.pipesLost(home, function (q) { return set[q.room] || near[q.room]; }).map(function (c) { return c.id; });
+  };
   // A falban futó részek megállói futásonként, a szomszédos fali szerelvénnyel együtt: [[megálló]]
   function wallRuns(home, c) {
     var A = ET.fittingById(home, c.a), B = ET.fittingById(home, c.b); return c.runs.map(function (r, k) {

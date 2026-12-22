@@ -1060,6 +1060,92 @@ const HOME = { rooms: [
     const ms = await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('et.p.' + location.hash.split('/')[2])), t = performance.now(); ET.home3dPipes(p.home, null); return performance.now() - t; }); assert(ms < 250, ms + ' ms');
   });
 
+  // ---- A cső húzás közben követi a szerelvényt, a pontot, a falat és a szobát ----
+  // Egy csőből ami látszik: a vonalai, a kijelölése és a jelzések a rajz képpontjaiban; live: a húzás rétegéről
+  const lines = (page, id, live) => page.evaluate(([id, live]) => {
+    const g = document.querySelector((live ? '.home-plan .hd-ink' : '.home-plan .hp-pipes') + ' [data-pipe="' + id + '"]'), warns = [...document.querySelectorAll('.home-plan .hp-warn')].filter(e => getComputedStyle(e).visibility !== 'hidden').map(e => e.getAttribute('transform')).sort();
+    return g && getComputedStyle(g).visibility !== 'hidden' ? { d: [...g.querySelectorAll('.hp-line')].map(e => e.getAttribute('class') + e.getAttribute('d')), halo: g.querySelectorAll('.hp-halo').length, warns } : null;
+  }, [id, live]);
+  // Fali cső a 3. falon a mennyezet alatt, az ajtó fölött; aljzatcső az elosztóhoz; egy pont nélküli, amely sosem érintett
+  const LIVE = () => PHOME([{ id: 'u', a: 'd3', b: 'd4', size: 20, runs: [{ on: 'fal', pts: [{ id: 'u1', room: 'a', wall: 'a3', at: 400, height: 2300 }, { id: 'u2', room: 'a', wall: 'a3', at: 3500, height: 2300 }] }] }, { id: 'p', a: 'e', b: 'd1', size: 25, runs: [{ on: 'aljzat', pts: [{ id: 'q1', room: 'a', x: 1000, y: 2000 }, { id: 'q2', room: 'a', x: 3000, y: 2000 }] }] }, { id: 's', a: 'g', b: 'k', size: 16, runs: [{ on: 'aljzat', pts: [] }] }],
+    { fittings: [...PHOME().fittings, PF('d4', 'dugalj', 'a3', 3500, 300), PF('k', 'dugalj', 'b1', 500, 300)] });
+  // Húzás: közben az élő rajz, a terv változatlan; elengedve ugyanaz a rajz a helyén, egy lépésben visszavonható
+  const follow = async (h, page, g, a, b, ids, hold, what, others = []) => {
+    const start = await h.plan(); let mid = {}; const before = {}; for (const id of ids) before[id] = await lines(page, id);
+    await g.drag(a, b, async () => {
+      await rest(page); for (const id of ids) { mid[id] = await lines(page, id, true); assert(mid[id], what + ': ' + id + ' élőben látszik'); assert.strictEqual(await lines(page, id), null, what + ': ' + id + ' a régi helyén nem'); assert.strictEqual(await page.locator('.hp-tag[data-pipe="' + id + '"]:visible').count(), 0, what + ': felirat'); }
+      for (const id of others) { assert(await lines(page, id), what + ': ' + id + ' marad'); assert.strictEqual(await lines(page, id, true), null); } assert.deepStrictEqual(await h.plan(), start, what + ': közben a terv nem változik');
+    }, hold);
+    const end = await h.plan(); assert.notDeepStrictEqual(end, start, what); for (const id of ids) { const now = await lines(page, id); assert.deepStrictEqual(now, mid[id], what + ': ' + id + ' elengedve ugyanaz'); } assert(ids.some(id => JSON.stringify(mid[id].d) !== JSON.stringify(before[id].d)), what + ': a cső elmozdult'); assert.strictEqual(await page.locator('.hd-ink *').count(), 0); assert.strictEqual(await page.locator('.home-plan .hf-gone').count(), 0);
+    await h.act('undo'); assert.deepStrictEqual(await h.plan(), start, what + ': egy lépés'); return end.home;
+  };
+  for (const [label, device] of SIZES) await t('élő cső, ' + label + ': szerelvény, csőpont, fal és szoba húzásakor a cső követi; elengedve ugyanaz marad; egy húzás egy lépés', device, 'lakas1f', async (h, page) => {
+    await h.put(LIVE()); await h.tab('Lakás'); const g = await pen(h, page, device), hold = 480; await villany(h, page); await g.tap(await g.at(2000, 2000)); await g.close(); await page.keyboard.press('Escape'); await h.settle(); // a nézet innentől szabad, a húzás nem váltja
+    let H = await follow(h, page, g, await g.at(...PXY.d1), await g.at(3990, 700), ['p'], hold, 'szerelvény', ['u', 's']); near(H.fittings.find(f => f.id === 'd1').at, 700, 60);
+    H = await follow(h, page, g, await g.at(500, 2990), await g.at(1200, 2990), ['u'], hold, 'fali cső', ['p', 's']); const at = H.fittings.find(f => f.id === 'd4').at; near(at, 2800, 60); assert.deepStrictEqual(bare(H.pipes[0]), [['fal', ['a3', 400, 2300], ['a3', at, 2300]]], 'a szár függőleges, a vízszintes a magasságán');
+    await g.tap(await g.at(2000, 2000)); await g.close(); assert.strictEqual((await lines(page, 'p')).halo, 1); await follow(h, page, g, await g.at(...PXY.d1), await g.at(3990, 700), ['p'], hold, 'kijelölve'); await page.keyboard.press('Escape'); await h.settle();
+    H = await follow(h, page, g, await g.at(4000, 1000), await g.at(3500, 1000), ['p', 'u', 's'], hold, 'fal'); assert(H.rooms[0].walls[0].len < 3700 && H.rooms[0].walls[0].len >= 3500); // a d3 és a sarok közt is
+    await follow(h, page, g, await g.at(1300, 700), await g.at(900, 1000), ['p', 'u'], hold, 'szoba');
+    await g.tap(await g.at(2000, 2000)); const start = await h.plan(); let mid; await g.drag(await g.at(3000, 2000), await g.at(3300, 2500), async () => { await rest(page); mid = await page.$eval('.hd-ink .hp-line', e => e.getAttribute('d')); assert.strictEqual(await lines(page, 'p'), null); }); assert.strictEqual((await lines(page, 'p')).d[0].endsWith(mid), true, 'csőpont'); await h.act('undo'); assert.deepStrictEqual(await h.plan(), start);
+  });
+
+  await t('élő cső, telefon: másik falra húzva jelzi, és nem talál ki útvonalat; a jel húzás közben sem marad a régi helyén; visszahúzva a cső a régi', PHONE, 'lakas1f', async (h, page) => {
+    const x = LIVE(); x.pipes[0].runs[0].pts.forEach(q => { q.height = 1000; }); await h.put(x); await h.tab('Lakás'); const g = await pen(h, page, PHONE), start = await h.plan(); await villany(h, page); await page.waitForSelector('.hp-warn'); assert.strictEqual((await lines(page, 'u')).warns.length, 1, 'az ajtón megy át');
+    const H = await follow(h, page, g, await g.at(500, 2990), await g.at(30, 800), ['u'], 480, 'másik fal'); assert.strictEqual(H.fittings.find(f => f.id === 'd4').wall, 'a4'); assert.deepStrictEqual(H.pipes, start.home.pipes);
+    // a másik falról visszahúzva, a szoba falaitól messze is látszik a cső
+    const T = g.T, a = await g.at(500, 2990); await T('touchStart', a); await page.waitForTimeout(480); await T('touchMove', await g.at(30, 800)); await rest(page); assert.strictEqual(await page.locator('.hd-ink .hp-gap').count(), 1); await T('touchMove', [a[0], a[1] + 200]); await rest(page); assert(await lines(page, 'u', true)); await T('touchMove', a); await rest(page); assert.strictEqual(await page.locator('.hd-ink .hp-gap').count(), 0); assert.strictEqual((await lines(page, 'u', true)).warns.length, 1); await T('touchEnd'); await h.settle(); assert.deepStrictEqual(await h.plan(), start); assert(await undoOff(page));
+    // az ajtó húzásakor a rajta lévő jel eltűnik; számmal átírva is a szár megy a szerelvénnyel
+    await g.drag(await g.at(3050, 2990), await g.at(2450, 2990), async () => assert.strictEqual(await page.locator('.hp-warn:visible').count(), 0), 480); assert.strictEqual(await page.locator('.hp-warn').count(), 1); await h.act('undo'); await g.tap(await g.at(500, 2990)); await g.field('room:ft:left', '3'); assert.deepStrictEqual(bare((await pipesOf(h))[0]), [['fal', ['a3', 400, 1000], ['a3', 3000, 1000]]]);
+  });
+
+  await t('élő cső, telefon: a megszakított húzás semmit nem módosít, és a rajz visszaáll', PHONE, 'lakas1f', async (h, page) => {
+    await h.put(LIVE()); await h.tab('Lakás'); const g = await pen(h, page, PHONE), T = g.T, start = await h.plan(); await villany(h, page); const shot = () => page.evaluate(() => ['.geo', '.hp-pipes', '.labels', '.hd-ink'].map(s => document.querySelector('.home-plan ' + s).outerHTML.replace(/ class=""/g, '').replace(/ "/g, '"'))); await rest(page);
+    for (const [what, a, b] of [['szerelvény', PXY.d1, [3990, 700]], ['fali', [500, 2990], [1200, 2990]], ['fal', [4000, 1000], [3500, 1000]], ['szoba', [1300, 700], [900, 1000]], ['csőpont', [1000, 2000], [1300, 2500]]]) for (const how of ['touchCancel', 'két ujj', 'Escape']) {
+      const p = await g.at(...a), q = await g.at(...b), was = await shot(); await T('touchStart', p); await page.waitForTimeout(480); await T('touchMove', q); await rest(page); assert(await page.locator('.hd-ink .hp-line').count(), what); await T('touchMove', [q[0] + 5, q[1]]); // ez a mozdulat még nincs megrajzolva
+      if (how === 'Escape') { await page.keyboard.press('Escape'); await rest(page); assert.deepStrictEqual(await shot(), was, what + ', ' + how); await T('touchEnd'); } else if (how === 'két ujj') { await T('touchStart', q, [q[0] + 60, q[1] - 60]); await T('touchEnd'); } else await T('touchCancel');
+      await rest(page); assert.deepStrictEqual(await shot(), was, what + ', ' + how); assert.deepStrictEqual(await h.plan(), start, what + ', ' + how); assert(await undoOff(page)); if (await h.sheet()) await g.close();
+    }
+  });
+
+  await t('élő cső, iPad, toll: követi a tollat, és a pointercancel visszaállítja', IPAD, 'lakas1f', async (h, page) => {
+    await h.put(LIVE()); await h.tab('Lakás'); const g = await pen(h, page, IPAD), c = await pencil(page), start = await h.plan(); await villany(h, page); const was = await lines(page, 'p'); await c.down('toll', await g.at(...PXY.d1)); await c.to('toll', await g.at(3990, 700)); const mid = await lines(page, 'p', true); assert(mid && JSON.stringify(mid.d) !== JSON.stringify(was.d)); await c.cancel('toll'); await rest(page); assert.deepStrictEqual(await lines(page, 'p'), was); assert.deepStrictEqual(await h.plan(), start);
+    await c.down('toll', await g.at(...PXY.d1)); await c.to('toll', await g.at(3990, 700)); await c.up('toll'); await h.settle(); assert.deepStrictEqual(await lines(page, 'p'), mid); await c.rest(); await h.act('undo'); assert.deepStrictEqual(await h.plan(), start);
+  });
+
+  // 8 szoba, 80 szerelvény, 80 cső; közülük sok az elosztóból indul
+  const BIG = () => {
+    const rooms = Array.from({ length: 8 }, (_, i) => drawn('r' + i, 'Szoba ' + (i + 1), i % 4 * 4120, Math.floor(i / 4) * 3120, 4000, 3000)), fittings = Array.from({ length: 80 }, (_, i) => ({ ...PF('s' + i, i ? 'dugalj' : 'eloszto', 'r' + i % 8 + (1 + i % 4), 200 + Math.floor(i / 8) * 280, i ? 300 : 1500), room: 'r' + i % 8 }));
+    return { rooms, thick: 120, fittings, pipes: Array.from({ length: 80 }, (_, i) => { const b = 1 + i % 79, a = i % 2 || b < 9 ? 0 : b - 8, f = fittings[b]; return { id: 'p' + i, a: 's' + a, b: 's' + b, size: 20, runs: i % 2 ? [{ on: 'aljzat', pts: [{ id: 'q' + i, room: f.room, x: 1500, y: 1500 }] }] : [{ on: 'fodem', pts: [] }, { on: 'fal', pts: [{ id: 'q' + i, room: f.room, wall: f.wall, at: f.at, height: 2300 }] }] }; }) };
+  };
+  await t('élő cső, telefon: 8 szoba, 80 szerelvény, 80 cső: csak az érintett csövek rajza frissül, képkockánként legfeljebb egyszer, és nem akad', PHONE, 'lakas1f', async (h, page) => {
+    await h.put(BIG()); await h.tab('Lakás'); const g = await pen(h, page, PHONE), start = await h.plan(); await villany(h, page);
+    const scene = await page.evaluate(() => { const c = [...document.querySelectorAll('.hf-sym[data-ft]')].map(e => { const b = e.getBoundingClientRect(); return [e.dataset.ft, b.left + b.width / 2, b.top + b.height / 2]; }); return Object.fromEntries(c.map(([k, ...p]) => [k, p])); });
+    for (let [what, a, d, few] of [['dugalj', scene.s77, [20, 0], 4], ['elosztó', scene.s0, [30, 0], 99], ['szoba', null, [-20, -20], 99], ['fal', null, [-15, 0], 99]]) {
+      if (what === 'szoba') { // nagyítva, az Építés csoportban: a szoba üres részén és a falán a szoba, a fal az első
+        await h.press(page.getByRole('tab', { name: 'Építés' })); await h.settle(); await page.mouse.move(...await g.at(3000, 1200)); await page.mouse.wheel(0, -500); await h.settle();
+      }
+      if (!a) a = await page.evaluate(([wall, o, k]) => { // a legtávolabb a csövektől, szerelvényektől
+        const at = (x, y) => [o[0] + x * k, o[1] + y * k], S = document.querySelector('.home-plan').getBoundingClientRect(), hard = [...document.querySelectorAll('.hf-sym')].map(e => { const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; });
+        if (!wall) document.querySelectorAll('.hp-pipes .hp-line').forEach(e => { const n = e.getTotalLength(), m = e.getScreenCTM(); for (let i = 0; i <= n; i += 4) { const p = e.getPointAtLength(i).matrixTransform(m); hard.push([p.x, p.y]); } });
+        let best = null; for (let x = wall ? 4000 : 700; x <= (wall ? 4000 : 3300); x += 50) for (let y = 500; y <= 2500; y += 50) { const p = at(x, y); if (p[0] < S.left + 50 || p[0] > S.right - 50 || p[1] < S.top + 60 || p[1] > S.bottom - 60) continue; const d = Math.min(...hard.map(q => Math.hypot(q[0] - p[0], q[1] - p[1]))); if (!best || d > best.d) best = { d, p }; } return best.p;
+      }, [what === 'fal', await g.at(0, 0), (await g.at(1000, 0))[0] - (await g.at(0, 0))[0] ].map((v, i) => i === 2 ? v / 1000 : v));
+      const was = await h.plan(); await g.T('touchStart', a); await page.waitForTimeout(480); await g.T('touchMove', [a[0] + d[0], a[1] + d[1]]); await rest(page); assert.strictEqual(await page.locator('.home-plan.hd-lift').count(), what === 'szoba' || what === 'fal' ? 1 : 0, what);
+      const run = page.evaluate(() => new Promise(done => { // a képkockánkénti rajzolás ideje és száma, amíg az ujj mozog
+        const ink = document.querySelector('.home-plan .hd-ink'), old = document.querySelector('.home-plan .hp-pipes'), out = { frames: 0, draws: 0, most: 0, old: 0, ms: [], pipes: 0 }; let now = 0;
+        const box = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML'), raf = window.requestAnimationFrame; Object.defineProperty(ink, 'innerHTML', { configurable: true, get: box.get, set(v) { now++; out.draws++; box.set.call(this, v); } });
+        window.requestAnimationFrame = fn => raf(t => { const s = performance.now(); fn(t); document.querySelector('.home-plan').getBoundingClientRect(); if (ink.isConnected) out.ms.push(performance.now() - s); });
+        new MutationObserver(l => { out.old += l.filter(m => m.type === 'childList').length; }).observe(old, { childList: true, subtree: true }); const from = performance.now();
+        raf(function f() { out.most = Math.max(out.most, now); now = 0; out.frames++; if (performance.now() - from < 900) raf(f); else { window.requestAnimationFrame = raf; delete ink.innerHTML; out.pipes = ink.querySelectorAll('[data-pipe]').length; done(out); } });
+      }));
+      for (let i = 1; i <= 90; i++) { const p = n => [a[0] + d[0] * (1 + n / 90), a[1] + d[1] * (1 + n / 90)]; await Promise.all([g.T('touchMove', p(i - .6)), g.T('touchMove', p(i - .3)), g.T('touchMove', p(i))]); await page.waitForTimeout(4); } const r = await run; r.ms = r.ms.filter(v => v > .3).sort((x, y) => x - y); const mid = r.ms[Math.floor(r.ms.length / 2)], p95 = r.ms[Math.floor(r.ms.length * .95)];
+      assert(r.draws > 3, what); assert(r.most <= 1, what + ': képkockánként ' + r.most);
+      if (process.env.MERES) console.log('  ' + what + ': ' + r.pipes + ' cső, ' + r.draws + ' rajzolás ' + r.frames + ' képkocka alatt, medián ' + mid.toFixed(1) + ' ms, 95%: ' + p95.toFixed(1) + ' ms');
+      assert.strictEqual(r.old, 0, what + ': a többi cső rajza nem frissül'); assert(r.pipes >= 1 && r.pipes <= few, what + ': ' + r.pipes); assert(mid < 60, what + ': ' + mid + ' ms'); // a párhuzamosan futó tesztek mellett is
+      await g.T('touchCancel'); await rest(page); assert.deepStrictEqual(await h.plan(), was); if (await h.sheet()) await g.close();
+    }
+    assert.deepStrictEqual(await h.plan(), start);
+  });
+
   if (!only.length || only.some(s => 'diktálás, telefon: hálózat nélkül is működik'.includes(s))) if (seen++ % parts === part - 1) {
     const http = require('http'), root = path.join(__dirname, '..'), TYPE = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', png: 'image/png', webmanifest: 'application/json' };
     const server = http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : decodeURIComponent(q.url.split('?')[0])); fs.readFile(f, (e, b) => { r.writeHead(e ? 404 : 200, { 'Content-Type': TYPE[f.split('.').pop()] || 'text/plain' }); r.end(b); }); }); await new Promise(r => server.listen(0, '127.0.0.1', r));

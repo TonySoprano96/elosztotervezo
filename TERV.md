@@ -158,7 +158,7 @@ A darabszám minden csőszakaszon átírható.
   - Kész, ha: új fali cső a dugaljtól függőlegesen fel, a mennyezet alatt 40 cm-rel végig, majd le az elosztóba megy; a magasság rajzoláskor és utólag csövenként átírható; a meglévő csövek nem változnak; 3D-ben a falban, aljzatban és födémben futó cső is a számított helyén látszik, a felületek színe egyezik az alaprajzzal
 - [x] 12/d. Csővastagság csövenként (a felhasználó kérése, 2026-12-22: „lehessen állítani, hogy milyen vastag cső, gégecső”)
   - Kész, ha: 16, 20, 25, 32 mm és saját méret választható rajzoláskor és utólag, csövenként; nincs alapméret (a felhasználó: „Nincs leggyakrabban, mindegyik fajtát, attól függ”): az első csőnél a program kérdezi, utána a legutóbbi marad beállítva; méret nélküli cső is megmaradhat, jelzéssel; a méret az alaprajzon és 3D-ben is leolvasható; a régi csövek változatlanok, méret nélkül nyílnak
-- [ ] 12/c. A cső húzás közben élőben követi a szerelvényt
+- [x] 12/c. A cső húzás közben élőben követi a szerelvényt
   - Kész, ha: szerelvény, pont, fal és szoba húzásakor a hozzá tartozó csövek a rajzon folyamatosan követik, az elengedéskor kapott állapottal egyezően; a megszakított húzás nem módosít semmit; nagy lakásnál sem akad
 - [ ] 13. Körök hozzárendelése, körönkénti szín és kiemelés
   - Kész, ha: szerelvényhez a terv meglévő köre rendelhető, vagy innen új kör vehető fel; a kör törlésekor a szerelvény megmarad „nincs körhöz rendelve” jellel; egy kör kiválasztásakor az összes szerelvénye és csöve kiemelődik alaprajzon, falnézeten és 3D-ben; 3D-ben az aljzatban és födémben futó cső is látszik
