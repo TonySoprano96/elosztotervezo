@@ -215,6 +215,8 @@ function randomOps(p, seed, count) {
     const op = x < 0.3 ? 'step' : x < 0.6 ? 'move' : x < 0.85 || all.length < 6 ? 'dup' : 'del';
     const used = p.rows.map(ET.rowUsed), before = JSON.stringify(p);
     const fed = all.filter(d => d.id !== id && ET.feedOf(p, d) === id).map(d => d.id); // törléskor csak ezek kötése bomlik
+    // a háromfázisú készülék a megmaradó fáziskapocsról kap tovább betápot; a kisebb számú fázis az első
+    const other = Object.fromEntries(fed.map(x => [x, p.wires.flatMap(w => w.a.dev === x ? [w.b] : w.b.dev === x ? [w.a] : []).filter(e => e.dev !== id && /^L\d$/.test(e.pt)).sort((a, b) => a.pt < b.pt ? -1 : 1).map(e => e.dev)[0] || null]));
     let res;
     if (op === 'step') res = ET.moveStep(p, id, rand() < 0.5 ? -1 : 1);
     else if (op === 'move') {
@@ -228,8 +230,8 @@ function randomOps(p, seed, count) {
     if (!res.ok) assert.strictEqual(JSON.stringify(p), before, msg);
     else if (op === 'del') {
       expected.delete(id);
-      fed.forEach(x => expected.set(x, JSON.stringify(Object.assign(JSON.parse(expected.get(x)), { feed: null }))));
-      assert.deepStrictEqual(res.unwired.map(d => d.id), fed, msg);
+      fed.forEach(x => expected.set(x, JSON.stringify(Object.assign(JSON.parse(expected.get(x)), { feed: other[x] }))));
+      assert.deepStrictEqual(res.unwired.map(d => d.id), fed.filter(x => !other[x]), msg);
     }
     else if (op === 'dup') {
       assert(!expected.has(res.dev.id), msg);
@@ -261,7 +263,7 @@ t('1000 véletlenszerű művelet eleve túltöltött és szekrényen kívüli so
 // ---- Kapcsolatok: honnan kap betápot ----
 const byName = (p, name) => ET.circuits(p).find(c => c.dev.circuit.name === name).dev;
 // Tárolt kötések nélküli terv: a betáp a régi szabályból (circuit.rcd, helyzet) adódik
-const unwired = p => { ET.allDevices(p).forEach(d => { delete d.feed; }); return p; };
+const unwired = p => { delete p.wires; ET.allDevices(p).forEach(d => { delete d.feed; }); return p; };
 // Független körkeresés: a feedOf lépésein végigmenve minden készüléktől véget kell érnie az útnak
 function assertNoLoop(p, msg) {
   const all = ET.allDevices(p);
@@ -729,13 +731,13 @@ t('Főelosztó kapocs: a sablonok kör–FI párosítása ugyanaz, mint a kapocs
 
 t('Főelosztó kapocs: a betáp váltását a kapcsok száma és a szélesség követi, készülék és kötés nem vész el', () => {
   const p = lakas(), feeds = feedsById(p), a = ids(p), start = JSON.stringify(p), k = block(p).id;
-  assert.deepStrictEqual(ET.setSupply(p, '3F'), { ok: true, over: [0] }); // 10 + 2 + 2 modul a 12-es sorban
+  assert.deepStrictEqual(ET.setSupply(p, '3F'), { ok: true, over: [0], cut: 0 }); // 10 + 2 + 2 modul a 12-es sorban
   assert.deepStrictEqual(names(p), P3); checkPlaces(p);
   assert(titles(p).includes('Kifogyott a modulhely'));
   const added = ids(p)[0].slice(1, 3); assert.deepStrictEqual(ids(p), [[k, ...added, ...a[0].slice(1)], a[1], a[2]]);
   added.forEach(id => feeds.set(id, 'main')); assert.deepStrictEqual(feedsById(p), feeds);
   assert.deepStrictEqual(ET.setSupply(p, '3F').over, []); assert.deepStrictEqual(names(p), P3); // csak az újonnan túltelt sorokat adja vissza
-  assert.deepStrictEqual(ET.setSupply(p, '1F'), { ok: true, over: [] });
+  assert.deepStrictEqual(ET.setSupply(p, '1F'), { ok: true, over: [], cut: 2 }); // az L2 és az L3 kapocs vezetéke
   assert.strictEqual(JSON.stringify(p), start);
   const q = ET.newProject(S, ET.TEMPLATES[1]); ET.setSupply(q, '1F');
   ET.circuits(q).forEach(c => assert.strictEqual(c.dev.circuit.phase, 'L1'));
@@ -812,15 +814,15 @@ t('Főelosztó kapocs: betápváltáskor a saját adatok, a helyek és a szétra
   // saját adattal megjelölt kapocs megmarad, és az ellenőrzés szól róla
   ET.setSupply(p, '3F'); [l1, l2, l3] = ET.phaseSets(p)[0]; l2.note = 'laza csavar'; ET.setSupply(p, '1F'); assert.deepStrictEqual(names(p), ['L', 'L2', 'N', 'PE']); checkPlaces(p);
   assert(ET.analyze(p, S).issues.some(i => i.level === 'error' && i.id === l2.id)); ET.setSupply(p, '3F'); assert.deepStrictEqual(names(p).sort(), [...P3].sort());
-  // az L1 törölve, az FI az L2-ről megy: 1F-re váltva ez lesz az L, a kötés marad
-  const q = ET.newProject(S, ET.TEMPLATES[1]), [a, b] = ET.phaseSets(q)[0], fi = ET.rcds(q)[0]; ET.removeDevice(q, a.id); assert.strictEqual(fi.feed, null); ET.setFeed(q, fi.id, b.id);
+  // az L1 törölve, a 4P FI az L2-ről és az L3-ról még kap betápot; az L2-ről megy: 1F-re váltva ez lesz az L, a kötés marad
+  const q = ET.newProject(S, ET.TEMPLATES[1]), [a, b] = ET.phaseSets(q)[0], fi = ET.rcds(q)[0]; assert.deepStrictEqual(ET.removeDevice(q, a.id).unwired, []); assert.strictEqual(fi.feed, b.id); ET.setFeed(q, fi.id, b.id);
   assert(ET.placeDevice(q, b.id, 2, 16).ok); ET.setSupply(q, '1F'); assert.deepStrictEqual(names(q).sort(), P1); assert.strictEqual(fi.feed, b.id); assert.strictEqual(b.params.pole, 'L1'); checkPlaces(q);
 });
 
 // Az egybefüggő kapoccsal mentett terv: a sablon külön kapcsai helyett egyetlen készülék (a 9/b feladat formátuma)
 function oldBlockPlan(i, params, more) {
   const p = JSON.parse(JSON.stringify(ET.newProject(S, ET.TEMPLATES[i]))), n = i ? 5 : 3, id = p.rows[0][0].id, w = (params || {}).w || 2;
-  delete p.meta.earthing; p.rows[0].splice(0, n, Object.assign({ id, type: 'fokapocs', params: Object.assign({ ph: i ? '3F' : '1F', w: 2 }, params), feed: 'main', pos: 0 }, more));
+  delete p.wires; delete p.meta.earthing; p.rows[0].splice(0, n, Object.assign({ id, type: 'fokapocs', params: Object.assign({ ph: i ? '3F' : '1F', w: 2 }, params), feed: 'main', pos: 0 }, more));
   return p;
 }
 t('A korábbi, egybefüggő kapocs megnyitáskor külön kapcsokra bomlik: ugyanott, ugyanolyan szélesen, a számítás és a többi készülék változatlan', () => {
@@ -1218,7 +1220,7 @@ t('Szélesség: a korábban mentett terv készülékei a mostani szélességüke
   const want = OLD.map(r => { let pos = 0; return r.map(([type, , m]) => { pos += m; return [type, m, pos - m]; }); });
   for (const v of [1, undefined]) {
     const raw = make(v), p = ET.normalize(JSON.parse(JSON.stringify(raw)), S);
-    assert.deepStrictEqual(look(p), want); assert.strictEqual(p.v, 2); assert(!titles(p).includes('Kifogyott a modulhely'));
+    assert.deepStrictEqual(look(p), want); assert.strictEqual(p.v, 3); assert(!titles(p).includes('Kifogyott a modulhely'));
     assert.deepStrictEqual(ET.normalize(JSON.parse(JSON.stringify(raw)), S).rows, p.rows);
     let q = p; for (let i = 0; i < 3; i++) { q = reopen(q); assert.strictEqual(JSON.stringify(q), JSON.stringify(p)); }
     ET.allDevices(p).forEach((d, i) => { Object.keys(raw.rows.flat()[i].params).forEach(k => assert.strictEqual(d.params[k], raw.rows.flat()[i].params[k])); });
@@ -1276,6 +1278,193 @@ t('A sablonok a táblázat szerinti szélességekkel is elférnek, tartalékhell
   assert.deepStrictEqual(ET.TEMPLATES.map(tpl => { const p = ET.newProject(S, tpl), r = ET.analyze(p, S); assert.deepStrictEqual(r.issues, []); assert(ET.allDevices(p).every(d => !d.width)); return [p.cabinet.rows + '×' + p.cabinet.modules, p.rows.map(ET.rowUsed), r.stats.free]; }),
     [['3×12', [12, 7, 9], 8], ['4×24', [22, 9, 12, 18], 35]]);
   ET.TEMPLATES.forEach(tpl => assert(tpl.desc.startsWith(tpl.cabinet.rows + '×' + tpl.cabinet.modules + ' modul')));
+});
+
+// ---- Csatlakozópontok és vezetékek (TERV.md 15) ----
+const pts = (p, d) => ET.pointsOf(p, d).map(x => x.id + ':' + x.name + '@' + x.at + (x.side === 'both' ? '' : x.side === 'top' ? '↑' : '↓')).join(' ');
+const end = (d, pt) => ({ dev: d === 'main' ? d : d.id, pt });
+const link = (p, ...list) => list.forEach(([a, x, b, y]) => { const r = ET.connect(p, end(a, x), end(b, y)); assert.deepStrictEqual(r, { ok: true }, r.error); });
+const refuse = (p, a, x, b, y, why) => { const s = JSON.stringify(p), [r, q] = [ET.connect(p, end(a, x), end(b, y)), ET.connect(p, end(b, y), end(a, x))]; assert(!r.ok && !q.ok && why.test(r.error) && why.test(q.error), r.error + ' / ' + q.error); assert.strictEqual(JSON.stringify(p), s); };
+const wired = p => p.wires.map(w => [w.a, w.b].map(e => e.dev + '.' + e.pt).join('–'));
+// Vezeték nélküli terv; items: [típus, adatok]
+function bare(supply, earthing, ...items) {
+  const p = ET.newProject(S); p.cabinet = Object.assign(p.cabinet, { rows: 3, modules: 40 }); p.rows = [[], [], []]; ET.setSupply(p, supply); ET.setEarthing(p, earthing);
+  const devs = items.map(([type, params, circuit]) => { const d = ET.newDevice(type, S, supply); Object.assign(d.params, params); if (circuit) Object.assign(d.circuit, circuit); assert(ET.addDevice(p, d, null).ok); return d; });
+  devs.forEach(d => { if (ET.takesFeed(d)) assert(ET.setFeed(p, d.id, null).ok); }); assert.deepStrictEqual(p.wires, []);
+  return [p, ...devs];
+}
+const terms = supply => ET.poles(supply).map(pole => ['fokapocs', { pole }]);
+
+t('Pontok: minden készüléktípusnak megvannak a felső és alsó pontjai a vezető nevével, a felhasználó szabálya szerint', () => {
+  const p1 = ET.newProject(S), p3 = ET.newProject(S); ET.setSupply(p3, '3F');
+  const at = (type, params, p = p3) => pts(p, { id: 'x', type, params: Object.assign({}, ET.TYPES[type].defaults, params) });
+  assert.deepStrictEqual([pts(p1, 'main'), pts(p3, 'main')], ['L1:L@null N:N@null PE:PE@null', 'L1:L1@null L2:L2@null L3:L3@null N:N@null PE:PE@null']);
+  p1.meta.earthing = p3.meta.earthing = 'PEN'; assert.deepStrictEqual([pts(p1, 'main'), pts(p3, 'main')], ['L1:L@null PEN:PEN@null', 'L1:L1@null L2:L2@null L3:L3@null PEN:PEN@null']);
+  // levezető: 3P+N felül L, L, L, föld, alul a 2. modulnál N; 1P+N felül L és föld, alul N
+  assert.strictEqual(pts(p3, { id: 'x', type: 'spd', params: { poles: '3P+N' }, width: 4 }), 'tL1:L1@0.5↑ tL2:L2@1.5↑ tL3:L3@2.5↑ tPE:PE@3.5↑ bN:N@1.5↓');
+  assert.strictEqual(at('spd', { poles: '3P+N' }), 'tL1:L1@1↑ tL2:L2@3↑ tL3:L3@5↑ tPE:PE@7↑ bN:N@1.5↓');
+  assert.strictEqual(at('spd', { poles: '1P+N' }), 'tL:L@1↑ tPE:PE@3↑ bN:N@2↓');
+  // kapcsok: vezetőnként egy közös pont
+  assert.deepStrictEqual([at('fokapocs', { pole: 'L1' }, p1), at('fokapocs', { pole: 'L2' }), at('fokapocs', { pole: 'PE' }), at('fosorkapocs'), at('npeblokk')], ['L1:L@1', 'L2:L2@1', 'PE:PE@1', 'L1:L1@1.25 L2:L2@3.75 L3:L3@6.25 N:N@8.75', 'N:N@4 PE:PE@12']);
+  // a többi: pólusonként felül és alul egy-egy pont
+  const one = 'tL:L@0.5↑ bL:L@0.5↓', two = m => `tL:L@${m / 4}↑ tN:N@${m * 3 / 4}↑ bL:L@${m / 4}↓ bN:N@${m * 3 / 4}↓`, four = (m, list = ['L1', 'L2', 'L3', 'N']) => ['t↑', 'b↓'].map(s => list.map((w, i) => s[0] + w + ':' + w + '@' + (i + .5) * m / list.length + s[1]).join(' ')).join(' ');
+  [['mcb', { poles: '1P' }, one], ['mcb', { poles: '2P' }, two(2)], ['mcb', { poles: '1P+N' }, two(2)], ['mcb', { poles: '3P' }, four(3, ['L1', 'L2', 'L3'])], ['mcb', { poles: '4P' }, four(4)], ['kombi', { poles: '1P+N' }, two(2)], ['kombi', { poles: '3P+N' }, four(4)],
+    ['fi', { poles: '2P' }, two(2)], ['fi', { poles: '4P' }, four(4)], ['fokapcsolo', { poles: '1P' }, one], ['fokapcsolo', { poles: '2P' }, two(2)], ['fokapcsolo', { poles: '3P' }, four(3, ['L1', 'L2', 'L3'])], ['fokapcsolo', { poles: '4P' }, four(4)],
+    ['almero', { ph: '1F' }, two(1)], ['almero', { ph: '3F', In: 63 }, four(5)], ['magneskapcsolo', { contacts: '2 záró', In: 25 }, two(2)], ['magneskapcsolo', { contacts: '4 záró', In: 25 }, four(4)], ['atkapcsolo', {}, four(6)], ['vakfedel', {}, ''],
+    ...['fazisjelzo', 'jelzolampa', 'impulzusrele', 'idokapcsolo', 'lepcsohazi', 'csengotrafo', 'dindugalj', 'tapegyseg', 'egyeb'].map(x => [x, {}, two(ET.defaultModules(ET.newDevice(x, S, '3F')))])
+  ].forEach(([type, params, want]) => assert.strictEqual(at(type, params), want, type + JSON.stringify(params)));
+  ET.TYPE_ORDER.forEach(type => ['1F', '3F'].forEach(supply => { const d = ET.newDevice(type, S, supply), l = ET.pointsOf(p3, d); assert.strictEqual(new Set(l.map(x => x.id)).size, l.length); l.forEach(x => assert(x.at > 0 && x.at < ET.modulesOf(d) && /^(L[123]?|N|PE)$/.test(x.wire))); }));
+});
+
+// A felhasználó bekötése: kapcsokról a levezető tetejére L és PE, az aljára N; a levezető tetejéről az L az FI tetejére, az N is;
+// az FI aljáról a fázis a kismegszakítók aljára. A körök a jóváhagyott példák, egy az FI előtt.
+[['1F', 'N+PE'], ['1F', 'PEN'], ['3F', 'N+PE'], ['3F', 'PEN']].forEach(([supply, earthing]) => t('A felhasználó teljes bekötése végigköthető, és a számítás a jóváhagyott értékeket adja: ' + supply + ', ' + earthing, () => {
+  const three = supply === '3F', Ls = three ? ['L1', 'L2', 'L3'] : ['L1'], pole = l => three ? l : 'L', circuits = three ? [['mcb', { poles: '3P' }, TUZHELY], ['mcb', {}, Object.assign({}, BOJLER, { phase: 'L3' })], ['mcb', {}, EGYEB]] : [['mcb', {}, BOJLER], ['mcb', {}, EGYEB]];
+  const [p, ...all] = bare(supply, earthing, ...terms(supply), ['spd', { poles: three ? '3P+N' : '1P+N' }], ['fi', { poles: three ? '4P' : '2P' }], ...circuits);
+  const n = Ls.length, L = all.slice(0, n), [N, PE, spd, fi, ...mcb] = all.slice(n), [bojler, egyeb] = mcb.slice(-2); p.meta.simultaneity = .5;
+  assert.strictEqual(unwiredIssues(p).length, L.length > 1 ? 6 : 5);
+  if (earthing === 'PEN') { link(p, ['main', 'PEN', PE, 'PE'], [N, 'N', PE, 'PE']); refuse(p, 'main', 'N', N, 'N', /nem található/); } else link(p, ['main', 'N', N, 'N'], ['main', 'PE', PE, 'PE']);
+  Ls.forEach((l, i) => link(p, ['main', l, L[i], l], [L[i], l, spd, 't' + pole(l)], [spd, 't' + pole(l), fi, 't' + pole(l)]));
+  link(p, [PE, 'PE', spd, 'tPE'], [N, 'N', spd, 'bN'], [N, 'N', fi, 'tN']);
+  if (three) Ls.forEach(l => link(p, [fi, 'b' + l, mcb[0], 'b' + l]));
+  link(p, [fi, 'b' + pole('L1'), bojler, 'bL'], [L[three ? 1 : 0], Ls[three ? 1 : 0], egyeb, 'bL']);
+  assert.strictEqual(p.wires.length, three ? 19 : 10);
+  assert.deepStrictEqual([...L, N, PE, spd, fi, bojler, egyeb].map(d => d.feed), [...L.map(() => 'main'), null, null, L[0].id, spd.id, fi.id, L[three ? 1 : 0].id]);
+  assert.deepStrictEqual([bojler, egyeb].map(d => d.circuit.phase), three ? ['L1', 'L2'] : ['L1', 'L1']); // a vezeték szerinti fázis
+  assert.deepStrictEqual(ET.upstream(p, bojler), [fi, spd, L[0]]); assert.strictEqual(ET.rcdOf(p, bojler), fi); assert.strictEqual(ET.rcdOf(p, egyeb), null); // a levezető és a kapocs nem védelem
+  assert.deepStrictEqual(shown(ET.phaseLoads(p)), three ? ['12,9', '17,9', '7,9'] : ['15', '0', '0']);
+  assert.deepStrictEqual(shown(ET.loadsUnder(p, fi)), three ? ['12,9', '7,9', '7,9'] : ['5', '0', '0']); assert.deepStrictEqual(ET.loadsUnder(p, spd), ET.loadsUnder(p, fi));
+  assert.deepStrictEqual(unwiredIssues(p), []); assertListMatches(p); assert(ET.allDevices(p).every(d => !ET.takesFeed(d) || ET.trace(p).live[d.id]));
+  assert.strictEqual(JSON.stringify(reopen(p)), JSON.stringify(p)); assert.strictEqual(JSON.stringify(reopen(reopen(p))), JSON.stringify(p));
+  // a betáp levétele: a kötések maradnak, de a kapocs bekötetlen; a mozgatás semmit nem változtat
+  const w = JSON.stringify(p.wires); assert.strictEqual(ET.placeDevice(p, fi.id, 2, 30).cut, 0); assert.strictEqual(ET.moveStep(p, bojler.id, 1).cut, 0); assert.strictEqual(JSON.stringify(p.wires), w);
+  Ls.forEach((l, i) => assert(ET.disconnect(p, end(L[i], l), end('main', l)).ok)); assert.deepStrictEqual(L.map(d => d.feed), L.map(() => null)); assert.strictEqual(bojler.feed, fi.id); assert.strictEqual(fi.feed, spd.id);
+}));
+
+t('Vezeték: a hibás kötést érthető üzenettel elutasítja, a terv nem változik', () => {
+  const [p, l1, l2, l3, n, pe, fi, a, b, vak] = bare('3F', 'N+PE', ...terms('3F'), ['fi', { poles: '4P' }], ['mcb'], ['mcb'], ['vakfedel']);
+  refuse(p, l1, 'L1', n, 'N', /L1 és az N nem köthető össze|N és az L1 nem köthető össze/); refuse(p, l1, 'L1', pe, 'PE', /különböző vezetők/); refuse(p, l1, 'L1', l2, 'L2', /Két különböző fázis/); refuse(p, n, 'N', pe, 'PE', /Csak PEN betápnál/); refuse(p, a, 'bL', n, 'N', /különböző vezetők/);
+  refuse(p, vak, 'tL', l1, 'L1', /vakfedélnek nincs/); refuse(p, l1, 'L2', a, 'bL', /nem található/); refuse(p, { id: 'nincs' }, 'tL', a, 'bL', /nem található/); refuse(p, a, 'bL', a, 'bL', /önmagával/); refuse(p, a, 'bL', a, 'tL', /Egy készülék két pontját/); refuse(p, fi, 'tN', fi, 'bN', /Egy készülék két pontját/); refuse(p, a, '__proto__', l1, 'L1', /nem található/);
+  link(p, [l1, 'L1', a, 'bL']); refuse(p, l1, 'L1', a, 'bL', /már össze van kötve/); refuse(p, a, 'tL', l2, 'L2', /két különböző fázist kötne össze \(L[12] és L[12]\)/);
+  link(p, [a, 'tL', b, 'bL']); refuse(p, b, 'tL', l3, 'L3', /két különböző fázist/); refuse(p, b, 'tL', fi, 'tL2', /két különböző fázist/); // több készüléken át is
+  refuse(p, b, 'tL', l1, 'L1', /kört zárna/); refuse(p, a, 'tL', l1, 'L1', /kört zárna/);
+  assert.deepStrictEqual(ET.disconnect(p, end(b, 'tL'), end(l1, 'L1')), { ok: false, error: 'Ez a két pont nincs összekötve.' }); assert.strictEqual(ET.disconnect(p, null).ok, false); assert.strictEqual(ET.disconnect(p, p.wires[0]).ok, true); assert.strictEqual(p.wires.length, 1);
+});
+
+t('PEN betáp: a szétválasztás köthető, N + PE módban nem; módváltáskor a megszűnő pontok vezetékei tűnnek el', () => {
+  const [p, l, n, pe, fi, spd, blokk] = bare('1F', 'PEN', ...terms('1F'), ['fi'], ['spd'], ['npeblokk']);
+  link(p, ['main', 'PEN', n, 'N'], ['main', 'PEN', pe, 'PE'], [n, 'N', pe, 'PE'], [blokk, 'N', blokk, 'PE'], ['main', 'L1', l, 'L1'], [l, 'L1', fi, 'tL'], [n, 'N', fi, 'tN']);
+  refuse(p, 'main', 'PEN', l, 'L1', /PEN és az L|L és a PEN/); refuse(p, fi, 'bN', pe, 'PE', /csak az N- és a PE-kapocs között/); refuse(p, spd, 'bN', spd, 'tPE', /csak az N- és a PE-kapocs/);
+  assert.strictEqual(JSON.stringify(reopen(p)), JSON.stringify(p));
+  assert.deepStrictEqual(ET.setEarthing(p, 'N+PE'), { ok: true, cut: 4 }); assert.strictEqual(p.wires.length, 3); assert.strictEqual(fi.feed, l.id);
+  link(p, ['main', 'N', n, 'N'], ['main', 'PE', pe, 'PE']); assert.strictEqual(ET.setEarthing(p, 'PEN').cut, 2); assert.strictEqual(p.wires.length, 3);
+});
+
+t('Fázis: az 1P kör a vezetékéét veszi fel, átkötve követi, levéve megmarad; a fázis átállítása a vezetéket is átteszi', () => {
+  const [p, l1, l2, l3, n, pe, fi, a] = bare('3F', 'N+PE', ...terms('3F'), ['fi', { poles: '4P' }], ['mcb', {}, { phase: 'L3', power: 2.3 }]); p.meta.simultaneity = 1;
+  assert.strictEqual(a.circuit.phase, 'L3');
+  link(p, [fi, 'bL2', a, 'bL']); assert.deepStrictEqual([a.circuit.phase, a.feed], ['L2', fi.id]); assert.deepStrictEqual(shown(ET.phaseLoads(p)), ['0', '10', '0']); // betáp nélkül is a pólus fázisa
+  assert(ET.disconnect(p, end(fi, 'bL2'), end(a, 'bL')).ok); assert.deepStrictEqual([a.circuit.phase, a.feed], ['L2', null]);
+  link(p, [a, 'bL', fi, 'bL1']); assert.strictEqual(a.circuit.phase, 'L1');
+  assert(ET.setPhase(p, a.id, 'L3').ok); assert.deepStrictEqual(wired(p), [[a, 'bL'], [fi, 'bL3']].map(([d, x]) => d.id + '.' + x).sort().join('–').split('|')); assert.strictEqual(a.feed, fi.id);
+  // 2P FI-n át: az FI-re kötött fázis megy tovább
+  const f2 = ET.newDevice('fi', S, '3F'), b = ET.newDevice('mcb', S, '3F'); [f2, b].forEach(d => { assert(ET.addDevice(p, d, null).ok); ET.setFeed(p, d.id, null); });
+  link(p, [f2, 'bL', b, 'bL']); assert.strictEqual(b.circuit.phase, 'L1'); link(p, [l2, 'L2', f2, 'tL']); assert.strictEqual(b.circuit.phase, 'L2'); refuse(p, f2, 'bL', l3, 'L3', /két különböző fázist/);
+});
+
+t('Hurok a kézzel átírt fájlban: nem akad el, jelzi, megnyitáskor a kört záró és a hibás vezeték kimarad', () => {
+  const [p, l, n, pe, fi, a, b] = bare('1F', 'N+PE', ...terms('1F'), ['fi'], ['mcb'], ['mcb']), w = (x, i, y, j) => ({ a: end(x, i), b: end(y, j) });
+  p.wires = [w('main', 'L1', l, 'L1'), w(l, 'L1', fi, 'tL'), w(fi, 'bL', a, 'bL'), w(a, 'tL', b, 'bL'), w(b, 'tL', l, 'L1'), w(l, 'L1', n, 'N'), w(l, 'L1', a, 'x'), null, { a: 1 }, w(fi, 'tL', l, 'L1')];
+  const r = ET.trace(p); assert.strictEqual(r.bad.length, 6); assert.strictEqual(r.bad.filter(x => /kört zárna|már össze van kötve/.test(x.error)).length, 2); assert(r.bad.some(x => /kört zárna/.test(x.error)));
+  p.wires.push(w(a, 'bL', b, 'tL')); ET.trace(p); ET.allDevices(p).forEach(d => { delete d.feed; });
+  const q = reopen(p); assert.strictEqual(q.wires.length, 4); assertNoLoop(q); assert.deepStrictEqual(ET.trace(q).bad, []); assert.strictEqual(JSON.stringify(reopen(q)), JSON.stringify(q)); ET.analyze(q, S);
+  p.wires = 'x'; assert.strictEqual(reopen(p).wires.length, 4); // hibás lista: mint a régi terv
+});
+
+t('Törlés, másolás, pólus- és betápváltás: csak a megszűnő pontok vezetékei tűnnek el, és a számuk visszajön', () => {
+  const [p, l1, l2, l3, n, pe, spd, fi, a, b] = bare('3F', 'N+PE', ...terms('3F'), ['spd', { poles: '3P+N' }], ['fi', { poles: '4P' }], ['mcb'], ['mcb']);
+  [[l1, 'L1'], [l2, 'L2'], [l3, 'L3']].forEach(([d, x]) => link(p, ['main', x, d, x], [d, x, spd, 't' + x], [spd, 't' + x, fi, 't' + x]));
+  link(p, [n, 'N', fi, 'tN'], [n, 'N', spd, 'bN'], [fi, 'bL2', a, 'bL'], [fi, 'bL3', b, 'bL']); assert.strictEqual(p.wires.length, 13);
+  const start = JSON.stringify(p), go = fn => { const q = JSON.parse(start), before = new Set(wired(q)), r = fn(q, x => ET.find(q, x.id).dev), now = wired(q); assert(now.every(x => before.has(x))); assert.strictEqual(before.size - now.length, r.cut); assert.strictEqual(JSON.stringify(reopen(q)), JSON.stringify(q)); return [r.cut, q, r]; };
+  let [cut, q, r] = go(q => ET.removeDevice(q, a.id)); assert.strictEqual(cut, 1); assert.deepStrictEqual(r.unwired, []);
+  [cut, q, r] = go(q => ET.removeDevice(q, spd.id)); assert.strictEqual(cut, 7); assert.deepStrictEqual(r.unwired.map(d => d.id), [fi.id]); assert.strictEqual(ET.find(q, a.id).dev.feed, fi.id); // a levezetőről átkötött FI bekötetlen, a köre nála marad
+  [cut, q, r] = go(q => ET.removeDevice(q, l1.id)); assert.strictEqual(cut, 2); assert.strictEqual(ET.find(q, spd.id).dev.feed, l2.id); assert.deepStrictEqual(r.unwired, []); // a másik két fázis megmarad
+  [cut, q] = go(q => ET.setParam(q, fi.id, 'poles', '2P')); assert.strictEqual(cut, 5); assert.deepStrictEqual([fi, a, b].map(d => ET.find(q, d.id).dev).map(d => [d.feed, d.circuit && d.circuit.phase]), [[null, undefined], [null, 'L2'], [null, 'L3']]); assert(wired(q).some(x => x.includes(fi.id + '.tN')));
+  [cut, q] = go(q => ET.setParam(q, fi.id, 'In', 63)); assert.strictEqual(cut, 0);
+  [cut, q] = go(q => ET.setPole(q, l3.id, 'N')); assert.strictEqual(cut, 2);
+  [cut, q] = go(q => ET.setEarthing(q, 'PEN')); assert.strictEqual(cut, 0); [cut] = go(q => ET.moveDevice(q, fi.id, 1, null)); assert.strictEqual(cut, 0);
+  // 1F-re váltva az L2 és az L3 útja szűnik meg
+  q = JSON.parse(start); r = ET.setSupply(q, '1F'); assert.strictEqual(r.cut, 4); assert.strictEqual(q.wires.length, 9); assert.strictEqual(ET.find(q, a.id).dev.feed, fi.id); assert.strictEqual(JSON.stringify(reopen(q)), JSON.stringify(q));
+  // a másolat ugyanonnan kap betápot, az eredeti vezetékei maradnak
+  q = JSON.parse(start); r = ET.duplicateDevice(q, a.id); assert.strictEqual(r.cut, 0); assert.strictEqual(r.dev.feed, fi.id); assert.strictEqual(r.dev.circuit.phase, 'L2'); assert.strictEqual(q.wires.length, 14); assert(JSON.parse(start).wires.map(x => JSON.stringify(x)).every(x => q.wires.some(y => JSON.stringify(y) === x)));
+});
+
+t('Régi terv: a „honnan kap betápot” adatból az elvárt oldalak szerinti fázisvezetékek lesznek, N és PE nélkül', () => {
+  const p = ET.normalize(oldPlan(), S), at = p => wired(p).map(x => x.replace(/main/g, 'B')).sort();
+  assert.deepStrictEqual(at(p), ['B.L1–f1.tL', 'B.L1–f2.tL', 'B.L1–f3.tL', 'B.L1–fk.tL', 'B.L1–k1.bL', 'B.L1–k10.tL', 'B.L1–k11.bL', 'B.L1–k4.bL', 'f1.bL–k2.bL', 'f1.bL–k8.bL', 'f2.bL–k6.bL', 'f3.bL–k3.bL', 'f3.bL–k7.bL', 'f3.bL–k9.bL']);
+  assert.strictEqual(p.v, 3); assert.strictEqual(JSON.stringify(reopen(p)), JSON.stringify(p));
+  ET.TEMPLATES.forEach(tpl => { const q = reopen(unwired(ET.newProject(S, tpl))), want = ET.newProject(S, tpl); assert(q.wires.length >= ET.allDevices(q).filter(ET.takesFeed).length); assert.strictEqual(q.wires.length, want.wires.length); assert(!wired(q).some(x => /\.(t|b)?(N|PE)\b/.test(x))); });
+});
+
+t('Régi terv: 400 véletlen és a két sablon szerinti tervnél a vezetékekből ugyanaz a betáp, FI és terhelés adódik, mint a régi adatból', () => {
+  const kinds = ['mcb', 'mcb', 'mcb', 'mcb', 'fi', 'kombi', 'fokapcsolo', 'spd', 'almero', 'magneskapcsolo', 'csengotrafo'];
+  const old = seed => {
+    const r = rng(seed), int = k => Math.floor(r() * k), pick = a => a[int(a.length)], supply = pick(['1F', '3F']), three = supply === '3F', devs = [], n = 4 + int(25);
+    // 3 fázisnál minden készülék négypólusú, hogy a kötés vezetékkel is megvalósítható legyen
+    for (let i = 0; i < n; i++) { const d = ET.newDevice(pick(kinds), S, supply); d.id = 'd' + i; if (d.type === 'fi' || d.type === 'fokapcsolo') d.params.poles = three ? '4P' : '2P'; if (d.type === 'almero') d.params.ph = supply; if (d.type === 'magneskapcsolo') d.params.contacts = three ? '4 záró' : '2 záró'; if (d.type === 'csengotrafo' || (d.circuit && r() < .7)) d.leaf = true;
+      if (d.circuit) { Object.assign(d.circuit, { name: 'k' + i, power: int(80) / 10, phase: three ? pick(['L1', 'L2', 'L3']) : 'L1' }); if (three && !d.leaf) { d.params.poles = d.type === 'mcb' ? '3P' : '3P+N'; } }
+      const src = devs.filter(x => !x.leaf); d.feed = r() < .06 ? null : r() < .25 || !src.length ? 'main' : pick(src).id; devs.push(d); }
+    devs.forEach(d => { delete d.leaf; }); const rows = [[], [], []]; devs.sort(() => r() - .5).forEach(d => rows[int(3)].push(d));
+    return { v: pick([1, 2]), id: 'r', meta: { supply, simultaneity: .5, mainFuse: 32 }, cabinet: { rows: 3, modules: 60 }, labor: [], rows };
+  };
+  // Független számítás csak a régi feed adatból
+  const byFeed = raw => {
+    const devs = raw.rows.flat(), get = id => devs.find(d => d.id === id), up = d => { const l = []; for (let x = get(d.feed); x; x = get(x.feed)) l.push(x); return l; }, under = {}, rcd = {}, live = {};
+    devs.forEach(d => { const u = up(d); live[d.id] = (u.length ? u[u.length - 1] : d).feed === 'main'; if (d.circuit) { rcd[d.id] = (d.type === 'kombi' ? d : u.find(x => x.type === 'fi' || x.type === 'kombi') || { id: null }).id; } });
+    devs.filter(d => d.type === 'fi').forEach(f => { const L = under[f.id] = { L1: 0, L2: 0, L3: 0 }; devs.filter(d => d.circuit && up(d).includes(f)).forEach(d => { const I = ET.currentOf(d) * raw.meta.simultaneity; (/^3P/.test(d.params.poles) ? ['L1', 'L2', 'L3'] : [d.circuit.phase]).forEach(x => { L[x] += I; }); }); });
+    return { feed: Object.fromEntries(devs.map(d => [d.id, d.feed])), rcd, under, live };
+  };
+  const near = o => JSON.stringify(o, (k, v) => typeof v === 'number' ? +v.toFixed(6) : v);
+  for (let i = 0; i < 402; i++) {
+    const raw = i < 400 ? old(i) : JSON.parse(JSON.stringify(ET.newProject(S, ET.TEMPLATES[i - 400]))); delete raw.wires;
+    const want = byFeed(raw), p = ET.normalize(JSON.parse(JSON.stringify(raw)), S), bareWires = JSON.parse(JSON.stringify(p)); assert.strictEqual(JSON.stringify(reopen(p)), JSON.stringify(p));
+    // csak a vezetékekből: a tárolt betáp és fázis nélkül
+    ET.allDevices(bareWires).forEach(d => { delete d.feed; }); const tr = ET.trace(bareWires); assert.deepStrictEqual(tr.bad, []);
+    ET.allDevices(p).filter(ET.takesFeed).forEach(d => {
+      assert.strictEqual(d.feed, want.feed[d.id], i + '. terv'); assert.strictEqual(!!tr.live[d.id], want.live[d.id], i + '. terv, ' + d.type);
+      if (want.live[d.id]) assert.strictEqual(tr.feed[d.id], want.feed[d.id], i + '. terv, ' + d.type);
+      if (tr.phase[d.id]) assert.strictEqual(tr.phase[d.id], d.circuit.phase);
+      if (d.circuit) assert.strictEqual((ET.rcdOf(p, d) || { id: null }).id, want.rcd[d.id]);
+    });
+    ET.rcds(p).forEach(f => assert.strictEqual(near(ET.loadsUnder(p, f)), near(want.under[f.id]), i + '. terv'));
+  }
+});
+
+t('Átmenet: a vezetékkel nem megvalósítható régi kötés adata és hibajelzése megmarad, a pólusváltás után a kötés pótolható', () => {
+  const { p, d } = (() => { const p = ET.newProject(S), d = ET.newDevice('mcb', S, '3F'); p.cabinet.modules = 24; ET.setSupply(p, '3F'); assert(ET.addDevice(p, d, null).ok); return { p, d }; })();
+  const fi = ET.newDevice('fi', S, '3F'), e = ET.newDevice('mcb', S, '3F'); ET.addDevice(p, fi, null); ET.addDevice(p, e, fi.id); e.circuit.phase = 'L2'; [d, e].forEach(x => assert(ET.setFeed(p, x.id, fi.id).ok));
+  assert.deepStrictEqual([d.circuit.phase, e.circuit.phase], ['L1', 'L2']); assert(titles(p).some(x => /2 pólusú FI több fázison/.test(x))); assert.strictEqual(JSON.stringify(reopen(p)), JSON.stringify(p));
+  ET.setParam(p, fi.id, 'poles', '4P'); assert.deepStrictEqual([fi, d, e].map(x => x.feed), [null, null, null]);
+  [[fi, 'main'], [d, fi.id], [e, fi.id]].forEach(([x, src]) => ET.setFeed(p, x.id, src)); assert.deepStrictEqual([e.circuit.phase, ET.trace(p).phase[e.id]], ['L2', 'L2']); assert(!titles(p).some(x => /2 pólusú/.test(x)));
+});
+
+t('Vezeték: 2000 véletlen kötés, bontás és törlés: csak az érintett vezeték változik, nincs hurok, az újranyitás nem változtat', () => {
+  let ok = 0, no = 0;
+  ['1F', '3F'].forEach((supply, si) => [1, 2, 3, 4, 5].forEach(seed => {
+    const three = si === 1, rnd = rng(seed * 100 + si), int = k => Math.floor(rnd() * k);
+    const [p] = bare(supply, seed % 2 ? 'PEN' : 'N+PE', ...terms(supply), ['spd', { poles: three ? '3P+N' : '1P+N' }], ['fi', { poles: three ? '4P' : '2P' }], ['fi', { poles: '2P' }], ['fokapcsolo'], ['kombi'], ['npeblokk'], ['mcb'], ['mcb'], ['mcb'], ['mcb', { poles: three ? '3P' : '1P' }], ['vakfedel']);
+    for (let i = 0; i < 200; i++) {
+      const before = wired(p), js = JSON.stringify(p), all = ET.allDevices(p), x = rnd(), pick = () => { const d = int(6) ? all[int(all.length)] : 'main', l = ET.pointsOf(p, d); return l.length ? end(d, l[int(l.length)].id) : pick(); };
+      const msg = supply + ' ' + seed + '. mag, ' + i + '. lépés'; let gone = 0, added = 0;
+      if (x < .9) { if (ET.connect(p, pick(), pick()).ok) { ok++; added = 1; } else { no++; assert.strictEqual(JSON.stringify(p), js, msg); } }
+      else if (x < .97 && p.wires.length) { assert(ET.disconnect(p, p.wires[int(p.wires.length)]).ok); gone = 1; }
+      else if (all.length > 8) gone = ET.removeDevice(p, all[int(all.length)].id).cut;
+      const now = wired(p); assert.strictEqual(now.length, before.length + added - gone, msg); assert.strictEqual(now.filter(w => !before.includes(w)).length, added, msg);
+      const tr = ET.trace(p); assert.deepStrictEqual(tr.bad, [], msg); assertNoLoop(p, msg); assert.strictEqual(JSON.stringify(reopen(p)), JSON.stringify(p), msg);
+      ET.allDevices(p).forEach(d => { assert.strictEqual(d.feed || null, tr.feed[d.id] || null, msg); if (tr.phase[d.id]) assert.strictEqual(d.circuit.phase, three ? tr.phase[d.id] : 'L1', msg); });
+    }
+  }));
+  assert(ok > 150 && no > 500, ok + ' ' + no);
 });
 
 console.log(n + ' teszt rendben.');

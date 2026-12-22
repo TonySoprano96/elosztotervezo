@@ -835,6 +835,18 @@ const takesFeed = d => d.type !== 'vakfedel' && d.type !== 'npeblokk' && !(d.typ
   }
 
   for (const [label, device] of [['telefon', PHONE], ['gép', DESKTOP]]) {
+    await t('vezetékek adata, ' + label + ': fázis-, pólus- és PEN-váltás, törlés után a tárolt vezetékek a kötést követik', device, 'haz3f', async (h, page) => {
+      const wires = () => page.evaluate(() => JSON.parse(localStorage.getItem('et.p.' + location.hash.split('/')[2])).wires.map(w => [w.a, w.b].map(e => e.dev + '.' + e.pt)));
+      const into = async (id, x) => (await wires()).map(w => w.find(e => e === id + '.' + x) && w.find(e => e !== id + '.' + x)).filter(Boolean);
+      const devs = (await h.rows()).flat(), fi = devs.find(d => d.type === 'fi').id, c = devs.find(d => d.feed === fi).id, start = await feeds(h);
+      assert.deepStrictEqual(await into(c, 'bL'), [fi + '.bL1']);
+      const set = async (id, key, v) => { await h.tap(id); await page.locator('#sheet [data-key="dev:' + key + '"]').selectOption(v); await h.settle(); await h.close(); };
+      await set(c, 'circuit.phase', 'L2'); assert.deepStrictEqual(await into(c, 'bL'), [fi + '.bL2']);
+      await set(c, 'params.poles', '3P'); for (const l of ['L1', 'L2', 'L3']) assert.deepStrictEqual(await into(c, 'b' + l), [fi + '.b' + l]);
+      await set(fi, 'params.poles', '2P'); assert.deepStrictEqual(await feeds(h), start); await set(fi, 'params.poles', '4P'); assert.deepStrictEqual(await feeds(h), start); await checkWires(h, page);
+      const n = (await wires()).length; await h.tap(c); await h.press(h.btn('Törlés')); await h.settle(); assert.strictEqual((await wires()).length, n - 3);
+      await h.press(page.getByRole('link', { name: 'Adatok' }).or(page.getByRole('button', { name: 'Adatok' })).first()); await h.press(page.locator('[data-key="meta.earthing"][data-val="PEN"]')); await h.settle(); assert.strictEqual((await wires()).length, n - 3);
+    });
     await t('főelosztó kapocs, ' + label + ': a kapcsok egyenként mozgathatók és átállíthatók, a fázisok egy forrásként köthetők, a nulla és a PE nem forrás', device, 'haz3f', async (h, page) => {
       const ks = (await h.rows())[0].filter(d => d.type === 'fokapocs').map(d => d.id), [l1, l2, l3, n, pe] = ks, start = await feeds(h), fk = (await h.rows())[0][5].id, fi = (await h.rows()).flat().find(d => d.type === 'fi').id;
       const sel = page.locator('#sheet [data-key="dev:feed"]'), pole = page.locator('#sheet [data-key="dev:params.pole"]');

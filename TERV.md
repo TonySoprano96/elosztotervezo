@@ -73,7 +73,7 @@ A felhasználó szabályai:
   - Sorkapcsok: főelosztó sorkapocs 4P 125 A 176 (10; Legrand, 16 csatlakozós); fővezeték leágazó sorkapocs pólusonként 36,5 (2; Tracon FLECU); N/PE sorkapocs-blokk 276 (16; Legrand, 33 csatlakozós)
   - A listában a csillag jelentésével nem kell foglalkozni (felhasználó). Az egyenkénti kapocs marad 2 modul (korábbi döntése)
   - Kész, ha: az új készülékek ezzel a szélességgel kerülnek a szekrénybe, a hiányzó készülékek hozzáadhatók, a szélesség készülékenként átállítható, a mentett tervek készülékei nem változnak meg, és a sablonok elférnek a szekrényükben
-- [ ] 15. Csatlakozópontok és vezetékek az adatmodellben
+- [x] 15. Csatlakozópontok és vezetékek az adatmodellben
   - Kész, ha: minden készüléknek megvannak a felső és alsó pontjai a vezető nevével; két pont közé vezeték tehető és levehető; a fáziskötésekből a program kiszámolja, mi honnan kap betápot, és a terhelések, az ellenőrzések és a jóváhagyott számpéldák ebből ugyanazt adják; a régi tervek „honnan kap betápot” adata fázisvezetékké alakul, a számításuk nem változik; különböző vezetők (például L és N) összekötését érthető üzenettel elutasítja
 - [ ] 16. Pontok és vezetékek a rajzon
   - Kész, ha: a pontok a készülékek tetején és alján a helyükön látszanak, az L, N, PE vezetékek a megfelelő pontból indulnak és külön színűek, a levezető pontjai a szabály szerintiek, a betáp L, N, PE vagy L, PEN jelekkel érkezik

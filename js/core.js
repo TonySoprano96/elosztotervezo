@@ -196,16 +196,16 @@
     return ET.poles(p.meta.supply).filter(function (x) { return has.indexOf(x) < 0; })[0] || 'L1';
   };
 
-  // A kapocs vezetőjének átállítása. Ha már nem fázist visz, akkor ami innen kapott betápot, „nincs bekötve” lesz (unwired).
+  // A kapocs vezetőjének átállítása. A régi pontja megszűnik, ezért a rá kötött vezetékek is (cut: hány darab); ami emiatt nem kap
+  // betápot, az „nincs bekötve” lesz (unwired). Ha nullából vagy PE-ből lesz fázis, a hiányos készlethez csatlakozik.
   ET.setPole = function (p, id, pole) {
-    var f = ET.find(p, id), was = f && isPhase(f.dev), fed = [];
+    var f = ET.find(p, id), was = f && isPhase(f.dev), fed;
     if (!f || f.dev.type !== 'fokapocs') return FAIL;
-    f.dev.params.pole = pole;
-    if (!isPhase(f.dev)) {
-      fed = ET.allDevices(p).filter(function (d) { return ET.feedOf(p, d) === id; });
-      fed.concat(f.dev).forEach(function (d) { d.feed = null; });
-    } else if (!was) { delete f.dev.feed; f.dev.feed = ET.feedOf(p, f.dev); }
-    return { ok: true, dev: f.dev, unwired: fed };
+    fed = fedDirectly(p, f.dev);
+    var cut = wireOp(p, false, function () { f.dev.params.pole = pole; });
+    if (!isPhase(f.dev)) f.dev.feed = null;
+    else if (!was) { delete f.dev.feed; f.dev.feed = ET.feedOf(p, f.dev); wireFeeds(p, false); }
+    return { ok: true, dev: f.dev, unwired: nowOpen(p, fed), cut: cut };
   };
 
   // Új azonosító a megadottból; ugyanabból a tervből mindig ugyanaz
@@ -240,27 +240,37 @@
     });
   }
 
-  // Betáp váltása 1F és 3F között. over: azok a sorok, amelyek az új kapcsok miatt teltek túl (készülék nem vész el)
+  // Betáp váltása 1F és 3F között. over: azok a sorok, amelyek az új kapcsok miatt teltek túl (készülék nem vész el);
+  // cut: hány vezeték szűnt meg. A készülékek betápja megmarad: amelyiknek megszűnt a fázisa, az az L-re kerül át.
   ET.setSupply = function (p, supply) {
-    var over = ET.reflow(p, function () {
+    wireFeeds(p, false);
+    var before = p.wires, over = ET.reflow(p, function () {
       var change = p.meta.supply !== supply;
       p.meta.supply = supply;
       if (change) matchTerminals(p);
       syncTerminals(p);
       if (supply === '1F') ET.allDevices(p).forEach(function (d) { if (d.circuit) d.circuit.phase = 'L1'; });
     });
-    return { ok: true, over: over };
+    wireFeeds(p, false);
+    var now = {}; p.wires.forEach(function (w) { now[wireKey(w)] = true; });
+    return { ok: true, over: over, cut: before.filter(function (w) { return !now[wireKey(w)]; }).length };
   };
 
-  // meta.earthing: hogyan érkezik a betáp: 'PEN' = közös vezetőn, 'N+PE' = már szétválasztva. Csak tárolt adat, ellenőrzés nem épül rá.
-  // v: 2 = a szélességek a felhasználó táblázata szerint. A korábbi (v: 1) tervet az ET.normalize alakítja át.
+  // A betáp módjának váltása: a megszűnő betáppontok és a PEN szétválasztásának vezetékei eltűnnek (cut: hány darab)
+  ET.setEarthing = function (p, mode) {
+    return { ok: true, cut: wireOp(p, false, function () { p.meta.earthing = mode === 'PEN' ? 'PEN' : 'N+PE'; }) };
+  };
+
+  // meta.earthing: hogyan érkezik a betáp: 'PEN' = közös vezetőn, 'N+PE' = már szétválasztva. Ettől függnek a betáp pontjai, ellenőrzés nem épül rá.
+  // v: 2 = a szélességek a felhasználó táblázata szerint; v: 3 = vezetékek pontról pontra (p.wires). A korábbi tervet az ET.normalize alakítja át.
   ET.newProject = function (settings, tpl) {
     var p = {
-      v: 2, id: uid(), created: Date.now(), updated: Date.now(),
+      v: 3, id: uid(), created: Date.now(), updated: Date.now(),
       meta: { customer: '', address: '', date: today(), supply: '1F', earthing: 'N+PE', mainFuse: 32, simultaneity: 0.7, note: '' },
       cabinet: { rows: 2, modules: 12, mount: 'Falon kívüli', ip: 'IP40' },
       rows: [[], []],
-      labor: (settings.labor || []).map(function (l) { return { id: uid(), name: l.name, unit: l.unit, price: l.price, qty: 1, auto: l.auto || null }; })
+      labor: (settings.labor || []).map(function (l) { return { id: uid(), name: l.name, unit: l.unit, price: l.price, qty: 1, auto: l.auto || null }; }),
+      wires: []
     };
     if (tpl) {
       Object.assign(p.meta, clone(tpl.meta));
@@ -270,6 +280,7 @@
       syncTerminals(p);
       ET.reflow(p, function () {});
       storeFeeds(p);
+      wireFeeds(p, true);
     }
     return p;
   };
@@ -322,11 +333,15 @@
         return d;
       });
     });
-    if (old) p.v = base.v;
+    if (!(p.v >= base.v)) p.v = base.v;
     while (p.rows.length < p.cabinet.rows) p.rows.push([]);
     syncTerminals(p); // előbb a szélesség, utána a helyek
     ET.reflow(p, function () {});
+    // Amelyik készüléknek nincs tárolt betápja, de a terv már vezetékes, annál a vezetékek döntenek; vezeték nélküli régi tervnél fordítva
+    if (Array.isArray(p.wires)) { var t = ET.trace(p); ET.allDevices(p).forEach(function (d) { if (d.feed === undefined) d.feed = t.feed[d.id] || null; }); }
+    else p.wires = [];
     storeFeeds(p);
+    wireFeeds(p, true);
     return p;
   };
 
@@ -345,20 +360,30 @@
     ET.reflow(p, function () { delete f.dev.kept; if (w >= 1) f.dev.width = Math.min(ET.MAX_WIDTH, Math.round(w)); else delete f.dev.width; });
     return { ok: true, dev: f.dev };
   };
-  // Egy adat (params) átírása: a szélesség követi, ha nincs kézzel átállítva; a kör fázisa a pólusszámot követi
+  // Egy adat (params) átírása: a szélesség követi, ha nincs kézzel átállítva; a kör fázisa a pólusszámot követi.
+  // Ha a készülék pontjai is változnak, a megszűnő pontok vezetékei eltűnnek (cut: hány darab), a többi marad.
   ET.setParam = function (p, id, key, v) {
-    var f = ET.find(p, id), d = f && f.dev; if (!d) return FAIL;
-    ET.reflow(p, function () {
-      var m = ET.defaultModules(d);
-      d.params[key] = v;
-      if (d.kept && ET.defaultModules(d) !== m) { delete d.width; delete d.kept; }
+    var f = ET.find(p, id), d = f && f.dev, cut; if (!d) return FAIL;
+    cut = wireOp(p, false, function () {
+      ET.reflow(p, function () {
+        var m = ET.defaultModules(d);
+        d.params[key] = v;
+        if (d.kept && ET.defaultModules(d) !== m) { delete d.width; delete d.kept; }
+      });
     });
     if (key === 'poles' && d.circuit) d.circuit.phase = ET.is3P(d) ? '3F' : d.circuit.phase === '3F' ? 'L1' : d.circuit.phase;
-    return { ok: true, dev: d };
+    return { ok: true, dev: d, cut: cut };
+  };
+  // Az 1P kör fázisának átállítása: a vezetéke is átkerül, ha onnan, ahonnan betápot kap, ez a fázis is elérhető
+  ET.setPhase = function (p, id, phase) {
+    var f = ET.find(p, id); if (!f || !f.dev.circuit) return FAIL;
+    f.dev.circuit.phase = phase; wireFeeds(p, false);
+    return { ok: true, dev: f.dev };
   };
 
   // ---- Készülékek mozgatása, másolása, törlése ----
-  // Mindegyik { ok: true, dev } vagy { ok: false } eredményt ad; ha nem sikerül, a terv változatlan marad.
+  // Mindegyik { ok: true, dev, cut } vagy { ok: false } eredményt ad; cut: hány vezeték szűnt meg, ami mozgatáskor és másoláskor
+  // mindig 0. Ha nem sikerül, a terv változatlan marad.
   var FAIL = { ok: false };
 
   // Elfér-e még a készülék a sorban? A szekrényen kívüli sorba semmi nem fér.
@@ -381,7 +406,7 @@
     var f = afterId ? ET.find(p, afterId) : null, m = ET.modulesOf(dev), r = 0, gap = null, packed = null;
     if (f && ET.fits(p, f.r, dev)) {
       packed = insertAfter(p, f, dev);
-      dev.feed = ET.feedOf(p, dev);
+      dev.feed = ET.feedOf(p, dev); wireFeeds(p, false);
       return { ok: true, dev: dev, packed: packed };
     }
     while (r < p.cabinet.rows && !(ET.fits(p, r, dev) && (gap = firstGap(p, r, m)))) r++;
@@ -395,7 +420,7 @@
       if (!gap) { arrange(row, p.cabinet.modules, true).forEach(function (x, i) { row[i].pos = x; }); gap = { k: row.length, pos: ET.rowUsed(row) }; }
       insert(p, r, gap.k, dev, gap.pos);
     });
-    dev.feed = ET.feedOf(p, dev);
+    dev.feed = ET.feedOf(p, dev); wireFeeds(p, false);
     return { ok: true, dev: dev, packed: packed };
   };
   // Közvetlenül a megtalált (f) készülék mögé; a szomszédok csak annyira mozdulnak, amennyire kell. A sorban legyen elég hely.
@@ -412,7 +437,7 @@
       var w = where(p.rows[r] = p.rows[r] || []);
       insert(p, r, w.k, f.dev, w.want);
     });
-    return { ok: true, dev: f.dev };
+    return { ok: true, dev: f.dev, cut: 0 };
   }
 
   // Áthelyezés az r. sorba, a beforeId készülék elé (ha nincs ilyen a sorban: az utolsó készülék mögé)
@@ -461,26 +486,33 @@
       row[f.i] = n; row[j] = f.dev;
       f.dev.pos = right ? left + ET.modulesOf(n) : left; n.pos = right ? left : left + m;
     });
-    return { ok: true, dev: f.dev };
+    return { ok: true, dev: f.dev, cut: 0 };
   };
 
-  // Másolat közvetlenül az eredeti mellé, új azonosítóval; packed: lásd addDevice
+  // Másolat közvetlenül az eredeti mellé, új azonosítóval; ugyanonnan kap betápot. packed: lásd addDevice
   ET.duplicateDevice = function (p, id) {
     var f = ET.find(p, id);
     if (!f || !ET.fits(p, f.r, f.dev)) return FAIL;
     var copy = clone(f.dev);
     copy.id = freeId(p, uid());
-    return { packed: insertAfter(p, f, copy), ok: true, dev: copy };
+    var packed = insertAfter(p, f, copy); wireFeeds(p, false);
+    return { packed: packed, ok: true, dev: copy, cut: 0 };
   };
 
-  // Amelyik készülék közvetlenül innen kapott betápot, az „nincs bekötve” lesz (unwired), nem kerül át máshová
+  // A készülékhez kötött vezetékek eltűnnek (cut: hány darab). Ami emiatt nem kap betápot, az „nincs bekötve” lesz (unwired), nem kerül
+  // át máshová; amelyikhez más fáziskapocsról is megy vezeték, az onnan kap tovább betápot.
   ET.removeDevice = function (p, id) {
     var f = ET.find(p, id); if (!f) return FAIL;
-    var fed = ET.allDevices(p).filter(function (d) { return d !== f.dev && ET.feedOf(p, d) === id; });
-    ET.reflow(p, function () { p.rows[f.r].splice(f.i, 1); }); // a többi a helyén marad
-    fed.forEach(function (d) { d.feed = null; });
-    return { ok: true, dev: f.dev, unwired: fed };
+    var fed = fedDirectly(p, f.dev), cut = wireOp(p, false, function () {
+      ET.reflow(p, function () { p.rows[f.r].splice(f.i, 1); }); // a többi a helyén marad
+    });
+    return { ok: true, dev: f.dev, unwired: nowOpen(p, fed), cut: cut };
   };
+  function fedDirectly(p, dev) { return ET.allDevices(p).filter(function (d) { return d !== dev && ET.feedOf(p, d) === dev.id; }); }
+  // A megszűnt forrás után maradt készülékek közül a bekötetlenek; a helye szerint sem kaphatnak máshonnan betápot
+  function nowOpen(p, fed) {
+    return fed.filter(function (d) { if (d.feed === undefined || !ET.feedOf(p, d)) d.feed = null; return d.feed === null; });
+  }
 
   // Áramkörök sorrendben, sorszámmal (a szekrényben elfoglalt hely szerint)
   ET.circuits = function (p) {
@@ -494,7 +526,8 @@
   ET.rcds = function (p) { return ET.allDevices(p).filter(function (d) { return d.type === 'fi'; }); };
 
   // ---- Kapcsolatok: honnan kap betápot a készülék ----
-  // dev.feed: egy másik készülék azonosítója, 'main' = főbetáp, null = nincs bekötve.
+  // dev.feed: egy másik készülék azonosítója, 'main' = főbetáp, null = nincs bekötve. A fázisvezetékek bejárásának tárolt eredménye
+  // (lásd lentebb, Vezetékek pontról pontra), a rajz és a számítások ezt olvassák.
   // Ha nincs feed mező (régi terv, sablon, még el nem helyezett készülék), a betáp a régi szabályból adódik:
   // kör adatainál választott FI, vagy „auto” = a sorban balra eső legközelebbi FI; az FI és a kombi a főelosztó kapocsról
   // kap betápot, ha van a tervben (több közül az elsőről), különben a főbetápról; az új fázis kapocs ahhoz a készlethez
@@ -532,10 +565,6 @@
     return list;
   };
 
-  // A forrás és az előtte lévők betápját is eltárolja. Így akitől más készülék betápot kap, annak a kötése
-  // nem függ a helyétől, ezért későbbi mozgatás sem hozhat létre önmagába visszatérő kötést.
-  function fixFeeds(p, dev) { [dev].concat(ET.upstream(p, dev)).forEach(function (d) { d.feed = ET.feedOf(p, d); }); }
-
   // Miért nem adhat betápot az adott forrás? null, ha adhat; source: készülék azonosítója vagy 'main'
   ET.sourceProblem = function (p, source) {
     if (source === 'main') return null;
@@ -545,7 +574,8 @@
   };
 
   // Bekötés; source: készülék azonosítója, 'main' vagy null. Eredmény: { ok: true, dev } vagy { ok: false, reason }
-  // A fázis kapcsa a készletével együtt kap betápot, és forrásként is a készletet jelenti.
+  // A fázis kapcsa a készletével együtt kap betápot, és forrásként is a készletet jelenti. A megfelelő fázisvezetékeket teszi be és veszi ki.
+  // Utána minden készülék betápja tárolva van, nem függ a helyétől, ezért későbbi mozgatás sem hozhat létre önmagába visszatérő kötést.
   ET.setFeed = function (p, id, source) {
     function no(reason) { return { ok: false, reason: reason }; }
     var f = ET.find(p, id), s = null, bad = source === null ? null : ET.sourceProblem(p, source), set;
@@ -557,9 +587,9 @@
       s = ET.find(p, source);
       if (set.indexOf(s.dev) >= 0) return no('Egy készülék nem kaphat betápot önmagától.');
       if (ET.upstream(p, s.dev).some(function (d) { return set.indexOf(d) >= 0; })) return no('Ez a kötés önmagába térne vissza: a kiválasztott forrás ettől a készüléktől kap betápot.');
-      fixFeeds(p, s.dev);
     }
-    set.forEach(function (d) { d.feed = source; });
+    var to = {}; set.forEach(function (d) { to[d.id] = source; });
+    wireFeeds(p, true, to);
     return { ok: true, dev: f.dev };
   };
 
@@ -577,6 +607,265 @@
       if (up.some(function (x) { return x.id === last.feed; })) last.feed = null;
     });
   }
+
+  // ---- Vezetékek pontról pontra ----
+  // p.wires: [{ a: { dev, pt }, b: { dev, pt } }], irány nélkül; dev: készülék azonosítója vagy 'main' (a betáp), pt: a pont azonosítója.
+  // Egy pontra több vezeték is mehet. A lista mindig rendezett és hibátlan (network), ezért ugyanaz a bekötés ugyanazt a fájlt adja.
+  // A fázis útja (dev.feed) ebből adódik. A képernyő egyelőre a dev.feed szerint köt (setFeed): az ennek megfelelő vezetékeket a wireFeeds teszi be.
+
+  // A készülék (vagy 'main': a betáp) csatlakozópontjai: felül balról jobbra, utána alul balról jobbra.
+  // { id, side: 'top' | 'bottom' | 'both' (kapocs: egy közös pont, mindkét oldalról elérhető), at: a pont közepe modulban a készülék bal
+  // szélétől (a betápnál null), wire: 'L1' | 'L2' | 'L3' | 'N' | 'PE' | 'PEN' | 'L' (tetszőleges fázis), name: a felirata }
+  ET.pointsOf = function (p, dev) {
+    var one = p.meta.supply !== '3F';
+    function pt(id, side, at, wire, name) { return { id: id, side: side, at: at, wire: wire, name: name || wire }; }
+    if (dev === 'main') return ET.supplyPoles(p.meta.supply, p.meta.earthing).map(function (w) { return pt(w, 'both', null, w, one && w === 'L1' ? 'L' : w); });
+    if (typeof dev === 'string') { dev = ET.find(p, dev); if (!dev) return []; dev = dev.dev; }
+    var spec = ET.pointSpec(dev.type), m = ET.modulesOf(dev), P_ = dev.params || {};
+    function get(x) { return typeof x === 'function' ? x(P_) : x; }
+    function line(list, side) {
+      list = get(list) || [];
+      var fix = side === 'bottom' && get(spec.bottomModule), key = { top: 't', bottom: 'b', both: '' }[side];
+      return list.map(function (w, i) { return pt(key + w, side, fix ? Math.min(fix, m) - .5 : (i + .5) * m / list.length, w, one && w === 'L1' && list.indexOf('L2') < 0 ? 'L' : w); });
+    }
+    return spec.common ? line(spec.common, 'both') : line(spec.poles || spec.top, 'top').concat(line(spec.poles || spec.bottom, 'bottom'));
+  };
+
+  function isTerminal(d) { return !!d && !!ET.pointSpec(d.type).common; }
+  function wireKey(w) { return JSON.stringify([w.a.dev === 'main' ? '' : w.a.dev, w.a.pt, w.b.dev === 'main' ? '' : w.b.dev, w.b.pt]); }
+  function the(w) { return (/^[LN]/.test(w) ? 'az ' : 'a ') + w; }
+  function The(w) { w = the(w); return w.charAt(0).toUpperCase() + w.slice(1); }
+
+  // A pontok hálózata a megadott vezetékekkel. wires: a megtartott vezetékek rendezve; bad: ami hibás vagy értelmetlen, az okával.
+  // Az összekötött fázispontok (a készülékek pólusain át is) egy csoportot alkotnak; a csoport fázisa az első ismert fázisú pontjáé.
+  function network(p, wires) {
+    var net = { nodes: Object.create(null), devs: Object.create(null), list: [], wires: [], bad: [] }, seen = {};
+    function addPoints(id, dev) {
+      var spec = dev && ET.pointSpec(dev.type), nodes = {};
+      ET.pointsOf(p, dev || id).forEach(function (x) {
+        var both = x.side === 'both', n = nodes[x.id] = {
+          id: id, dev: dev, pt: x, phase: x.wire.charAt(0) === 'L', links: [], mate: null, label: /^L\d$/.test(x.wire) ? x.wire : null, seen: null,
+          input: !!dev && (both || x.side === (spec.input || 'top')), output: both || x.side !== (spec.input || 'top')
+        };
+        n.root = n; net.list.push(n);
+      });
+      if (spec && spec.poles) for (var k in nodes) if (k.charAt(0) === 't') { var a = nodes[k], b = nodes['b' + k.slice(1)]; a.mate = b; b.mate = a; b.root = a; }
+      net.nodes[id] = nodes;
+      if (dev) net.devs[id] = dev;
+    }
+    addPoints('main', null);
+    ET.allDevices(p).forEach(function (d) { addPoints(d.id, d); });
+    (Array.isArray(wires) ? wires : []).filter(function (w) {
+      var ok = w && [w.a, w.b].every(function (e) { return e && typeof e.dev === 'string' && typeof e.pt === 'string'; });
+      if (!ok) net.bad.push({ wire: w, error: 'Hibás vezeték.' });
+      return ok;
+    }).map(function (w) { w = ordered(w.a, w.b); return { w: w, key: wireKey(w) }; })
+      .sort(function (x, y) { return x.key < y.key ? -1 : x.key > y.key ? 1 : 0; })
+      .forEach(function (x) { var no = join(net, p, x.w); if (no) net.bad.push({ wire: x.w, error: no }); });
+    return net;
+  }
+  function ordered(a, b) {
+    var w = { a: { dev: a.dev, pt: a.pt }, b: { dev: b.dev, pt: b.pt } }, back = { a: w.b, b: w.a };
+    return wireKey(back) < wireKey(w) ? back : w;
+  }
+  function nodeOf(net, e) { var x = e && net.nodes[e.dev]; return x && Object.prototype.hasOwnProperty.call(x, e.pt) ? x[e.pt] : null; }
+  function rootOf(n) { while (n.root !== n) { n.root = n.root.root; n = n.root; } return n; }
+  function phaseOf(n) { return rootOf(n).label; }
+
+  // Miért nem köthető össze a két pont? null, ha összeköthető
+  function wireProblem(net, p, a, b) {
+    var x = nodeOf(net, a), y = nodeOf(net, b);
+    if ([a, b].some(function (e) { return e && net.devs[e.dev] && net.devs[e.dev].type === 'vakfedel'; })) return 'A vakfedélnek nincs csatlakozópontja.';
+    if (!x || !y) return 'A csatlakozópont nem található.';
+    if (x === y) return 'Egy pontot nem lehet önmagával összekötni.';
+    if (x.links.some(function (l) { return l.to === y; })) return 'Ez a két pont már össze van kötve.';
+    var wx = x.pt.wire, wy = y.pt.wire, pen = p.meta.earthing === 'PEN';
+    if (x.phase && y.phase) {
+      var nx = x.pt.name, ny = y.pt.name;
+      if (wx !== 'L' && wy !== 'L' && wx !== wy) return 'Két különböző fázis nem köthető össze (' + nx + ' és ' + ny + '), ez zárlat lenne.';
+      if (x.id === y.id) return 'Egy készülék két pontját nem kell összekötni.';
+      if (phaseOf(x) && phaseOf(y) && phaseOf(x) !== phaseOf(y)) return 'Ez a vezeték két különböző fázist kötne össze (' + phaseOf(x) + ' és ' + phaseOf(y) + '), ez zárlat lenne.';
+      if (rootOf(x) === rootOf(y)) return 'Ez a kötés kört zárna: a két pont más vezetéken már össze van kötve, ezért két úton kapna betápot.';
+      return null;
+    }
+    if (wx !== wy) {
+      var pair = [wx, wy].sort().join('|');
+      if (pair === 'N|PE' && pen && isTerminal(x.dev) && isTerminal(y.dev)) return null;
+      if (pen && (pair === 'N|PEN' || pair === 'PE|PEN')) return null;
+      return The(x.pt.name) + ' és ' + the(y.pt.name) + ' nem köthető össze, mert különböző vezetők.' +
+        (pair === 'N|PE' ? (pen ? ' PEN betápnál is csak az N- és a PE-kapocs között mehet vezeték.' : ' Csak PEN betápnál, a szétválasztásnál lehet, az N- és a PE-kapocs között.') : '');
+    }
+    return x.id === y.id ? 'Egy készülék két pontját nem kell összekötni.' : null;
+  }
+
+  // Vezeték a hálózatba, ha lehet; eredmény: az akadály vagy null
+  function join(net, p, w) {
+    var no = wireProblem(net, p, w.a, w.b); if (no) return no;
+    var x = nodeOf(net, w.a), y = nodeOf(net, w.b), rx = rootOf(x), ry = rootOf(y);
+    x.links.push({ to: y, wire: w }); y.links.push({ to: x, wire: w });
+    if (rx !== ry) { ry.root = rx; rx.label = rx.label || ry.label; }
+    net.wires.push(w);
+    return null;
+  }
+
+  function isPhaseId(net, id) { return !!net.devs[id] && isPhase(net.devs[id]); }
+  // Ugyanaz a forrás-e? Az együtt táplált fáziskapcsok közül bármelyik ugyanazt jelenti (ET.phaseSet)
+  function sameSource(net, x, y, feeds) {
+    x = x || null; y = y || null;
+    return x === y || (isPhaseId(net, x) && isPhaseId(net, y) && (feeds[x] || null) === (feeds[y] || null));
+  }
+
+  // A fázisvezetékek bejárása a betáptól, vezetékenként egy lépéssel; minden pontot egyszer érint, ezért hurokban sem akad el.
+  // feed: készülékenként a közvetlen forrás (több fázisnál a legkisebb számúé); phase: készülékenként a kör fázisa a vezeték szerint;
+  // live: eljut-e hozzá a betáp; into: a készülék bejövő fázisvezetékei.
+  // Ahová a betáp nem ér el, ott nincs villamos irány: a korábbi forrás (feeds) marad, ha vezeték köti hozzá, különben az oldalak döntenek.
+  function trace(net, feeds) {
+    var t = { feed: {}, phase: {}, live: {}, into: {} }, by = {}, queue = [], id, head;
+    net.list.forEach(function (n) { n.seen = null; });
+    for (id in net.nodes.main) { var s = net.nodes.main[id]; if (s.phase) { s.seen = s.pt.wire; queue.push(s); } }
+    function visit(n, ph) { n.seen = ph; queue.push(n); }
+    for (head = 0; head < queue.length; head++) {
+      var n = queue[head];
+      if (n.mate && !n.mate.seen) visit(n.mate, n.seen);
+      n.links.forEach(function (l) {
+        if (l.to.seen) return;
+        (by[l.to.id] = by[l.to.id] || {})[n.seen] = n.id; (t.into[l.to.id] = t.into[l.to.id] || []).push(l.wire);
+        visit(l.to, n.seen);
+      });
+    }
+    var dead = [];
+    for (id in net.devs) {
+      var nodes = net.nodes[id], phases = Object.keys(nodes).map(function (k) { return nodes[k]; }).filter(function (x) { return x.phase; });
+      if (net.devs[id].circuit && phases.length && !ET.is3P(net.devs[id]) && phases.some(function (x) { return x.links.length; })) t.phase[id] = phaseOf(phases[0]);
+      if (by[id]) { t.live[id] = true; t.feed[id] = by[id][Object.keys(by[id]).sort()[0]]; }
+      if (phases.some(function (x) { return !x.seen && x.links.length; })) dead.push({ id: id, phases: phases });
+    }
+    function below(from, id) { for (var k = 0; from && from !== 'main' && k < net.list.length; k++) { if (from === id) return true; from = t.feed[from]; } return from === id; }
+    function each(d, fn) { d.phases.forEach(function (x) { x.links.forEach(function (l) { if (!x.seen) fn(x, l.to, l.wire); }); }); }
+    [function (d, x, y) { return y.id === feeds[d.id]; }, function (d, x, y) { return isPhaseId(net, y.id) && isPhaseId(net, feeds[d.id]); }, function (d, x, y) { return x.input && y.output && !(isPhaseId(net, d.id) && isPhaseId(net, t.feed[y.id])); }].forEach(function (fits) {
+      dead.forEach(function (d) { each(d, function (x, y) { if (!t.feed[d.id] && fits(d, x, y) && !below(y.id, d.id)) t.feed[d.id] = y.id; }); });
+    });
+    // a betáp nélküli pólusok bejövő vezetékei: ugyanattól a forrástól
+    dead.forEach(function (d) {
+      var from = t.feed[d.id]; if (!from) return;
+      each(d, function (x, y, w) { if (y.id === from || (isPhaseId(net, from) && isPhaseId(net, y.id) && t.feed[y.id] !== d.id)) (t.into[d.id] = t.into[d.id] || []).push(w); });
+    });
+    return t;
+  }
+
+  // A terv vezetékeinek bejárása. feed, phase, live: készülékazonosító szerint; bad: hibás vagy kört záró vezetékek az okukkal
+  // (a connect ilyet nem enged, csak kézzel átírt fájlban fordulhat elő, megnyitáskor kimaradnak)
+  ET.trace = function (p) {
+    var net = network(p, p.wires), feeds = {};
+    ET.allDevices(p).forEach(function (d) { feeds[d.id] = d.feed; });
+    var t = trace(net, feeds);
+    return { feed: t.feed, phase: t.phase, live: t.live, bad: net.bad };
+  };
+
+  // A tárolt betápok (feed) és a kiválasztott fázisok érvényesítése a vezetékeken; a tervet nem írja át.
+  // Csak azoknak a készülékeknek a bejövő vezetékeit cseréli, amelyeknél a tárolt adat eltér a vezetékek szerintitől (régi terv, új készülék,
+  // korábbi programváltozattal vagy kézzel átírt fájl), és azokét, amelyekre a to új forrást ad. Ha a kötés vezetékkel nem valósítható meg
+  // (például L2 kör L1-re kötött 2P FI alatt), a tárolt adat marad, hogy a számítás és a hibajelzés ne változzon.
+  // all: a még tárolt betáp nélküli készülékeket is beköti a helyük szerint.
+  function plan(p, all, to) {
+    var net = network(p, p.wires), feeds = {}, devs = ET.allDevices(p).filter(ET.takesFeed), three = p.meta.supply === '3F', sets = null, prefer = {};
+    devs.forEach(function (d) { feeds[d.id] = d.feed === undefined ? undefined : ET.feedOf(p, d); });
+    var t = trace(net, feeds), was = net.wires.map(wireKey).join();
+    devs.forEach(function (d) {
+      if (feeds[d.id] === undefined && (all || t.feed[d.id])) feeds[d.id] = t.feed[d.id] || ET.feedOf(p, d);
+      if (to && d.id in to) feeds[d.id] = to[d.id];
+    });
+    function outs(id) {
+      var ids = [id], list = [];
+      if (isPhaseId(net, id)) { sets = sets || ET.phaseSets(p); ids = sets.filter(function (s) { return s.indexOf(net.devs[id]) >= 0; })[0].map(function (d) { return d.id; }); }
+      ids.forEach(function (x) { for (var k in net.nodes[x]) if (net.nodes[x][k].phase) list.push(net.nodes[x][k]); });
+      var out = list.filter(function (n) { return n.output; });
+      return out.length ? out : list; // a levezető felső pontja átkötési hely
+    }
+    function single(d) { return d.circuit && !ET.is3P(d); }
+    function wrongPhase(d) {
+      var ph = t.phase[d.id];
+      return three && single(d) && ph && ph !== d.circuit.phase && feeds[d.id] && outs(feeds[d.id]).some(function (n) { return phaseOf(n) === d.circuit.phase; });
+    }
+    var fix = devs.filter(function (d) { return feeds[d.id] !== undefined && ((to && d.id in to) || !sameSource(net, t.feed[d.id], feeds[d.id], feeds) || wrongPhase(d)); });
+    if (!fix.length) return { net: net, feeds: feeds, t: t, fixed: false };
+
+    // Melyik fázisra kerüljön, ami bármelyikre köthető? A kör a sajátjára, más készülék az utána következő első 1P köréére
+    var circs = devs.filter(single);
+    function ph(d) { return three ? d.circuit.phase : 'L1'; }
+    circs.forEach(function (d) { prefer[d.id] = ph(d); });
+    circs.forEach(function (d) { for (var x = feeds[d.id], k = 0; x && x !== 'main' && k < devs.length; k++, x = feeds[x]) prefer[x] = prefer[x] || ph(d); });
+
+    var drop = {}; fix.forEach(function (d) { (t.into[d.id] || []).forEach(function (w) { drop[wireKey(w)] = true; }); });
+    net = network(p, net.wires.filter(function (w) { return !drop[wireKey(w)]; }));
+    fix.forEach(function (d) {
+      if (!feeds[d.id]) return;
+      var from = outs(feeds[d.id]), nodes = net.nodes[d.id];
+      Object.keys(nodes).map(function (k) { return nodes[k]; }).filter(function (n) { return n.phase && n.input; }).forEach(function (n) {
+        function rank(s) { var a = phaseOf(s), want = phaseOf(n); return a === (want || prefer[d.id]) ? 0 : want ? (a ? 9 : 1) : a === 'L1' ? 1 : 2; }
+        from.map(function (s, i) { return { s: s, r: rank(s), i: i }; }).filter(function (x) { return x.r < 9; }).sort(function (x, y) { return x.r - y.r || x.i - y.i; })
+          .some(function (x) { return !join(net, p, ordered({ dev: x.s.id, pt: x.s.pt.id }, { dev: n.id, pt: n.pt.id })); });
+      });
+    });
+    net = network(p, net.wires); // rendezve
+    return { net: net, feeds: feeds, t: trace(net, feeds), fixed: net.wires.map(wireKey).join() !== was };
+  }
+  function store(p, x) {
+    p.wires = x.net.wires;
+    ET.allDevices(p).forEach(function (d) { if (!ET.takesFeed(d)) { if (d.feed !== undefined) d.feed = null; } else if (x.feeds[d.id] !== undefined) d.feed = x.feeds[d.id]; });
+  }
+  // A betápok szerinti vezetékek a tervbe; to: { készülék azonosítója: új forrás }
+  // Ismétlés: egy addig megvalósíthatatlan kötés egy másik megszűnésével lehetségessé válhat; így az újranyitás már nem változtat rajta.
+  function wireFeeds(p, all, to) {
+    for (var k = 0, x; k < 5; k++) { x = plan(p, all, k ? null : to); store(p, x); if (!x.fixed && (k || !to)) return; }
+  }
+
+  // Olyan változtatás, amelyben a vezetékek döntenek: a megszűnő pontok vezetékei eltűnnek, és amelyik készülék bekötése ettől változott,
+  // annak a betápja és az 1P kör fázisa a vezetékekből adódik. x: plan(p, all), ha már megvan. Eredmény: hány vezeték szűnt meg.
+  function wireOp(p, all, change, x) {
+    x = x || plan(p, all); store(p, x);
+    change();
+    var had = p.wires.length, net = network(p, p.wires), t = trace(net, x.feeds), feeds = {}, wish = {}, wishes = 0;
+    p.wires = net.wires;
+    var devs = ET.allDevices(p).filter(ET.takesFeed);
+    // előbb a fáziskapcsok: ezek betápjától függ, hogy mi számít azonos forrásnak
+    devs = devs.filter(isPhase).concat(devs.filter(function (d) { return !isPhase(d); }));
+    devs.forEach(function (d) {
+      var old = x.feeds[d.id], was = x.t.feed[d.id] || null, now = t.feed[d.id] || null; if (old === undefined && !now) return;
+      var keep = old === null || old === 'main' || (old && net.devs[old]), ph = t.phase[d.id];
+      // a vezetékkel eddig sem megvalósítható, régi kötés megmarad, amíg a készülék bekötése nem változik
+      if (keep && now === was && !sameSource(x.net, was, old, x.feeds)) { wish[d.id] = true; wishes++; }
+      else if (!keep || !(isPhase(d) ? now === was : sameSource(net, now, old, feeds))) old = now;
+      d.feed = feeds[d.id] = old;
+      if (ph && ph !== x.t.phase[d.id]) d.circuit.phase = p.meta.supply === '3F' ? ph : 'L1';
+      else if (ph && ph !== d.circuit.phase) wishes++;
+    });
+    // a betáp nélküli részeken az irány a már új adatoktól is függhet: addig ismételve, amíg változik
+    for (var k = 0, more = true; more && k < 5; k++) {
+      more = false; t = trace(net, feeds);
+      devs.forEach(function (d) { if (feeds[d.id] !== undefined && !wish[d.id] && !sameSource(net, t.feed[d.id], feeds[d.id], feeds)) { d.feed = feeds[d.id] = t.feed[d.id] || null; more = true; } });
+    }
+    ET.allDevices(p).forEach(function (d) { if (d.feed && !ET.takesFeed(d)) d.feed = null; });
+    if (wishes) wireFeeds(p, false); // egy régi kötés a változás után már megvalósítható lehet
+    return had - net.wires.length;
+  }
+
+  // Két pont összekötése; a és b: { dev: készülék azonosítója vagy 'main', pt: pont azonosítója }, a sorrendjük mindegy.
+  // Eredmény: { ok: true } vagy { ok: false, error: az ok magyarul }; elutasításkor a terv nem változik.
+  ET.connect = function (p, a, b) {
+    var x = plan(p, true), error = wireProblem(x.net, p, a, b);
+    if (error) return { ok: false, error: error };
+    wireOp(p, true, function () { p.wires = p.wires.concat(ordered(a, b)); }, x);
+    return { ok: true };
+  };
+  // Vezeték levétele: disconnect(p, a, b) vagy disconnect(p, vezeték)
+  ET.disconnect = function (p, a, b) {
+    if (a && a.a) { b = a.b; a = a.a; }
+    var x = plan(p, true), key = a && b && wireKey(ordered(a, b));
+    if (!key || !x.net.wires.some(function (w) { return wireKey(w) === key; })) return { ok: false, error: 'Ez a két pont nincs összekötve.' };
+    wireOp(p, true, function () { p.wires = p.wires.filter(function (w) { return wireKey(w) !== key; }); }, x);
+    return { ok: true };
+  };
 
   // A kört védő összes FI (kombi önmagát is védi), a körhöz legközelebbi az első
   ET.rcdsOf = function (p, dev) {

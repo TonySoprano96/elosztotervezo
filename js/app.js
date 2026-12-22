@@ -938,7 +938,11 @@
     tellPacked(res);
   }
   function delDev(id) {
-    var res = commitOp(function (p) { return ET.removeDevice(p, id); }), n = res.ok && res.unwired.length;
+    var n = 0, res = commitOp(function (p) {
+      var fed = ET.allDevices(p).filter(function (d) { return ET.feedOf(p, d) === id; }), done = ET.removeDevice(p, id);
+      if (done.ok) fed.forEach(function (d) { n++; ET.setFeed(p, d.id, null); }); // a megmaradó fázisait is, lásd keepFeeds
+      return done;
+    });
     if (!res.ok) return;
     if (sel === id) sel = null; closeSheet();
     toast('Törölve' + (n ? ', emiatt ' + n + ' készülék nincs bekötve' : '') + ' – a visszavonás gombbal visszahozhatod.');
@@ -1022,7 +1026,7 @@
           break;
         }
         commit(function (p) {
-          setp(p, key, val);
+          if (key === 'meta.earthing') ET.setEarthing(p, val); else setp(p, key, val);
           if (key.indexOf('cabinet.') === 0) p.cabinet.enclosure = null;
         });
         break;
@@ -1074,14 +1078,29 @@
     if (el.getAttribute('data-num')) return num(v, 0);
     return v;
   }
+  // Amíg a kötés a „honnan kap betápot” adattal történik: pólus- vagy vezetőváltás után a készülék és a róla táplált készülékek
+  // az új pontokon ugyanonnan kapnak betápot. Csak akkor köt át, ha a készülék pontjai megváltoztak. Ha a készülék már nem lehet forrás,
+  // ami róla kapott betápot, az bekötetlen lesz, a többi fázisa is (ez a képernyő még nem jelzi, ha csak az egyik fázis hiányzik).
+  function keepFeeds(p, dev, change) {
+    function points() { return ET.pointsOf(p, dev).map(function (x) { return x.id; }).join(); }
+    var before = points(), was = ET.allDevices(p).filter(function (d) { return d === dev || ET.feedOf(p, d) === dev.id; }).map(function (d) { return { id: d.id, feed: ET.feedOf(p, d) }; });
+    var res = change();
+    if (points() !== before) was.forEach(function (x) { if (x.feed && !ET.setFeed(p, x.id, x.feed).ok) ET.setFeed(p, x.id, null); });
+    return res;
+  }
   function setDeviceField(id, path, v, typing) {
     return commitOp(function (p) {
       var f = ET.find(p, id); if (!f) return { ok: false };
       var d = f.dev;
-      if (path === 'params.pole') { var cut = ET.setPole(p, id, v); if (cut.unwired.length) setTimeout(function () { toast('Ez a kapocs már nem fázist visz, ezért ' + cut.unwired.length + ' készülék nincs bekötve.', 6000); }, 50); return cut; }
+      if (path === 'params.pole') {
+        var fed = ET.allDevices(p).filter(function (x) { return ET.feedOf(p, x) === id; }).length, cut = keepFeeds(p, d, function () { return ET.setPole(p, id, v); }), open = ET.takesFeed(d) ? 0 : fed;
+        if (open) setTimeout(function () { toast('Ez a kapocs már nem fázist visz, ezért ' + open + ' készülék nincs bekötve.', 6000); }, 50);
+        return cut;
+      }
       if (path === 'circuit.ctype') { ET.applyCircuitDefaults(d, v, settings); return { ok: true }; }
       if (path === 'width') ET.setWidth(p, id, v);
-      else if (path.indexOf('params.') === 0) ET.setParam(p, id, path.slice(7), v);
+      else if (path.indexOf('params.') === 0) keepFeeds(p, d, function () { return ET.setParam(p, id, path.slice(7), v); });
+      else if (path === 'circuit.phase') ET.setPhase(p, id, v);
       else setp(d, path, v);
       if (ET.rowUsed(p.rows[f.r]) > p.cabinet.modules) setTimeout(function () { toast('Figyelem: a sorban így nem fér el minden készülék.'); }, 50);
       return { ok: true };

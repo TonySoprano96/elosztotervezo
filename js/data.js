@@ -249,6 +249,34 @@
     }
   };
 
+  // ---- Csatlakozópontok ----
+  // Vezetők: L1, L2, L3, N, PE, PEN; az 'L' tetszőleges fázis: azt veszi fel, amelyikre kötik.
+  // poles: a pólusok balról jobbra, mindegyiknek felül és alul is van egy pontja, a kettő a készüléken belül össze van kötve;
+  // input: a fázis szokásos bejövő oldala (alapból felül); a „honnan kap betápot” adatból készülő vezetékek ide mennek;
+  // common: vezetőnként egyetlen közös pont, felülről és alulról is elérhető (kapcsok);
+  // top, bottom: egymástól független pontok, a készülék nem viszi tovább a fázist (levezető); bottomModule: hányadik modulnál van az alsó pont.
+  // Az itt nem szereplő típusoknak L és N pólusa van. Mindegyik tömb vagy a params függvénye. A pontok listája: ET.pointsOf.
+  // A felhasználó szabálya szerinti: kapcsok, levezető, FI (felül jön a betáp), kismegszakító (alul); a többi kiosztás semleges feltételezés.
+  var LN = ['L', 'N'], LLL = ['L1', 'L2', 'L3'], LLLN = LLL.concat('N');
+  function byPoles(p) { return { '1P': ['L'], '3P': LLL, '4P': LLLN, '3P+N': LLLN }[p.poles] || LN; }
+  ET.POINTS = {
+    fokapocs: { common: function (p) { return [p.pole]; } },
+    fosorkapocs: { common: LLLN },
+    npeblokk: { common: ['N', 'PE'] },
+    spd: { top: function (p) { return p.poles === '3P+N' ? LLL.concat('PE') : ['L', 'PE']; }, bottom: ['N'], bottomModule: function (p) { return p.poles === '3P+N' ? 2 : 0; } },
+    fokapcsolo: { poles: byPoles },
+    fi: { poles: byPoles },
+    kombi: { poles: byPoles },
+    mcb: { poles: byPoles, input: 'bottom' },
+    almero: { poles: function (p) { return p.ph === '3F' ? LLLN : LN; } },
+    magneskapcsolo: { poles: function (p) { return p.contacts === '2 záró' ? LN : LLLN; } },
+    atkapcsolo: { poles: LLLN },
+    vakfedel: { poles: [] }
+  };
+  ET.pointSpec = function (type) { return ET.POINTS[type] || { poles: LN }; };
+  // A betáp pontjai; earthing: 'PEN' vagy 'N+PE'
+  ET.supplyPoles = function (supply, earthing) { return (supply === '3F' ? LLL : ['L1']).concat(earthing === 'PEN' ? ['PEN'] : ['N', 'PE']); };
+
   // A „Készülék hozzáadása” lista sorrendje
   ET.TYPE_ORDER = ['mcb', 'fi', 'kombi', 'fokapocs', 'fosorkapocs', 'npeblokk', 'fokapcsolo', 'atkapcsolo', 'spd', 'fazisjelzo', 'jelzolampa', 'almero',
     'magneskapcsolo', 'impulzusrele', 'idokapcsolo', 'lepcsohazi', 'csengotrafo', 'dindugalj', 'tapegyseg', 'vakfedel', 'egyeb'];
