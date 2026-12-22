@@ -84,6 +84,7 @@ A minta: a kismegszakító, `buildMcb` a `js/view3d.js`-ben. Forrása a `claude/
 ## 4. Szerkesztés 3D-ben: közös szabályok
 
 - **Egy szabály, egy helyen.** 3D-ből ugyanazt a függvényt hívd, mint az alaprajzról (például `ET.moveWall`, `ET.moveRooms`, `ET.snapFitting`). Ha hiányzik, a `js/home-draw.js`-be kerül, és mindkét nézet azt használja.
+- **Kamera és találat a lakásban:** `ET.home3dCamera`, `ET.home3dSpot` (pont → képpont), `ET.home3dRay` (képpont → sugár), `ET.home3dOn` (sugár → hely falon, padlón, mennyezeten), `ET.home3dPick` (mi van az ujj alatt). Leírásuk a `js/home3d.js` fejlécében. Másikat ne írj; új megfogható fajta a `targets` függvénybe kerül.
 - Mozdulat közben a terv nem változik, csak a kép. A terv elengedéskor változik, egyetlen visszavonható lépésben.
 - Félbeszakadt mozdulatnál (`pointercancel`, `lostpointercapture`, `webglcontextlost`, háttérbe kerülés, második ujj) minden visszaáll.
 - Húzás közben a kamera nem mozdul.

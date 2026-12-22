@@ -121,7 +121,7 @@ Amíg a toll a képernyőn van, a tenyér nem számít (`TERV-toll.md`). A megk�
   - Kész, ha: a táblázat minden sorára van kézzel kiszámolt teszt; 500 véletlen műveletsor után (fal, szoba, nyílás, szerelvény, csőpont mozgatása) minden cső vége pontosan a szerelvényénél van, nincs elszakadt cső, a csőhossz egyezik az újraszámolttal, és a visszavonások végén a terv betűre az eredeti; az F1 és F2 mindkét állása tesztelve
 - [ ] 4. Új méret beírása és az ütközések
   - Kész, ha: az új méret rögtön érvényes; ha emiatt valami nem fér el, lista jelenik meg elemenként („Az ablak a 2. falon 12 cm-rel lelóg”), három választással: marad így, igazítsd be, megnyitom; választás nélkül semmi nem változik tovább; az „igazítsd be” a legközelebbi jó helyre teszi, és ha nincs ilyen, megmondja; egyetlen visszavonás a méretet és a választásokat is visszaadja
-- [ ] 5. Mi van az ujj alatt: találat a 3D képen
+- [x] 5. Mi van az ujj alatt: találat a 3D képen
   - A kamera számítása kikerül a `js/home3d.js` `open` függvényéből, hogy képernyő nélkül tesztelhető legyen. Új: képpontból sugár, sugárból elem és mm-ben megadott hely falon, padlón, mennyezeten
   - Kész, ha: 1000 véletlen kameraállásnál a pont → képpont → pont út 1 mm-en belül visszaér; a látható elem nyer a takarttal szemben; az áttetsző fal nem fogja el a mögötte lévő elemet; a kis elemek 22 képpontos körben is eltalálhatók; egymáshoz közeli elemeknél a legközelebbi nyer; a kép maga változatlan
 - [ ] 6. Folyamatos mozgás húzás közben

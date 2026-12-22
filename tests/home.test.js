@@ -973,4 +973,95 @@ t('Nyomvonal: szerelvény, fal és szoba törlésekor megmondja, mely csövek sz
   h = mk(); const c = ET.copyRoom(h.rooms[0]); h.rooms.push(c); ET.copyFittings(h, h.rooms[0], c); assert.strictEqual(h.pipes.length, 7); const [x, y] = h.pipes.slice(5), at = id => ET.fittingById(h, id); assert.deepStrictEqual([x, y].map(p => [at(p.a).room, at(p.b).room]), [[c.id, c.id], [c.id, c.id]]); assert.deepStrictEqual([SH(h, 5).len, SH(h, 6).len], [2000, 1500]); assert.strictEqual(y.runs[0].pts[0].wall, c.walls[0].id); assert.strictEqual(new Set(h.pipes.flatMap(p => [p.id, ...p.runs.flatMap(r => r.pts.map(k => k.id))])).size, 7 + 4); assert.deepStrictEqual(opened(copy(h)).home, h);
 });
 
+// ---- 3D: kamera és találat ----
+const DEG = Math.PI / 180, cam3 = (m, yaw, pit, zoom = 1, pan = [0, 0], w = 810, h = 900) => ET.home3dCamera(m.box, { yaw, pit, zoom, pan }, w, h);
+// ismételhető véletlen
+const rnd3 = seed => () => { seed = seed + 0x6D2B79F5 | 0; let x = Math.imul(seed ^ seed >>> 15, 1 | seed); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; };
+const pick3 = (m, c, p, dx = 0, dy = 0, o) => { const q = ET.home3dSpot(c, p); return ET.home3dPick(m, c, q[0] + dx, q[1] + dy, o); };
+const model3 = h => ET.home3d(h.rooms, h.links, null, h.fittings);
+
+t('3D találat: 1000 véletlen kameraállásból a pont → képpont → pont út 1 mm-en belül visszaér falon, padlón, mennyezeten', () => {
+  const R = rnd3(5), m = three(FOUR3()), B = m.box, sides = m.shapes.flatMap(r => r.sides.map(s => [r, s])); let done = 0;
+  for (let i = 0; i < 1000; i++) {
+    const c = cam3(m, (R() * 2 - 1) * Math.PI, .16 + R() * (Math.PI / 2 - .16), 1 + R() * 7, [(R() - .5) * (B.x1 - B.x0), (R() - .5) * (B.y1 - B.y0)], 300 + R() * 1100, 300 + R() * 900);
+    const [r, s] = sides[Math.floor(R() * sides.length)], u = R() * (s.hi - s.lo), z = R() * r.height, v = s.start + s.step * u, P = s.axis === 'x' ? [v, s.at, z] : [s.at, v, z], room = r.room.id;
+    const back = (p, where) => { const q = ET.home3dSpot(c, p); if (!q) return null; const g = ET.home3dOn(m, ET.home3dRay(c, ...q), where); assert(g && Math.hypot(g.x - p[0], g.y - p[1], g.z - p[2]) < 1, JSON.stringify([i, p, g])); done++; return g; };
+    const g = back(P, { room, wall: s.id }); if (g) { assert(Math.abs(g.at - u) < 1 && Math.abs(g.height - z) < 1); assert.strictEqual(g.wall, s.id); }
+    const core = ET.roomCore(r.shape), x = r.x + core.x + R() * core.w, y = r.y + core.y + R() * core.h; [['padlo', 0], ['mennyezet', r.height]].forEach(([on, level]) => { const f = back([x, y, level], { room, on }); if (f) assert.strictEqual(f.inside, true); }); back([x, y, 1234], { z: 1234 });
+  }
+  assert(done > 3000, String(done));
+});
+
+t('3D találat: a sík a fal szélén túl is folytatódik, és megmondja, hogy kilóg; ami nem metszi, az null', () => {
+  const m = model3(FH([])), c = cam3(m, 0, .8), on = (p, where) => ET.home3dOn(m, ET.home3dRay(c, ...ET.home3dSpot(c, p)), where), wall = { room: 'a', wall: 'a1' };
+  let g = on([1000, 0, 300], wall); assert.deepStrictEqual([Math.round(g.at), Math.round(g.height), g.inside, g.y], [1000, 300, true, 0]); g = on([-200, 0, 300], wall); assert.deepStrictEqual([Math.round(g.at), g.inside], [-200, false]); assert.strictEqual(on([1000, 0, 2800], wall).inside, false);
+  // a 3. fal jobbról balra megy: a bal sarka x = 4000
+  assert.strictEqual(Math.round(on([1000, 3000, 300], { room: 'a', wall: 'a3' }).at), 3000); assert.strictEqual(on([-500, 100, 0], { room: 'a', on: 'padlo' }).inside, false); assert.strictEqual(on([10, 10, 0], { room: 'a', wall: 'nincs' }), null); assert.strictEqual(on([10, 10, 0], { room: 'nincs', on: 'padlo' }), null);
+  assert.strictEqual(ET.home3dOn(m, { o: [0, 0, 100], d: [1, 0, 0], near: 1, far: 9 }, { z: 0 }), null); assert.strictEqual(ET.home3dOn(m, { o: [0, 0, 100], d: [0, 0, 1], near: 1, far: 9 }, { z: 0 }), null);
+});
+
+t('3D találat: fal, padló, szerelvény és nyílás a helyével; a rajzi részletek a saját nyílásukhoz tartoznak', () => {
+  const h = FH([FT('d', 'dugalj'), FT('k', 'kapcsolo', { wall: 'a4', at: 1500, height: 1100 }), CL('l', 'lampa', 2000, 1500)], [{ id: 'o', type: 'ajto', wall: 'a1', left: 2400, width: 900, height: 2100, hinge: 'bal', swing: 'be' }, { id: 'w', type: 'ablak', wall: 'a4', left: 200, width: 900, height: 1200, sill: 900 }]), m = model3(h), c = cam3(m, .45, .7);
+  const say = g => [g.kind, g.id, g.room, g.wall, g.part, g.off]; let g = pick3(m, c, [1000, 12, 300]); assert.deepStrictEqual(say(g), ['szerelveny', 'd', 'a', 'a1', null, 0]); assert(Math.abs(g.at - 1000) < 40 && Math.abs(g.height - 300) < 40); assert.strictEqual(g.item, m.fittings[0]);
+  g = pick3(m, c, [19, 1500, 1100]); assert.deepStrictEqual(say(g), ['szerelveny', 'k', 'a', 'a4', null, 0]); assert(Math.abs(g.at - 1500) < 40, 'a 4. fal alulról felfelé megy'); g = pick3(m, c, [2000, 1500, 2300]); assert.deepStrictEqual([g.id, g.room, g.wall, g.at, g.height], ['l', 'a', null, null, null]);
+  g = pick3(m, c, [1700, 0, 1500]); assert.deepStrictEqual(say(g), ['fal', 'a1', 'a', 'a1', null, 0]); assert(Math.abs(g.at - 1700) < 1 && Math.abs(g.height - 1500) < 1 && !g.clear); g = pick3(m, c, [1500, 1500, 0]); assert.deepStrictEqual(say(g), ['padlo', 'a', 'a', null, null, 0]); assert(Math.abs(g.x - 1500) < 1 && Math.abs(g.y - 1500) < 1 && g.at === null); assert.strictEqual(g.item, m.rooms[0]);
+  // minden rajzi rész, amelyik látszik, a saját nyílását adja
+  const seen = new Set(); [-.45, -1.2, .5].forEach(yaw => m.parts.filter(p => p.kind !== 'szerelveny').forEach(p => { const v = cam3(m, yaw, .7), e = pick3(m, v, [(p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, (p.z0 + p.z1) / 2], 0, 0, { radius: 0 }); if (e.kind === 'nyilas' && e.id === p.id && (e.part === p.kind)) seen.add(p.kind); })); assert.deepStrictEqual([...seen].sort(), ['kilincs', 'lap', 'parkany', 'tok', 'uveg']);
+  // üres átjáró: a nyílás maga; a közös ajtó egy elem
+  const gate = model3(FH([], [{ id: 'g', type: 'atjaro', wall: 'a1', left: 1000, width: 1200, height: 2100 }])); g = pick3(gate, cam3(gate, 0, .5), [1600, -60, 1000]); assert.deepStrictEqual(say(g), ['nyilas', 'g', 'a', 'a1', 'nyilas', 0]);
+  assert.strictEqual(ET.home3dPick(m, c, 2, 2), null); assert.strictEqual(ET.home3dPick(ET.home3d([], []), cam3(ET.home3d([], []), 0, 1), 100, 100), null);
+});
+
+t('3D találat: a közös fal mindkét oldalról a néző felőli szobáé; két szoba falát a tetején is szétválasztja', () => {
+  const m = model3(FH([])), plus = cam3(m, Math.PI / 2, .9), minus = cam3(m, -Math.PI / 2, .9), walls = g => g.through.map(x => x.room + ' ' + x.wall); // az x tengely két vége felől
+  let g = pick3(m, plus, [4120, 1500, 1000]); assert.strictEqual(g.kind, 'padlo'); assert.strictEqual(g.room, 'a'); assert.deepStrictEqual(walls(g).slice(-1), ['b b4']); assert(Math.abs(g.through.slice(-1)[0].at - 1500) < 1 && Math.abs(g.through.slice(-1)[0].height - 1000) < 1);
+  g = pick3(m, minus, [4000, 1500, 1000]); assert.deepStrictEqual([g.kind, g.room, walls(g).slice(-1)[0]], ['padlo', 'b', 'a a2']);
+  const top = cam3(m, 0, Math.PI / 2); assert.deepStrictEqual([[4020, 1500], [4100, 1500], [2000, -60], [6180, 1500]].map(([x, y]) => pick3(m, top, [x, y, 2700]).wall), ['a2', 'b4', 'a1', 'b2']);
+  // ha mögötte nincs semmi, az áttetsző fal maga a találat; a töve mindig tömör
+  const half = D('a', 0, 0, 4000, 3000); half.walls[3].len = 1000; const n = model3({ rooms: [half] }), v = cam3(n, Math.PI / 2, .5); g = pick3(n, v, [4120, 1000, 1200]); assert.deepStrictEqual([g.kind, g.wall, g.clear, g.through], ['fal', 'a2', true, []]); assert(Math.abs(g.at - 1000) < 1 && Math.abs(g.height - 1200) < 1); assert.strictEqual(pick3(n, v, [4120, 1000, 100]).clear, false);
+});
+
+t('3D találat: a látható elem nyer a takarttal szemben; az áttetsző fal nem fogja el a mögötte lévőt', () => {
+  const h = FH([FT('hatso', 'dugalj', { at: 2000, height: 1000 }), FT('elso', 'dugalj', { wall: 'a3', at: 2000, height: 1000 })]), m = model3(h), c = cam3(m, 0, .4); // y+ felől: az a3 fal áttetsző
+  assert(ET.home3dAlpha('8', c.dir, c.flat) < .2); let g = pick3(m, c, [2000, 12, 1000]); assert.deepStrictEqual([g.id, g.off], ['hatso', 0]); assert.deepStrictEqual(g.through.map(x => [x.kind, x.wall, x.clear]), [['fal', 'a3', true]]);
+  g = pick3(m, c, [2000, 1500, 0]); assert.strictEqual(g.kind, 'padlo'); assert.strictEqual(pick3(m, c, [1000, 0, 1500]).wall, 'a1'); // a túlsó fal és a padló is az áttetszőn át
+  // két szoba közös falán: a szobája felől látszik, a fal túloldaláról az eleje áttetsző falon át is
+  const w = model3({ rooms: [D('a', 0, 0, 4000, 3000), D('b', 0, 3120, 4000, 3000)], fittings: [FT('t', 'dugalj', { room: 'b', wall: 'b1', at: 2000, height: 300 }), FT('v', 'dugalj', { room: 'b', wall: 'b1', at: 2600, height: 300 })] });
+  g = pick3(w, cam3(w, Math.PI, .5), [2000, 3130, 300]); assert.deepStrictEqual([g.id, g.off], ['t', 0]); g = pick3(w, cam3(w, 0, .5), [2000, 3132, 300]); assert.deepStrictEqual([g.id, g.off], ['t', 0]);
+  // egymás mögött két lámpa: az elülső
+  const two = model3(FH([CL('x', 'lampa', 2000, 500), CL('y', 'lampa', 2000, 2500)])), v = cam3(two, 0, .16), q = ET.home3dSpot(v, [2000, 2580, 2250]); assert.strictEqual(ET.home3dPick(two, v, ...q).id, 'y');
+});
+
+t('3D találat: a kis elem 22 képpontos körben is eltalálható, közeli elemeknél a legközelebbi nyer; a takart így sem', () => {
+  const h = FH([FT('a', 'dugalj', { at: 1000 }), FT('b', 'dugalj', { at: 1300 }), FT('z', 'doboz', { at: 3000, height: 2300 })]), m = model3(h), c = cam3(m, .2, .6, 1, [0, 0], 390, 600), at = f => ET.home3dSpot(c, [f.x, f.y, f.z]), A = at(m.fittings[0]), B = at(m.fittings[1]), Z = at(m.fittings[2]);
+  for (let i = 0; i < 24; i++) { const g = ET.home3dPick(m, c, Z[0] + Math.cos(i * 15 * DEG) * 21.9, Z[1] + Math.sin(i * 15 * DEG) * 21.9); assert.strictEqual(g.id, 'z', 'irány: ' + i); assert(g.off > 0 && g.off <= 22); assert(Math.abs(g.at - 3000) < 60, 'a hely az elemen van'); }
+  for (let i = 0; i < 8; i++) assert.notStrictEqual((ET.home3dPick(m, c, Z[0] + Math.cos(i * 45 * DEG) * 40, Z[1] + Math.sin(i * 45 * DEG) * 40) || {}).id, 'z'); assert.strictEqual(ET.home3dPick(m, c, Z[0], Z[1] + 20, { radius: 0 }).kind, 'fal');
+  assert(Math.hypot(A[0] - B[0], A[1] - B[1]) < 40); [[.1, 'a'], [.4, 'a'], [.6, 'b'], [.9, 'b']].forEach(([k, id]) => [-12, 0, 12].forEach(dy => assert.strictEqual(ET.home3dPick(m, c, A[0] + (B[0] - A[0]) * k, A[1] + (B[1] - A[1]) * k + dy).id, id, k + ' ' + dy)));
+  // kapcsoló az ajtó mellett: az ajtófélfán a kapcsoló, az ajtó közepén az ajtó
+  const e = model3(FH([FT('k', 'kapcsolo', { at: 1950, height: 1100 })], [{ id: 'o', type: 'ajto', wall: 'a1', left: 1000, width: 900, height: 2100, hinge: 'bal', swing: 'ki' }])), v = cam3(e, 0, .5, 1, [0, 0], 390, 600); assert.strictEqual(pick3(e, v, [1880, 0, 1100]).id, 'k'); assert.strictEqual(pick3(e, v, [1450, 0, 1050]).id, 'o');
+  // felülről nézve a fal teteje takarja a túloldali, alatta lévő dugaljat: 22 képponton belül sem adja
+  const deep = model3(FH([FT('t', 'dugalj', { room: 'b', wall: 'b4', at: 1500 }), FT('u', 'dugalj', { wall: 'a4', at: 1500 })])), up = cam3(deep, 0, Math.PI / 2); let g = pick3(deep, up, [4132, 1500, 300]); assert.deepStrictEqual([g.kind, g.wall], ['fal', 'a2']); for (let i = 0; i < 12; i++) assert.notStrictEqual(pick3(deep, up, [4132, 1500, 300], Math.cos(i * 30 * DEG) * 15, Math.sin(i * 30 * DEG) * 15).id, 't'); assert.strictEqual(pick3(deep, up, [12, 1500, 300], 0, 15).id, 'u', 'ami látszik, az igen');
+});
+
+t('3D találat: véletlen képpontokban ugyanazt adja, amit a kirajzolt háromszögek közül legelöl látni', () => {
+  const C = Object.fromEntries('wall cap floor slab temp frame leaf metal glass board dark lamp'.split(' ').map((k, i) => [k, [i, i, i]])), S = ET.HOME3D_STRIDE, h = FOUR3(); h.rooms[3].height = 3000;
+  h.fittings = [FT('1', 'dugalj', { room: 'n', wall: 'n1', at: 700, count: 3 }), FT('2', 'eloszto', { room: 'e', wall: 'e2', at: 500, height: 1500 }), CL('3', 'lampa', 1500, 1500, { room: 'n' }), CL('4', 'kiallas3', 1200, 1300, { room: 'h' }), FT('5', 'lampa', { room: 'h', wall: 'h2', at: 1500, height: 1900 })];
+  const m = model3(h), M = ET.home3dMesh(m, C), R = rnd3(11), tris = Object.entries(M.faces).map(([k, l]) => [k.split('|'), l]); let hits = 0, kinds = new Set(), off = 0;
+  for (let n = 0; n < 60; n++) {
+    const c = cam3(m, (R() * 2 - 1) * Math.PI, .16 + R() * 1.41, 1 + R() * R() * 5), al = k => k === 'tomor' ? 1 : ET.home3dAlpha(k, c.dir, c.flat), solid = a => a > .995;
+    const shown = tris.filter(([k]) => solid(al(k[0])) && (!k[1] || !solid(al(k[1]))));
+    for (let i = 0; i < 12; i++) {
+      const sx = R() * c.w, sy = R() * c.h, ray = ET.home3dRay(c, sx, sy), g = ET.home3dPick(m, c, sx, sy, { radius: 0 }); let best = Infinity;
+      shown.forEach(([, l]) => { for (let q = 0; q < l.length; q += S * 3) {
+        const N = [l[q + 3], l[q + 4], l[q + 5]], dn = N[0] * ray.d[0] + N[1] * ray.d[1] + N[2] * ray.d[2]; if (dn >= 0) continue; const a = [l[q], l[q + 1], l[q + 2]], e = [0, 1, 2].map(z => l[q + S + z] - a[z]), f = [0, 1, 2].map(z => l[q + 2 * S + z] - a[z]);
+        const P = [ray.d[1] * f[2] - ray.d[2] * f[1], ray.d[2] * f[0] - ray.d[0] * f[2], ray.d[0] * f[1] - ray.d[1] * f[0]], det = e[0] * P[0] + e[1] * P[1] + e[2] * P[2]; if (Math.abs(det) < 1e-9) continue; const T = [0, 1, 2].map(z => ray.o[z] - a[z]), u = (T[0] * P[0] + T[1] * P[1] + T[2] * P[2]) / det; if (u < 0 || u > 1) continue;
+        const Q = [T[1] * e[2] - T[2] * e[1], T[2] * e[0] - T[0] * e[2], T[0] * e[1] - T[1] * e[0]], v = (ray.d[0] * Q[0] + ray.d[1] * Q[1] + ray.d[2] * Q[2]) / det, t = (f[0] * Q[0] + f[1] * Q[1] + f[2] * Q[2]) / det; if (v >= 0 && u + v <= 1 && t >= ray.near && t <= ray.far) best = Math.min(best, t);
+      } });
+      const soft = !g || g.clear || g.part === 'nyilas' || g.part === 'uveg', t = g && Math.hypot(g.x - ray.o[0], g.y - ray.o[1], g.z - ray.o[2]);
+      if (soft) { if (!g || g.clear) assert.strictEqual(best, Infinity, 'látszik valami, de nincs találat'); else assert(t <= best + 1); continue; } hits++; kinds.add(g.kind); if (Math.abs(t - best) > 1) off++;
+    }
+  }
+  assert(hits > 300, String(hits)); assert(off <= 2, 'eltérés: ' + off + ' / ' + hits); assert(kinds.has('fal') && kinds.has('padlo') && kinds.has('nyilas'));
+});
+
 console.log(n + ' lakásteszt rendben.');
