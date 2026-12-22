@@ -1146,6 +1146,7 @@
       case 'planfit': { var svg = planSVG(); if (roomy()) near = null; else cam = null; if (svg) place(svg); break; }
       case 'plan': planClick(el, e); break;
       case 'tool': pickTool(el.getAttribute('data-tool')); break;
+      case 'fingerdraw': fingerOn = !fingerOn; ui.store.set('et.penfinger', fingerOn); paintTools(); ui.toast(fingerOn ? 'Mostantól az ujjad is rajzol.' : 'Az ujjad a rajzot mozgatja, a toll rajzol.'); break;
       case 'snap': snapOn = !snapOn; ui.store.set('et.snap', snapOn); paintTools(); break;
       case 'penback': pen.pop(); paintTools(); repaint(); break;
       case 'penend': closePen(); break;
@@ -1206,9 +1207,9 @@
   }
 
   // ---------- Nyílás húzása ----------
-  /* Ujjal HOLD_MS nyomva tartás után, egérrel azonnal. Húzás közben csak a rajz fölé kerül egy másolat, a terv az elengedéskor változik, egy lépésben.
+  /* Ujjal HOLD_MS nyomva tartás után, egérrel és tollal azonnal. Húzás közben csak a rajz fölé kerül egy másolat, a terv az elengedéskor változik, egy lépésben.
      A megfogott elem a helyén marad (láthatatlanul), különben elveszne az érintés. */
-  var HOLD_MS = 400, SLOP = 10, held = null;
+  var HOLD_MS = 400, SLOP = 10, PEN_SLOP = 6, held = null;
   function hold(svg, x, y) {
     var at = pick(svg, x, y); if (!at || !at.op) return null;
     // a közös ajtó a helyükön maradó szobák között mozdul: a túloldalon ugyanannyival, ellenkező irányba. Ha a két oldala nem ér össze, csak ez az oldal
@@ -1253,11 +1254,15 @@
   }
 
   // ---------- Rajzolás kézzel ----------
-  /* Az eszköz (tool) és a félbehagyott falak sarkai (pen, mm) nem részei a tervnek. Rajzoló eszköznél egy ujj rajzol, két ujj nagyít és tol;
+  /* Az eszköz (tool) és a félbehagyott falak sarkai (pen, mm) nem részei a tervnek. Rajzoló eszköznél egy ujj rajzol, két ujj nagyít és tol (ha már használtak tollat,
+     a toll rajzol, és egy ujj is csak tol);
      Kijelölésnél nyomva tartva a szoba és a fal is megfogható. Mozdulat közben (act) csak az ink réteg változik, a terv az elengedéskor, egy lépésben.
      act = { kind: 'room' | 'walls' | 'open' | 'move' | 'wall', svg, x, y: a kezdete a képernyőn, from: ugyanaz mm-ben, far: elmozdult-e, lay, ink, say, … }
      ink = { outs: [{ pts, bad }] körvonalak, path: a félkész falak, dots, dims: [{ a, b, text, n: erre kerül a szöveg }], guides: [{ axis, at }], band: { a, b } } mm-ben */
   var tool = null, pen = [], act = null, snapOn = true, grabWait = null;
+  // Használtak-e már tollat a rajzon (onnantól az ujj csak mozgat és nagyít), és ilyenkor is rajzoljon-e az ujj. A böngészőben marad meg, nem a tervben
+  var penSeen = false, fingerOn = false;
+  function fingerDraws() { return !penSeen || fingerOn; }
   var TOOLS = [
     { id: 'select', name: 'Kijelölés', icon: '<path d="M6 3l12 9-5.5 1L10 19z"/>', say: 'Koppintásra az adatok, nyomva tartva húzható.' },
     { id: 'room', name: 'Szoba', icon: '<rect x="4" y="6" width="16" height="12"/><path d="M4 6h.01M20 18h.01" stroke-width="4"/>', say: 'Húzd ki a szobát saroktól sarokig.' },
@@ -1307,6 +1312,7 @@
         '<button type="button" class="ok" data-act="penend" data-key="act:penend" aria-label="Szoba bezárása"' + (ET.cornersRoom(pen) ? '' : ' disabled') + '>' + svgIc('<path d="M5 13l4 4L19 7"/>') + '</button>' : '') +
       (t === 'cso' && laid ? '<button type="button" data-act="hpback" data-key="act:hpback" aria-label="Utolsó pont visszavonása">' + ui.ic('undo') + '</button><button type="button" class="hp-done" data-act="hpdone" data-key="act:hpdone">Kész</button>' : '') +
       (t === 'select' && group === 'villany' ? '<button type="button" data-act="ftheights" data-key="act:ftheights" aria-label="Alapmagasságok, csövek mélysége">' + svgIc('<path d="M4 3v18M4 21h5M20 3v18M17 6l3-3 3 3M17 18l3 3 3-3"/>') + '</button>' : '') +
+      (penSeen && t !== 'select' ? '<button type="button" role="switch" data-act="fingerdraw" data-key="act:fingerdraw" aria-checked="' + fingerOn + '" aria-label="Rajzolás ujjal">' + svgIc('<path d="M9 12V5a1.8 1.8 0 013.6 0v6l4.6 1a2.4 2.4 0 011.8 2.7l-.7 4.3a2.4 2.4 0 01-2.4 2h-4.2a3 3 0 01-2.3-1.1L5.3 15.2a1.6 1.6 0 012.3-2.2L9 14.5"/>') + '</button>' : '') +
       (t === 'select' && group !== 'villany' ? '' : '<button type="button" role="switch" data-act="snap" data-key="act:snap" aria-checked="' + snapOn + '" aria-label="Igazodás a falakhoz és a rácshoz">' + svgIc('<path d="M6 4v8a6 6 0 0012 0V4h-4v8a2 2 0 01-4 0V4zM6 8h4M14 8h4"/>') + '</button>');
   }
   function toolsHTML() {
@@ -1459,15 +1465,16 @@
   function closePen() {
     var r = ET.cornersRoom(pen); if (!r) return; var svg = planSVG(), a = newAct('walls', svg, 0, 0); act = null; tool = 'walls'; pen = []; var s = addRoom(a, r); ui.openSheet(s); ui.now(); reveal(s);
   }
-  // Kijelölésnél HOLD_MS nyomva tartás után a szoba vagy a fala megfogható; a gyors mozdulat a rajzot tolja
-  function waitGrab(svg, x, y, start) {
-    dropWait(); if (mode() !== 'select' || roomy()) return; var at = pick(svg, x, y); if (!at || !at.item || at.item.shape.area === null && at.wall) return;
-    grabWait = { x: x, y: y, timer: setTimeout(function () {
-      grabWait = null; if (!svg.isConnected) return; start(); freeCam(svg); newAct(at.wall ? 'wall' : 'move', svg, x, y); act.item = act.lay.rooms.filter(function (it) { return it.room.id === at.room.id; })[0]; act.wall = at.wall && at.wall.id;
-      svg.classList.add('hd-on', 'hd-lift'); if (navigator.vibrate) { try { navigator.vibrate(15); } catch (er) { /* nem kritikus */ } } stepDraw(x, y);
-    }, HOLD_MS) };
+  // Kijelölésnél HOLD_MS nyomva tartás után a szoba vagy a fala megfogható; a gyors mozdulat a rajzot tolja. Tollal (now) az első mozdulatra, a nyitott lap mellett is
+  function waitGrab(svg, x, y, start, now) {
+    dropWait(); if (mode() !== 'select' || roomy() && !now) return; var at = pick(svg, x, y); if (!at || !at.item || at.item.shape.area === null && at.wall) return;
+    function go() {
+      dropWait(); if (!svg.isConnected) return; start(); if (!roomy()) freeCam(svg); newAct(at.wall ? 'wall' : 'move', svg, x, y); act.item = act.lay.rooms.filter(function (it) { return it.room.id === at.room.id; })[0]; act.wall = at.wall && at.wall.id;
+      svg.classList.add('hd-on', 'hd-lift'); if (navigator.vibrate && !now) { try { navigator.vibrate(15); } catch (er) { /* nem kritikus */ } } stepDraw(x, y);
+    }
+    grabWait = { x: x, y: y, timer: now ? null : setTimeout(go, HOLD_MS), go: now ? go : null };
   }
-  // Szerelvénynél: ujjal nyomva tartás után, egérrel (now) az első mozdulatra. A nyitott lapja mellett is húzható
+  // Szerelvénynél: ujjal nyomva tartás után, egérrel és tollal (now) az első mozdulatra. A nyitott lapja mellett is húzható
   function waitFit(svg, x, y, now) {
     dropWait(); if (mode() !== 'select') return false; var hit = fitHit(svg, x, y, pick(svg, x, y)); if (!hit) return false;
     function go() {
@@ -1931,7 +1938,7 @@
     pipeCommit(function (p) { var i = p.home.pipes.map(function (c) { return c.id; }).indexOf(a.res.id); if (i < 0 || JSON.stringify(p.home.pipes[i]) === JSON.stringify(a.res)) return { ok: false }; p.home.pipes[i] = a.res; return { ok: true }; });
     if (s && s.pipe === a.res.id) { s.pt = a.pt; s.mark = null; s.bad = {}; s.why = {}; } return null;
   }
-  // A nyitott cső pontja rögtön húzható; máshol nyomva tartás után, egérrel (now) az első mozdulatra. 'now': az ujj innen már csak húzhat, true: vár
+  // A nyitott cső pontja rögtön húzható; máshol nyomva tartás után, egérrel és tollal (now) az első mozdulatra. 'now': az ujj innen már csak húzhat, true: vár
   function waitPipe(svg, x, y, now, start) {
     if (mode() !== 'select') return false; var at = pick(svg, x, y), h = pipeUnder(svg, x, y, at, fitHit(svg, x, y, at)), own = ui.sheet() && h && ui.sheet().pipe === h.pipe; if (h && !own) h = group === 'villany' ? pickPipe(svg, x, y) : null; if (!h) return false;
     now = now || own && h.pt; dropWait();
@@ -2024,43 +2031,55 @@
   // ---------- Nagyítás és mozgatás ----------
   // Két ujjal nagyítható és mozgatható, a nagyított rajz egy ujjal is. Egérrel húzható, görgővel nagyítható.
   function listen() {
-    var touch = null, slide = null, drag = null, eat = false;
+    var touch = null, slide = null, drag = null, eat = false, stroke = null;
+    /* Toll: a mozdulatát a pointer események viszik, ugyanazon az úton, mint az egérét; a touch párját, a kattintását és a tenyeret a js/pen.js szűri ki.
+       stroke = { id, x, y: hol ért le, used: elmozdult-e }; csak a rajzon lent lévő tollé, a lebegő toll nem számít. */
+    var mine = root.Pen.use({ active: function () { return !!planSVG(); }, owns: function (el) { return !!el.closest && !!el.closest('#app .home-plan'); } });
+    function away(e, q) { var d = Math.max(Math.abs(e.clientX - q.x), Math.abs(e.clientY - q.y)); return e.pointerType === 'pen' ? d > PEN_SLOP : d >= 5; }
+    // A félbeszakadt mozdulat eldobása: a terv nem változik
+    function abort() { if (act || stroke) ui.release(); touch = slide = drag = stroke = null; drop(); stopDraw(); }
     function plan(e) { return e.target.closest && e.target.closest('#app .home-plan'); }
     function pair(t) { return { x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2, d: Math.max(20, Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY)) }; }
-    // a rajzon lévő két ujj; a harmadik nem számít
+    // a rajzon lévő két ujj; a harmadik nem számít. fs: a valódi ujjak, a lent maradt tenyér nélkül
     function start(e) {
-      var svg = plan(e); touch = slide = null; drop(); stopDraw();
-      if (svg && mode() !== 'select') freeCam(svg);
-      if (svg && e.touches.length === 1 && mode() !== 'select') { startDraw(svg, e.touches[0].clientX, e.touches[0].clientY); return; }
-      if (svg && e.touches.length === 1 && waitFit(svg, e.touches[0].clientX, e.touches[0].clientY)) return;
-      var pw = svg && e.touches.length === 1 && waitPipe(svg, e.touches[0].clientX, e.touches[0].clientY, false, function () { slide = null; }); if (pw === 'now') return;
-      if (svg && e.touches.length === 1 && !pw && (held = hold(svg, e.touches[0].clientX, e.touches[0].clientY))) held.timer = setTimeout(function () { lift(); if (navigator.vibrate) { try { navigator.vibrate(15); } catch (er) { /* nem kritikus */ } } }, HOLD_MS);
-      if (svg && e.touches.length === 1 && !held && !pw) waitGrab(svg, e.touches[0].clientX, e.touches[0].clientY, function () { slide = null; });
-      if (svg && e.touches.length === 1) { var S1 = sizeOf(svg), c1 = camOf(svg, S1), f1 = e.touches[0]; slide = { svg: svg, x: f1.clientX, y: f1.clientY, k: c1.k, cx: c1.x, cy: c1.y, on: false }; }
-      if (!svg || e.targetTouches.length < 1 || e.touches.length !== 2) return;
+      var svg = plan(e), fs = root.Pen.fingers(e.touches), f = fs[0], one = svg && fs.length === 1, sel = mode() === 'select'; touch = slide = null; drop(); stopDraw();
+      if (svg && !sel) freeCam(svg);
+      if (one && !sel && fingerDraws()) { startDraw(svg, f.clientX, f.clientY); return; }
+      if (one && sel) {
+        if (waitFit(svg, f.clientX, f.clientY)) return;
+        var pw = waitPipe(svg, f.clientX, f.clientY, false, function () { slide = null; }); if (pw === 'now') return;
+        if (!pw && (held = hold(svg, f.clientX, f.clientY))) held.timer = setTimeout(function () { lift(); if (navigator.vibrate) { try { navigator.vibrate(15); } catch (er) { /* nem kritikus */ } } }, HOLD_MS);
+        if (!held && !pw) waitGrab(svg, f.clientX, f.clientY, function () { slide = null; });
+      }
+      if (one) { var S1 = sizeOf(svg), c1 = camOf(svg, S1); slide = { svg: svg, x: f.clientX, y: f.clientY, k: c1.k, cx: c1.x, cy: c1.y, on: false }; }
+      if (!svg || e.targetTouches.length < 1 || fs.length !== 2) return;
       if (e.cancelable) e.preventDefault();
-      var S = sizeOf(svg), t = pair(e.touches), c = camOf(svg, S); touch = { svg: svg, k: c.k, d: t.d, at: pointAt(svg, S, t.x, t.y) };
+      var S = sizeOf(svg), t = pair(fs), c = camOf(svg, S); touch = { svg: svg, k: c.k, d: t.d, at: pointAt(svg, S, t.x, t.y) };
     }
     document.addEventListener('touchstart', start, { passive: false });
     document.addEventListener('touchmove', function (e) {
-      if (act && e.touches.length === 1) { if (e.cancelable) e.preventDefault(); if (act.svg.isConnected) stepDraw(e.touches[0].clientX, e.touches[0].clientY); else stopDraw(); return; }
-      if (grabWait && Math.max(Math.abs(e.touches[0].clientX - grabWait.x), Math.abs(e.touches[0].clientY - grabWait.y)) > SLOP) { if (grabWait.go && e.touches.length === 1) { if (e.cancelable) e.preventDefault(); grabWait.go(); if (act) stepDraw(e.touches[0].clientX, e.touches[0].clientY); return; } dropWait(); }
-      if (held && e.touches.length === 1) {
-        var f = e.touches[0]; if (!held.svg.isConnected) { drop(); return; }
+      var fs = root.Pen.fingers(e.touches), f = fs[0]; if (!f) return;
+      if (act && fs.length === 1) { if (e.cancelable) e.preventDefault(); if (act.svg.isConnected) stepDraw(f.clientX, f.clientY); else stopDraw(); return; }
+      if (grabWait && Math.max(Math.abs(f.clientX - grabWait.x), Math.abs(f.clientY - grabWait.y)) > SLOP) { if (grabWait.go && fs.length === 1) { if (e.cancelable) e.preventDefault(); grabWait.go(); if (act) stepDraw(f.clientX, f.clientY); return; } dropWait(); }
+      if (held && fs.length === 1) {
+        if (!held.svg.isConnected) { drop(); return; }
         if (held.on) { if (e.cancelable) e.preventDefault(); moveHeld(f.clientX, f.clientY); return; }
         if (Math.max(Math.abs(f.clientX - held.x), Math.abs(f.clientY - held.y)) <= SLOP) return; drop();
       }
-      if (slide && e.touches.length === 1 && slide.svg.isConnected) {
-        var g = e.touches[0], dx = g.clientX - slide.x, dy = g.clientY - slide.y; if (!slide.on && Math.max(Math.abs(dx), Math.abs(dy)) <= SLOP) return;
+      if (slide && fs.length === 1 && slide.svg.isConnected) {
+        var dx = f.clientX - slide.x, dy = f.clientY - slide.y; if (!slide.on && Math.max(Math.abs(dx), Math.abs(dy)) <= SLOP) return;
         slide.on = true; if (e.cancelable) e.preventDefault(); setCam(slide.svg, sizeOf(slide.svg), slide.k, slide.cx - dx / slide.k, slide.cy - dy / slide.k); return;
       }
-      if (!touch || e.touches.length !== 2 || !touch.svg.isConnected) return;
+      if (!touch || fs.length !== 2 || !touch.svg.isConnected) return;
       if (e.cancelable) e.preventDefault();
-      var t = pair(e.touches); zoomAt(touch.svg, sizeOf(touch.svg), touch.k * t.d / touch.d, touch.at.x, touch.at.y, t.x, t.y);
+      var t = pair(fs); zoomAt(touch.svg, sizeOf(touch.svg), touch.k * t.d / touch.d, touch.at.x, touch.at.y, t.x, t.y);
     }, { passive: false });
     document.addEventListener('touchend', function (e) { touch = null; dropWait(); if (act) { if (e.cancelable) e.preventDefault(); slide = null; endDraw(); return; } if (slide && slide.on && e.cancelable) e.preventDefault(); slide = null; if (held && held.on) { if (e.cancelable) e.preventDefault(); finishHeld(); } else drop(); }, { passive: false }); // húzás után nincs kattintás
-    document.addEventListener('touchcancel', function () { touch = slide = null; drop(); stopDraw(); });
-    document.addEventListener('contextmenu', function (e) { if (held || act || grabWait) e.preventDefault(); });
+    document.addEventListener('touchcancel', abort);
+    document.addEventListener('pointercancel', function (e) { if (e.pointerType !== 'touch') abort(); });
+    document.addEventListener('visibilitychange', function () { if (document.hidden) abort(); });
+    window.addEventListener('blur', abort);
+    document.addEventListener('contextmenu', function (e) { if (held || act || grabWait || stroke) e.preventDefault(); });
     document.addEventListener('gesturestart', function (e) { if (plan(e)) e.preventDefault(); }); // iPhone: az oldal nagyítása
 
     document.addEventListener('wheel', function (e) {
@@ -2069,25 +2088,38 @@
       zoomAt(svg, S, c.k * Math.exp(-Math.max(-300, Math.min(300, step)) / 500), m.x, m.y, e.clientX, e.clientY);
     }, { passive: false });
     document.addEventListener('pointerdown', function (e) {
-      eat = false; drag = null; var svg = e.pointerType !== 'touch' && e.button === 0 && plan(e); if (!svg) return;
+      eat = false; drag = null; var svg = e.pointerType !== 'touch' && e.button === 0 && plan(e), tip = e.pointerType === 'pen';
+      if (tip) abort(); if (!svg) return; // amit a toll előtt letett tenyér kezdett, az elvész
+      if (tip && root.Pen.owned(mine)) { stroke = { id: e.pointerId, x: e.clientX, y: e.clientY, used: false }; if (!penSeen) { penSeen = true; ui.store.set('et.pen', true); } } // a kapcsoló a mozdulat végén jelenik meg
       if (mode() !== 'select') { freeCam(svg); startDraw(svg, e.clientX, e.clientY); return; }
       if (waitFit(svg, e.clientX, e.clientY, true) || waitPipe(svg, e.clientX, e.clientY, true)) return;
       if ((held = hold(svg, e.clientX, e.clientY))) return;
-      waitGrab(svg, e.clientX, e.clientY, function () { drag = null; });
+      waitGrab(svg, e.clientX, e.clientY, function () { drag = null; }, tip);
       var S = sizeOf(svg), c = camOf(svg, S); drag = { svg: svg, x: e.clientX, y: e.clientY, k: c.k, cx: c.x, cy: c.y, on: false };
     });
     document.addEventListener('pointermove', function (e) {
+      if (e.pointerType === 'pen') { if (!stroke || e.pointerId !== stroke.id) return; if (away(e, stroke)) stroke.used = true; }
       if (act && e.pointerType !== 'touch') { if (!(e.buttons & 1) || !act.svg.isConnected) stopDraw(); else stepDraw(e.clientX, e.clientY); return; }
-      if (grabWait && e.pointerType !== 'touch' && Math.max(Math.abs(e.clientX - grabWait.x), Math.abs(e.clientY - grabWait.y)) >= 5) { if (grabWait.go && (e.buttons & 1)) { grabWait.go(); stepDraw(e.clientX, e.clientY); return; } dropWait(); }
+      if (grabWait && e.pointerType !== 'touch' && away(e, grabWait)) { if (grabWait.go && (e.buttons & 1)) { grabWait.go(); if (act) stepDraw(e.clientX, e.clientY); return; } dropWait(); }
       if (held && e.pointerType !== 'touch') {
         if (!(e.buttons & 1) || !held.svg.isConnected) { drop(); return; }
-        if (!held.on && Math.max(Math.abs(e.clientX - held.x), Math.abs(e.clientY - held.y)) >= 5) lift(); if (held.on) moveHeld(e.clientX, e.clientY); return;
+        if (!held.on && away(e, held)) lift(); if (held.on) moveHeld(e.clientX, e.clientY); return;
       }
       if (!drag) return; if (!(e.buttons & 1) || !drag.svg.isConnected) { drag = null; return; }
-      var dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!drag.on && Math.max(Math.abs(dx), Math.abs(dy)) < 5) return;
+      var dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!drag.on && !away(e, drag)) return;
+      if (!drag.on && e.pointerType === 'pen' && !roomy()) freeCam(drag.svg); // tollal a teljes egészében látszó rajz is tolható
       drag.on = true; setCam(drag.svg, sizeOf(drag.svg), drag.k, drag.cx - dx / drag.k, drag.cy - dy / drag.k);
     });
-    document.addEventListener('pointerup', function (e) { if (e.pointerType !== 'touch') { dropWait(); if (act) { eat = true; drag = null; endDraw(); return; } } eat = !!drag && drag.on; drag = null; if (held && e.pointerType !== 'touch') { eat = held.on; finishHeld(); } });
+    document.addEventListener('pointerup', function (e) {
+      var s = stroke; if (e.pointerType === 'pen') { if (!s || e.pointerId !== s.id) return; stroke = null; if (away(e, s)) s.used = true; if (act && act.svg.isConnected) stepDraw(e.clientX, e.clientY); }
+      if (e.pointerType !== 'touch') { dropWait(); if (act) { eat = true; drag = null; endDraw(); return; } } eat = !!drag && drag.on; drag = null; if (held && e.pointerType !== 'touch') { eat = held.on; finishHeld(); }
+      if (e.pointerType === 'pen' && !s.used) penTap(s.x, s.y);
+    });
+    // A toll rövid koppintása ugyanaz, mint a kattintás; az éppen írt mező értéke előtte elmentődik
+    function penTap(x, y) {
+      var f = document.activeElement, svg; if (f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)) f.blur();
+      if ((svg = planSVG())) click('plan', svg, { clientX: x, clientY: y });
+    }
     document.addEventListener('click', function (e) { if (eat && e.detail) { e.stopPropagation(); e.preventDefault(); } eat = false; }, true); // húzás után nem nyílik meg a szoba
     window.addEventListener('resize', paint);
     document.addEventListener('scroll', function (e) { if (e.target.classList && e.target.classList.contains('hd-tools')) { toolsAt[group] = e.target.scrollLeft; fadeTools(); } }, true);
@@ -2129,5 +2161,5 @@
     if (hm) hm.classList.toggle('hd-full', roomy()); paintTools(); fadeTools(true); document.querySelectorAll('svg.plan').forEach(place); markWall();
   }
 
-  root.HomeUI = { owns: function (s) { return docks(s) || s.kind === 'dict'; }, docks: docks, init: function (helpers) { ui = helpers; snapOn = ui.store.get('et.snap') !== false; kindOf = ui.store.get('et.fitkind') || {}; surf = SURF[ui.store.get('et.pipeon')] ? ui.store.get('et.pipeon') : 'aljzat'; listen(); }, tab: tab, sheet: sheetView, field: field, click: click, find: find, paint: paint, forget: forgetDraft };
+  root.HomeUI = { owns: function (s) { return docks(s) || s.kind === 'dict'; }, docks: docks, init: function (helpers) { ui = helpers; snapOn = ui.store.get('et.snap') !== false; penSeen = ui.store.get('et.pen') === true; fingerOn = ui.store.get('et.penfinger') === true; kindOf = ui.store.get('et.fitkind') || {}; surf = SURF[ui.store.get('et.pipeon')] ? ui.store.get('et.pipeon') : 'aljzat'; listen(); }, tab: tab, sheet: sheetView, field: field, click: click, find: find, paint: paint, forget: forgetDraft };
 })(window);

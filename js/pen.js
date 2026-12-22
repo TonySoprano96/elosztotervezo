@@ -2,23 +2,24 @@
    A toll egy érintése kétszer jön: pointer eseményként (pointerType: 'pen'), majd touch eseményként (touchType: 'stylus'). A mozdulatot a pointer
    események viszik; a touch pár csak arra kell, hogy a böngésző közben ne görgessen, ne nagyítson, és ne küldjön kattintást.
    Tenyér: minden nem toll érintés, amely a toll lent léte alatt a képernyőn van, vagy a toll felemelése után PALM_MS-en belül érkezik; a felemeléséig
-   az marad. Toll nélkül semmi nem tenyér. A szűrés csak azon az oldalon él, amelyik kéri (Pen.use), máshol az események változatlanok. */
+   az marad. Toll nélkül semmi nem tenyér. A szűrés csak azokon az oldalakon él, amelyek kérik (Pen.use), máshol az események változatlanok. */
 (function () {
   'use strict';
   var PALM_MS = 500, CLICK_MS = 700, CLICK_NEAR = 25;
-  var on = false, upAt = -Infinity, at = null, own = false, touchId = null; // a toll: lent van-e, mikor emelték fel, hol van, az oldal kezeli-e, a touch párja
+  var on = false, upAt = -Infinity, at = null, own = null, touchId = null; // a toll: lent van-e, mikor emelték fel, hol van, melyik oldal kezeli, a touch párja
   var ptrs = {}, fingers = {}; // a képernyőn lévő nem toll érintések: { palm, mute }, pointerId és Touch.identifier szerint
   var ghosts = []; // ezeken a helyeken a hamarosan érkező kattintás már kezelt tollkoppintásé vagy tenyéré
-  var use = { active: function () { return false; }, owns: function () { return false; } };
+  var pages = []; // az oldalak, amelyek a szűrést kérik; egyszerre legfeljebb egy látszik
+  function page() { return pages.filter(function (o) { return o.active(); })[0] || null; }
 
   function penStart(e, p) {
-    on = true; own = !!use.active() && !!use.owns(e.target); at = { x: p.clientX, y: p.clientY };
+    var o = page(); on = true; own = o && o.owns(e.target) ? o : null; at = { x: p.clientX, y: p.clientY };
     [ptrs, fingers].forEach(function (m) { Object.keys(m).forEach(function (k) { m[k].palm = true; }); }); // ami már lent volt, az a tenyér
     ghosts = ghosts.filter(function (g) { return g.palm; });
   }
   function penEnd(time) { on = false; upAt = time; }
   function late(e) { return on || e.timeStamp - upAt < PALM_MS; }
-  function muted(f) { if (f && f.palm && use.active()) f.mute = true; return !!f && !!f.mute; }
+  function muted(f) { if (f && f.palm && page()) f.mute = true; return !!f && !!f.mute; }
   function ghost(p, e, palm) { ghosts.push({ x: p.clientX, y: p.clientY, t: e.timeStamp, palm: palm }); }
   function swallow(e) { e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); }
   function isPen(t) { return t.touchType === 'stylus' || t.identifier === touchId; }
@@ -80,9 +81,9 @@
 
   window.Pen = {
     // o.active(): szűrjön-e most; o.owns(elem): az innen induló tollmozdulatot az oldal maga kezeli (nincs görgetés és kattintás)
-    use: function (o) { use = o; },
+    use: function (o) { pages.push(o); return o; },
     down: function () { return on; },
-    owned: function () { return on && own; },
+    owned: function (o) { return on && own === o; }, // a lent lévő tollat az o oldal kezeli-e
     // Egy TouchList valódi ujjai: toll és tenyér nélkül
     fingers: function (l) { return list(l).filter(function (t) { return !isPen(t) && !muted(fingers[t.identifier]); }); }
   };

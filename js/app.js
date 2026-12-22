@@ -2034,7 +2034,7 @@
   // A rajzon a toll azonnal fog: a készülék és a sín tartás nélkül húzható, a kijelölt pontról (vagy PULL_MS tartás után más pontról) sorba kötés indul,
   // a rövid koppintás ugyanaz, mint ujjal. A tenyeret és a toll touch eseményeit a js/pen.js kiszűri, ezért minden mozdulat egyszer ér ide.
   // used: a mozdulatból már húzás lett, vagy üres helyről indult; megszakítás után sem lesz belőle másik húzás vagy koppintás
-  Pen.use({
+  var cabPen = Pen.use({
     active: function () { return view.name === 'proj' && view.tab === 'szekreny'; },
     owns: function (el) { return !dlg.open && !!el.closest && !!el.closest('#app .cab.tap'); } // nyitott ablak mellett a kattintás dönt: a mező értéke így nem vész el
   });
@@ -2049,7 +2049,7 @@
   }
   document.addEventListener('pointerdown', function (e) {
     if (e.pointerType !== 'pen') return;
-    dropAll(); if (!Pen.owned() || e.button !== 0) return;
+    dropAll(); if (!Pen.owned(cabPen) || e.button !== 0) return;
     stroke = { id: e.pointerId, target: e.target, x: e.clientX, y: e.clientY }; startPull(e.target, e.clientX, e.clientY, 'pen', e.timeStamp);
   });
   document.addEventListener('pointermove', function (e) { if (!stroke || e.pointerId !== stroke.id) return; if (Pen.down()) penTrack(e); else dropAll(); });
@@ -2067,7 +2067,7 @@
   // Húzás egérrel (gépen)
   var dragId = null, dragDx = 0;
   document.addEventListener('dragstart', function (e) {
-    if (Pen.owned()) { e.preventDefault(); return; }
+    if (Pen.owned(cabPen)) { e.preventDefault(); return; }
     if (pull && (pull.on || pullReady(pull, e.timeStamp))) { e.preventDefault(); return; }
     dropPull();
     var d = e.target.closest && e.target.closest('.dev[data-id], .bb'); if (!d) return;
