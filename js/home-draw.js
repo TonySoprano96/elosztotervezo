@@ -94,16 +94,17 @@
     var kp = along(W[p].dir), kq = 0 - along(W[q].dir), min = -Infinity, max = Infinity, G = ET.DRAW_GRID;
     function limit(k, room) { if (k > 0) min = Math.max(min, 0 - room); else max = Math.min(max, room); } // ennyit rövidülhet
     function ops(j) { return r.openings.filter(function (o) { return o.wall === W[j].id && num(o.left); }); }
-    var fits = ET.fittings(home).filter(function (f) { return f.room === id; });
-    function onWall(j) { return fits.filter(function (f) { return f.on === 'fal' && f.wall === W[j].id && num(f.at); }); }
+    // a szerelvények és a csövek töréspontjai; a sarokban lévő töréspont a sarokkal együtt mozog, ezért az nem akadály
+    var corners = ET.pipeCorners(home), pts = ET.pipePoints(home), fits = ET.fittings(home).concat(pts).filter(function (f) { return f.room === id; });
+    function onWall(j) { return fits.filter(function (f) { return f.wall === W[j].id && num(f.at) && !(pts.indexOf(f) >= 0 && (j === p ? f.at === W[p].len : j === q && f.at === 0)); }); }
     limit(kp, W[p].len - Math.max(G, ops(p).reduce(function (m, o) { return Math.max(m, o.left + (o.width || 0)); }, 0), onWall(p).reduce(function (m, f) { return Math.max(m, Math.min(f.at, W[p].len)); }, 0)));
     limit(kq, Math.min(W[q].len - G, ops(q).reduce(function (m, o) { return Math.min(m, o.left); }, Infinity), onWall(q).reduce(function (m, f) { return Math.min(m, f.at); }, Infinity)));
     d = Math.min(Math.max(d, min), max); if (min > max || !d) return 0;
     r.walls[p].len += kp * d; r.walls[q].len += kq * d; ops(q).forEach(function (o) { o.left += kq * d; });
     if (ET.roomShape(r).error) { r.walls[p].len -= kp * d; r.walls[q].len -= kq * d; ops(q).forEach(function (o) { o.left -= kq * d; }); return null; }
-    onWall(q).forEach(function (f) { f.at += kq * d; });
-    if (i === 0 || i === n - 1) { // az 1. fal eleje is mozdult: a mennyezeti szerelvény ettől mér, de a helyén marad
-      var spots = fits.filter(function (f) { return f.on !== 'fal' && num(f.x) && num(f.y); }).map(function (f) { return { f: f, at: ET.fittingPlace(it, f) }; });
+    onWall(q).forEach(function (f) { f.at += kq * d; }); corners();
+    if (i === 0 || i === n - 1) { // az 1. fal eleje is mozdult: a mennyezeti szerelvény és az aljzat, födém töréspontja ettől mér, de a helyén marad
+      var spots = fits.filter(function (f) { return num(f.x) && num(f.y); }).map(function (f) { return { f: f, at: ET.fittingPlace(it, { on: 'mennyezet', x: f.x, y: f.y }) }; });
       r.at.x += out.x * d; r.at.y += out.y * d;
       spots.forEach(function (s) { var v = ET.roomPoint({ x: it.x + out.x * d, y: it.y + out.y * d, rot: it.rot }, s.at); s.f.x = v.x; s.f.y = v.y; });
     }
