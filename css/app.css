@@ -219,6 +219,18 @@ body.grabbing .selbar { visibility: hidden; }
 .wires .under line { stroke-width: 2.2; }
 .wires .dot { stroke: #fff; stroke-width: .8; }
 .wires .duct { fill: #EEF0EC; }
+/* Villás elosztósín: a rajza a vezetékek svg-jében, alattuk; .comb a megnyomható felülete a készülékek szélénél */
+.comb-b { fill: #D3D6DA; stroke: #7C838C; stroke-width: 1; } .comb-s { fill: #fff; opacity: .55; }
+.tine path, .tine-key { fill: #C77B4A; stroke: #8A4B25; stroke-width: .8; } .tine.free path { opacity: .55; } .tine.off path, .tine.bad path { fill: #9CA3AF; stroke: #6B7280; }
+.comb-t text { font: 700 8px/1 Inter, Arial, sans-serif; letter-spacing: -.25px; fill: #4B5563; } .cab.tap .comb-t text { font-size: 10px; } .comb-t text.live { font-weight: 800; fill: #111827; } .comb-t text.off, .comb-t text.bad, .comb-t text.free { opacity: .45; }
+.comb-x circle { fill: #B42318; stroke: #fff; stroke-width: 1; } .comb-x path { stroke: #fff; stroke-width: 1.6; }
+.comb { position: relative; z-index: 2; height: 27px; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 4px; align-self: end; margin-bottom: -27px; } .comb.top { align-self: start; margin: -27px 0 0; }
+.comb.sel { box-shadow: 0 0 0 2.5px var(--accent); }
+.tines { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.tine-b { min-height: 48px; padding: 6px 10px; text-align: left; border-radius: 10px; border: 1.5px solid #B87333; background: var(--surface); } .tine-b b { display: block; font-size: 14px; } .tine-b span { display: block; font-size: 12px; color: var(--muted); }
+.tine-b.off, .tine-b.bad { border: 1.5px dashed var(--border2); } .tine-b.off b { text-decoration: line-through; opacity: .7; } .tine-b.bad { border-color: #B42318; } .tine-b.free { border-color: var(--border); } .tine-b .err { color: #B42318; }
+.sheet-foot.two { grid-template-columns: 1fr 1fr; }
+.bars-list { display: flex; flex-direction: column; gap: 8px; } .bars-list .chip { text-align: left; padding: 6px 14px; min-height: 44px; } .bom .detail { display: block; }
 .wires.key { vertical-align: -3px; margin-right: 6px; }
 .nofeed, .legend .nofeed { width: 14px; height: 14px; border-radius: 50%; background: #B42318; color: #fff; font: 800 9px/14px Inter, Arial, sans-serif; text-align: center; box-shadow: 0 0 0 1.5px #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .legend .nofeed { vertical-align: -2px; }

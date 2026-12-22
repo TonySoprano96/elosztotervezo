@@ -292,6 +292,18 @@
     PEN: { color: '#15803D', dash: '6 6', under: '#1D63D8' }
   };
 
+  // ---- Villás elosztósínek ----
+  // A felhasználó képe szerint (2026-12-22): modulonként egy villa, 18 modulos szálban kapható, darabolható.
+  // lanes: a sávok ismétlődő sorrendje, ahogy a sínre írva van. A sáv azt a vezetőt viszi, amelyikhez hozzáér; csak az N jelű sáv kötött.
+  ET.BARS = {
+    '1P': { name: 'Villás sín 1P', bom: 'Villás elosztósín 1P', lanes: ['L'] },
+    '2P': { name: 'Villás sín 2P', bom: 'Villás elosztósín 2P', lanes: ['L1', 'L2'] },
+    '3P': { name: 'Villás sín 3P', bom: 'Villás elosztósín 3P', lanes: ['L1', 'L2', 'L3'] },
+    '3P+N': { name: 'Villás sín 3P+N', bom: 'Villás elosztósín 3P+N', lanes: ['N', 'L1', 'L2', 'L3'] }
+  };
+  ET.BAR_ORDER = ['1P', '2P', '3P', '3P+N'];
+  ET.BAR_LENGTH = 18; // egy szál hossza modulban
+
   // A „Készülék hozzáadása” lista sorrendje
   ET.TYPE_ORDER = ['mcb', 'fi', 'kombi', 'fokapocs', 'fosorkapocs', 'npeblokk', 'fokapcsolo', 'atkapcsolo', 'spd', 'fazisjelzo', 'jelzolampa', 'almero',
     'magneskapcsolo', 'impulzusrele', 'idokapcsolo', 'lepcsohazi', 'csengotrafo', 'dindugalj', 'tapegyseg', 'vakfedel', 'egyeb'];
