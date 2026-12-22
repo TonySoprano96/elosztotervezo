@@ -49,7 +49,7 @@ Az 1. szakaszt egyik sem akadályozza. Az „Előtte” oszlop mutatja, melyik f
 | K5 | Hány vezeték megy a kapcsolókhoz és a lámpákhoz? | Lásd a „Vezetékek száma” táblázatot | 14. |
 | K6 | A feszültségeséshez a 20%-kal növelt hosszal számoljunk? | Igen, ez a biztonságosabb | 17. |
 
-K2 és K3: a felhasználó még nem válaszolt (kártya nála van). A 2. szakasz addig a javasolt értékekkel készül, `js/home-data.js`-ben egy helyen, „javaslat, nem jóváhagyott” megjegyzéssel, tervenként átírhatóan.
+K2 és K3: a felhasználó 2026-12-22-én jóváhagyta a javasolt értékeket (`js/home-data.js`), tervenként átírhatók. A képernyőn a „javaslat” szó a következő körben „alapérték”-re cserélendő.
 
 ### Vezetékek száma (K5, jóváhagyandó)
 
