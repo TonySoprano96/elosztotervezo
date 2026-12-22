@@ -18,7 +18,7 @@
               on: 'mennyezet': x, y: a helye a szobában: x az 1. fal mentén annak bal sarkától, y az 1. faltól befelé (a szoba elforgatásától független) }
               A szobához és a falhoz képest van megadva, ezért velük együtt mozog és fordul.
    cső    = { id, a, b: két szerelvény azonosítója (csomópont), runs: [{ on: 'fal' | 'aljzat' | 'fodem', pts: [töréspont] }] }
-            – p.home.pipes, csak ha a felhasználó rajzolt csövet; depths: { aljzat, fodem } a tervben átírt mélység. Elágazni csak csomópontban lehet: ott új cső indul.
+            – p.home.pipes, csak ha a felhasználó rajzolt csövet; depths: { aljzat, fodem } a tervben átírt mélység; below: a tervben átírt ET.PIPE_BELOW, csak új csőhöz. Elágazni csak csomópontban lehet: ott új cső indul.
             A runs az a-tól a b-ig sorban a felületek, mindegyiken a letett töréspontok; pont nélkül egyenesen megy. A falban:
               { id, room, wall, at: a fal bal sarkától, height: a kész padlótól }, az aljzatban és a födémben { id, room, x, y }, mint a mennyezeti szerelvénynél.
             A felületváltás függőleges része és a hossz ezekből számolódik: ET.pipeShape (js/home-pipe.js).
@@ -154,6 +154,7 @@
       Object.keys(home.depths).forEach(function (k) { var v = has(ET.PIPE_DEPTHS, k) ? whole(home.depths[k], 0) : null; if (v === null) delete home.depths[k]; else home.depths[k] = v; });
       if (!Object.keys(home.depths).length) delete home.depths;
     }
+    if (home.below !== undefined) { home.below = whole(home.below, 0); if (home.below === null) delete home.below; }
     if (home.pipes === undefined) return; if (!Array.isArray(home.pipes)) { delete home.pipes; return; }
     home.pipes = objects(home.pipes).filter(function (c) { return ET.fixPipe(c, ids, where, nodes); });
   }

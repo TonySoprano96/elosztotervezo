@@ -173,7 +173,12 @@
   /* Rajzolás közben a nézet szabad (cam.free): az új szobától nem ugrik, és a lakáson túlra is tolható, kicsinyíthető. Az „Egész lakás” gomb oldja fel. */
   function loose() { return !roomy() && !!cam && !!cam.free; }
   function limitK(f, k) { return Math.min(Math.max(k, loose() ? Math.min(f.k, .02) / 2 : f.k), Math.max(K_MAX, f.k)); }
-  function freeCam(svg) { if (!svg || !sceneAt(svg) || !isHome(svg)) return; if (!cam) { var c = camOf(svg, sizeOf(svg)); cam = { id: ui.plan().id, k: c.k, x: c.x, y: c.y }; } cam.free = true; }
+  function freeCam(svg) { if (!svg || !sceneAt(svg) || !isHome(svg)) return; if (!cam) { var S = sizeOf(svg), c = camOf(svg, S); cam = { id: ui.plan().id, k: c.k, x: c.x, y: c.y, whole: { k: c.k, x: c.x, y: c.y, w: S.w, h: S.h, box: JSON.stringify(sceneAt(svg).box) } }; } cam.free = true; }
+  // Ha a cső magasságának sora miatt kisebb vagy nagyobb lett a rajz helye, és a rajz eddig egészben látszott, most is férjen ki
+  function keepWhole(svg, S) {
+    var o = cam && cam.whole, f; if (!o || roomy()) return; if (o.k !== cam.k || o.x !== cam.x || o.y !== cam.y || JSON.stringify(sceneAt(svg).box) !== o.box) { delete cam.whole; return; }
+    if (o.w !== S.w || o.h !== S.h) { f = fitOf(svg, S); cam.k = o.k = f.k; cam.x = o.x = f.x; cam.y = o.y = f.y; o.w = S.w; o.h = S.h; }
+  }
   function refit() { if (!cam || !cam.free) cam = null; }
   function setCam(svg, S, k, x, y) {
     var f = fitOf(svg, S), b = sceneAt(svg).box, whole, open = loose(), pad = open ? 10000 : 0; k = limitK(f, k); whole = !open && k <= f.k * 1.001;
@@ -348,7 +353,7 @@
 
   var hotWall = null; // a szerkesztett fal: a rajzon is kiemelve
   function place(svg) {
-    var S = sizeOf(svg), sc = sceneAt(svg); if (!S.w || !S.h || !sc || !sc.box) return;
+    var S = sizeOf(svg), sc = sceneAt(svg); if (!S.w || !S.h || !sc || !sc.box) return; if (isHome(svg)) keepWhole(svg, S);
     var c = camOf(svg, S), f = fitOf(svg, S);
     svg.querySelector('.geo').setAttribute('transform', 'translate(' + (S.w / 2 - c.x * c.k) + ' ' + (S.h / 2 - c.y * c.k) + ') scale(' + c.k + ')');
     var hp = svg.querySelector('.hp-pipes'); if (hp) hp.innerHTML = pipesSVG(sc, c, S); svg.querySelector('.labels').innerHTML = labelsOf(sc, c, S, c.k > f.k * 1.25);
@@ -486,12 +491,12 @@
       '<ul class="rooms">' + rooms(p).map(function (r) { return roomRow(p, r); }).join('') + '</ul></div>';
   }
   function tab(p) {
-    if (planId !== p.id) { planId = p.id; laid = null; cam = near = origin = null; view = 'plan'; tool = null; group = 'epites'; stamp = null; pen = []; stopDraw(); }
+    if (planId !== p.id) { planId = p.id; laid = null; rise = RISE; cam = near = origin = null; view = 'plan'; tool = null; group = 'epites'; stamp = null; pen = []; stopDraw(); }
     checkLaid(); if (!rooms(p).length) group = 'epites'; var list = rooms(p), text = draftOf(p.id).text.trim(), todo = list.length ? todos(p) : [], err = todo.some(function (x) { return x.level === 'error'; }), now = list.length ? view : 'plan';
     var add = '<div class="hm-acts"><button type="button" class="btn primary" data-act="dict">' + ui.ic('mic') + '<span>' + (text ? 'Diktálás folytatása' : 'Diktálás') + '</span></button><button type="button" class="btn" data-act="roomnew" data-key="act:roomnew">' + ui.ic('plus') + '<span>Szoba</span></button></div>';
     var fabs = '<span class="sp"></span><button type="button" class="fab" data-act="help" data-key="act:help" aria-label="Súgó">' + ui.ic('help') + '</button><button type="button" class="fab" data-act="planfit" data-key="act:planfit" aria-label="Egész lakás">' + ui.ic('fit') + '</button></div>';
     return '<div class="hm v-' + now + '"><div class="hm-bar">' + ('<div class="seg" role="group" aria-label="Nézet">' + [['plan', 'Alaprajz'], ['3d', '3D'], ['rooms', 'Szobák']].map(function (v) {
-        return '<button type="button" data-act="' + (v[0] === '3d' ? 'home3d' : 'view') + '" data-v="' + v[0] + '" data-key="view:' + v[0] + '" aria-pressed="' + (now === v[0]) + '"' + (list.length || v[0] === 'plan' ? '' : ' disabled') + '>' + v[1] + '</button>'; }).join('') + '</div>') + (now === 'plan' ? toolsHTML() : '') + '</div>' +
+        return '<button type="button" data-act="' + (v[0] === '3d' ? 'home3d' : 'view') + '" data-v="' + v[0] + '" data-key="view:' + v[0] + '" aria-pressed="' + (now === v[0]) + '"' + (list.length || v[0] === 'plan' ? '' : ' disabled') + '>' + v[1] + '</button>'; }).join('') + '</div>') + (now === 'plan' ? toolsHTML() : now === '3d' ? pipeKinds('3d') : '') + '</div>' +
       (now === 'rooms' ? roomsView(p) : now === '3d' ? '<div class="hm-3d"></div>' : '<div class="hm-stage">' + stage(p) + (list.length ? '' : '<div class="home-empty"><b>Még nincs szoba ebben a tervben</b><span>Rajzold ide az elsőt, vagy diktáld be a méreteket.</span></div>') + '</div><div class="hm-over">' +
         (todo.length ? '<button type="button" class="hm-todo ' + (err ? 'error' : '') + '" data-act="todo" data-key="act:todo">' + ui.ic('alert') + '<span>' + todoText(todo) + '</span></button>' : '') + fabs) +
       (now === '3d' ? '' : add) + '</div>';
@@ -1779,6 +1784,7 @@
   function readHeight(v) {
     v = v.trim(); if (!v) return null; var bare = /^[\d.,]+$/.test(v), mm = ET.readLength(bare ? v + ' cm' : v); return mm === undefined || bare && mm < 50 ? undefined : mm;
   }
+  function readBelow(v) { return /^\s*0\s*(cm)?\s*$/.test(v) ? 0 : readHeight(v); } // a mennyezet alatt 0 is lehet
   function heightRow(p, s, r, f) {
     var bad = s.bad && s.bad['room:ft:height'], base = ET.defaultHeight(p.home, f.kind), list = (f.kind === 'dugalj' ? [{ mm: base, t: 'alap' }, { mm: ET.COUNTER_HEIGHT, t: 'konyhapult fölött' }] : base ? (f.height === base ? [] : [{ mm: base, t: 'alap' }]) : ET.knownHeights(p.home, f.kind).filter(function (mm) { return mm !== f.height; }).slice(0, 3).map(function (mm) { return { mm: mm }; }));
     list = list.filter(function (x, i) { return !i || x.mm !== list[0].mm; }).filter(function (x) { return r.height === null || x.mm <= r.height; });
@@ -1820,8 +1826,8 @@
   function heightsView(p, s) {
     editing = s; var own = p.home && p.home.heights || {};
     return { head: head('Alapmagasságok, mélységek', ''), body: [['dugalj', 'Dugalj'], ['kapcsolo', 'Kapcsoló'], ['eloszto', 'Elosztó']].map(function (t) {
-      var v = own[t[0]] || ET.FITTING_HEIGHTS[t[0]]; return row(t[1], box(s, t[1], 'room:ft:def:' + t[0], v, tall(v), 'cm'), { sub: own[t[0]] ? 'javaslat: ' + cm(ET.FITTING_HEIGHTS[t[0]]) : 'javasolt érték' });
-    }).join('') + '<p class="note">A kész padlótól a szerelvény közepéig. Az ezután letett szerelvényekre érvényes, a meglévők nem változnak.</p>' + depthRows(p, s) + fitWhy(s) + '<p class="note">A mélység az összes csőre érvényes. A mezőt kiürítve a javasolt érték tér vissza.</p>' };
+      var v = own[t[0]] || ET.FITTING_HEIGHTS[t[0]]; return row(t[1], box(s, t[1], 'room:ft:def:' + t[0], v, tall(v), 'cm'), { sub: own[t[0]] ? 'alapérték: ' + cm(ET.FITTING_HEIGHTS[t[0]]) : 'alapérték' });
+    }).join('') + '<p class="note">A kész padlótól a szerelvény közepéig. Az ezután letett szerelvényekre érvényes, a meglévők nem változnak.</p>' + depthRows(p, s) + fitWhy(s) + '<p class="note">A fali cső magassága az ezután rajzolt csövekre érvényes, a meglévők nem változnak. Az aljzat és a födém mélysége az összes csőre. A mezőt kiürítve az alapérték tér vissza.</p>' };
   }
   function changeFit(s, set) {
     return change(s.id, function (r, p) { var f = ET.fittingById(p.home, s.ft), n = 0; if (!f) return false; for (var k in set) if (f[k] !== set[k]) { f[k] = set[k]; n++; } if (n && f.kind !== 'dugalj') delete f.count; return n > 0; });
@@ -1879,11 +1885,13 @@
 
   // ---------- Csövek ----------
   /* s = { kind: 'pipe', mini: true, pipe: a cső, id: az egyik végének szobája, pt: a kiválasztott töréspont, mark: { x, y } a megkoppintott hely a rajzon, bad, why }
-     A mező: 'room:hp:on': a pont felülete, 'room:hp:height': a pont magassága, 'room:hp:run': a rajzolás magassága a falban, 'room:hp:depth:<felület>'
-     laid: a félkész cső, nem része a tervnek: { a: honnan, runs, height: a beírt magasság vagy null, back: a korábbi runs értékek, prev, last: az előző szakasz félkészen és
-     a belőle lett cső azonosítója, len: annak hossza }. surf: a rajzolás felülete, veiled: a most nem látszó felületek.
+     A mező: 'room:hp:on': a pont felülete, 'room:hp:height': a pont magassága, 'room:hp:level': az egész csőé a falban, 'room:hp:ref': honnan mérve (s.ref: 'alatt' | 'padlo'),
+     'room:hp:run': a rajzolás magassága a falban, 'room:hp:room': a hiányzó belmagasság, 'room:hp:depth:<felület>'
+     laid: a félkész cső, nem része a tervnek: { a: honnan, runs, back: a korábbi runs értékek, prev, last: az előző szakasz félkészen és
+     a belőle lett cső azonosítója, len: annak hossza, ask: a szoba, amelynek a belmagassága kellene }. surf: a rajzolás felülete, veiled: a most nem látszó felületek.
+     rise: milyen magasan megy a rajzolt cső a falban, a Kész gombig: { ref: 'alatt' (a mennyezet alatt) | 'padlo' | 'szomszed' (a szomszédos szerelvényén), mm: a beírt érték vagy null }
      Az adatot csak a js/home-pipe.js műveletei módosítják. */
-  var SURF = { fal: { name: 'Fal', on: 'falban' }, aljzat: { name: 'Aljzat', on: 'aljzatban' }, fodem: { name: 'Födém', on: 'födémben' } }, laid = null, surf = 'aljzat', veiled = {};
+  var SURF = { fal: { name: 'Fal', on: 'falban' }, aljzat: { name: 'Aljzat', on: 'aljzatban' }, fodem: { name: 'Födém', on: 'födémben' } }, laid = null, surf = 'aljzat', veiled = {}, RISE = { ref: 'alatt', mm: null }, rise = RISE;
   function about(mm) { return metres(Math.round(mm / 10) * 10); }
   function sample(on) { return '<svg class="hp-key" viewBox="0 0 30 8" aria-hidden="true"><path class="hp-line hp-' + on + '" d="M2 4H28"/></svg>'; }
   function pipeById(id) { var h = ui.plan().home; return byId(h && h.pipes || [], id); }
@@ -1968,11 +1976,22 @@
 
   // ---- Rajzolás ----
   function count(d) { return d.runs.reduce(function (n, r) { return n + r.pts.length; }, 0); }
-  function level(d) { return d.height === null ? ET.pipeLevel(ui.plan().home, d) : d.height; }
+  function below() { return rise.mm === null ? ET.pipeBelow(ui.plan().home) : rise.mm; }
+  // Milyen magasan menjen a P megállótól a Q-ig (end: ott a vége; függőleges résznél nem kell magasság): az ET.pipeTo és az ET.pipeEnd o paramétere, vagy { text, room } ha nem tudható
+  function wayOf(home, on, P, Q, end) {
+    if (on !== 'fal' || rise.ref === 'szomszed' || end && (P.on !== 'fal' || P.wall === Q.wall && P.at === Q.at)) return { height: null, square: snapOn };
+    if (rise.ref === 'padlo') return rise.mm === null ? { text: 'Írd be, a padlótól milyen magasan menjen a cső.' } : { height: rise.mm, square: true };
+    var u = ET.pipeUnder(home, (P.on === 'fal' ? [P.room] : []).concat(Q.room), below()); return u.code ? { text: u.text, room: u.code === 'belmagassag' ? u.room : null } : { height: u.height, square: true };
+  }
+  // Az a szoba, amelynek a belmagassága nélkül nem folytatható a cső a mennyezet alatt
+  function askRoom() {
+    if (!laid || surf !== 'fal' || rise.ref !== 'alatt') return null; var home = ui.plan().home, stops = ET.pipeStops(home, laid), P = stops[stops.length - 1];
+    return [P.on === 'fal' ? P.room : null, laid.ask].map(function (id) { return id && byId(home.rooms, id); }).filter(function (r) { return r && r.height === null; })[0] || null;
+  }
   function laidShape(home, lay, d, to) { return ET.pipeShape(home, { a: d.a, b: to || null, runs: d.runs }, lay); }
   function laidInk() { var p = ui.plan(), lay = layout(p); return { outs: [], dims: [], guides: [], pipe: { shape: laidShape(p.home, lay, laid), from: ET.pipeSpot(lay, ET.fittingById(p.home, laid.a)) } }; }
   function laidText() {
-    var p = ui.plan(), n = count(laid); if (n) return '<span>Eddig <b>' + about(laidShape(p.home, layout(p), laid).known) + '</b></span> Következő pont, vagy a végén szerelvény.';
+    var p = ui.plan(), n = count(laid), r = askRoom(); if (r) return '<span class="over">Hiányzik a belmagasság: ' + ui.esc(label(p, r)) + '.</span> Írd be a „?” mezőbe.'; if (n) return '<span>Eddig <b>' + about(laidShape(p.home, layout(p), laid).known) + '</b></span> Következő pont, vagy a végén szerelvény.';
     return laid.last && !laid.back.length ? '<span>Kész: <b>' + about(laid.len) + '</b></span> Innen folytathatod.' : 'Innen indul: ' + ui.esc(ET.fittingName(ET.fittingById(p.home, laid.a))) + '. Koppints tovább.';
   }
   // Ami a rajzoláskor derül ki: az első hiba szövege, vagy ''. A félkész végről nem szól
@@ -1981,34 +2000,37 @@
   function sayPipe(shape, was, more) { say('<b>' + about(shape.known) + '</b>' + (wrong(shape) || '<small>' + (was === null ? '' : '+' + about(Math.max(0, shape.known - was)) + ' ') + more + '</small>')); }
   function aimOn(a, on, p, near) { return ET.aimPipe(a.base, a.lay, on, p, { snap: snapOn, tol: a.tol, reach: BAND / camOf(a.svg, sizeOf(a.svg)).k, near: near, prefer: near.map(function (q) { return q && q.wall; }) }); }
   function stepPipe(a, p, x, y) {
-    var hit = pickFit(a.svg, x, y), f = hit && hit.q.f, on = surf, way, got, was, d, stops; a.start = a.end = a.next = a.over = null;
+    var hit = pickFit(a.svg, x, y), f = hit && hit.q.f, on = surf, way, got, was, d, stops; a.start = a.end = a.next = a.over = a.stop = null;
     if (!laid) {
       a.over = pipeUnder(a.svg, x, y, null, hit); if (a.over) { say('<b>Cső</b><small>megnyitás</small>'); return; }
       if (!f) { say(ET.fittings(a.base).length > 1 ? 'Előbb a kezdő szerelvényre koppints.' : 'Előbb tegyél le legalább két szerelvényt.', true); return; }
       a.start = f.id; a.ink.pipe = { from: ET.pipeSpot(a.lay, f) }; say('<b>' + ui.esc(ET.fittingName(f)) + '</b><small>innen indul</small>'); return;
     }
-    d = { a: laid.a, runs: laid.runs }; way = { height: laid.height, square: snapOn }; was = laidShape(a.base, a.lay, d).known; a.ink.pipe = laidInk().pipe; stops = ET.pipeStops(a.base, d);
+    d = { a: laid.a, runs: laid.runs }; was = laidShape(a.base, a.lay, d).known; a.ink.pipe = laidInk().pipe; stops = ET.pipeStops(a.base, d);
     if (f && f.id === laid.a) { say(count(laid) ? 'Ide nem érkezhet: innen indult a cső.' : '<b>' + ui.esc(ET.fittingName(f)) + '</b><small>innen indul</small>', !!count(laid)); return; }
     if (f) {
       if (f.on !== 'fal') on = 'fodem'; // a mennyezeti szerelvényhez csak a födémben lehet érkezni
+      way = wayOf(a.base, on, stops[stops.length - 1], f, true); if (way.text) { a.stop = way; say(ui.esc(way.text), true); return; }
       d.runs = ET.pipeEnd(a.base, d, on, f, way); a.end = { b: f.id, runs: d.runs }; a.ink.pipe.shape = laidShape(a.base, a.lay, d, f.id); a.ink.pipe.end = ET.pipeSpot(a.lay, f); a.end.len = a.ink.pipe.shape.known;
       sayPipe(a.ink.pipe.shape, null, ui.esc(ET.fittingName(f)) + (on !== surf ? ', ' + SURF[on].on : '') + ' a vége'); return;
     }
     got = aimOn(a, on, p, [stops[stops.length - 1]]); if (!got) { say('Itt nincs szoba. Koppints egy szobába vagy a falára.', true); return; }
+    way = wayOf(a.base, on, stops[stops.length - 1], got.place); if (way.text) { a.stop = way; say(ui.esc(way.text), true); return; }
     a.next = ET.pipeTo(a.base, d, on, got.place, way); if (!a.next) { say('Húzd odébb a következő pontig.'); return; }
     d.runs = a.next; a.ink.pipe.shape = laidShape(a.base, a.lay, d); a.ink.pipe.aim = ET.pipeSpot(a.lay, Object.assign({ on: on }, got.place)); a.ink.guides = got.guides;
-    var h = level(d); if (laid.height !== null) h = laid.height; sayPipe(a.ink.pipe.shape, was, on === 'fal' ? wallNo(find(ui.plan(), got.place.room), got.place.wall) + '. fal' + (h === null ? '' : ', ' + cm(h) + ' magasan') : SURF[on].on);
+    var h = ET.pipeLevel(a.base, d); sayPipe(a.ink.pipe.shape, was, on === 'fal' ? wallNo(find(ui.plan(), got.place.room), got.place.wall) + '. fal' + (rise.ref === 'alatt' ? ', mennyezet alatt ' + cm(below()) : h === null ? '' : ', ' + cm(h) + ' magasan') : SURF[on].on);
   }
   function donePipe(a) {
     var res, home = ui.plan().home, f;
     if (a.over) return pipeSheet(a.over);
     if (!laid) {
       if (!a.start) { hint(ET.fittings(home).length > 1 ? PIPE_TOOL.say : 'A cső két szerelvény között megy. Előbb tedd le a helyére az elosztót és a dugaljat.'); return null; }
-      f = ET.fittingById(home, a.start); laid = { a: a.start, runs: [], height: null, back: [] }; if (f.on !== 'fal') setSurf('fodem');
+      f = ET.fittingById(home, a.start); laid = { a: a.start, runs: [], back: [] }; if (f.on !== 'fal') setSurf('fodem');
     } else if (a.end) {
       res = pipeCommit(function (p) { return ET.addPipe(p.home, { a: laid.a, b: a.end.b, runs: a.end.runs }); }); if (!res.ok) { hint(res.text); return null; }
-      laid = { a: a.end.b, runs: [], height: null, back: [], prev: laid, last: res.pipe.id, len: a.end.len }; if (ET.fittingById(ui.plan().home, laid.a).on !== 'fal') setSurf('fodem');
+      laid = { a: a.end.b, runs: [], back: [], prev: laid, last: res.pipe.id, len: a.end.len }; if (ET.fittingById(ui.plan().home, laid.a).on !== 'fal') setSurf('fodem');
     } else if (a.next) { laid.back.push(laid.runs); laid.runs = a.next; laid.told = false; }
+    else if (a.stop) { laid.ask = a.stop.room; hint(a.stop.text); }
     ui.render(); return null;
   }
   function setSurf(on) { surf = on; veiled[on] = false; }
@@ -2020,7 +2042,7 @@
     paintTools(); repaint(); ui.render();
   }
   // Más eszközre, nézetre váltáskor: a félkész cső megmarad, de nincs a tervben, erről szólunk
-  function leavePipe() { if (!laid) return; if (count(laid)) hint('A félkész cső még nincs a tervben, mert a vége nem ért szerelvényhez. A Cső eszközzel folytathatod.'); else laid = null; }
+  function leavePipe() { if (!laid) return; if (count(laid)) hint('A félkész cső még nincs a tervben, mert a vége nem ért szerelvényhez. A Cső eszközzel folytathatod.'); else { laid = null; rise = RISE; } }
   function hasStops(home, d) { return !!ET.fittingById(home, d.a) && d.runs.every(function (r) { return r.pts.every(function (q) { var room = byId(home.rooms, q.room); return room && (!q.wall || byId(room.walls, q.wall)); }); }); }
   // Visszavonás és törlés után: a félkész cső az utolsó meglévő állapotból folytatható
   function checkLaid() {
@@ -2075,9 +2097,16 @@
   function pipeKinds(t) {
     var home = ui.plan().home, keys = Object.keys(SURF); if (t !== 'cso' && !(home && home.pipes && home.pipes.length)) return '';
     if (t !== 'cso') return '<div class="hf-kinds hp-kinds" role="group" aria-label="Melyik cső látszik">' + keys.map(function (k) { return '<button type="button" role="switch" data-act="hpshow" data-v="' + k + '" data-key="hpshow:' + k + '" aria-checked="' + !veiled[k] + '">' + sample(k) + '<span>' + SURF[k].name + '</span></button>'; }).join('') + '</div>';
-    var h = laid && level(laid);
     return '<div class="hf-kinds hp-kinds" role="radiogroup" aria-label="Hol megy a cső">' + keys.map(function (k) { return '<button type="button" role="radio" data-act="hpon" data-v="' + k + '" data-key="hpon:' + k + '" aria-checked="' + (surf === k) + '">' + sample(k) + '<span>' + SURF[k].name + '</span></button>'; }).join('') +
-      (laid && surf === 'fal' ? '<label class="hp-level' + (h === null ? ' need' : '') + '"><input data-key="room:hp:run" inputmode="decimal" autocomplete="off" placeholder="?" aria-label="Magasság a falban, cm" value="' + (h === null ? '' : tall(h)) + '"><i>cm</i></label>' : '') + '</div>';
+      '</div>' + (surf === 'fal' ? liftRow(home) : '');
+  }
+  // A fali cső magassága rajzoláskor: honnan mérve, és mennyi. Ha a belmagasság hiányzik, annak a helye
+  function liftRow(home) {
+    var r = askRoom(), h = rise.ref === 'alatt' ? below() : rise.ref === 'padlo' ? rise.mm : laid ? ET.pipeLevel(home, laid) : null, none = rise.ref === 'szomszed' && !laid;
+    function field(key, name, mm, pre) { return '<label class="hp-level' + (mm === null ? ' need' : '') + (pre ? ' hp-ask' : '') + '">' + (pre ? '<b>' + pre + '</b>' : '') + '<input data-key="room:hp:' + key + '" inputmode="decimal" autocomplete="off" placeholder="?" aria-label="' + ui.esc(name) + '" value="' + (mm === null ? '' : tall(mm)) + '"><i>cm</i></label>'; }
+    return '<div class="hp-lift"><div class="hp-from" role="radiogroup" aria-label="A fali cső magassága">' + [['alatt', 'Mennyezet alatt'], ['padlo', 'Padlótól'], ['szomszed', 'Szerelvénynél']].map(function (x) {
+      return '<button type="button" role="radio" data-act="hplift" data-v="' + x[0] + '" data-key="hplift:' + x[0] + '" aria-checked="' + (rise.ref === x[0]) + '"' + (x[0] === 'szomszed' ? ' aria-label="A szomszédos szerelvény magasságán"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>' +
+      (r ? field('room', 'Belmagasság, ' + label(ui.plan(), r) + ', cm', null, 'Belmag.') : none ? '' : field('run', rise.ref === 'alatt' ? 'A mennyezet alatt, cm' : 'A kész padlótól, cm', h)) + '</div>';
   }
 
   // ---- A cső lapja ----
@@ -2102,23 +2131,56 @@
       head: head('Cső · ' + (shape.len === null ? '?' : about(shape.len)), shape.len === null && shape.known ? 'az ismert rész ' + about(shape.known) : ''),
       body: '<p class="hp-ends">' + ui.esc(ET.pipeName(p.home, c)) + '</p><div class="hp-sum">' + Object.keys(SURF).filter(function (k) { return shape.by[k] !== 0; }).map(function (k) { return '<span>' + sample(k) + SURF[k].name + ' <b>' + (shape.by[k] === null ? '?' : about(shape.by[k])) + '</b></span>'; }).join('') + '</div>' +
         alerts(shape.issues.reduce(function (l, e) { var o = l.filter(function (x) { return x.said === e.text; })[0]; if (o) o.text = e.text.replace(/\.$/, '') + ' (' + ++o.n + ' helyen).'; else l.push({ level: e.level, text: e.text, said: e.text, n: 1 }); return l; }, [])) + (q ? segR('Töréspont', 'room:hp:on', run, Object.keys(SURF).map(function (k) { return { v: k, t: SURF[k].name }; })) : '') +
-        (run === 'fal' ? row('Magasság', box(s, 'Magasság', 'room:hp:height', q.height, q.height === null ? '' : tall(q.height), 'cm'), { sub: 'a kész padlótól' }) : '') + fitWhy(s),
+        (run === 'fal' ? pointRow(p, s, q) : q ? '' : levelRows(p, s, c)) + fitWhy(s),
       foot: '<div class="hs-foot hp-foot"><button type="button" class="btn del" data-act="hpdel" data-key="act:hpdel">' + ui.ic('trash', 'sm') + ' Cső törlése</button>' +
         (q ? '<button type="button" class="btn" data-act="hpptdel" data-key="act:hpptdel">' + ui.ic('x', 'sm') + ' Pont törlése</button>' : s.mark ? '<button type="button" class="btn primary" data-act="hpadd" data-key="act:hpadd">' + ui.ic('plus', 'sm') + ' Pont ide</button>' : '') + '</div>'
     };
   }
+  function refRow(ref) { return segR('Honnan mérve', 'room:hp:ref', ref, [{ v: 'alatt', t: 'Mennyezettől' }, { v: 'padlo', t: 'Padlótól' }]); }
+  // Egy fali töréspont magassága
+  function pointRow(p, s, q) {
+    var r = find(p, q.room), ref = s.ref || 'padlo', mm = ref === 'padlo' ? q.height : r && r.height !== null && q.height !== null ? r.height - q.height : null;
+    return row('Magasság', box(s, 'Magasság', 'room:hp:height', mm, mm === null ? '' : tall(mm), 'cm'), { sub: ref === 'padlo' ? 'a kész padlótól' : r && r.height === null ? 'hiányzik a belmagasság' : 'a mennyezet alatt', warn: ref !== 'padlo' && r && r.height === null }) + refRow(ref);
+  }
+  // Az egész cső magassága a falban
+  function levelRows(p, s, c) {
+    var L = ET.pipeHeight(p.home, c), end, ref, mm, lacks, base = ET.pipeBelow(p.home), chips = ''; if (!L) return '';
+    lacks = L.rooms.map(function (id) { return find(p, id); }).filter(function (r) { return r && r.height === null; })[0]; ref = s.ref || (lacks ? 'padlo' : 'alatt'); mm = ref === 'padlo' ? L.height : L.under;
+    end = [c.a, c.b].map(function (id) { return ET.fittingById(p.home, id); }).filter(function (f) { return f && f.on === 'fal' && f.height !== null; })[0];
+    if (!lacks && L.under !== base) chips += '<button type="button" class="chip" data-act="hpbase" data-key="act:hpbase">' + cm(base) + ' <small>a mennyezet alatt</small></button>';
+    if (end && L.height !== end.height) chips += '<button type="button" class="chip" data-act="hplevel" data-mm="' + end.height + '" data-key="act:hplevel">' + cm(end.height) + ' <small>' + ui.esc(ET.fittingName(end).toLowerCase()) + ' magassága</small></button>';
+    return row('Magasság a falban', box(s, 'Magasság a falban', 'room:hp:level', mm, mm === null ? '' : tall(mm), 'cm'), { sub: ref === 'alatt' && lacks ? 'hiányzik a belmagasság: ' + label(p, lacks) : mm === null && L.mixed ? 'most több magasságban megy' : ref === 'padlo' ? 'a kész padlótól' : 'a mennyezet alatt', warn: ref === 'alatt' && !!lacks }) + refRow(ref) + (chips ? '<div class="offer hf-offer">' + chips + '</div>' : '');
+  }
+  function setLevel(s, to) {
+    var res; s.bad = {}; s.why = {}; res = pipeCommit(function (p) { var was = JSON.stringify(pipeById(s.pipe)), r = ET.setPipeHeight(p.home, s.pipe, to); return r.ok && JSON.stringify(r.pipe) === was ? { ok: false } : r; });
+    if (res.text) hint(res.text); ui.render(); return res;
+  }
   function depthRows(p, s) {
     var own = p.home && p.home.depths || {};
-    return [['aljzat', 'Cső az aljzatban', 'a kész padló alatt'], ['fodem', 'Cső a födémben', 'a mennyezet fölött']].map(function (t) {
-      var v = ET.pipeDepth(p.home, t[0]), base = cm(ET.PIPE_DEPTHS[t[0]]); return row(t[1], box(s, t[1], 'room:hp:depth:' + t[0], v, tall(v), 'cm'), { sub: t[2] + (own[t[0]] === undefined ? ', javaslat' : ', javaslat: ' + base) });
+    var low = p.home && p.home.below, now = ET.pipeBelow(p.home);
+    return row('Cső a falban', box(s, 'Cső a falban', 'room:hp:depth:fal', now, tall(now), 'cm'), { sub: 'új csőnél, a mennyezet alatt, alapérték' + (low === undefined ? '' : ': ' + cm(ET.PIPE_BELOW)) }) + [['aljzat', 'Cső az aljzatban', 'a kész padló alatt'], ['fodem', 'Cső a födémben', 'a mennyezet fölött']].map(function (t) {
+      var v = ET.pipeDepth(p.home, t[0]), base = cm(ET.PIPE_DEPTHS[t[0]]); return row(t[1], box(s, t[1], 'room:hp:depth:' + t[0], v, tall(v), 'cm'), { sub: t[2] + (own[t[0]] === undefined ? ', alapérték' : ', alapérték: ' + base) });
     }).join('');
   }
   function pipeField(s, key, v) {
     var full = 'room:hp:' + key, mm, res, home = ui.plan().home;
     if (key === 'run') {
-      mm = readHeight(v); if (!laid) return; if (mm === undefined) hint('A magasságot centiben írd, például 230.'); else laid.height = mm; ui.render(); return;
+      mm = readBelow(v); if (mm === undefined) hint('A magasságot centiben írd, például ' + (rise.ref === 'alatt' ? '40.' : '230.')); else rise = { ref: rise.ref === 'szomszed' && mm !== null ? 'padlo' : rise.ref, mm: mm }; ui.render(); return;
+    }
+    if (key === 'room') {
+      mm = readHeight(v); var ask = askRoom(); if (mm === undefined) hint('A belmagasságot centiben írd, például 270.'); else if (ask && mm) ui.commitOp(function (p) { find(p, ask.id).height = mm; return { ok: true }; }); ui.render(); return;
     }
     if (!s) return; s.bad = s.bad || {}; s.why = s.why || {}; delete s.bad[full]; delete s.why[full]; function no(why) { s.bad[full] = v; s.why[full] = why; ui.render(); }
+    if (key === 'ref') { s.ref = v; ui.render(); return; }
+    if (key === 'depth:fal') {
+      mm = readBelow(v); if (mm === undefined) { no('Írd be centiben, mennyivel menjen a mennyezet alatt, például 40.'); return; }
+      ui.commitOp(function (p) { return { ok: ET.setPipeBelow(p.home, mm) }; }); ui.render(); return;
+    }
+    if (key === 'level') {
+      var L = ET.pipeHeight(home, pipeById(s.pipe)), under = (s.ref || (L && L.rooms.some(function (id) { return find(ui.plan(), id).height === null; }) ? 'padlo' : 'alatt')) === 'alatt'; mm = readBelow(v);
+      if (mm === undefined || mm === null) { no('A magasságot centiben írd, például ' + (under ? '40.' : '230.')); return; }
+      res = setLevel(s, under ? { below: mm } : { height: mm }); return;
+    }
     if (key.indexOf('depth:') === 0) {
       mm = readThick(v); if (mm === undefined) { no('A mélységet centiben írd, például 8.'); return; }
       ui.commitOp(function (p) { return { ok: ET.setPipeDepth(p.home, key.slice(6), mm) }; }); ui.render(); return;
@@ -2127,7 +2189,8 @@
       res = pipeCommit(function (p) { return byId(ET.pipeStops(p.home, pipeById(s.pipe)), s.pt).on === v ? { ok: false } : ET.setPipePointOn(p.home, s.pipe, s.pt, v, layout(p)); }); veiled[v] = false;
       if (res.whole) hint('Az aljzatból a födémbe csak falban lehet átmenni, ezért a teljes rész átkerült. Visszavonható.'); else if (res.text) hint(res.text); ui.render(); return;
     }
-    mm = readHeight(v); if (mm === undefined) { no('A magasságot centiben írd, például 230.'); return; }
+    mm = s.ref === 'alatt' ? readBelow(v) : readHeight(v); if (mm === undefined) { no('A magasságot centiben írd, például ' + (s.ref === 'alatt' ? '40.' : '230.')); return; }
+    if (s.ref === 'alatt' && mm !== null) { var at = pipeStop(s.pipe, s.pt), up = ET.pipeUnder(home, [at.room], mm); if (up.code) { no(up.text); return; } mm = up.height; }
     res = pipeCommit(function (p) { var q = byId(ET.pipeStops(p.home, pipeById(s.pipe)), s.pt); return !q || q.height === mm ? { ok: false } : ET.movePipePoint(p.home, s.pipe, s.pt, { height: mm }); }); if (res.text) no(res.text); else ui.render();
   }
   function pipeClick(act, el) {
@@ -2136,7 +2199,10 @@
       case 'hpon': setSurf(v); ui.store.set('et.pipeon', v); ui.render(); break;
       case 'hpshow': veiled[v] = !veiled[v]; if (s && s.kind === 'pipe') { leaveOpening(); ui.closeSheet(); } ui.render(); break;
       case 'hpback': backPipe(); break;
-      case 'hpdone': if (count(laid)) hint('A félbehagyott rész nem került a tervbe, mert a vége nem ért szerelvényhez.'); laid = null; ui.render(); break;
+      case 'hpdone': if (count(laid)) hint('A félbehagyott rész nem került a tervbe, mert a vége nem ért szerelvényhez.'); laid = null; rise = RISE; ui.render(); break;
+      case 'hplift': rise = { ref: v, mm: null }; ui.render(); break;
+      case 'hplevel': setLevel(s, { height: Number(el.getAttribute('data-mm')) }); break;
+      case 'hpbase': setLevel(s, { below: ET.pipeBelow(p.home) }); break;
       case 'hpdel': c = ET.pipeName(p.home, pipeById(s.pipe)); s.bad = {}; ui.commitOp(function (p) { return { ok: ET.removePipe(p.home, s.pipe) }; }); ui.closeSheet(); ui.toast('Cső törölve (' + c + '). Visszavonható.'); break;
       case 'hpptdel': { var pt = s.pt; s.bad = {}; s.why = {}; res = pipeCommit(function (p) { return ET.removePipePoint(p.home, s.pipe, pt); }); if (res.ok) s.pt = null; else hint(res.text); ui.render(); break; }
       case 'hpadd': { // a jelhez legközelebbi rész a mostani alakon
@@ -2459,7 +2525,7 @@
     if (hm) hm.classList.toggle('side', roomy() && document.getElementById('sheet').open && sideways());
     if (!hm && laid && laid.back.length && !laid.told) { laid.told = true; leavePipe(); }
     if (st && st.firstElementChild.getAttribute('data-on') !== JSON.stringify(onOf(p))) st.firstElementChild.outerHTML = stage(p); // más szoba vagy nyílás lett kiválasztva
-    if (host) root.Home3D.show(p.home, { host: host, fix: todoGo, leave: function () { show('plan'); } }); else root.Home3D.close();
+    if (host) root.Home3D.show(p.home, { host: host, hidden: veiled, fix: todoGo, leave: function () { show('plan'); } }); else root.Home3D.close();
     if (hm) hm.classList.toggle('hd-full', roomy()); paintTools(); fadeTools(true); document.querySelectorAll('svg.plan').forEach(place); markWall();
   }
 

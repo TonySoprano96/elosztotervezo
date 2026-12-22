@@ -49,7 +49,9 @@ Az 1. szakaszt egyik sem akadályozza. Az „Előtte” oszlop mutatja, melyik f
 | K5 | Hány vezeték megy a kapcsolókhoz és a lámpákhoz? | Lásd a „Vezetékek száma” táblázatot | 14. |
 | K6 | A feszültségeséshez a 20%-kal növelt hosszal számoljunk? | Igen, ez a biztonságosabb | 17. |
 
-K2 és K3: a felhasználó 2026-12-22-én jóváhagyta a javasolt értékeket (`js/home-data.js`), tervenként átírhatók. A képernyőn a „javaslat” szó a következő körben „alapérték”-re cserélendő.
+K2 és K3: a felhasználó 2026-12-22-én jóváhagyta a javasolt értékeket (`js/home-data.js`), tervenként átírhatók. A képernyőn a „javaslat” szó „alapérték”-re cserélendő (12/b).
+
+Fali cső alapmagassága: 40 cm-rel a kész mennyezet alatt (a felhasználó döntése, 2026-12-22), csövenként átírható. K1 eldőlt (2026-12-22): a csőbe mindig egyerű vezeték megy, kábel nem.
 
 ### Vezetékek száma (K5, jóváhagyandó)
 
@@ -152,7 +154,13 @@ A darabszám minden csőszakaszon átírható.
   - Kész, ha: telefonon, tetszőleges töréspontokkal berajzolható egy cső a dugaljtól az elosztóig; a pont a közeli szerelvényhez, falhoz és derékszöghöz igazodik, de ez kikapcsolható; sorban több szerelvény is felfűzhető; a három felület színben és vonalfajtában is eltér, fekete-fehérben is megkülönböztethető; felületenként ki-be kapcsolható; nyíláson átmenő fali csövet jelez
 - [ ] 10. Falnézet (a 12. után, mert a felhasználó előbb a szerelvényeket és a nyomvonalat kérte)
   - Kész, ha: bármelyik fal szemből megnyitható, a nyílások és szerelvények mérethelyesen, a saroktól és padlótól mért méretekkel látszanak; itt is letehető és húzható szerelvény; a falak között lapozni lehet; az alaprajz és a falnézet mindig ugyanazt mutatja
-- [ ] 13. Körök hozzárendelése és nyomvonal 3D-ben
+- [x] 12/b. Nyomvonal 3D-ben, a fali cső 40 cm-rel a mennyezet alatt (a felhasználó iPades rajza, 2026-12-22)
+  - Kész, ha: új fali cső a dugaljtól függőlegesen fel, a mennyezet alatt 40 cm-rel végig, majd le az elosztóba megy; a magasság rajzoláskor és utólag csövenként átírható; a meglévő csövek nem változnak; 3D-ben a falban, aljzatban és födémben futó cső is a számított helyén látszik, a felületek színe egyezik az alaprajzzal
+- [ ] 12/d. Csővastagság csövenként (a felhasználó kérése, 2026-12-22: „lehessen állítani, hogy milyen vastag cső, gégecső”)
+  - Kész, ha: 16, 20, 25, 32 mm és saját méret választható rajzoláskor és utólag, csövenként; nincs alapméret (a felhasználó: „Nincs leggyakrabban, mindegyik fajtát, attól függ”): az első csőnél a program kérdezi, utána a legutóbbi marad beállítva; méret nélküli cső is megmaradhat, jelzéssel; a méret az alaprajzon és 3D-ben is leolvasható; a régi csövek változatlanok, méret nélkül nyílnak
+- [ ] 12/c. A cső húzás közben élőben követi a szerelvényt
+  - Kész, ha: szerelvény, pont, fal és szoba húzásakor a hozzá tartozó csövek a rajzon folyamatosan követik, az elengedéskor kapott állapottal egyezően; a megszakított húzás nem módosít semmit; nagy lakásnál sem akad
+- [ ] 13. Körök hozzárendelése, körönkénti szín és kiemelés
   - Kész, ha: szerelvényhez a terv meglévő köre rendelhető, vagy innen új kör vehető fel; a kör törlésekor a szerelvény megmarad „nincs körhöz rendelve” jellel; egy kör kiválasztásakor az összes szerelvénye és csöve kiemelődik alaprajzon, falnézeten és 3D-ben; 3D-ben az aljzatban és födémben futó cső is látszik
 
 **Megálló: a felhasználó kipróbálja, és jóváhagyja a számpéldákat. A 3. szakasz enélkül nem indulhat.**
