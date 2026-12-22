@@ -1,6 +1,7 @@
 /* Lakástervező – a lakás adatmodellje és a szobák mértana. Nincs benne képernyőkezelés, ezért külön is tesztelhető (tests/home.test.js).
 
-   p.home = { rooms: [szoba] }   – csak akkor van a tervben, ha a felhasználó vett fel lakást
+   p.home = { rooms: [szoba], links: [kötés], thick: a legutóbb megadott falvastagság, csak ajánlat }
+            – csak akkor van a tervben, ha a felhasználó vett fel lakást; a links és a thick csak az első kötéstől
    szoba  = { id, name, height: belmagasság, level: szint (0 = földszint), walls: [fal], openings: [nyílás] }
    fal    = { id, len: hossz, turn: a fal végén lévő sarok iránya, 'jobb' vagy 'bal' }
             A falak abban a sorrendben állnak, ahogy a szobából a falakra nézve balról jobbra körbeérünk (felülről nézve az
@@ -8,8 +9,14 @@
    nyílás = { id, type: az ET.OPENINGS egyike, wall: a fal azonosítója, left: a fal bal sarkától a nyílás bal széléig, width, height,
               sill: parapetmagasság (csak ablaknál),
               hinge: a pánt oldala, 'bal' vagy 'jobb', swing: 'be' = ebbe a szobába nyílik, 'ki' = innen kifelé (csak ajtónál) }
-            A left, a hinge és a swing mindig a nyílás saját szobájából nézve értendő. A közös ajtó a másik szobából nézve
-            ugyanaz az ajtó, fordított hinge és swing értékkel, ezért elég egy helyen tárolni.
+            A left, a hinge és a swing mindig a nyílás saját szobájából nézve értendő.
+   kötés  = két szobát illeszt egymáshoz. A sorrendjük számít: ellentmondásnál a korábban megadott érvényes.
+            { id, type: 'ajto', a, b: a két nyílás azonosítója, thick: falvastagság }
+              A közös ajtó (átjáró) mindkét szobában megvan, mindkettőben a saját bal sarkától mért left értékkel. A fajtája, a mérete
+              és a nyitása közös: az ET.setShared mindkét oldalra írja, a hinge és a swing a túloldalon fordított. Egynek számít: ET.homeOpenings.
+            { id, type: 'fal', a, b: a két egymás felé néző fal azonosítója, end: 'bal' | 'jobb', shift, thick }
+              Kézi igazítás. Az a szobájából a falra nézve a két fal bal (jobb) vége egy vonalban van, a b ettől shift-tel jobbra (mínusz: balra).
+            A szobák ebből számolt helye és elforgatása nem tárolódik: ET.homeLayout.
 
    Minden méret egész milliméter. null = még nem ismert: a program nem talál ki helyette értéket, a hiányt a képernyő jelzi.
    A nyílás a fal azonosítójára hivatkozik, nem a sorszámára, így fal beszúrásakor és törlésekor is a helyén marad.
@@ -73,6 +80,8 @@
     if (!isObj(p.home)) { delete p.home; return; }
     var ids = Object.create(null);
     p.home.rooms = objects(p.home.rooms); p.home.rooms.forEach(function (r) { fixRoom(r, ids); });
+    if (p.home.thick !== undefined && (p.home.thick = whole(p.home.thick, 0)) === null) delete p.home.thick;
+    if (Array.isArray(p.home.links)) ET.fixLinks(p.home, ids); else delete p.home.links;
   };
 
   // Új szoba és új nyílás a megadott adatokból; ami nincs megadva, az null. room: ahová a nyílás kerül
@@ -122,6 +131,12 @@
     return (names.length ? names.join(', ') + ' és ' : '') + last + ' fal';
   }
   function centi(mm) { return String(mm / 10).replace('.', ',') + ' cm'; }
+
+  // A szoba neve; ha több ugyanolyan van, a sorszámával együtt
+  ET.roomLabel = function (rooms, r) {
+    var name = r.name || 'Névtelen szoba', same = rooms.filter(function (x) { return (x.name || 'Névtelen szoba') === name; });
+    return same.length > 1 ? name + ' (' + (same.indexOf(r) + 1) + '.)' : name;
+  };
 
   // Egy irány záró hibája szövegben. axis: 'x' = az 1. fallal párhuzamos, 'y' = rá merőleges
   function gapText(walls, axis, diff) {
@@ -251,12 +266,19 @@
     return out;
   };
 
-  // A left-hez legközelebbi hely, ahol a nyílás elfér a falon, és nem ér bele másikba; null, ha sehol. Hiányzó szélességnél a bal széle számít
-  ET.slideOpening = function (room, o, left) {
+  /* A left-hez legközelebbi hely, ahol a nyílás elfér a falon, és nem ér bele másikba; null, ha sehol. Hiányzó szélességnél a bal széle számít.
+     twin: a közös ajtó túloldala { room, opening }: csak olyan hely jó, ahol az ellenkező irányba ugyanennyit mozdulva az is elfér */
+  ET.slideOpening = function (room, o, left, twin) {
     var w = o.width || 0, best = null;
-    ET.freeSpots(room, o.wall, o.id).forEach(function (g) {
-      if (g.to - g.from < w) return;
-      var at = Math.min(Math.max(left, g.from), g.to - w); if (best === null || Math.abs(at - left) < Math.abs(best - left)) best = at;
+    function ranges(r, x) { return ET.freeSpots(r, x.wall, x.id).map(function (g) { return { from: g.from, to: g.to - w }; }).filter(function (g) { return g.to >= g.from; }); }
+    var other = twin && twin.opening.left !== null && o.left !== null ? ranges(twin.room, twin.opening).map(function (g) {
+      var sum = o.left + twin.opening.left; return { from: sum - g.to, to: sum - g.from };
+    }) : [{ from: -Infinity, to: Infinity }];
+    ranges(room, o).forEach(function (g) {
+      other.forEach(function (h) {
+        var from = Math.max(g.from, h.from), to = Math.min(g.to, h.to), at = Math.min(Math.max(left, from), to);
+        if (to >= from && (best === null || Math.abs(at - left) < Math.abs(best - left))) best = at;
+      });
     });
     return best;
   };
@@ -289,18 +311,16 @@
     return b;
   };
 
-  // A szoba legnagyobb belső téglalapja: ide fér a neve. { x, y, w, h } mm-ben; nem összezáró alaknál a befoglaló téglalap
-  ET.roomCore = function (shape) {
-    var pts = shape.walls.map(function (w) { return w.from; }).concat(shape.walls.map(function (w) { return w.to; }));
-    function marks(k) { return pts.map(function (c) { return c[k]; }).sort(function (a, b) { return a - b; }).filter(function (v, i, l) { return !i || v !== l[i - 1]; }); }
-    var xs = marks('x'), ys = marks('y'), best = null, X = xs.length - 1, Y = ys.length - 1;
-    if (shape.area === null) return { x: xs[0], y: ys[0], w: xs[X] - xs[0], h: ys[Y] - ys[0] };
-    // a függőleges falak közül balra páratlan sok van: a cella a szobában van
-    function inside(i, j) {
-      var x = (xs[i] + xs[i + 1]) / 2, y = (ys[j] + ys[j + 1]) / 2;
-      return shape.walls.filter(function (w) { return w.dir.y && w.from.x < x && (w.from.y - y) * (w.to.y - y) < 0; }).length % 2 === 1;
-    }
-    var cells = ys.slice(1).map(function (_, j) { return xs.slice(1).map(function (_, i) { return inside(i, j); }); });
+  // A növekvő értékek, ismétlés nélkül
+  function marks(list) { return list.slice().sort(function (a, b) { return a - b; }).filter(function (v, i, l) { return !i || v !== l[i - 1]; }); }
+  // Benne van-e a pont az összezáró alakban: a függőleges falak közül balra páratlan sok van. Falra eső pontra nem használható
+  function within(shape, x, y) {
+    return shape.walls.filter(function (w) { return w.dir.y && w.from.x < x && (w.from.y - y) * (w.to.y - y) < 0; }).length % 2 === 1;
+  }
+  // Az xs, ys vonalak rácsán a legnagyobb téglalap, amelynek minden cellájára igaz az inside(x, y); null, ha nincs
+  function largest(xs, ys, inside) {
+    var best = null, X = xs.length - 1, Y = ys.length - 1;
+    var cells = ys.slice(1).map(function (y, j) { return xs.slice(1).map(function (x, i) { return inside((xs[i] + x) / 2, (ys[j] + y) / 2); }); });
     for (var i = 0; i < X; i++) for (var j = 0; j < Y; j++) {
       for (var end = X, k = j; k < Y; k++) {
         for (var e = i; e < end && cells[k][e]; e++);
@@ -310,24 +330,254 @@
       }
     }
     return best;
+  }
+
+  // A szoba legnagyobb belső téglalapja: ide fér a neve. { x, y, w, h } mm-ben; nem összezáró alaknál a befoglaló téglalap
+  ET.roomCore = function (shape) {
+    var pts = shape.walls.map(function (w) { return w.from; }).concat(shape.walls.map(function (w) { return w.to; }));
+    var xs = marks(pts.map(function (c) { return c.x; })), ys = marks(pts.map(function (c) { return c.y; }));
+    if (shape.area === null) return { x: xs[0], y: ys[0], w: xs[xs.length - 1] - xs[0], h: ys[ys.length - 1] - ys[0] };
+    return largest(xs, ys, function (x, y) { return within(shape, x, y); });
   };
 
-  /* A szobák helye az alaprajzon: { rooms: [{ room, shape, x, y }], w, h }. Az x, y a szoba 1. falának kezdőpontja, mm-ben.
-     Amíg a szobák nincsenek egymáshoz illesztve, sorban egymás mellett, átfedés nélkül állnak. A még nem rajzolható szoba kimarad. */
-  ET.ROOM_GAP = 500; // csak a rajzon: két szoba közti üres hely, mm
-  ET.homeLayout = function (rooms) {
-    var out = { rooms: [], w: 0, h: 0 }, G = ET.ROOM_GAP, sum = 0, x = 0, y = 0, tall = 0;
-    var list = rooms.map(function (r) {
-      var s = ET.roomShape(r); if (!s.walls.length) return null;
-      var b = ET.roomBox(r, s), w = b.r - b.l, h = b.b - b.t;
-      sum += (w + G) * (h + G); return { room: r, shape: s, l: b.l, t: b.t, w: w, h: h };
-    }).filter(Boolean);
-    var width = list.reduce(function (m, b) { return Math.max(m, b.w); }, Math.sqrt(sum)); // nagyjából négyzetes elrendezés, telefonon így a legnagyobb
-    list.forEach(function (b) {
-      if (x && x + b.w > width) { x = 0; y += tall + G; tall = 0; }
-      out.rooms.push({ room: b.room, shape: b.shape, x: x - b.l, y: y - b.t });
-      out.w = Math.max(out.w, x + b.w); out.h = Math.max(out.h, y + b.h); tall = Math.max(tall, b.h); x += b.w + G;
+  // ---- Szobák egymáshoz illesztése ----
+
+  // Hol van a lakásban: { room, item }; key: 'openings' vagy 'walls'
+  function lookup(rooms, key, id) {
+    for (var i = 0; i < rooms.length; i++) for (var j = 0; j < rooms[i][key].length; j++) if (rooms[i][key][j].id === id) return { room: rooms[i], item: rooms[i][key][j] };
+    return null;
+  }
+  function ends(rooms, l) { var key = l.type === 'fal' ? 'walls' : 'openings'; return { a: lookup(rooms, key, l.a), b: lookup(rooms, key, l.b) }; }
+
+  /* Az érvénytelen kötések elhagyása, helyben: nem létező vagy azonos szobában lévő fal vagy nyílás, ablak, másodszor is összekötött ajtó.
+     Megnyitáskor és minden módosítás után fut, így törléskor nem marad hibás hivatkozás. ids: a foglalt azonosítók, csak megnyitáskor. */
+  ET.fixLinks = function (home, ids) {
+    if (!home.links) return;
+    var used = Object.create(null);
+    home.links = objects(home.links).filter(function (l) {
+      if (l.type !== 'ajto' && l.type !== 'fal') return false;
+      l.a = text(l.a); l.b = text(l.b);
+      var e = ends(home.rooms, l); if (!e.a || !e.b || e.a.room === e.b.room) return false;
+      if (l.type === 'ajto') {
+        if (e.a.item.type === 'ablak' || e.b.item.type === 'ablak' || used[l.a] || used[l.b]) return false; used[l.a] = used[l.b] = true;
+      } else {
+        l.shift = whole(l.shift, -Infinity); if (l.end !== 'bal' && l.end !== 'jobb') l.end = null;
+      }
+      l.thick = whole(l.thick, 0); if (ids) fixId(l, ids);
+      return true;
     });
+  };
+
+  // A nyílás túloldala: { link, room, opening }, vagy null, ha nincs másik szobával összekötve
+  ET.twinOf = function (home, id) {
+    var l = (home.links || []).filter(function (x) { return x.type === 'ajto' && (x.a === id || x.b === id); })[0], t = l && lookup(home.rooms, 'openings', l.a === id ? l.b : l.a);
+    return t ? { link: l, room: t.room, opening: t.item } : null;
+  };
+
+  var SHARED = ['type', 'width', 'height', 'hinge', 'swing'], FLIP = { bal: 'jobb', jobb: 'bal', be: 'ki', ki: 'be' };
+  function known(v) { return v === undefined ? null : v; }
+  function flip(key, v) { return key === 'hinge' || key === 'swing' ? FLIP[v] || null : v; }
+  // A közös adat írása mindkét oldalon; value az id nyílás szobájából nézve. Össze nem kötött nyílásnál csak azt írja. Igaz, ha változott valami
+  ET.setShared = function (home, id, key, value) {
+    var me = lookup(home.rooms, 'openings', id).item, t = ET.twinOf(home, id), n = 0;
+    function put(o, v) { if (known(o[key]) !== v) { o[key] = v; n++; } }
+    put(me, value); if (t) put(t.opening, flip(key, value)); return n > 0;
+  };
+  // Amiben a közös ajtó két oldala eltér: [{ key, here, there }], mindkettő az a oldaláról nézve. A program nem dönt, a felhasználó választ.
+  ET.twinDiffs = function (a, b) {
+    var door = a.type === 'ajto' && b.type === 'ajto';
+    return SHARED.map(function (k) { return { key: k, here: known(a[k]), there: flip(k, known(b[k])) }; })
+      .filter(function (d) { return d.here !== d.there && (door || d.key !== 'hinge' && d.key !== 'swing'); });
+  };
+
+  function addLink(home, l) { l.id = uid(); (home.links = home.links || []).push(l); return l; }
+  /* Két szobában felvett nyílás ugyanaz az ajtó. Ami csak az egyik oldalon ismert, az a másikra is átkerül; amiben eltérnek, az marad, és kérdés lesz (twinDiffs).
+     A korábbi párjukat elengedik. */
+  ET.linkDoors = function (home, a, b) {
+    var A = lookup(home.rooms, 'openings', a), B = lookup(home.rooms, 'openings', b);
+    if (!A || !B || A.room === B.room || A.item.type === 'ablak' || B.item.type === 'ablak') return null;
+    home.links = (home.links || []).filter(function (l) { return l.type !== 'ajto' || [l.a, l.b].indexOf(a) < 0 && [l.a, l.b].indexOf(b) < 0; });
+    SHARED.forEach(function (k) {
+      var x = known(A.item[k]), y = known(B.item[k]); if (x === null && y !== null) A.item[k] = flip(k, y); if (y === null && x !== null) B.item[k] = flip(k, x);
+    });
+    return addLink(home, { type: 'ajto', a: a, b: b, thick: null });
+  };
+  // A túloldalon még nincs felvéve: ott is létrejön a wall falon, ugyanazzal a mérettel. A helyét (left) a túloldalról mérve kell megadni
+  ET.linkToWall = function (home, a, wall) {
+    var W = lookup(home.rooms, 'walls', wall), o = { type: lookup(home.rooms, 'openings', a).item.type, wall: wall }; if (!W) return null;
+    o = ET.newOpening(W.room, o); W.room.openings.push(o); return ET.linkDoors(home, a, o.id);
+  };
+  // Kézi igazítás. data: { a, b, end, shift, thick }, lásd a fájl elején
+  ET.linkWalls = function (home, data) { return addLink(home, { type: 'fal', a: data.a, b: data.b, end: data.end, shift: data.shift, thick: known(data.thick) }); };
+
+  // A falvastagságként már megadott értékek, a legutóbbi elöl. A program csak felajánlja őket
+  ET.knownThick = function (home) {
+    return [known(home.thick)].concat((home.links || []).map(function (l) { return l.thick; }).reverse()).filter(function (v, i, l) { return v !== null && l.indexOf(v) === i; });
+  };
+
+  // A lakás nyílásai, a közös ajtó csak egyszer: [{ type, room, opening, twin: { link, room, opening } vagy null }]
+  ET.homeOpenings = function (home) {
+    var out = [], seen = {};
+    home.rooms.forEach(function (r) { r.openings.forEach(function (o) {
+      if (seen[o.id]) return; var t = ET.twinOf(home, o.id); if (t) seen[t.opening.id] = true;
+      out.push({ type: o.type, room: r, opening: o, twin: t });
+    }); });
+    return out;
+  };
+
+  // r negyedfordulat az óramutató járása szerint
+  function turned(p, r) { for (r = (r % 4 + 4) % 4; r; r--) p = { x: 0 - p.y, y: p.x }; return { x: p.x, y: p.y }; }
+  function turnShape(s, r) {
+    if (!r) return s;
+    return { corners: s.corners.map(function (c) { return turned(c, r); }), area: s.area, gap: turned(s.gap, r), error: s.error, walls: s.walls.map(function (w) {
+      return { id: w.id, len: w.len, from: turned(w.from, r), to: turned(w.to, r), dir: turned(w.dir, r), inside: turned(w.inside, r) };
+    }) };
+  }
+  function dirNo(v) { return v.x ? (v.x > 0 ? 0 : 2) : v.y > 0 ? 1 : 3; }
+
+  var LINK_NAME = { ajto: 'Ajtó', atjaro: 'Átjáró', fal: 'Falhoz igazítás' };
+  /* Egy kötés a számoláshoz: { a, b: { i: a szoba sorszáma, wall: a fala a szoba alakjában, at: ennyire a fal bal sarkától }, thick }.
+     A két pont egymással szemben van, a falvastagság a távolságuk. Ha még hiányzik hozzá adat: { miss: szöveg } */
+  function anchor(rooms, shapes, l) {
+    var e = ends(rooms, l), miss = [], out = { thick: l.thick || 0 };
+    ['a', 'b'].forEach(function (k) {
+      var i = rooms.indexOf(e[k].room), o = e[k].item, id = l.type === 'fal' ? l[k] : o.wall, name = ET.roomLabel(rooms, e[k].room), w = shapes[i].walls.filter(function (x) { return x.id === id; })[0];
+      out[k] = { i: i, wall: w, at: 0 };
+      if (l.type === 'ajto' && !id) miss.push(name + ': melyik falon van'); else if (!w) miss.push(name + ': a szoba méretei');
+      if (l.type !== 'ajto') return;
+      if (o.left === null) miss.push(name + ': milyen messze van a bal saroktól');
+      if (o.width === null && k === 'a' || o.width === null && e.a.item.width !== null) miss.push('a szélessége');
+    });
+    if (l.type === 'fal' && (!l.end || l.shift === null)) miss.push('az eltolása');
+    if (miss.length) return { miss: miss.join('; ') };
+    // az a bal széle a b felől nézve a jobb szél. Eltérő szélességnél, amíg nincs eldöntve, a közepük kerül egymás elé
+    if (l.type === 'ajto') { out.a.at = e.a.item.left; out.b.at = e.b.item.left + Math.round((e.a.item.width + e.b.item.width) / 2); }
+    else if (l.end === 'bal') { out.a.at = l.shift; out.b.at = out.b.wall.len; } else out.a.at = out.a.wall.len + l.shift;
+    return out;
+  }
+  // A to szoba helye a from szoba helyéből: { rot, x, y }
+  function placeBy(from, to, thick, pos) {
+    var w = from.wall, rot = (dirNo(w.dir) + pos.rot + 6 - dirNo(to.wall.dir)) % 4;
+    var p = turned({ x: w.from.x + w.dir.x * from.at - w.inside.x * thick, y: w.from.y + w.dir.y * from.at - w.inside.y * thick }, pos.rot);
+    var q = turned({ x: to.wall.from.x + to.wall.dir.x * to.at, y: to.wall.from.y + to.wall.dir.y * to.at }, rot);
+    return { rot: rot, x: pos.x + p.x - q.x, y: pos.y + p.y - q.y };
+  }
+
+  /* A szobák helye az alaprajzon. Nem módosít semmit, és semmi nem tárolódik belőle. Minden méret mm, felülnézet, y lefelé nő.
+       rooms:  a rajzolható szobák, az eredeti sorrendben: [{ room, shape, x, y, rot, group }]
+               shape: az ET.roomShape eredménye, már elforgatva. A (0, 0) most is az 1. fal eleje, ez a rajzon az (x, y) pontba kerül,
+                      tehát egy pont helye: x + shape.walls[i].from.x. Az ET.openingPlace, roomBox, roomCore ezzel a shape-pel hívható.
+                      A fal from vége továbbra is a szobából nézve bal sarok, a dir és az inside is el van forgatva.
+               rot:   0–3 negyedfordulat az óramutató járása szerint
+               group: az egymáshoz illesztett szobáké azonos; a csoportok egymás mellett, átfedés nélkül állnak
+       w, h:   a teljes rajz mérete a (0, 0) ponttól
+       doors:  a közös ajtók és átjárók, mindegyik egyszer: [{ link, type, a, b: { room, opening }, thick, joined, box }]
+               link: a kötés azonosítója; thick: null, ha még nem ismert
+               joined: a két oldala a rajzon pontosan egymással szemben van
+               box: { x, y, w, h } az ajtónyílás a két falsík között, ha joined; ismeretlen vastagságnál az egyik mérete 0
+               A nyílás maga mindkét szoba openings listájában is ott van. Ami egyszer kell (ajtólap): annál, ahol a swing 'be'.
+       issues: [{ code, level, title, text, link, rooms: [azonosítók], … }]
+               'hianyos'   (warn):  a kötéshez még hiányzik adat, ezért a két szobát nem illeszti össze
+               'vastagsag' (warn):  nincs megadva a falvastagság; a két szoba addig fal nélkül ér össze
+               'elter'     (warn):  a közös ajtó két oldalán más a méret vagy a nyitás
+               'hurok'     (error): a körbeért kötések nem adnak ki közös helyet. A korábban megadott kötések érvényesek, ez nem.
+                                    along, across: az eltérés a fal mentén és rá merőlegesen, mm; from, to: hol lenne, illetve hol van a rajzon
+               'atfed'     (error): két szoba egymásba lóg; box: a legnagyobb közös téglalapjuk a rajzon
+               Ha az úton hiányzik egy falvastagság, a két utóbbi is csak warn, mert attól még változhat. */
+  ET.ROOM_GAP = 500; // csak a rajzon: két külön álló csoport közti üres hely, mm
+  ET.homeLayout = function (rooms, links) {
+    var G = ET.ROOM_GAP, out = { rooms: [], w: 0, h: 0, doors: [], issues: [] }, shapes = rooms.map(ET.roomShape), pos = [], used = [], checks = [];
+    rooms.forEach(function (r, i) { pos.push({ g: i, rot: 0, x: 0, y: 0 }); });
+    function name(i) { return ET.roomLabel(rooms, rooms[i]); }
+    // a két szobát összekötő, felhasznált kötések
+    function route(a, b, not) {
+      if (a === b) return [];
+      for (var k = 0; k < used.length; k++) {
+        var u = used[k], next = u.a.i === a ? u.b.i : u.b.i === a ? u.a.i : -1; if (next < 0 || not.indexOf(u) >= 0) continue;
+        var rest = route(next, b, not.concat(u)); if (rest) return [u].concat(rest);
+      }
+      return null;
+    }
+    function unsure(a, b) { return route(a, b, []).some(function (u) { return u.link.thick === null; }); }
+    var LATER = ' Hiányzik még egy falvastagság, attól ez változhat.';
+
+    (links || []).forEach(function (l) {
+      var e = ends(rooms, l); if (!e.a || !e.b || e.a.room === e.b.room) return;
+      var n = anchor(rooms, shapes, l), kind = l.type === 'fal' ? 'fal' : e.a.item.type || 'ajto', it = { link: l.id, rooms: [e.a.room.id, e.b.room.id] };
+      n.title = (LINK_NAME[kind] || 'Nyílás') + ', ' + [e.a, e.b].map(function (x) { return ET.roomLabel(rooms, x.room); }).join(' – '); n.link = l;
+      function issue(code, level, text, more) { var x = { code: code, level: level, title: n.title, text: text, link: it.link, rooms: it.rooms }; for (var k in more) x[k] = more[k]; out.issues.push(x); }
+      var door = l.type === 'ajto' ? { link: l.id, type: kind, a: { room: e.a.room, opening: e.a.item }, b: { room: e.b.room, opening: e.b.item }, thick: l.thick, joined: false, box: null } : null;
+      if (door) out.doors.push(door);
+      if (door && ET.twinDiffs(e.a.item, e.b.item).length) {
+        var d = ET.twinDiffs(e.a.item, e.b.item).filter(function (x) { return x.key === 'width' && x.here !== null && x.there !== null; })[0];
+        issue('elter', 'warn', d ? 'a szélessége a két oldalon nem egyforma: ' + centi(d.here) + ' és ' + centi(d.there) + '. Válaszd ki, melyik a jó.' : 'a két oldalon felvett adatai nem egyeznek. Válaszd ki, melyik a jó.');
+      }
+      if (l.thick === null) issue('vastagsag', 'warn', 'hiányzik a falvastagság. A két szoba addig fal nélkül ér össze a rajzon.');
+      if (n.miss) { issue('hianyos', 'warn', 'a két szoba még nincs összeillesztve, hiányzik: ' + n.miss + '.'); return; }
+
+      var A = pos[n.a.i], B = pos[n.b.i];
+      if (A.g !== B.g) {
+        // az a csoport marad a helyén, amelyikben a korábban felvett szoba van; a másik egészben fordul és mozdul
+        var stay = A.g < B.g, move = stay ? B : A, to = stay ? placeBy(n.a, n.b, n.thick, A) : placeBy(n.b, n.a, n.thick, B), g = move.g, old = { rot: move.rot, x: move.x, y: move.y };
+        pos.forEach(function (p) {
+          if (p.g !== g) return;
+          var v = turned({ x: p.x - old.x, y: p.y - old.y }, to.rot - old.rot + 4);
+          p.g = stay ? A.g : B.g; p.rot = (p.rot + to.rot - old.rot + 4) % 4; p.x = to.x + v.x; p.y = to.y + v.y;
+        });
+        used.push(n); if (door) door.joined = true;
+      } else checks.push(function () { // a helyek csak a végén véglegesek
+        var want = placeBy(n.a, n.b, n.thick, A), w = turned(n.a.wall.dir, A.rot), loose = unsure(n.a.i, n.b.i) || l.thick === null;
+        function spot(end, p, out) { var q = turned({ x: end.wall.from.x + end.wall.dir.x * end.at - end.wall.inside.x * out, y: end.wall.from.y + end.wall.dir.y * end.at - end.wall.inside.y * out }, p.rot); return { x: p.x + q.x, y: p.y + q.y }; }
+        var from = spot(n.a, A, n.thick), at = spot(n.b, B, 0), dx = at.x - from.x, dy = at.y - from.y, t;
+        if (want.rot === B.rot && !dx && !dy) { if (door) door.joined = true; return; }
+        var along = Math.abs(dx * w.x + dy * w.y), across = Math.abs(dx * w.y - dy * w.x), parts = [along ? 'a fal mentén ' + centi(along) : '', across ? 'a falra merőlegesen ' + centi(across) : ''].filter(Boolean).join(', ');
+        t = (want.rot === B.rot ? 'a két oldala nem ér össze: ' + parts + ' az eltérés.' : 'a két fal a rajzon nem egymással szemben áll' + (parts ? ', az eltérés ' + parts : '') + '. Ellenőrizd, melyik falon van.') +
+          ' A rajz a korábban megadott kötéseket követi.';
+        issue('hurok', loose ? 'warn' : 'error', t + (loose ? LATER : ''), { along: along, across: across, from: from, to: at, pair: [n.a.i, n.b.i] });
+      });
+    });
+    checks.forEach(function (f) { f(); });
+
+    // a csoportok egymás mellé, a méretük szerint nagyjából négyzetes elrendezésben, telefonon így a legnagyobb
+    var sum = 0, x = 0, y = 0, tall = 0, list = [], by = {};
+    rooms.forEach(function (r, i) {
+      if (!shapes[i].walls.length) return;
+      var p = pos[i], s = turnShape(shapes[i], p.rot), b = ET.roomBox(r, s), g = by[p.g];
+      if (!g) { g = by[p.g] = { l: Infinity, t: Infinity, r: -Infinity, b: -Infinity, no: list.length }; list.push(g); }
+      g.l = Math.min(g.l, p.x + b.l); g.t = Math.min(g.t, p.y + b.t); g.r = Math.max(g.r, p.x + b.r); g.b = Math.max(g.b, p.y + b.b);
+      out.rooms.push({ room: r, shape: s, x: p.x, y: p.y, rot: p.rot, group: g.no, i: i });
+    });
+    list.forEach(function (g) { g.w = g.r - g.l; g.h = g.b - g.t; sum += (g.w + G) * (g.h + G); });
+    var width = list.reduce(function (m, g) { return Math.max(m, g.w); }, Math.sqrt(sum));
+    list.forEach(function (g) {
+      if (x && x + g.w > width) { x = 0; y += tall + G; tall = 0; }
+      g.dx = x - g.l; g.dy = y - g.t;
+      out.w = Math.max(out.w, x + g.w); out.h = Math.max(out.h, y + g.h); tall = Math.max(tall, g.h); x += g.w + G;
+    });
+    function shift(i) { return by[pos[i].g]; }
+    out.rooms.forEach(function (it) { var g = list[it.group]; it.x += g.dx; it.y += g.dy; });
+    out.issues.forEach(function (e) {
+      if (!e.pair) return; var g = shift(e.pair[0]); delete e.pair;
+      e.from = { x: e.from.x + g.dx, y: e.from.y + g.dy }; e.to = { x: e.to.x + g.dx, y: e.to.y + g.dy };
+    });
+    function item(room) { return out.rooms.filter(function (it) { return it.room === room; })[0]; }
+    out.doors.forEach(function (d) {
+      if (!d.joined) return;
+      var pts = [d.a, d.b].map(function (e) { var it = item(e.room), w = it.shape.walls.filter(function (v) { return v.id === e.opening.wall; })[0]; return [e.opening.left, e.opening.left + e.opening.width].map(function (at) { return { x: it.x + w.from.x + w.dir.x * at, y: it.y + w.from.y + w.dir.y * at }; }); });
+      pts = pts[0].concat(pts[1]); var xs = marks(pts.map(function (p) { return p.x; })), ys = marks(pts.map(function (p) { return p.y; }));
+      d.box = { x: xs[0], y: ys[0], w: xs[xs.length - 1] - xs[0], h: ys[ys.length - 1] - ys[0] };
+    });
+
+    // átfedés: csak az egymáshoz illesztett, összezáró szobák között lehet
+    out.rooms.forEach(function (a, k) { out.rooms.slice(k + 1).forEach(function (b) {
+      if (a.group !== b.group || a.shape.area === null || b.shape.area === null) return;
+      function all(key) { return marks([a, b].reduce(function (l, it) { return l.concat(it.shape.corners.map(function (c) { return it[key] + c[key]; })); }, [])); }
+      var box = largest(all('x'), all('y'), function (x, y) { return within(a.shape, x - a.x, y - a.y) && within(b.shape, x - b.x, y - b.y); }); if (!box) return;
+      var loose = unsure(a.i, b.i);
+      out.issues.push({ code: 'atfed', level: loose ? 'warn' : 'error', title: name(a.i) + ' – ' + name(b.i), link: null, rooms: [a.room.id, b.room.id], box: box,
+        text: 'a két szoba egymásba lóg ' + centi(Math.min(box.w, box.h)) + '-rel, ' + centi(Math.max(box.w, box.h)) + ' hosszan. Ellenőrizd a méreteket és az ajtók helyét.' + (loose ? LATER : '') });
+    }); });
+    out.rooms.forEach(function (it) { delete it.i; });
     return out;
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

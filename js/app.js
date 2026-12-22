@@ -259,7 +259,7 @@
   // ---------- Lakás (js/home-ui.js) ----------
   var HomeUI = window.HomeUI;
   HomeUI.init({
-    esc: esc, ic: ic, inputF: inputF, segF: segF, toast: toast, commitOp: commitOp, openSheet: openSheet, closeSheet: closeSheet, render: scheduleRender,
+    esc: esc, ic: ic, inputF: inputF, selectF: selectF, segF: segF, toast: toast, commitOp: commitOp, openSheet: openSheet, closeSheet: closeSheet, render: scheduleRender,
     store: LS, pressing: function () { return pressing; },
     now: flushRender, // azonnali kirajzolás: a kattintás közben kapott fókusztól jelenik meg a telefon billentyűzete
     plan: function () { return P; }, sheet: function () { return sheet; }

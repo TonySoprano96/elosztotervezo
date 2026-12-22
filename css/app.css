@@ -114,6 +114,12 @@ svg.i.sm { width: 18px; height: 18px; }
 .issue.one { align-items: center; } .op-types { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .op-types .btn { padding: 0 4px; } .sheet-foot.one { grid-template-columns: 1fr; }
 .seg [data-key^="room:op:"] { min-height: 44px; } .need-seg .field, .field.need { color: var(--warn); } .need-seg .seg { box-shadow: 0 0 0 1px var(--warn); }
 .chip[data-act="opwall"] { min-height: 44px; color: var(--text); } .chip[data-act="opwall"][aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+/* Szobák illesztése: a közös ajtó a két fal között, az átfedés és az össze nem érő ajtó */
+.plan .way rect { fill: var(--surface); } .plan .clash { fill: var(--err); fill-opacity: .28; stroke: var(--err); stroke-width: 2px; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; pointer-events: none; } .plan .slip { stroke: var(--err); stroke-width: 5px; pointer-events: none; }
+.fit-list { display: flex; flex-direction: column; gap: 8px; } .fit-list .op-row { margin: 0; padding: 8px 12px; } .totals { margin: -6px 0 0; }
+.join .op-row.twin { border: 0; padding: 0 28px 0 0; min-height: 48px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='12'%3E%3Cpath d='M1 1l5 5-5 5' fill='none' stroke='%2394A3B8' stroke-width='2'/%3E%3C/svg%3E") right 4px center no-repeat; }
+.chip.pick, .join .chip, .chip[data-act="althick"] { min-height: 44px; color: var(--text); } .chip.pick[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); } .chip small { color: var(--muted); font-weight: 500; }
+.seg [data-key^="room:al:"] { min-height: 44px; } .ctl select { text-overflow: ellipsis; }
 /* A szoba szerkesztője: a rajz a görgethető rész fölött áll */
 .room-pre { flex-shrink: 0; padding: 8px 16px; background: var(--bg); border-bottom: 1px solid var(--border); } .room-plan { height: clamp(130px, 24vh, 230px); }
 .room-plan.none { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 14px; }

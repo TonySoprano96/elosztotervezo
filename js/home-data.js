@@ -18,6 +18,9 @@
     width: { min: 300, max: 6000 }     // nyílás szélessége
   };
 
+  // Ennél vastagabb falat nem fogad el, mm. Nem szakmai érték, csak elírás-szűrő: a „120” centiben biztosan milliméter akart lenni.
+  ET.THICK_MAX = 1000;
+
   // A diktálásban felismert szobanevek, ékezet nélkül, kisbetűvel. Más név is lehet: a mondat elején, a méretek előtt.
   ET.ROOM_WORDS = ('nappali konyha halo haloszoba furdo furdoszoba wc vece mosdo eloszoba eloter folyoso kozlekedo etkezo gyerekszoba vendegszoba dolgozo dolgozoszoba ' +
     'kamra spajz eleskamra gardrob garazs terasz erkely loggia lepcsohaz mosokonyha tarolo pince padlas iroda kazanhaz szoba helyiseg').split(' ');

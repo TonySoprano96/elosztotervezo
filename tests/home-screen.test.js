@@ -64,7 +64,7 @@ const HOME = { rooms: [
       // Szobák a tervben: { name, height, walls: [[hossz, sarok]] }
       rooms: async () => ((await h.plan()).home || { rooms: [] }).rooms.map(r => ({ name: r.name, height: r.height, walls: r.walls.map(w => [w.len, w.turn]) })),
       act: async (name, i = 0) => { await h.press(page.locator('[data-act="' + name + '"]').nth(i)); await h.settle(); },
-      input: label => page.locator('#sheet').getByLabel(new RegExp('^' + label + '\\s*m?$')), // a mező neve mögött a mértékegység is ott van
+      input: label => page.locator('#sheet').getByLabel(new RegExp('^' + label + '\\s*(cm|m)?$')), // a mező neve mögött a mértékegység is ott van
       fill: async (label, v) => { const x = h.input(label); await h.press(x); await x.fill(v); await x.blur(); await h.settle(); },
       sheet: () => page.evaluate(() => document.getElementById('sheet').open),
       // Falak a nyitott szerkesztőben: '5,00 jobb' – az első fal már megvan, a többit a „Következő fal” adja
@@ -422,6 +422,83 @@ const HOME = { rooms: [
       await page.fill('#dict-text', x); await h.settle(); assert.strictEqual(await page.locator('.dict-out img, .dict-out .room-bad[role]').count(), 0); await tidy(page, x);
       const want = await page.evaluate(v => ET.readSpeech(v).questions.length, x); assert.strictEqual(await page.locator('.ask, .fact.quiet, .unknown').count(), want, x);
     }
+  });
+
+  // ---- Szobák egymáshoz illesztése ----
+  // A mintalakás ugyanaz, mint a tests/home.test.js-ben, ott van a kézi számítás; fit: minden ajtó össze van kötve
+  const four = fit => { const D = (id, wall, left, width) => ({ id, type: 'ajto', wall, left, width, height: 2100, hinge: 'bal', swing: 'be' }), R = (id, name, walls, notch, openings) => ({ id, name, height: 2700, level: 0, walls: walls.map((len, i) => ({ id: id + (i + 1), len, turn: i === notch ? 'bal' : 'jobb' })), openings });
+    const home = { rooms: [R('e', 'Előszoba', [4000, 1500, 4000, 1500], -1, [D('en', 'e3', 1100, 900), D('ef', 'e1', 1000, 750)]), R('n', 'Nappali', [3000, 2000, 1500, 3000, 4500, 5000], 1, [D('ne', 'n6', 2500, 900), D('nh', 'n1', 380, 900)]), R('f', 'Fürdő', [2400, 1800, 2400, 1800], -1, [D('fe', 'f1', 1150, 750)]), R('h', 'Háló', [4200, 3600, 4200, 3600], -1, [D('hn', 'h1', 1800, 900)])] };
+    if (fit) { for (const [r, o] of [[1, 0], [0, 1], [3, 0]]) Object.assign(home.rooms[r].openings[o], { hinge: 'jobb', swing: 'ki' }); home.links = [['l1', 'en', 'ne', 120], ['l2', 'fe', 'ef', 100], ['l3', 'nh', 'hn', 250]].map(([id, a, b, thick]) => ({ id, type: 'ajto', a, b, thick })); }
+    return home; };
+  const HOUSE = [[500, 1900, 4000, 1500], [0, 3520, 5000, 4500], [1000, 0, 2400, 1800], [5250, 2400, 3600, 4200]]; // x, y, szélesség, magasság
+  // A szobák befoglalója a rajzon mm-ben, a legnagyobb nagyítási hiba 15 mm
+  const placed = async (page, want, why) => { const got = await page.$$eval('.home-plan .floor', l => { const k = new DOMMatrix(getComputedStyle(document.querySelector('.home-plan .geo')).transform).a, b = l.map(e => e.getBoundingClientRect()), x = Math.min(...b.map(q => q.left)), y = Math.min(...b.map(q => q.top)); return b.map(q => [(q.left - x) / k, (q.top - y) / k, q.width / k, q.height / k].map(Math.round)); }); assert(got.length === want.length && got.every((g, i) => g.every((v, j) => Math.abs(v - want[i][j]) < 15)), why + ': ' + JSON.stringify(got)); };
+  const homeOf = async h => (await h.plan()).home, opening = async (h, page, room, id) => { await h.press(page.locator('.room').nth(room)); await h.settle(); await h.press(page.locator('#sheet .op-row[data-id="' + id + '"]')); await h.settle(); };
+  const choose = async (h, page, label, v) => { await page.locator('#sheet').getByLabel(label).selectOption(v); await h.settle(); }, done = async (h, page) => { while (await h.sheet()) await h.press(page.locator('#sheet .sheet-foot .btn').last()), await h.settle(); };
+  const back = async (h, page, start) => { while (!await page.locator('[data-act="undo"]').isDisabled()) await h.act('undo'); assert.deepStrictEqual(await homeOf(h), start); };
+
+  for (const [label, device] of SIZES) await t('illesztés, ' + label + ': a két szobánál külön felvett ajtó összepárosítva a helyére teszi a szobákat; eltérő szélességnél kérdez; visszavonható', device, 'lakas1f', async (h, page) => {
+    const start = four(); start.rooms[1].openings[0].width = 850; await h.put(start); await h.tab('Lakás'); assert((await page.locator('.totals').innerText()).startsWith('4 szoba · 6 ajtó')); assert((await page.locator('.plan-card .note').innerText()).includes('még nincsenek egymáshoz illesztve'));
+    await opening(h, page, 0, 'en'); await choose(h, page, 'Melyik szobába nyílik?', 'n'); assert.deepStrictEqual(await homeOf(h), start, 'a szoba kiválasztása még nem köt'); await tidy(page, 'választás');
+    assert.deepStrictEqual(await page.locator('[data-act="opjoin"]').allInnerTexts(), ['Ajtó, 6. fal · 0,85 széles', 'Ajtó, 1. fal · 0,90 széles']); await h.act('opjoin');
+    let j = await page.locator('.join').innerText(); assert(j.includes('A túloldal: Nappali, 6. fal') && j.includes('A szélessége a két oldalon más') && j.includes('Merre nyílik?'), j); await tidy(page, 'eltérések');
+    assert.strictEqual((await homeOf(h)).links[0].thick, null); assert.strictEqual(await page.locator('.join .lenf.need').count(), 1, 'a falvastagságot kérdezi'); assert.strictEqual(await page.locator('[data-act="opthick"]').count(), 0, 'nem talál ki értéket');
+    await h.press(page.locator('[data-k="width"][data-side="here"]')); await h.settle(); await h.press(page.locator('[data-k="swing"][data-side="there"]')); await h.settle(); assert.strictEqual(await page.locator('[data-act="opdiff"][data-k="width"], [data-act="opdiff"][data-k="swing"]').count(), 0);
+    await h.press(page.locator('[data-k="hinge"][data-side="here"]')); await h.settle();
+    let H = await homeOf(h); assert.deepStrictEqual([H.rooms[1].openings[0].width, H.rooms[0].openings[0].swing, H.rooms[1].openings[0].swing, H.rooms[1].openings[0].hinge], [900, 'ki', 'be', 'jobb']);
+    await h.fill('Falvastagság', '120'); assert((await page.locator('.join .room-bad').innerText()).includes('centiben')); await h.fill('Falvastagság', '12'); assert.strictEqual((await homeOf(h)).links[0].thick, 120); assert.strictEqual(await h.input('Falvastagság').inputValue(), '12'); await tidy(page, 'kész kötés');
+    await done(h, page); assert((await page.locator('.plan-card .note').innerText()).includes('külön áll'));
+    // a következőnél a legutóbbi vastagságot ajánlja
+    await opening(h, page, 2, 'fe'); await choose(h, page, 'Melyik szobába nyílik?', 'e'); await h.act('opjoin'); assert.deepStrictEqual(await page.locator('[data-act="opthick"]').allInnerTexts(), ['12 cm']); assert.strictEqual((await homeOf(h)).links[1].thick, null); await h.act('opthick'); assert.strictEqual((await homeOf(h)).links[1].thick, 120);
+    await h.input('Falvastagság').fill('10'); await page.keyboard.press('Tab'); await h.settle(); await done(h, page);
+    // a háló felől még nincs felvéve: elég a fal és a távolság
+    await opening(h, page, 3, 'hn'); await h.act('opdel'); await done(h, page); await opening(h, page, 1, 'nh'); await choose(h, page, 'Melyik szobába nyílik?', 'h'); assert.strictEqual(await page.locator('[data-act="opjoin"]').count(), 0); await h.act('opjoinwall', 0);
+    assert.strictEqual(await page.locator('.join .lenf.need').count(), 2); assert.deepStrictEqual(await page.locator('[data-act="opthick"]').allInnerTexts(), ['10 cm', '12 cm']); await page.locator('#sheet').getByLabel('Ott a bal saroktól').fill('1,80'); await page.keyboard.press('Tab'); await h.settle(); await h.input('Falvastagság').fill('25 cm'); await page.keyboard.press('Tab'); await h.settle(); await tidy(page, 'új a túloldalon'); await done(h, page);
+    // a fürdő ajtajának nyitása még kérdés
+    assert.deepStrictEqual(await page.locator('.fit-list .op-row b').allInnerTexts(), ['Ajtó, Fürdő – Előszoba']); await h.act('fit'); while (await page.locator('[data-act="opdiff"]').count()) await h.act('opdiff'); await done(h, page);
+    await placed(page, HOUSE, 'mintalakás'); assert.strictEqual(await page.locator('.fit-list').count(), 0); assert((await page.locator('.totals').innerText()).startsWith('4 szoba · 3 ajtó')); assert.deepStrictEqual((await h.labels('.home-plan')).bad, []); await tidy(page, 'fül');
+    await page.reload(); await page.waitForSelector('.home-plan'); await placed(page, HOUSE, 'újratöltés után'); assert.strictEqual(await page.locator('.home-plan .leaf').count(), 3, 'egy ajtónak egy lapja van');
+  });
+
+  await t('illesztés, telefon: a hurok eltérését és az átfedést kiírja, a jelzésről az ajtó nyílik; a rajz a korábbi kötést követi', PHONE, 'lakas1f', async (h, page) => {
+    const R = (id, name, openings, len = 4000) => ({ id, name, height: 2700, level: 0, walls: [len, 3000, len, 3000].map((l, i) => ({ id: id + (i + 1), len: l, turn: 'jobb' })), openings: openings.map(([o, w, left]) => ({ id: o, type: 'atjaro', wall: id + w, left, width: 900, height: 2100 })) }), L = (id, a, b) => ({ id, type: 'ajto', a, b, thick: 100 });
+    const ring = { rooms: [R('a', 'Konyha', [['ab', 2, 1000], ['ac', 3, 1000]]), R('b', 'Nappali', [['ba', 4, 1100], ['bd', 3, 1000]]), R('c', 'Fürdő', [['ca', 1, 2100], ['cd', 2, 1000]]), R('d', 'Háló', [['db', 1, 2100], ['dc', 4, 1220]])], links: [L('l1', 'ab', 'ba'), L('l2', 'ac', 'ca'), L('l3', 'bd', 'db'), L('l4', 'cd', 'dc')] };
+    await h.put(ring); await h.tab('Lakás'); const at = [[0, 0, 4000, 3000], [4100, 0, 4000, 3000], [0, 3100, 4000, 3000], [4100, 3100, 4000, 3000]]; await placed(page, at, 'hurok');
+    let x = page.locator('.fit-list .op-row.error'); assert.strictEqual(await x.count(), 1); assert.strictEqual(await x.locator('b').innerText(), 'Átjáró, Fürdő – Háló'); assert((await x.innerText()).includes('a fal mentén 12 cm az eltérés')); assert.strictEqual(await page.locator('.home-plan .slip').count(), 1); assert.deepStrictEqual((await h.labels('.home-plan')).bad, []); await tidy(page, 'hurok');
+    await h.press(x); await h.settle(); assert((await page.locator('#sheet h2').first().innerText()).includes('Átjáró – Fürdő')); assert((await page.locator('.join').innerText()).includes('12 cm az eltérés')); await tidy(page, 'hurok az ajtónál');
+    await page.locator('#sheet').getByLabel('Ott a bal saroktól').fill('1,1'); await page.keyboard.press('Tab'); await h.settle(); assert(!(await page.locator('.join').innerText()).includes('eltérés')); await done(h, page); await placed(page, at, 'javítva'); assert.strictEqual(await page.locator('.fit-list').count(), 0); await back(h, page, ring);
+    // a fürdő 5 m hosszú: 90 cm-re belelóg a hálóba
+    ring.rooms[2] = R('c', 'Fürdő', [['ca', 1, 2100]], 5000); ring.links.pop(); await h.put(ring); await page.waitForSelector('.clash'); x = page.locator('.fit-list .op-row.error'); assert.strictEqual(await x.locator('b').innerText(), 'Fürdő – Háló'); assert((await x.innerText()).includes('egymásba lóg 90 cm-rel, 300 cm hosszan')); await tidy(page, 'átfedés');
+    await h.press(x); await h.settle(); assert.strictEqual(await h.input('Szoba neve').inputValue(), 'Háló'); assert((await page.locator('.fit').innerText()).includes('egymásba lóg')); await tidy(page, 'átfedés a szobánál');
+  });
+
+  for (const [label, device] of SIZES.slice(0, 2)) await t('illesztés közös ajtó nélkül, ' + label + ': falhoz igazítás, eltolás, átírás, bontás, visszavonás', device, 'lakas1f', async (h, page) => {
+    const start = { rooms: four().rooms.filter(r => r.id === 'e' || r.id === 'h').map(r => ({ ...r, openings: [] })) }; await h.put(start); await h.tab('Lakás'); await h.press(page.locator('.room').first()); await h.settle(); await h.act('alignnew'); await tidy(page, 'üres igazítás');
+    // előszoba 2. (jobb) fala, a háló 1. fala, a bal végük egy vonalban: a szobából nézve ez a felső
+    await h.act('ala', 1); await choose(h, page, 'Melyik szobához?', 'h'); await h.act('alb', 0); assert.deepStrictEqual(await homeOf(h), start, 'amíg hiányos, a tervbe nem kerül'); await h.press(page.locator('[data-key="room:al:end"][data-val="bal"]')); await h.settle();
+    let [l] = (await homeOf(h)).links; assert.deepStrictEqual({ ...l, id: 0 }, { id: 0, type: 'fal', a: 'e2', b: 'h1', end: 'bal', shift: 0, thick: null }); assert.strictEqual(await page.locator('.room-plan .floor').count(), 2); await tidy(page, 'kész igazítás');
+    const th = h.input('Falvastagság'); await th.fill('30'); await page.keyboard.press('Tab'); await h.settle(); await h.fill('Eltolás', '0,5'); [l] = (await homeOf(h)).links; assert.deepStrictEqual([l.shift, l.thick], [500, 300]); await h.press(page.locator('[data-key="room:al:dir"][data-val="bal"]')); await h.settle(); [l] = (await homeOf(h)).links; assert.strictEqual(l.shift, -500); await tidy(page, 'eltolva');
+    await h.act('alignback'); assert((await page.locator('.fit').innerText()).includes('2. fal → Háló, 1. fal')); await tidy(page, 'szoba igazítással'); await done(h, page);
+    await placed(page, [[0, 500, 4000, 1500], [4300, 0, 3600, 4200]], 'balra (felfelé) 50 cm'); assert.strictEqual(await page.locator('.fit-list').count(), 0);
+    await h.press(page.locator('.room').nth(1)); await h.settle(); await h.press(page.locator('.fit [data-link]')); await h.settle(); assert.strictEqual(await page.locator('#sheet').getByLabel('Eltolás').inputValue(), '0,50'); await h.act('alignoff'); await done(h, page); assert.deepStrictEqual((await homeOf(h)).links, []);
+    await h.act('undo'); assert.strictEqual((await homeOf(h)).links.length, 1); await back(h, page, start);
+  });
+
+  await t('illesztés, telefon: bontás, törlés és másolás után nincs hibás kötés; a közös ajtó mérete és húzása mindkét oldalon változik', PHONE, 'lakas1f', async (h, page) => {
+    const start = four(true); await h.put(start); await h.tab('Lakás'); await placed(page, HOUSE, 'kezdet'); const links = async () => ((await homeOf(h)).links || []).map(l => l.id).join(' ');
+    // méret és nyitás: mindkét oldalon
+    await opening(h, page, 0, 'en'); await h.fill('Szélesség', '0,8'); await h.press(page.locator('[data-key="room:op:swing"][data-val="ki"]')); await h.settle(); let H = await homeOf(h); assert.deepStrictEqual([H.rooms[1].openings[0].width, H.rooms[1].openings[0].left, H.rooms[1].openings[0].swing, H.rooms[1].openings[0].hinge], [800, 2500, 'be', 'jobb']);
+    // ami a túloldalon nem fér el, azt nem engedi: a nappali felől 2,50-nél legfeljebb 2,50 széles lehet
+    await h.fill('Bal saroktól', '0'); await h.fill('Szélesség', '2,6'); assert((await page.locator('#sheet .room-bad').first().innerText()).includes('A túloldalon (Nappali) így 10 cm-rel lelóg')); assert.strictEqual((await homeOf(h)).rooms[0].openings[0].width, 800); await h.fill('Szélesség', '0,8');
+    await h.act('optwin'); assert((await page.locator('#sheet h2').first().innerText()).includes('Ajtó – Nappali')); await done(h, page); await back(h, page, start);
+    // bontás: az ajtó mindkét szobában megmarad, a nappali a hálóval együtt külön áll
+    await opening(h, page, 0, 'en'); await h.act('opunlink'); await done(h, page); assert.strictEqual(await links(), 'l2 l3'); H = await homeOf(h); assert.strictEqual(H.rooms.flatMap(r => r.openings).length, 6); assert((await page.locator('.totals').innerText()).includes('4 ajtó')); await back(h, page, start);
+    await opening(h, page, 0, 'en'); await h.act('opdel'); await done(h, page); assert.strictEqual(await links(), 'l2 l3'); assert.strictEqual((await homeOf(h)).rooms.flatMap(r => r.openings).length, 4); await back(h, page, start);
+    await h.press(page.locator('.room').nth(1)); await h.settle(); await h.act('walldel', 0); assert.strictEqual(await links(), 'l1 l2'); await h.act('roomcopy'); assert.strictEqual(await links(), 'l1 l2'); await h.act('roomdel'); assert.strictEqual(await links(), 'l1 l2'); await back(h, page, start);
+    await h.press(page.locator('.room').first()); await h.settle(); await h.act('roomdel'); assert.strictEqual(await links(), 'l3'); await back(h, page, start);
+    // húzás egérrel: az ajtó mozdul, a szobák a helyükön maradnak
+    const a = await wallAt(page, 'e3', 1550); await page.evaluate(() => scrollTo(0, 0)); const k = (await wallAt(page, 'e3', 1650))[0] - (await wallAt(page, 'e3', 1550))[0], q = await wallAt(page, 'e3', 1550); await page.mouse.move(...q); await page.mouse.down(); await page.mouse.move(q[0] + k * 5, q[1], { steps: 6 }); await page.mouse.up(); await h.settle(); assert(a);
+    H = await homeOf(h); const [x, y] = [H.rooms[0].openings[0].left, H.rooms[1].openings[0].left]; assert(Math.abs(x - 1600) <= 30, String(x)); assert.strictEqual(x + y, 3600); await placed(page, HOUSE, 'húzás után'); assert(!await h.sheet()); await back(h, page, start);
   });
 
   if (!only.length || only.some(s => 'diktálás, telefon: hálózat nélkül is működik'.includes(s))) if (seen++ % parts === part - 1) {

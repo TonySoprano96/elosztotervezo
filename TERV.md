@@ -120,7 +120,7 @@ A darabszám minden csőszakaszon átírható.
 - [x] 6. Ajtó, ablak, átjáró
   - Ajtó: helye a falon, szélesség, magasság, nyitásirány. Ablaknál parapetmagasság is
   - Kész, ha: falra koppintva felvehető, ujjal arrébb húzható, számmal is átírható; két nyílás nem lóghat egymásba és a falról sem lóghat le; az alaprajzon az ajtó nyitása is látszik
-- [ ] 7. Szobák egymáshoz illesztése
+- [x] 7. Szobák egymáshoz illesztése
   - A közös ajtó a két szobát összeköti: a két oldalon mért helyéből és a falvastagságból adódik a szobák egymáshoz képesti helye. Közös ajtó nélkül kézzel is falhoz igazítható
   - Kész, ha: egy négyszobás, kézzel kiszámolt mintalakás minden sarka a helyére kerül; ha két szoba egymásba lóg, vagy a körbeért ajtók nem adnak ki közös helyet, a program jelzi és megadja az eltérést; a közös ajtó csak egyszer számít
 - [ ] 8. 3D nézet a lakásról
