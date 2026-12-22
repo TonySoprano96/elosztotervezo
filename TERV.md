@@ -89,7 +89,7 @@ A felhasználó szabályai:
   - Kész, ha: az összes teszt sikeres, a teljes folyamat telefonon és táblagépen végigmegy, az `sw.js` VERSION értéke és a README frissült
 - [x] 20. Folyamatos kötés gomb nélkül (a felhasználó kérése, 2026-12-22: „a kötéseket egymás után tudjam csinálni, ne kelljen mindig rámenni a kötésre”)
   - Kész, ha: a Szekrény lapon külön mód bekapcsolása nélkül, a pontokra nyomva lehet kötni, pont–pont, pont–pont egymás után, köztes gomb nélkül; a készülék közepére nyomva továbbra is a szerkesztő nyílik, hosszan nyomva húzható
-- [ ] 21. Nulla- és PE-gyűjtősín, bárhová tehető (a felhasználó kérése, 2026-12-22; a kinézethez képet küld)
+- [x] 21. Nulla- és PE-gyűjtősín, bárhová tehető (a felhasználó kérése, 2026-12-22; a kinézethez képet küld)
   - Kész, ha: a kinézet a képe szerinti, a helye szabadon választható, a pontjaira köthetők az N és PE vezetékek, és az anyagjegyzékben szerepel
 
 

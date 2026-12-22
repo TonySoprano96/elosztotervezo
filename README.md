@@ -25,6 +25,8 @@ tervekben nem szerepelt, ezeket az Ellenőrzés hiányként jelzi, amíg be nem 
 - PEN betáp: az Adatok lapon választható; ilyenkor a szétválasztást a kapcsoknál te kötöd be
 - Főelosztó kapcsok: 1 fázisnál L, N, PE, 3 fázisnál L1, L2, L3, N, PE, külön mozgatható készülékek, egyenként 2 modullal (átállítható)
 - Villás elosztósín (1P, 2P, 3P, 3P+N): egy sor több készülékét köti össze egyszerre; a hossza modulban állítható, a villái egyenként kihagyhatók
+- Nulla- és PE-gyűjtősín (a „Továbbiak” listában): modulhelyet nem foglal, bármelyik sor fölé, közé vagy alá húzható; több is felvehető, például FI-nként külön nullasín.
+  A furatszám (alapból 16), a hossz és a felirat állítható; egy furatba egy vezeték köthető, foglalt furat helyett a legközelebbi szabad választódik ki
 - Készülékek: főelosztó kapocs, főelosztó sorkapocs 4P, N/PE sorkapocs-blokk, főkapcsoló, kézi átkapcsoló, túlfeszültség-levezető,
   FI-relé, FI/kismegszakító kombi (1P+N, 3P+N), kismegszakító (1P–4P), fázisjelző, jelzőlámpa, fogyasztásmérő, mágneskapcsoló,
   impulzusrelé, időkapcsoló, lépcsőházi automata, csengőtrafó, DIN dugalj, tápegység, vakfedél, egyéb

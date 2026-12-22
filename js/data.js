@@ -304,6 +304,17 @@
   ET.BAR_ORDER = ['1P', '2P', '3P', '3P+N'];
   ET.BAR_LENGTH = 18; // egy szál hossza modulban
 
+  // ---- Nulla- és PE-gyűjtősín ----
+  // Nem DIN sínre pattintott készülék, nem foglal modulhelyet: a sorok fölötti, közötti vagy alatti sávba kerül. Minden furata közös.
+  ET.BUSBARS = {
+    N: { name: 'Nullasín', bom: 'N-sín', hint: 'Közös nullapont, például az FI alsó N pontjának. Több is felvehető.' },
+    PE: { name: 'PE-sín', bom: 'PE-sín', hint: 'Közös védőföldpont.' }
+  };
+  ET.BUSBAR_ORDER = ['N', 'PE'];
+  // IDEIGLENES, a felhasználó adatára vár (a valódi sín hossza). len: az új sín hossza modulban; holes: a furatai (a felhasználó képe szerint 16);
+  // perModule: egy modulra legfeljebb ennyi furat, hogy ujjal is eltalálható legyen; maxHoles: a legtöbb beállítható furat
+  ET.BUSBAR = { len: 9, holes: 16, perModule: 2, maxHoles: 36 };
+
   // A „Készülék hozzáadása” lista sorrendje
   ET.TYPE_ORDER = ['mcb', 'fi', 'kombi', 'fokapocs', 'fosorkapocs', 'npeblokk', 'fokapcsolo', 'atkapcsolo', 'spd', 'fazisjelzo', 'jelzolampa', 'almero',
     'magneskapcsolo', 'impulzusrele', 'idokapcsolo', 'lepcsohazi', 'csengotrafo', 'dindugalj', 'tapegyseg', 'vakfedel', 'egyeb'];

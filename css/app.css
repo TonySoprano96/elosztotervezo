@@ -276,6 +276,24 @@ button.pt { padding: 0; margin: 0; cursor: pointer; }
 .wires .pick line { stroke: #FBBF24; stroke-width: 10; stroke-linecap: round; }
 .wires .duct.sup { fill: none; }
 body.wiring-src .cab .wire:not(.on) { opacity: .45; }
+/* Nulla- és PE-gyűjtősín a sorok közti sávban (app.js: busbarHTML, a magasságok a sizes()-ban). A név és a test között a vezetékek futnak, ezért ott a sín nem nyomható */
+.bb-lane { position: relative; }
+.bb { --bb: #1C9CE0; --bb2: #0B6FB0; position: absolute; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } .bb.pe { --bb: #10AE57; --bb2: #0A7A3B; }
+.bb-h { pointer-events: auto; box-sizing: border-box; height: 13px; margin: 0 1.5px; padding: 0; border: 0; background: none; display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; align-self: flex-start; font: 600 10px/13px Inter, Arial, sans-serif; color: #334155; white-space: nowrap; } .bb-h b { flex-shrink: 0; padding: 0 4px; border-radius: 3px; background: var(--bb2); color: #fff; font-size: 9px; line-height: 12px; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .bb-h span { overflow: hidden; text-overflow: ellipsis; } .bb-h small { flex-shrink: 0; font-size: 9px; font-weight: 500; color: #64748B; }
+.bb-m { flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: #2563EB; } .bb-m.error { background: #B42318; } .bb-m.warn { background: #DC6803; } .doc .bb-m { display: none; }
+.bb-b { pointer-events: auto; position: relative; height: 32px; margin: 0; border-radius: 8px; background: linear-gradient(90deg, transparent 18%, rgba(255, 255, 255, .85) 18% 34%, transparent 34% 66%, rgba(255, 255, 255, .85) 66% 82%, transparent 82%) 0 3px / 100% 2px no-repeat, linear-gradient(180deg, var(--bb2) 0 7px, var(--bb) 8px 86%, var(--bb2)); box-shadow: 0 2px 5px rgba(0, 0, 0, .35), inset 0 0 0 1px rgba(0, 0, 0, .25), inset 2px 0 0 #FAFAF7, inset -2px 0 0 #FAFAF7; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.pt.hole { position: absolute; top: calc(50% + 3px); width: min(calc(100% / var(--holes) - 3px), 16px); height: auto; aspect-ratio: 1; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .7); transform: translate(-50%, -50%); padding: 0;
+  background: linear-gradient(45deg, transparent 44%, #4B5563 44% 56%, transparent 56%), radial-gradient(circle at 42% 36%, #F3F4F6, #A8AEB6 48%, #3A4048 56%, #14181D 72%); }
+.pt.hole.on { border: 1.5px solid #fff; background: radial-gradient(circle, #E8B27A 0 26%, var(--bb2) 32%); }
+.bb.sel .bb-b { box-shadow: 0 0 0 3px #fff, 0 0 0 6px #2563EB; }
+:is(.cab, .ghost).tap .bb-h { height: 32px; padding: 0 6px 0 2px; gap: 6px; font-size: 13px; color: #1E293B; cursor: pointer; } :is(.cab, .ghost).tap .bb-h b { font-size: 12px; line-height: 18px; padding: 0 6px; } :is(.cab, .ghost).tap .bb-h small { font-size: 12px; } .bb-h .i { width: 15px; height: 15px; flex-shrink: 0; color: #475569; }
+:is(.cab, .ghost).tap .bb-b { height: 44px; border-radius: 11px; } :is(.cab, .ghost).tap .pt.hole { width: min(calc(100% / var(--holes) - 3px), 24px); }
+.cab.tap .pt.hole.off { opacity: .5; } .cab.tap .pt.hole.src { background: #FBBF24; border-color: #111827; } .cab.tap .pt.hole.linked { background: #FDE68A; border-color: #111827; }
+.cab .pt.hole.aim { box-shadow: 0 0 0 3px #FBBF24; z-index: 2; }
+.bb.dragging { opacity: .4; } .ghost .bb-h { background: #fff; border-radius: 8px; } .ghost .bb { filter: drop-shadow(0 12px 18px rgba(0, 0, 0, .45)); }
+.drop-mark.bus { height: 14px; margin-top: -7px; background: #2563EB; border-width: 0; border-radius: 7px; }
+.type .bb-i { background: #1C9CE0; } .type .bb-i.pe { background: #10AE57; }
+.sheet-foot.six { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 /* A szerkesztőben a készülék vezetékei pontonként */
 .pw { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; border-bottom: 1px solid var(--border); } .pwn { width: 74px; flex-shrink: 0; min-height: 44px; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); } .pwn .pt { width: 26px; height: 20px; font-size: 11px; line-height: 17px; }
 .pwl { flex: 1; min-width: 0; font-size: 14px; } .pwl > div { display: flex; align-items: center; gap: 8px; min-height: 48px; } .pwl > div > span { flex: 1; min-width: 0; } .pwl > span { line-height: 44px; } .pwl .btn { width: 48px; min-height: 44px; padding: 0; flex-shrink: 0; }
