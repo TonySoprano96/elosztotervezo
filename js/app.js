@@ -40,6 +40,7 @@
     back: '<path d="M15 18l-6-6 6-6"/>', undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/>',
     redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 000 10h3"/>', save: '<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3"/><path d="M8 21v-7h8v7"/>',
     doc: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/>', grid: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h18M9 4v16M15 4v16"/>',
+    home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
     list: '<path d="M8 6h13M8 12h13M8 18h13"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>', shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
     box: '<path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/>', plus: '<path d="M12 5v14M5 12h14"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
@@ -114,7 +115,7 @@
 
   // ---------- Útvonalak ----------
   var TABS = [
-    { id: 'adatok', name: 'Adatok', icon: 'doc' }, { id: 'szekreny', name: 'Szekrény', icon: 'grid' },
+    { id: 'adatok', name: 'Adatok', icon: 'doc' }, { id: 'lakas', name: 'Lakás', icon: 'home' }, { id: 'szekreny', name: 'Szekrény', icon: 'grid' },
     { id: 'korok', name: 'Körök', icon: 'list' }, { id: 'ellenorzes', name: 'Ellenőrzés', icon: 'shield' }, { id: 'anyag', name: 'Anyag', icon: 'box' }
   ];
   function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
@@ -243,7 +244,7 @@
       if (t.id === 'ellenorzes') b = res.count.error ? '<span class="badge">' + res.count.error + '</span>' : res.count.warn ? '<span class="badge warn">' + res.count.warn + '</span>' : '';
       return '<a class="tab" href="#/p/' + P.id + '/' + t.id + '"' + (view.tab === t.id ? ' aria-current="page"' : '') + '><span class="tic">' + ic(t.icon) + b + '</span>' + t.name + '</a>';
     }).join('');
-    var body = { adatok: adatokTab, szekreny: szekrenyTab, korok: korokTab, ellenorzes: ellenorzesTab, anyag: anyagTab }[view.tab](res);
+    var body = { adatok: adatokTab, lakas: lakasTab, szekreny: szekrenyTab, korok: korokTab, ellenorzes: ellenorzesTab, anyag: anyagTab }[view.tab](res);
     return '<div class="proj"><header class="topbar">' +
       '<a class="icon-btn" href="#/" aria-label="Vissza a tervekhez">' + ic('back') + '</a>' +
       '<div class="ttl"><b>' + esc(P.meta.customer || 'Névtelen terv') + '</b><span>' + esc(P.meta.supply + ' · ' + P.cabinet.rows + '×' + P.cabinet.modules + ' modul · ' + TABS.filter(function (t) { return t.id === view.tab; })[0].name) + '</span></div>' +
@@ -252,6 +253,9 @@
       '<button class="icon-btn" data-act="savefile" aria-label="Mentés fájlba">' + ic('save') + '</button></header>' +
       '<div class="proj-body"><nav class="tabbar" aria-label="Terv részei">' + tabs + '</nav><main class="content">' + body + '</main></div></div>';
   }
+
+  // ---------- Lakás (js/home-ui.js) ----------
+  function lakasTab() { return window.HomeUI.tab(P, { esc: esc, ic: ic }); }
 
   // ---------- Adatok ----------
   function adatokTab() {

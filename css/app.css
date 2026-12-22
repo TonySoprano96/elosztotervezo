@@ -79,6 +79,13 @@ svg.i.sm { width: 18px; height: 18px; }
 .pitem .tx span { font-size: 12px; color: var(--muted); }
 .empty-state { text-align: center; color: var(--muted); padding: 12px 0; font-size: 14px; }
 
+/* ---------- Lakás ---------- */
+.home-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px 12px; }
+.home-empty .i { width: 40px; height: 40px; color: var(--accent); } .home-empty b { color: var(--text); font-size: 16px; }
+.rooms { list-style: none; margin: 0; padding: 0; }
+.room { display: flex; flex-direction: column; gap: 2px; padding: 12px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; } .room:first-child { border-top: 0; }
+.room b { font-size: 15px; } .room span { font-size: 13px; color: var(--muted); }
+
 /* ---------- Terv képernyő ---------- */
 .proj { min-height: 100%; display: flex; flex-direction: column; }
 .topbar { position: sticky; top: 0; z-index: 20; background: var(--surface); border-bottom: 1px solid var(--border); padding: max(6px, env(safe-area-inset-top)) 6px 6px 2px; display: flex; align-items: center; gap: 2px; }
@@ -87,7 +94,7 @@ svg.i.sm { width: 18px; height: 18px; }
 .topbar .ttl span { display: block; font-size: 12px; color: var(--muted); line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .proj-body { flex: 1; display: flex; }
 .content { flex: 1; min-width: 0; padding: 16px 16px calc(var(--tabbar-h) + 24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 16px; max-width: 1180px; margin: 0 auto; width: 100%; }
-.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--surface); border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); }
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--surface); border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); }
 .tab { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 52px; padding: 4px 0; color: var(--muted); font-size: 11px; font-weight: 500; }
 .tab .tic { position: relative; display: flex; padding: 3px 14px; border-radius: 14px; }
 .tab[aria-current="page"] { color: var(--accent); font-weight: 700; }

@@ -103,7 +103,7 @@ A darabszám minden csőszakaszon átírható.
 
 ### 1. szakasz: szobák, alaprajz, 3D
 
-- [ ] 1. A lakás adatmodellje és a „Lakás” fül üres állapottal
+- [x] 1. A lakás adatmodellje és a „Lakás” fül üres állapottal
   - Szobák: név, belmagasság, falhosszak sorban, sarkok iránya, szint. Nyílások: ajtó, ablak, átjáró
   - Kész, ha: a fül 390 képpont szélesen is elfér a többi mellett; egy lakást tartalmazó terv mentés, fájlba mentés, újranyitás és másolás után is ugyanaz; hibás vagy hiányos `p.home` nem akadályozza meg a terv megnyitását; mindkét sablonnál az `ET.analyze` és az `ET.bom` eredménye megegyezik a mostanival
 - [ ] 2. Szoba mértana: téglalap és derékszögű sokszög
