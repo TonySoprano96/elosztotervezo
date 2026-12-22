@@ -141,19 +141,19 @@ svg.i.sm { width: 18px; height: 18px; }
 .fib { display: inline-block; border-radius: 3px; padding: 0 3px; background: var(--fc); color: #fff; font: 800 9px/12px Inter, Arial, sans-serif; white-space: nowrap; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .dev > .fib { position: absolute; left: 3px; bottom: 22px; font-size: clamp(6.5px, calc(100cqw / var(--m) * .28), 9px); line-height: 11px; padding: 0 2px; }
 .dev.one > .fib, .dev.k-mcb > .fib { left: 50%; transform: translateX(-50%); } .dev.k-fokapocs > .fib, .dev.k-fosorkapocs > .fib { display: none; }
-.dev.k-mcb .lever, .dev.k-kombi .lever, .dev.k-fi .lever { height: 22px; } .dev.k-mcb .lever i, .dev.k-kombi .lever i, .dev.k-fi .lever i { height: 10px; }
 .dev .face { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 6px; gap: 2px; border-top: 3px solid var(--cat); }
 .dev .face.blank { border-top: 0; background: repeating-linear-gradient(90deg, #E8E8E3 0 2px, #F2F2EE 2px 6px); }
 .dev .t { font-weight: 800; font-size: clamp(7px, calc(100cqw / var(--m) * .32), 12px); letter-spacing: -.02em; white-space: nowrap; max-width: 100%; overflow: hidden; line-height: 1.1; }
 .dev .c { font-weight: 600; color: #4B5563; font-size: clamp(6px, calc(100cqw / var(--m) * .24), 9px); white-space: nowrap; max-width: 100%; overflow: hidden; line-height: 1.3; }
 .dev .levers { position: relative; width: 100%; display: flex; justify-content: space-around; margin-top: 4px; }
 .dev .levers.tied::after { content: ""; position: absolute; left: 18%; right: 18%; top: 6px; height: 3px; background: #2E333A; border-radius: 2px; }
-.dev .lever { width: calc(100% / var(--n, 1)); width: 12px; max-width: 46%; height: 30px; border-radius: 3px; background: #1E2228; box-shadow: inset 0 0 0 1px #000; position: relative; display: block; }
-.dev .lever i { position: absolute; left: 1px; right: 1px; top: 1px; height: 14px; border-radius: 2px; background: linear-gradient(180deg, #5B626B, #2E333A); box-shadow: 0 2px 2px rgba(0, 0, 0, .5); }
+.dev .lever { width: calc(100% / var(--n, 1)); width: 12px; max-width: 46%; height: 22px; border-radius: 3px; background: #1E2228; box-shadow: inset 0 0 0 1px #000; position: relative; display: block; }
+.dev .lever i { position: absolute; left: 1px; right: 1px; top: 1px; height: 10px; border-radius: 2px; background: linear-gradient(180deg, #5B626B, #2E333A); box-shadow: 0 2px 2px rgba(0, 0, 0, .5); }
 .dev .lever.rcd i { background: linear-gradient(180deg, #6F8FD8, #2F4F9E); }
 .dev .lever.main i { background: linear-gradient(180deg, #E35D4F, #A11F14); }
-.dev .testb { position: absolute; right: 3px; bottom: 2px; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #F8D66D, #C99A14); font-size: 7px; font-weight: 800; color: #3F2E00; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 1px rgba(0, 0, 0, .4); }
+.dev .testb { position: absolute; right: 2px; bottom: 1.5px; width: 11px; height: 11px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #F8D66D, #C99A14); font-size: 7px; font-weight: 800; color: #3F2E00; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 1px rgba(0, 0, 0, .4); }
 .dev .no { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); font-size: clamp(6px, calc(100cqw / var(--m) * .24), 9px); font-weight: 700; color: #1D4ED8; background: #E8EEFC; border-radius: 3px; padding: 0 3px; line-height: 11px; }
+.dev.k-kombi .levers:not(.tied) ~ .no { left: auto; right: 2px; bottom: 16px; transform: none; padding: 0 2px; } /* egy kar: a szám mellette, nem alatta */
 .dev .wins { margin-top: 5px; display: flex; gap: 3px; }
 .dev .wins i { width: 7px; height: 14px; border-radius: 2px; background: linear-gradient(180deg, #4ADE80, #15803D); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .35); }
 .dev .lcd { margin-top: 2px; background: linear-gradient(180deg, #9FB3A0, #C4D3C2); color: #1F2A1F; font-family: "Courier New", monospace; font-weight: 700; font-size: clamp(6px, calc(100cqw / var(--m) * .22), 10px); padding: 2px 3px; border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .35); max-width: 90%; overflow: hidden; }
@@ -178,7 +178,8 @@ svg.i.sm { width: 18px; height: 18px; }
 .dev .bar i { width: 11px; height: 11px; flex: 0 1 11px; border-radius: 50%; background: radial-gradient(circle at 50% 62%, #8A9097 0 18%, #2B3036 45%, #15181C); box-shadow: 0 0 0 1px rgba(255, 255, 255, .45); }
 /* Jelzőlámpa, dugalj, kézi átkapcsoló */
 .dev .lamp { width: 16px; max-width: 80%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #BBF7D0, #16A34A 70%); box-shadow: 0 0 0 2px #475569; margin: 6px 0; }
-.dev .sock { width: 50px; max-width: 92%; aspect-ratio: 1; border-radius: 50%; margin: auto; display: flex; justify-content: center; align-items: center; gap: 28%; background: radial-gradient(circle, #D9DAD5 60%, #F4F4F0 62%); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .3), inset 0 2px 5px rgba(0, 0, 0, .25); }
+.dev.k-fokapcsolo.one .c { display: none; } /* a jeleknek így a kar alatt is marad hely */
+.dev .sock { width: 46px; max-width: 92%; aspect-ratio: 1; border-radius: 50%; margin: 0 auto auto; display: flex; justify-content: center; align-items: center; gap: 28%; background: radial-gradient(circle, #D9DAD5 60%, #F4F4F0 62%); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .3), inset 0 2px 5px rgba(0, 0, 0, .25); }
 .dev .sock i { width: 6px; height: 6px; border-radius: 50%; background: #1E2228; }
 .dev .knob { margin-top: 3px; width: 30px; max-width: 80%; aspect-ratio: 1; border-radius: 50%; position: relative; background: radial-gradient(circle, #3A4048, #1E2228); } .dev .knob::after { content: ""; position: absolute; left: calc(50% - 3px); top: 1px; width: 6px; height: calc(100% - 2px); border-radius: 3px; background: #E35D4F; }
 /* keskeny (1–1,3 modulos) kapocs */
@@ -187,7 +188,7 @@ svg.i.sm { width: 18px; height: 18px; }
 .dev.one .mark { top: 71px; } .dev.one.marked .no { left: 1px; transform: none; padding: 0 2px; } .dev.k-fokapocs .mark { top: 22px; }
 .dev .mark.error { background: #B42318; } .dev .mark.warn { background: #DC6803; } .dev .mark.tip { background: #2563EB; }
 /* A kijelölés kerete a készüléken belül van, a szomszédra nem lóghat át */
-.dev.sel::after { content: ""; position: absolute; inset: 0; z-index: 3; border: 3px solid #2563EB; border-radius: 3px; box-shadow: inset 0 0 0 1px #fff; pointer-events: none; }
+.dev.sel .pts { z-index: 4; } .dev.sel::after { content: ""; position: absolute; inset: 0; z-index: 3; border: 3px solid #2563EB; border-radius: 3px; box-shadow: inset 0 0 0 1px #fff; pointer-events: none; }
 .dev:focus-visible { outline-offset: -3px; }
 .dev.dragging { opacity: .4; }
 /* Húzás ujjal: a megemelt készülék, a célhely jele és a felirat az ujj felett */
@@ -222,7 +223,7 @@ body.grabbing .selbar { visibility: hidden; }
 /* Villás elosztósín: a rajza a vezetékek svg-jében, alattuk; .comb a megnyomható felülete a készülékek szélénél */
 .comb-b { fill: #D3D6DA; stroke: #7C838C; stroke-width: 1; } .comb-s { fill: #fff; opacity: .55; }
 .tine path, .tine-key { fill: #C77B4A; stroke: #8A4B25; stroke-width: .8; } .tine.free path { opacity: .55; } .tine.off path, .tine.bad path { fill: #9CA3AF; stroke: #6B7280; }
-.comb-t text { font: 700 8px/1 Inter, Arial, sans-serif; letter-spacing: -.25px; fill: #4B5563; } .cab.tap .comb-t text { font-size: 10px; } .comb-t text.live { font-weight: 800; fill: #111827; } .comb-t text.off, .comb-t text.bad, .comb-t text.free { opacity: .45; }
+.comb-l { fill: #ECEEF0; } .comb-t text { font: 700 8px/1 Inter, Arial, sans-serif; letter-spacing: -.25px; fill: #4B5563; } .cab.tap .comb-t text { font-size: 10px; } .comb-t text.live { font-weight: 800; fill: #111827; } .comb-t text.off, .comb-t text.bad, .comb-t text.free { opacity: .45; }
 .comb-x circle { fill: #B42318; stroke: #fff; stroke-width: 1; } .comb-x path { stroke: #fff; stroke-width: 1.6; }
 .comb { position: relative; z-index: 2; height: 27px; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 4px; align-self: end; margin-bottom: -27px; } .comb.top { align-self: start; margin: -27px 0 0; }
 .comb.sel { box-shadow: 0 0 0 2.5px var(--accent); }
@@ -234,7 +235,7 @@ body.grabbing .selbar { visibility: hidden; }
 .wires.key { vertical-align: -3px; margin-right: 6px; }
 .nofeed, .legend .nofeed { width: 14px; height: 14px; border-radius: 50%; background: #B42318; color: #fff; font: 800 9px/14px Inter, Arial, sans-serif; text-align: center; box-shadow: 0 0 0 1.5px #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .legend .nofeed { vertical-align: -2px; }
-.dev > .nofeed { position: absolute; left: 3px; bottom: 21px; width: 12px; height: 12px; line-height: 12px; z-index: 2; }
+.dev > .nofeed { position: absolute; left: 3px; bottom: 21px; width: 12px; height: 12px; line-height: 12px; z-index: 2; box-shadow: 0 0 0 1px #fff; }
 .dev.one > .nofeed { left: calc(50% - 6px); } .dev.k-fi > .nofeed { left: max(21px, calc(50% - 6px)); } .dev.k-fokapocs > .nofeed, .dev.k-fosorkapocs > .nofeed { bottom: auto; top: 22px; }
 .wire-bar { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 /* Kötés mód: a sáv a rajz alján mindig látszik, benne a kijelölt pont vagy vezeték és a teendő */
@@ -258,10 +259,12 @@ body.grabbing .selbar { visibility: hidden; }
 .cab.tap .rail::before { top: calc(49px + var(--tx) + var(--up, 0px)); }
 .cab.tap .dev .term, .cab.tap .dev .pts { height: calc(20px + var(--tx)); }
 .cab.tap .dev .pt { height: 22px; font-size: 12px; line-height: 19px; width: min(calc(100cqw / var(--m) * var(--room) - 3px), 34px); }
-.cab.tap .dev > .fib { bottom: calc(22px + var(--tx)); } .cab.tap .dev > .nofeed { bottom: calc(21px + var(--tx)); } .cab.tap .dev .mark { top: calc(26px + var(--tx)); } .cab.tap .dev.one .mark { top: calc(71px + var(--tx)); }
+.cab.tap .dev > .fib { bottom: calc(20.5px + var(--tx)); } .cab.tap .dev .big { visibility: hidden; } .cab.tap .dev > .nofeed { bottom: calc(21px + var(--tx)); } .cab.tap .dev .mark { top: calc(26px + var(--tx)); } .cab.tap .dev.one .mark { top: calc(71px + var(--tx)); }
 .cab.tap .dev.k-fokapocs .mark, .cab.tap .dev.k-fokapocs > .nofeed, .cab.tap .dev.k-fosorkapocs > .nofeed { top: calc(22px + var(--tx)); bottom: auto; }
 .cab.tap .dev .tb { padding-bottom: var(--tx); } .cab.tap .dev .tb .top { height: calc(66px + var(--tx)); padding-top: calc(18px + var(--tx)); }
 .cab.tap .dev.k-npeblokk { padding-top: calc(21px + var(--tx)); padding-bottom: calc(21px + var(--tx)); }
+.cab .dev .pt.aim { box-shadow: 0 0 0 2.5px #FBBF24; z-index: 2; animation: pt-pulse 1.1s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) { .cab .dev .pt.aim { animation: none; } }
 button.pt { padding: 0; margin: 0; cursor: pointer; }
 .cab.tap .supply .pt { width: 44px; height: 40px; border-width: 2px; border-radius: 9px; font-size: 14px; }
 /* A kijelölt pont sárga (a nulla kék, a PE zöld, a fázis sötét, ezért ezekkel nem téveszthető össze); az összeköthetők sárga gyűrűt kapnak, a többi halvány */
@@ -331,6 +334,7 @@ table.ctable { width: 100%; border-collapse: collapse; }
 .issue .ii { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .issue.error .ii { background: var(--err-soft); color: var(--err); } .issue.warn .ii { background: var(--warn-soft); color: var(--warn); } .issue.tip .ii { background: var(--accent-soft); color: var(--accent); }
 .issue .ib { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.issue .more summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--accent); } .issue .chip { text-align: left; min-height: 44px; padding: 6px 14px; }
 .issue .ib b { font-size: 15px; } .issue .ib p { margin: 0; font-size: 14px; line-height: 1.45; }
 .linkbtn { border: 0; background: none; padding: 6px 0; color: var(--accent); font-weight: 600; font-size: 14px; text-align: left; align-self: flex-start; min-height: 32px; }
 details.passed summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--ok); }
@@ -429,10 +433,11 @@ body.wiring > #toast { bottom: auto; top: calc(64px + env(safe-area-inset-top));
 .doc .own td { overflow-wrap: anywhere; } .doc .own td:first-child { white-space: nowrap; } .doc .pre { white-space: pre-line; }
 /* Kötési lista: oldaltörésnél a fejléc ismétlődik, egy FI körei lehetőleg együtt maradnak, a szakaszcím nem marad le róluk */
 .doc .wlist { table-layout: fixed; } .doc .wlist td { overflow-wrap: anywhere; }
-.doc .wlist th:first-child { width: 13mm; } .doc .wlist thead th:nth-child(3) { width: 30mm; } .doc .wlist thead th:nth-child(4) { width: 36%; }
-.doc .wlist thead { display: table-header-group; } .doc .wlist tbody, .doc .wlist tr { break-inside: avoid; }
+.doc .wlist th:first-child { width: 16mm; } .doc .wlist thead th:nth-child(2) { width: 38%; }
+.doc .wlist thead { display: table-header-group; } .doc .wlist tbody, .doc .wlist tr { break-inside: avoid; } .doc .wlist tbody[data-kind="bars"], .doc .wlist tbody[data-kind="open"] { break-inside: auto; } .doc .wlist .bhead { break-after: avoid; }
 .doc .wlist .sec { break-after: avoid; } .doc .wlist .sec th { width: auto; background: none; font-weight: 700; padding-top: 3mm; border-bottom: 1.5px solid #0F172A; }
-.doc .wlist .tag, .doc .wlist .nofeed { font-style: normal; } .doc .wlist .nofeed { display: block; margin: 1px 7px; } .doc .wlist i.tag:not(.fib) { font-weight: 800; padding-left: 4px; }
+.doc .wlist .nofeed { font-style: normal; display: block; margin: 1px 2px; } .doc .wlist .fib { font-style: normal; }
+.doc .wlist .we, .doc .wlist .cutoff { display: block; padding: .3mm 0; } .doc .wlist .dead { display: block; color: #B42318; font-weight: 600; } .doc .wlist .cutoff { color: #475569; }
 .legend .pt { width: 18px; height: 14px; margin: 0 3px 0 0; vertical-align: 1px; border-radius: 4px; } .legend .pt.two { width: 21px; } .legend .fib { width: auto; height: auto; margin-right: 2px; border-radius: 3px; vertical-align: 0; }
 .doc h2:has(+ .note) { break-after: avoid; } .doc h2 + .note { margin: 0 0 2mm; break-after: avoid; }
 .doc .r { text-align: right; white-space: nowrap; }
@@ -471,6 +476,6 @@ body.wiring > #toast { bottom: auto; top: calc(64px + env(safe-area-inset-top));
   .doc .head { flex-direction: column; gap: 3mm; }
   .doc .co { text-align: left; }
   .doc-wide { overflow-x: auto; }
-  .doc th.r { white-space: normal; } .doc td { overflow-wrap: anywhere; }
-  .doc .wlist th:first-child { width: 11mm; } .doc .wlist thead th:nth-child(3) { width: 17mm; } .doc .wlist thead th:nth-child(4) { width: 28%; }
+  .doc th.r { white-space: normal; } .doc .circs td:nth-child(9) { min-width: 16mm; overflow-wrap: break-word; } .doc td { overflow-wrap: anywhere; }
+  .doc .wlist th:first-child { width: 14mm; } .doc .wlist thead th:nth-child(2) { width: 36%; }
 }

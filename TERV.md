@@ -83,7 +83,7 @@ A felhasználó szabályai:
 - [x] 17/b. Villás elosztósín (a felhasználó kérése, 2026-12-22, a képe alapján)
   - Négyféle: 1P (L, L, L…), 2P (L1, L2 váltakozva), 3P (L1, L2, L3 váltakozva), 3P+N (N, L1, L2, L3 váltakozva); modulonként egy villa, darabolható; a képen lévő 2P-s: Schneider Easy9 R9XFH218, 18 modul, 320 mm, 63 A
   - Kész, ha: a négy sín hozzáadható a szekrényhez, egy sorban több készülék azonos oldali pontjait köti össze egyszerre, a hossza modulban állítható, a rajzon sínként látszik, törölhető, a számítás ugyanúgy kezeli, mint a vezetéket, és az anyagjegyzékben szerepel
-- [ ] 18. Ellenőrzés, kötési lista és nyomtatás az új kötéshez
+- [x] 18. Ellenőrzés, kötési lista és nyomtatás az új kötéshez
   - Kész, ha: az Ellenőrzés lap jelzi, melyik pont nincs bekötve, a kötési lista pontonként írja le a vezetékeket, és a nyomtatott rajz ugyanezt mutatja
 - [ ] 19. Végső ellenőrzés
   - Kész, ha: az összes teszt sikeres, a teljes folyamat telefonon és táblagépen végigmegy, az `sw.js` VERSION értéke és a README frissült
