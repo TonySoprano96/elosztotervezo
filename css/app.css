@@ -538,6 +538,8 @@ body.pulling .wiring-bar { visibility: hidden; } body.pulling .cab { cursor: cro
 .cab.tap .pt.hole.off { opacity: .5; } .cab.tap .pt.hole.src { background: #FBBF24; border-color: #111827; } .cab.tap .pt.hole.linked { background: #FDE68A; border-color: #111827; }
 .cab .pt.hole.aim { box-shadow: 0 0 0 3px #FBBF24; z-index: 2; }
 .bb.dragging { opacity: .4; } .ghost .bb-h { background: #fff; border-radius: 8px; } .ghost .bb { filter: drop-shadow(0 12px 18px rgba(0, 0, 0, .45)); }
+.comb.dragging { background: rgba(37, 99, 235, .25); } .ghost .comb { display: block; margin: 0; background: #D3D6DA; border: 1px solid #7C838C; box-shadow: 0 0 0 3px #2563EB, 0 10px 20px rgba(0, 0, 0, .4); } .grab-layer.bad .ghost .comb { box-shadow: 0 0 0 3px #B42318; }
+.drop-mark.comb-mark { height: 27px; } .drop-mark.comb-mark.no { border-color: #B42318; background: rgba(180, 35, 24, .25); }
 .drop-mark.bus { height: 14px; margin-top: -7px; background: #2563EB; border-width: 0; border-radius: 7px; }
 .type .bb-i { background: #1C9CE0; } .type .bb-i.pe { background: #10AE57; }
 .sheet-foot.six { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }

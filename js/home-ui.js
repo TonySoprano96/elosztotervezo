@@ -2608,10 +2608,10 @@
       if (svg && !sel) freeCam(svg);
       if (one && !sel && fingerDraws()) { if (waitNum(svg, f.clientX, f.clientY)) return; startDraw(svg, f.clientX, f.clientY); return; }
       if (one && sel) {
-        var q = grabAt(svg, f.clientX, f.clientY) || {}; if (q.grip) { waitGrip(svg, f.clientX, f.clientY, q.grip); return; }
-        if (q.fit) { waitFit(svg, f.clientX, f.clientY, q.fit); return; }
+        var q = grabAt(svg, f.clientX, f.clientY, true) || {}, me = onOf(ui.plan()); if (q.grip) { waitGrip(svg, f.clientX, f.clientY, q.grip); return; }
+        if (q.fit) { waitFit(svg, f.clientX, f.clientY, q.fit, q.fit.q.f.id === me.ft); return; } // ami ki van jelölve, az tartás nélkül húzható
         if (q.pipe && waitPipe(svg, f.clientX, f.clientY, q.pipe, false, function () { slide = null; }) === 'now') return;
-        if (q.op && (held = hold(svg, f.clientX, f.clientY, q.op))) held.timer = setTimeout(function () { lift(); if (navigator.vibrate) { try { navigator.vibrate(15); } catch (er) { /* nem kritikus */ } } }, HOLD_MS);
+        if (q.op && (held = hold(svg, f.clientX, f.clientY, q.op))) if (q.op.op.id === me.op) held.now = true; else held.timer = setTimeout(function () { lift(); if (navigator.vibrate) { try { navigator.vibrate(15); } catch (er) { /* nem kritikus */ } } }, HOLD_MS);
         if (q.wall || q.room) waitGrab(svg, f.clientX, f.clientY, q.wall || q.room, function () { slide = null; });
       }
       if (one) { var S1 = sizeOf(svg), c1 = camOf(svg, S1); slide = { svg: svg, x: f.clientX, y: f.clientY, k: c1.k, cx: c1.x, cy: c1.y, on: false }; }
@@ -2627,7 +2627,8 @@
       if (held && fs.length === 1) {
         if (!held.svg.isConnected) { drop(); return; }
         if (held.on) { if (e.cancelable) e.preventDefault(); moveHeld(f.clientX, f.clientY); return; }
-        if (Math.max(Math.abs(f.clientX - held.x), Math.abs(f.clientY - held.y)) <= SLOP) return; drop();
+        if (Math.max(Math.abs(f.clientX - held.x), Math.abs(f.clientY - held.y)) <= SLOP) return;
+        if (held.now) { slide = null; if (e.cancelable) e.preventDefault(); lift(); moveHeld(f.clientX, f.clientY); return; } drop();
       }
       if (slide && fs.length === 1 && slide.svg.isConnected) {
         var dx = f.clientX - slide.x, dy = f.clientY - slide.y; if (!slide.on && Math.max(Math.abs(dx), Math.abs(dy)) <= SLOP) return;
