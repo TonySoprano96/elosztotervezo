@@ -1789,10 +1789,11 @@
   function init3d() {
     root.Home3DEdit.init({
       home: function () { return ui.plan().home; }, snap: function () { return snapOn; }, besides: besides, menu: function () { return menuHTML(ui.plan()); },
-      picked: function () { var s = picked(ui.plan()); return s && s.kind === 'fitting' ? s.ft : null; },
-      open: function (id, room) { leaveOpening(); ui.openSheet({ kind: 'fitting', id: room, ft: id }); }, close: function () { leaveOpening(); if (docked()) ui.closeSheet(); else if (kept) letGo(); },
+      picked: function () { var s = picked(ui.plan()); return s && s.kind === 'fitting' ? s.ft : s && s.kind === 'opening' && s.op || null; },
+      open: function (id, room, kind) { leaveOpening(); ui.openSheet(kind === 'nyilas' ? { kind: 'opening', id: room, op: id } : { kind: 'fitting', id: room, ft: id }); }, close: function () { leaveOpening(); if (docked()) ui.closeSheet(); else if (kept) letGo(); },
       ready: function () { var f = document.activeElement; if (f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)) { f.blur(); ui.release(); ui.now(); } }, // az éppen írt érték előbb elmentődik
-      drop: function (home, id) {
+      drop: function (home, id, to, note) { // to: nyílás új helye és mérete (ET.home3dSet), note: mi lett a közös ajtó párjával
+        if (to) { var k = picked(ui.plan()); if (note) ui.toast(note, 7000); change(to.room, function (r, p) { return ET.home3dSet(p.home, id, to); }); if (k && k.op === id) { k.id = to.room; k.bad = {}; k.why = {}; k.wait = {}; delete k.tap; near = null; } ui.release(); ui.now(); return; }
         var s = ui.sheet(), f = ET.fittingById(home, id), e; pipeCommit(function (p) { p.home = home; return { ok: true }; }); if (s && s.ft === id) { s.id = f.room; s.bad = {}; s.why = {}; near = null; }
         e = ET.fittingIssues(home, f).filter(function (x) { return x.level === 'error'; })[0]; if (e) ui.toast('Figyelem! ' + ET.fittingName(f) + ': ' + e.text, 6000); ui.release(); ui.now();
       }
@@ -2367,7 +2368,7 @@
      Ugyanolyan, mint egy lap: { kind, id, op, ft, pipe }. Üres helyre koppintva, Escape-re, más eszköznél megszűnik (letGo, paint). */
   var kept = null;
   function keep() {
-    var s = ui.sheet(); kept = s && /^(room|opening|fitting|pipe)$/.test(s.kind) && (s.kind !== 'opening' || s.op) && !origin && (view === 'plan' && curTool() === 'select' || view === '3d' && s.kind === 'fitting') ? { kind: s.kind, id: s.id, op: s.op, ft: s.ft, pipe: s.pipe, quiet: s.quiet } : null;
+    var s = ui.sheet(); kept = s && /^(room|opening|fitting|pipe)$/.test(s.kind) && (s.kind !== 'opening' || s.op) && !origin && (view === 'plan' && curTool() === 'select' || view === '3d' && /^(fitting|opening)$/.test(s.kind)) ? { kind: s.kind, id: s.id, op: s.op, ft: s.ft, pipe: s.pipe, quiet: s.quiet } : null;
   }
   function letGo() { kept = null; paint(); }
   // A kijelölt elem lapja: a nyitott, vagy ami a bezárása után megmaradt; null, ha nincs, vagy közben törölték
@@ -2764,7 +2765,7 @@
     var box = document.getElementById('dict-text'); if (box && box.scrollHeight > box.clientHeight) box.style.height = box.scrollHeight + 'px'; // a hosszabb szöveg is látszódjon, a max-height-ig
     drop(); stopDraw(); var sh = ui.sheet(); document.getElementById('sheet').classList.toggle('mini', !!sh && !!sh.mini);
     var p = ui.plan(), hm = document.querySelector('#app .hm'), st = hm && hm.querySelector('.hm-stage'), host = hm && hm.querySelector('.hm-3d');
-    if (ui.sheet() || !(planSVG() ? curTool() === 'select' : host && kept && kept.kind === 'fitting')) kept = null; if (!planSVG() && !(pad && pad.unit)) closePad(); ownKeys(); placeField();
+    if (ui.sheet() || !(planSVG() ? curTool() === 'select' : host && kept && /^(fitting|opening)$/.test(kept.kind))) kept = null; if (!planSVG() && !(pad && pad.unit)) closePad(); ownKeys(); placeField();
     if (hm) hm.classList.toggle('side', roomy() && document.getElementById('sheet').open && sideways());
     if (hm) { hm.classList.toggle('hd-full', roomy()); fitItems(hm); }
     if (!hm && laid && laid.back.length && !laid.told) { laid.told = true; leavePipe(); }

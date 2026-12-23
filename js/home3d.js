@@ -52,7 +52,7 @@
    ET.home3dOn(modell, sugár, hol) → hol metszi a sugár a megadott síkot; húzáshoz. A sík a széleinél tovább tart, a kilógást az inside mutatja. null: nem metszi.
      hol: { room, wall } a fal szoba felőli síkja → { x, y, z, room, wall, at: a fal bal sarkától, height: a padlótól, inside }
           { room, on: 'padlo' | 'mennyezet' } → { x, y, z, room, inside: a szobán belül van }, vagy { z } bármilyen vízszintes sík → { x, y, z }
-   ET.home3dFace(modell, kamera, sx, sy) → az első tömör felület, elemek nélkül; ET.home3dOutline(modell, kamera, id) → egy szerelvény körvonala a képen
+   ET.home3dFace(modell, kamera, sx, sy) → az első tömör felület, elemek nélkül; ET.home3dOutline(modell, kamera, id) → egy szerelvény vagy nyílás körvonala a képen (a közös ajtó bármelyik azonosítójával)
    ET.home3dPick(modell, kamera, sx, sy, { radius: a kis elemek és a csövek köre, alapból 22, hidden: { felület: true } a most nem látszó csövek, a Home3D.view().hidden }) → mi van az ujj alatt; null: semmi
      { kind: 'szerelveny' | 'nyilas' | 'cso' | 'fal' | 'padlo', id: az elemé, a csőé, a falé vagy a szobáé, room, wall: azonosító vagy null (a padló szoba nélkül: az aljzat széle),
        x, y, z: a megérintett pont, at, height: ugyanez a falon, a bal saroktól és a padlótól (fal nélkül null), part: az elem megérintett része (a parts kind-ja, vagy 'nyilas'), vagy null,
@@ -774,8 +774,8 @@
     var p = along(ray, h.t), s = h.v === 1 ? null : sideAt(m, ray, h); out.x = p[0]; out.y = p[1]; if (!s) { out.room = h.cell.room && h.cell.room.room.id; return out; }
     out.room = s.item.room.id; out.wall = s.id; var n = s.axis === 'x' ? 1 : 0; out.face = h.ax === n && ray.d[n] * s.out > 0 && Math.abs(p[n] - s.at) <= DRAW.thin / 2 + 1; return out;
   };
-  // Egy szerelvény foltja a képen: { hull: a körvonala, mid, r }, vagy null
-  ET.home3dOutline = function (m, cam, id) { var l = m.parts.filter(function (p) { return p.kind === 'szerelveny' && p.id === id; }); return l.length ? blobOf(cam, l) : null; };
+  // Egy szerelvény vagy egy nyílás (a falban lévő része) foltja a képen: { hull: a körvonala, mid, r }, vagy null
+  ET.home3dOutline = function (m, cam, id) { var o = m.openings.filter(function (x) { return x.id === id || x.twin === id; })[0]; if (o) return blobOf(cam, [o.box]); var l = m.parts.filter(function (p) { return p.kind === 'szerelveny' && p.id === id; }); return l.length ? blobOf(cam, l) : null; };
 
   // ---------- Megjelenítő ----------
   if (typeof document === 'undefined') return;
