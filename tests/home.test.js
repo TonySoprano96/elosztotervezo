@@ -1247,4 +1247,19 @@ t('Kör: az ellenőrzés és az anyaglista nem változik a hozzárendeléstől; 
   ET.assignCircuit(p, ['d1', 'd2', 'l'], cid(p, 2)); assert.strictEqual(JSON.stringify(ET.analyze(p, S)), an); assert.strictEqual(JSON.stringify(ET.bom(p, S)), bom);
 });
 
+t('Cső egyenes részének tolása: csak merőlegesen, a szomszédos részek hossza követi; szerelvénynél sarok kerül be; falban, átlósan és szobán kívülre nem megy', () => {
+  const mk = (on, ...pts) => PH([{ ...PP('p', 'e', 'd1', RN(on, ...pts)), way: 'derek' }]), txt = h => RUNS(h.pipes[0].runs), ok = h => { const s = SH(h); assert.deepStrictEqual([codesOf(s), slant(s), new Set(h.pipes[0].runs[0].pts.map(q => q.id)).size], ['', 0, h.pipes[0].runs[0].pts.length], txt(h)); };
+  for (const on of ['fodem', 'aljzat']) {
+    const U = () => mk(on, SP('1', 500, 2000), SP('2', 4500, 2000)), go = (h, i, at) => ET.dragPipeLine(h, 'p', { run: 0, i }, on, at);
+    let h = U(); assert.strictEqual(ET.pipeLine(h, h.pipes[0], { run: 0, i: 1 }, on).axis, 'x'); assert(go(h, 1, 3000).ok); assert.strictEqual(txt(h), on + ' a@500,3000 a@4500,3000'); assert.deepStrictEqual(h.pipes[0].runs[0].pts.map(q => q.id), ['1', '2']); ok(h);
+    h = U(); assert(go(h, 0, 1000).ok); assert.strictEqual(txt(h), on + ' a@1000,0 a@1000,2000 a@4500,2000', 'a szerelvénynél sarok'); ok(h);
+    h = U(); assert(go(h, 2, 4000).ok); assert.strictEqual(txt(h), on + ' a@500,2000 a@4000,2000 a@4000,0'); ok(h);
+    h = mk(on); assert(go(h, 0, 1500).ok); assert.strictEqual(txt(h), on + ' a@500,1500 a@4500,1500', 'két szerelvény között egyenesen'); ok(h);
+    h = mk(on, SP('1', 500, 2000), SP('k', 2000, 2000), SP('2', 4500, 2000)); assert(go(h, 1, 3000).ok); assert.strictEqual(txt(h), on + ' a@500,3000 a@2000,3000 a@4500,3000', 'a rajta lévő pont is megy'); ok(h);
+    h = U(); const was = JSON.stringify(h); assert.strictEqual(go(h, 1, 9000).ok, false); assert.strictEqual(JSON.stringify(h), was, 'szobán kívül nem változik');
+    h = PH([PP('p', 'e', 'd3', RN(on, SP('1', 1500, 2000), SP('2', 3000, 3000)))]); assert.strictEqual(go(h, 1, 2500).ok, false, 'átlós');
+  }
+  const h = PH([PP('p', 'e', 'd1', RN('fal', WP('1', 'a1', 500, 2300), WP('2', 'a1', 4500, 2300)))]); assert.strictEqual(ET.pipeLine(h, h.pipes[0], { run: 0, i: 1 }, 'fal'), null); assert.strictEqual(ET.dragPipeLine(h, 'p', { run: 0, i: 1 }, 'fal', 500).ok, false);
+});
+
 console.log(n + ' lakásteszt rendben.');

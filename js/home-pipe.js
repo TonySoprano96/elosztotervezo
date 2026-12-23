@@ -517,6 +517,31 @@
       cx = around(lay || layout(home)); mend(home, cx, c, home, cx, old, pt); return q;
     });
   };
+  /* A slot helyén lévő egyenes, vízszintes rész az aljzatban vagy a födémben: { axis: ezen a tengelyen fut, from, to: a két végén lévő megálló sorszáma, near: a megállók,
+     amelyekhez igazodhat }. A rajta lévő pontok is hozzá tartoznak. null: függőleges, falban futó, átlós vagy nem ismert helyű rész */
+  function lineOf(cx, c, list, slot, on) {
+    var legs = list.slice(1).map(function (q, i) { return judge(cx, c, list[i], q); }), k = 0, a, b; if (on === 'fal' || !slot || slot.run === undefined) return null;
+    while (k < legs.length && !(legs[k] && legs[k].on === on && legs[k].slot.run === slot.run && legs[k].slot.i === slot.i)) k++;
+    if (k === legs.length || !legs[k].ok || legs[k].axis === 'z') return null;
+    function free(i) { return !list[i].node && list[i].s.on === on; } function along(i) { return !!legs[i] && legs[i].on === on && legs[i].ok && legs[i].axis === legs[k].axis; }
+    for (a = k; free(a) && along(a - 1);) a--; for (b = k + 1; free(b) && along(b);) b++;
+    return { axis: legs[k].axis, from: a, to: b, legs: legs, free: free, near: [a && list[a - 1], list[b + 1], !free(a) && list[a], !free(b) && list[b]].filter(Boolean).map(function (q) { return q.s; }) };
+  }
+  ET.pipeLine = function (home, c, slot, on, lay) { var cx = around(lay || layout(home)); return lineOf(cx, c, chain(home, cx, c), slot, on); };
+  /* Ez a rész merőlegesen eltolva; at: az új helye a rajzon, a másik tengelyen. A szomszédos részek hosszabbak vagy rövidebbek lesznek; ahol a rész szerelvénynél vagy
+     falon lévő pontnál végződik, ott sarok kerül be, a vége a helyén marad */
+  ET.dragPipeLine = function (home, id, slot, on, at, lay) {
+    return edit(home, id, function (c) {
+      var cx = around(lay || layout(home)), list = chain(home, cx, c), l = lineOf(cx, c, list, slot, on), k = l && l.axis === 'x' ? 'y' : 'x', keep = {}, spots, i, q; if (!l) return no('hely', 'Ez a rész nem tolható el.');
+      list.slice(1, -1).forEach(function (q, n) { if (doubled(list[n], q, list[n + 2])) keep[q.id] = true; });
+      spots = list.slice(l.from, l.to + 1).map(function (q) { var p = { x: q.x, y: q.y }; p[k] = at; return roomSpot(cx, p, [q.s.room]); }); if (spots.indexOf(null) >= 0) return no('hely', 'Itt nincs szoba.');
+      for (i = l.to; i >= l.from; i--) { // hátulról, hogy a beszúrás helye érvényes maradjon
+        if (l.free(i)) { q = c.runs[list[i].run].pts[list[i].i]; Object.assign(q, spots[i - l.from]); continue; }
+        q = Object.assign({ id: uid() }, spots[i - l.from]); var slotAt = l.legs[i === l.to ? i - 1 : i].slot; c.runs[slotAt.run].pts.splice(slotAt.i, 0, q);
+      }
+      trim(home, cx, c, null, keep);
+    });
+  };
   /* Egy szerelvény új helye. to: a megváltozó mezők: { at }, vagy az egész hely: { room, on, wall, at } vagy { room, on, x, y }. false, ha nem változott.
      A cső vége követi, a fali cső pontosan fölötte vagy alatta lévő töréspontjai is vele mennek a magasságukon, így a szár függőleges marad, és ami derékszögű volt,
      derékszögű is marad (mend). Ha a falban nem egyértelmű az új út, a cső pontjai a helyükön maradnak, és az ET.pipeShape jelzi. lay: a most érvényes ET.homeLayout */
