@@ -73,12 +73,45 @@
   function get(obj, path) { return path.split('.').reduce(function (o, k) { return o == null ? o : o[k]; }, obj); }
   function setp(obj, path, val) { var ks = path.split(path.indexOf('/') >= 0 ? '/' : '.'), last = ks.pop(); var o = ks.reduce(function (o, k) { return o[k] = o[k] || {}; }, obj); o[last] = val; }
 
+  // ---------- Kis szekrényrajz (Tervek listája, áttekintő) ----------
+  // A rajzhoz elég: m: modul soronként, r: soronként [hely, szélesség, fajta]. A tervek listájával együtt mentődik, így a Tervek nem nyit meg minden tervet.
+  var MINI = { fokapcsolo: 'sw', atkapcsolo: 'sw', spd: 'spd', fi: 'fi', kombi: 'fi', mcb: 'm', vakfedel: 'v' };
+  function miniOf(p) {
+    var r = []; for (var i = 0; i < Math.max(p.cabinet.rows, p.rows.length); i++) r.push(ET.rowLayout(p, i).filter(function (x) { return !x.line; }).map(function (x) {
+      var d = x.dev, pole = d.type === 'fokapocs' ? d.params.pole : '';
+      return [x.col, x.m, pole ? (/^(N|PE)$/.test(pole) ? pole : 'L') : MINI[d.type] || 'x'];
+    }));
+    return { m: p.cabinet.modules, r: r };
+  }
+  function miniSVG(q) {
+    var U = 10, H = 44, G = 11, E = 9, W = q.m * U + 2 * E, T = q.r.length * (H + G) - G + 2 * E, FILL = { L: '#8E949A', N: '#1D63D8', PE: '#3F9629', spd: '#BFC3C8', v: '#C9CDC8', x: '#D2D6D3' };
+    function box(x, y, w, h, c, rx) { return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + c + '"' + (rx ? ' rx="' + rx + '"' : '') + '/>'; }
+    var o = box(0, 0, W, T, '#59636A', 7) + box(3, 3, W - 6, T - 6, '#F4F5F0', 4.5);
+    q.r.forEach(function (row, i) {
+      var y = E + i * (H + G); o += box(E, y, q.m * U, H, '#2D3338', 1.5) + box(E, y + 18, q.m * U, 8, '#A9B0B4');
+      row.forEach(function (d) {
+        var x = E + d[0] * U, m = d[1], k = d[2], j; o += box(x + .6, y + 2, m * U - 1.2, H - 4, FILL[k] || '#E6E8E2', 1.2);
+        if (k === 'L' || k === 'N' || k === 'PE') o += box(x + .6, y + 24, m * U - 1.2, 18, '#D5D8D3');
+        if (k === 'm') { for (j = 0; j < m; j++) o += box(x + j * U + 3, y + 16, 4, 11, '#2A2F33', .8); if (m > 1) o += box(x + 5, y + 20, (m - 1) * U, 2, '#7F8890'); }
+        if (k === 'sw') o += box(x + 3, y + 17, Math.max(4, m * U - 6), 9, '#C8281E', 1);
+        if (k === 'spd') for (j = 0; j < m; j++) o += box(x + j * U + 3, y + 17, 4, 3, '#1F8A46');
+        if (k === 'fi') o += box(x + m * U - 9, y + 16, 5, 11, '#E8861A', .8) + (m > 1 ? box(x + 3, y + 18, (m * U - 14) * .7, 3, '#59636A') : '');
+      });
+    });
+    return '<svg class="mini" viewBox="0 0 ' + W + ' ' + T + '" style="--r:' + W / T + ';--mw:' + W + '" aria-hidden="true">' + o + '</svg>';
+  }
+  // A régebben mentett listában még nincs benne a rajz
+  function miniFor(x) {
+    if (!x.mini) { var p = LS.get('et.p.' + x.id); try { x.mini = p && miniOf(ET.normalize(p, settings)); } catch (e) { x.mini = null; } }
+    return x.mini ? miniSVG(x.mini) : '';
+  }
+
   // ---------- Terv mentése, visszavonás ----------
   function projSummary(p) {
     var res = ET.analyze(p, settings);
     return {
       id: p.id, title: p.meta.customer || 'Névtelen terv', addr: p.meta.address || '',
-      sub: p.meta.supply + ' · ' + p.cabinet.rows + '×' + p.cabinet.modules + ' modul · ' + ET.circuits(p).length + ' kör',
+      sub: p.meta.supply + ' · ' + p.cabinet.rows + '×' + p.cabinet.modules + ' modul · ' + ET.circuits(p).length + ' kör', mini: miniOf(p),
       updated: p.updated, err: res.count.error, warn: res.count.warn
     };
   }
@@ -174,6 +207,7 @@
     var wrap = app.querySelector('.cab-wrap'), left = wrap ? wrap.scrollLeft : 0;
     app.innerHTML = html; paint3d(); paintPath(); HomeUI.paint();
     if (left && (wrap = app.querySelector('.cab-wrap'))) wrap.scrollLeft = left;
+    paintNav();
     var typing = typingKey && sheet && ae && dlg.contains(ae); // gépelés közben a mező érintetlen marad
     if (sheet && !typing) renderSheet();
     if (top) window.scrollTo(0, 0);
@@ -235,7 +269,7 @@
     var list = index.length ? index.map(function (p) {
       var st = p.err ? '<span class="pill err">' + p.err + ' hiba</span>' : p.warn ? '<span class="pill warn">' + p.warn + ' figyelm.</span>' : '<span class="pill ok">Rendben</span>';
       var d = new Date(p.updated);
-      return '<div class="pitem"><a href="#/p/' + p.id + '/szekreny"><span class="ic">' + ic('grid') + '</span><span class="tx"><b>' + esc(p.title) + '</b><span>' + esc(p.addr ? p.addr + ' · ' : '') + esc(p.sub) + '</span><span>' +
+      return '<div class="pitem"><a href="#/p/' + p.id + '/szekreny"><span class="pic">' + miniFor(p) + '</span><span class="tx"><b>' + esc(p.title) + '</b><span>' + esc(p.addr ? p.addr + ' · ' : '') + esc(p.sub) + '</span><span>' +
         d.toLocaleDateString('hu-HU') + ' ' + d.toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' }) + '</span></span></a>' + st +
         '<button class="icon-btn" data-act="pmenu" data-id="' + p.id + '" aria-label="További műveletek: ' + esc(p.title) + '">' + ic('more') + '</button></div>';
     }).join('') : '<div class="empty-state">Még nincs terved. Kezdj egy újat vagy egy sablonból.</div>';
@@ -865,6 +899,8 @@
       return '<button class="chip" data-act="add" data-type="' + q[0] + '">' + ic('plus', 'sm') + ' ' + q[1] + '</button>';
     }).join('') + '<button class="chip" data-act="addmenu">' + ic('plus', 'sm') + ' Továbbiak…</button>';
     return '<p class="wire-how">Kötéshez nyomj meg egy csatlakozópontot a készülék tetején vagy alján, aztán a másikat. Sorba kötéshez a kijelölt pontról húzz végig a többin.</p>' +
+      '<div class="cab-nav"><button type="button" class="nav-map" data-act="navmap" data-key="act:navmap" aria-label="Áttekintő: ugrás a szekrény másik részére">' + miniSVG(miniOf(P)) + '<i aria-hidden="true"></i></button><div class="nav-tx"><b></b><span>' + res.stats.free + ' szabad modul</span></div>' +
+      '<button class="btn" data-act="addmenu" data-key="act:navadd">' + ic('plus', 'sm') + ' Készülék</button></div>' +
       '<div class="cab-wrap">' + cabinetHTML(P, { interactive: true, marks: marks }) + '</div>' +
       '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">' + legendHTML() + '<span class="small muted">' + fmt(res.stats.reservePct, 0) + ' % tartalék (' + res.stats.free + ' modul)</span></div>' +
       '<div class="wire-bar"><div class="chips"><button class="chip toggle" data-act="wires" data-key="act:wires" role="switch" aria-checked="' + wiresOn + '"><i aria-hidden="true"></i>Vezetékek</button><button class="chip toggle" data-act="cores" data-key="act:cores" role="switch" aria-checked="' + coresOn + '"><i aria-hidden="true"></i>Körök N és PE</button>' + (V3.ready() ? '<button class="chip toggle" data-act="fi3d" data-key="act:fi3d" role="switch" aria-checked="' + fi3d + '"><i aria-hidden="true"></i>3D</button>' : '') + '</div>' + wireLegendHTML(P) + '</div>' +
@@ -875,9 +911,24 @@
 
   // ---------- Körök ----------
   function korokTab(res) {
-    var circs = ET.circuits(P), marks = ET.issuesByDevice(res), k = num(P.meta.simultaneity, 1);
+    var circs = ET.circuits(P), marks = ET.issuesByDevice(res), k = num(P.meta.simultaneity, 1), groups = [], by = {};
     var totalP = circs.reduce(function (s, c) { return s + num(c.dev.circuit.power); }, 0);
-    var rows = circs.map(function (c) {
+    circs.forEach(function (c) {
+      var f = ET.rcdOf(P, c.dev), key = f ? f === c.dev ? 'kombi' : f.id : ET.feedOf(P, c.dev) ? 'nincs' : 'nyitott';
+      if (!by[key]) groups.push(by[key] = { key: key, rcd: f, list: [] });
+      by[key].list.push(c);
+    });
+    // elöl az FI-k a sorszámuk szerint, a végén, ami nincs FI alatt vagy nincs bekötve
+    var order = ET.rcds(P).map(function (f) { return f.id; }), rank = function (g) { var i = order.indexOf(g.key); return i >= 0 && g.key !== 'kombi' ? i : { kombi: 1000, nincs: 1001, nyitott: 1002 }[g.key]; };
+    groups.sort(function (a, b) { return rank(a) - rank(b); });
+    var body = groups.map(function (g) {
+      var f = g.rcd, own = g.key === 'kombi', name = own ? 'Saját FI (kombi)' : f ? ET.rcdName(P, f) : g.key === 'nincs' ? 'FI nélkül' : 'Nincs bekötve';
+      if (f && !own && f.type === 'kombi') name = ET.rcdName(P, f, g.list[0].dev);
+      var data = f && !own ? [f.params.In + ' A', f.params.idn + ' mA', f.params.rtype + ' típus'].join(', ') : g.key === 'nincs' ? 'nincs előttük FI-relé' : g.key === 'nyitott' ? 'a Szekrény lapon kötheted be' : '';
+      var bad = f && !own ? res.issues.filter(function (i) { return i.level !== 'tip' && !i.quiet && (i.id === f.id || (i.items || []).some(function (x) { return x.id === f.id; })); })[0] : null, text = bad && bad.title.replace(new RegExp('^' + name + ': '), '');
+      return '<tbody><tr class="grp"><th colspan="11" scope="rowgroup"><span class="gn">' + esc(name) + '</span><span class="gd">' + esc(data) + '</span>' + (bad ? showBtn('state ' + (bad.level === 'error' ? 'err' : 'warn'), f.id, bad.pt, text.charAt(0).toUpperCase() + text.slice(1)) : '') + '</th></tr>' + g.list.map(row).join('') + '</tbody>';
+    }).join('');
+    function row(c) {
       var d = c.dev, ci = d.circuit, ct = ET.CIRCUIT_TYPES[ci.ctype] || {}, prot = ET.protectionText(P, d), vd = ET.vdrop(d);
       var phase = ET.is3P(d) ? '3F' : P.meta.supply === '1F' ? 'L1' : ci.phase;
       var cable = ci.cable + ' ' + (ET.is3P(d) ? '5' : '3') + '×' + fmt(num(ci.cs)) + ' mm²';
@@ -885,14 +936,14 @@
       return '<tr class="row" data-act="edit" data-id="' + d.id + '" tabindex="0"><td class="no">' + window.HomeCircuits.number(P, d.id, c.no) + '</td><td class="nm">' + esc(ci.name || 'Névtelen kör') + '</td>' +
         '<td>' + esc(ct.name || '') + '</td><td>' + esc(d.params.char + d.params.In) + (d.type === 'kombi' ? ' FI' : '') + '</td><td>' + esc(phase) + '</td><td>' + esc(cable) + '</td><td>' + (num(ci.length) ? fmt(num(ci.length), 0) + ' m' : '–') + '</td>' +
         '<td>' + (num(ci.power) ? fmt(num(ci.power)) + ' kW' : '–') + '</td><td>' + esc(prot) + '</td><td>' + (vd !== null ? fmt(vd) + ' %' : '–') + '</td><td class="st">' + st + '</td>' +
-        '<td class="m1">' + esc(d.params.char + d.params.In) + ' · ' + esc(ct.name || '') + ' · ' + esc(phase) + ' · ' + esc(prot) + '</td>' +
+        '<td class="m1">' + esc(d.params.char + d.params.In) + ' · ' + esc(ct.name || '') + ' · ' + esc(phase) + (/^FI \d+$/.test(prot) ? '' : ' · ' + esc(prot)) + '</td>' +
         '<td class="m2">' + esc(cable) + (num(ci.length) ? ' · ' + fmt(num(ci.length), 0) + ' m' : '') + (num(ci.power) ? ' · ' + fmt(num(ci.power)) + ' kW' : '') + (vd !== null ? ' · <span class="nw">ΔU ' + fmt(vd) + ' %</span>' : '') + '</td></tr>';
-    }).join('');
+    }
     var L = res.stats.phases;
     var phaseStat = P.meta.supply === '3F' ? '<div class="stat"><span>Fázisok (A)</span><b>' + fmt(L.L1, 0) + ' / ' + fmt(L.L2, 0) + ' / ' + fmt(L.L3, 0) + '</b></div>' : '';
     return '<div class="stats"><div class="stat"><span>Körök</span><b>' + circs.length + '</b></div><div class="stat"><span>Beírt teljesítmény</span><b>' + fmt(totalP) + ' kW</b></div>' +
       '<div class="stat"><span>Egyidejűséggel</span><b>' + fmt(totalP * k) + ' kW · ' + fmt(res.stats.maxPhase, 0) + ' A</b></div>' + phaseStat + '</div>' +
-      (circs.length ? '<section class="card tablecard"><table class="ctable"><thead><tr><th>#</th><th>Megnevezés</th><th>Típus</th><th>Kismegsz.</th><th>Fázis</th><th>Kábel</th><th>Hossz</th><th>Telj.</th><th>FI</th><th>ΔU</th><th class="st"><span class="sr">Állapot</span></th></tr></thead><tbody>' + rows + '</tbody></table></section>'
+      (circs.length ? '<section class="card tablecard"><table class="ctable"><thead><tr><th>#</th><th>Megnevezés</th><th>Típus</th><th>Kismegsz.</th><th>Fázis</th><th>Kábel</th><th>Hossz</th><th>Telj.</th><th>FI</th><th>ΔU</th><th class="st"><span class="sr">Állapot</span></th></tr></thead>' + body + '</table></section>'
         : '<div class="card empty-state">Még nincs kör. Tegyél kismegszakítót a szekrénybe, vagy add hozzá itt.</div>') +
       '<button class="btn primary big" data-act="newcircuit">' + ic('plus') + ' Új kör</button>' +
       '<p class="note" style="margin:0">A kör sorszáma a szekrényben elfoglalt helyét követi. Egy körre bökve szerkesztheted.</p>';
@@ -1510,6 +1561,7 @@
         go('#/p/' + P.id + '/' + (tpl ? 'szekreny' : 'adatok')); break;
       }
       case 'openfile': document.getElementById('file').click(); break;
+      case 'navmap': jumpNav(e, el); break;
       case 'pmenu': openSheet({ kind: 'pmenu', id: id }); break;
       case 'pdup': {
         var src = LS.get('et.p.' + id); if (!src) break;
@@ -1823,10 +1875,37 @@
     if (navigator.vibrate) { try { navigator.vibrate(15); } catch (e) { /* nem kritikus */ } }
     g.raf = requestAnimationFrame(grabFrame);
   }
-  // A rajzból látható sáv a fejléc és az alsó menü között
+  // ---------- Áttekintő a szekrényrajz fölött (telefon, álló iPad) ----------
+  // A kis rajzon keret mutatja, a szekrény melyik része látszik; rábökve oda ugrik
+  function navRows() { return Array.prototype.slice.call(app.querySelectorAll('.cab-wrap .rail')); }
+  function paintNav() {
+    var map = app.querySelector('.nav-map'); if (!map || !map.offsetWidth) return;
+    var band = visibleBand(), w = app.querySelector('.cab-wrap').getBoundingClientRect(), rails = navRows().map(function (e) { return e.getBoundingClientRect(); }), M = P.cabinet.modules, first = -1, last = -1;
+    if (!rails.length) return;
+    rails.forEach(function (b, i) { var mid = (b.top + b.bottom) / 2; if (mid > band.top && mid < band.bottom) { if (first < 0) first = i; last = i; } });
+    var frame = map.querySelector('i'), k = map.firstElementChild.getBoundingClientRect().width / (M * 10 + 18), b = rails[0], u = b.width / M, from = Math.max(0, (w.left - b.left) / u), to = Math.min(M, (w.right - b.left) / u);
+    frame.style.display = first < 0 || (to - from > M - .5 && first === 0 && last === rails.length - 1) ? 'none' : '';
+    app.querySelector('.nav-tx b').textContent = first < 0 ? 'Szekrény' : first === last ? (first + 1) + '. sor' : last - first === 1 ? (first + 1) + '. és ' + (last + 1) + '. sor' : (first + 1) + '–' + (last + 1) + '. sor';
+    if (first < 0) return;
+    frame.style.left = (9 + from * 10 - 3) * k + 'px'; frame.style.width = ((to - from) * 10 + 6) * k + 'px';
+    frame.style.top = (9 + first * 55 - 5) * k + 'px'; frame.style.height = ((last - first + 1) * 55 - 11 + 10) * k + 'px';
+  }
+  function jumpNav(e, map) {
+    var b = map.firstElementChild.getBoundingClientRect(), rails = navRows(), n = rails.length; if (!n || !b.width || !e.clientX) return; // billentyűzetről nincs hely, ahová ugorjon
+    var i = Math.min(n - 1, Math.max(0, Math.floor((e.clientY - b.top) / b.height * n))), wrap = app.querySelector('.cab-wrap'), r = rails[i].getBoundingClientRect(), w = wrap.getBoundingClientRect(), band = visibleBand();
+    wrap.scrollLeft += r.left + (e.clientX - b.left) / b.width * r.width - (w.left + w.right) / 2;
+    window.scrollBy(0, (r.top + r.bottom - band.top - band.bottom) / 2); paintNav();
+  }
+  var navRaf = 0;
+  function queueNav() { if (!navRaf && P && view.name === 'proj' && view.tab === 'szekreny') navRaf = requestAnimationFrame(function () { navRaf = 0; paintNav(); }); }
+  window.addEventListener('scroll', queueNav, { passive: true, capture: true }); window.addEventListener('resize', queueNav);
+
+  // A rajzból látható sáv a fejléc (és ha ott áll, az áttekintő) és az alsó menü között
   function visibleBand() {
     var bar = app.querySelector('.tabbar').getBoundingClientRect();
-    return { top: app.querySelector('.topbar').getBoundingClientRect().bottom, bottom: bar.top > innerHeight / 2 ? bar.top : innerHeight };
+    var top = app.querySelector('.topbar').getBoundingClientRect().bottom, nav = app.querySelector('.cab-nav');
+    if (nav && nav.offsetHeight && getComputedStyle(nav).position === 'sticky') top = Math.max(top, nav.getBoundingClientRect().bottom);
+    return { top: top, bottom: bar.top > innerHeight / 2 ? bar.top : innerHeight };
   }
   // Görgetési sebesség (px/s) a szélhez közel; csak ha az ujj a felvétel óta arrafelé mozdult
   function edgeSpeed(pos, start, lo, hi, edge) {
