@@ -1,0 +1,13 @@
+# Elosztószekrény-tervező – munkaszabályok
+
+Magyar nyelvű, telefonon, iPaden és gépen futó webalkalmazás (PWA) egy villanyszerelőnek. Sima HTML, CSS és JavaScript: nincs külső könyvtár, fordítási lépés, szerver és hálózati hívás.
+
+- **3D-hez nyúlsz (`js/view3d.js`, `js/home3d.js`, bármilyen WebGL)? Először olvasd el végig: `docs/3D-SZABALYKONYV.md`.** Ami ott áll, kötelező.
+- Tervek: `TERV.md` (lakástervező), `TERV-toll.md` (tollas szerkesztés, ha az ágon van), `TERV-3d.md` (szabad 3D szerkesztés), `TERV-bekotes.md` (kész). Csak azt kövesd, amelyiket a megbízásod megnevezi.
+- Teljes teszt: `for f in tests/*.test.js; do node "$f" || exit 1; done`. Gyors teszt: `node tests/core.test.js && node tests/home.test.js`. Egy képernyőteszt név szerint: `node tests/home-screen.test.js <névrészlet>`, részekre bontva: `--resz=1/4`.
+- A lakás adatmodellje a `js/home.js` fejlécében van leírva. Ha változik, a leírás ugyanabban a feladatban változik.
+- Minden méret egész milliméter. A képernyőn méter vagy centiméter, tizedesvesszővel. Az ismeretlen adat `null`, sosem kitalált szám.
+- Minden módosítás a `commitOp` úton megy, így mentődik és visszavonható.
+- Szakmai értéket (magasság, mélység, keresztmetszet, határérték) ne találj ki. Ha hiányzik, állj meg, és jelezd.
+- Új fájl az `index.html`-be és az `sw.js` `FILES` listájába is bekerül.
+- Tesztet ne törölj és ne gyengíts. A fő ágra ne ments.

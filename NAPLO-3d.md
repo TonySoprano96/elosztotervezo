@@ -1,0 +1,11 @@
+# Napló: szabad 3D szerkesztés
+
+- 2026-12-22: a felhasználó elindította. Előre az 5. és a 6. feladat készül, a `js/home3d.js`-ben; a `js/home-ui.js`, `js/home.js`, `js/home-draw.js` és `js/home-pipe.js` fájlokat közben más munka írja, ezért azokhoz itt nem nyúlunk. A 6. feladat csőpontra vonatkozó része a nyomvonal 3D-s rajza (`TERV.md`, 13.) után fejezhető be.
+- Az ág alapja: ralph/lakastervezo caacd52 (11. feladat kész) és a finom kismegszakító (claude/project-thread-7n47ug).
+- 2026-12-22, 5. feladat kész: ET.home3dCamera, home3dSpot, home3dRay, home3dOn, home3dPick (js/home3d.js, leírás a fejlécben); a kép változatlan. A 7.-nek: ajtón, ablakon állva a szerelvény csak akkor nyer, ha a közepe közelebb van; iPaden kipróbálandó. A 9.-nek: áttetsző falra koppintva a mögötte lévő a találat, az áttetsző fal a through listában. A cső a targets() függvényben vehető fel. 145 + 100 számítási és 125 lakás-képernyőteszt rendben.
+- 2026-12-22: a lakástervező 12. feladata (nyomvonal berajzolása) beolvasztva. Megfigyelés: a screen.test.js 3/4. része egyszer beragadt, amikor közben más tesztek is futottak; egyedül futtatva sikeres (45). Az oka nem ismert.
+- 2026-12-22, 6. feladat kész a csőpont kivételével: Home3D.move / drop / cancel, ET.home3dMove, ET.home3dChange (leírás a js/home3d.js fejlécében). Medián képkockánként 1x / 4x lassítva: szerelvény 0,6 / 2,6, ajtó 2,0 / 10,4, külső fal 2,5 / 10,3, közös fal 2,4 / 11,9 ms. Közös falnál lassítva a képkockák leglassabb tizede 16,5 ms fölött van. Elfogadott eltérés: falnál a falak rácsa egészben készül újra, mert így is belül van a célértéken. Valódi iPaden nincs mérve (?meres). 145 + 105 számítási és 142 lakás-képernyőteszt rendben.
+- 2026-12-22: a felhasználó rajza a cső útjáról a TERV-3d.md döntései közé és a 10. feladatba került.
+- KÖVETKEZIK: az 1. feladat, amikor a tollas munka 2. lépése és a lakástervező következő köre (12/b, 12/c, 13., 10.) lezárult; akkor ezek ágát előbb be kell olvasztani.
+- 2026-12-22: a lakástervező ága a tollas kezelés 1. lépésével (dffbbe2) beolvasztva; a teszt-ütközésnél mindkét oldal tesztje megmaradt. Teljes teszt rendben: 145 + 105 számítási, 152 lakás- és 188 szekrény-képernyőteszt.
+- 2026-12-22: a felhasználó négy Planimity-képe mintaként a TERV-3d.md döntései közé, a 10. és a 12. feladatba került (értelmezésünk, a megerősítésére vár).
