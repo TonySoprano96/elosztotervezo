@@ -7,7 +7,8 @@
   var ET = root.ET, EPS = 1e-9;
 
   function pipeAt(home, id) { return (home.pipes || []).filter(function (c) { return c.id === id; })[0] || null; }
-  function same(a, b) { return JSON.stringify(a || []) === JSON.stringify(b || []); }
+  function bare(l) { return JSON.stringify((l || []).map(function (w) { return [w.n, w.cs]; })); }
+  function same(a, b) { return bare(a) === bare(b); } // a fajta nem számít: a körökből nem tudható
   function num(v) { return String(v).replace('.', ','); }
 
   // ---- Szövegek ----
@@ -53,11 +54,14 @@
   };
 
   // ---- Műveletek; false, ha nem változott semmi ----
-  function put(c, list) { list = ET.wireList(list); if (same(c.wires, list)) return false; if (list) c.wires = list; else { delete c.wires; delete c.offer; } return true; }
+  function wireAt(c, cs) { return (c.wires || []).filter(function (w) { return w.cs === cs; })[0] || null; }
+  function put(c, list) { list = ET.wireList(list); if (JSON.stringify(c.wires || null) === JSON.stringify(list)) return false; if (list) c.wires = list; else { delete c.wires; delete c.offer; } return true; }
   // Egy keresztmetszet darabszáma; 0: a tétel törlése
   ET.setWires = function (home, id, cs, n) {
-    var c = pipeAt(home, id); return !!c && put(c, (c.wires || []).filter(function (w) { return w.cs !== cs; }).concat({ n: n, cs: cs }));
+    var c = pipeAt(home, id), w = c && wireAt(c, cs); return !!c && put(c, (c.wires || []).filter(function (x) { return x !== w; }).concat({ n: n, cs: cs, t: w && w.t }));
   };
+  // Egy tétel fajtája; null: a lakásé
+  ET.setWireType = function (home, id, cs, t) { var c = pipeAt(home, id), w = c && wireAt(c, cs); if (!w || (w.t || null) === (t || null)) return false; if (t) w.t = t; else delete w.t; return true; };
   ET.addWires = function (home, id, cs, n) {
     var c = pipeAt(home, id), had = c && (c.wires || []).filter(function (w) { return w.cs === cs; })[0]; return !!c && ET.setWires(home, id, cs, Math.max(0, Math.min((had ? had.n : 0) + n, ET.WIRE_MAX)));
   };
@@ -77,7 +81,7 @@
     out.state = !c.wires ? out.wires ? 'uj' : 'nincs' : same(c.wires, out.wires) ? 'egyezik' : c.offer && !same(c.offer, out.wires) ? 'valtozott' : out.wires ? 'kezi' : 'nincs'; return out;
   };
   // A javaslat átvétele a mostani tételek helyére. R: az ET.homeCircuits eredménye, ha már megvan
-  ET.takeOffer = function (p, id, R) { var c = pipeAt(p.home, id), o = ET.wireOffer(p, id, R); if (!o.wires) return false; put(c, o.wires); c.offer = ET.util.clone(o.wires); return true; };
+  ET.takeOffer = function (p, id, R) { var c = pipeAt(p.home, id), o = ET.wireOffer(p, id, R); if (!o.wires) return false; put(c, o.wires.map(function (w) { var had = wireAt(c, w.cs); return { n: w.n, cs: w.cs, t: had && had.t }; })); c.offer = ET.util.clone(o.wires); return true; };
   // Eltérésnél: a mostani tételek maradnak, a program ehhez a változáshoz többet nem szól
   ET.keepWires = function (p, id) { var c = pipeAt(p.home, id), o = ET.wireOffer(p, id); if (o.state !== 'valtozott') return false; if (o.wires) c.offer = ET.util.clone(o.wires); else delete c.offer; return true; };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

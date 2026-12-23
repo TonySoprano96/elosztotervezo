@@ -196,6 +196,8 @@ Csőtelítettség, vezeték darab (forrás: Szilveszter, 2026-12-23; jelzés és
 - [ ] 14. Mi megy a csőben (előtte: K1, K4, K5)
   - A program az elosztótól minden szerelvényig végigköveti az utat, és szakaszonként összegyűjti, melyik kör hány vezetéke vagy kábele megy benne. Közös szakaszon egy kör betápja egyszer számít
   - Kész, ha: a K5 táblázat minden sora tesztelve van; két kör közös csövében mindkettő vezetékei benne vannak; a szakasz darabszáma átírható, és az átírt érték jelölve van; az elosztótól el nem érhető szerelvényt jelez; körbeérő nyomvonalnál a rövidebb utat veszi, és nem számol duplán
+> Állás, 2026-12-23: a 15–17. feladat alapja kész Szilveszter szabályai szerint (szakaszonkénti cső és vezeték, anyagjegyzék, kör hossza: `js/home-measure.js`), és új kérésére a kötődoboz bekötése (`js/home-box.js`). Hátra: a kapcsolt és játszószálak számítása (14.), a dobozonkénti ráhagyás, a cső nélküli kábel.
+
 - [ ] 15. Gégecső és vezeték mennyisége
   - Mennyiség = nyers hossz × (1 + ráhagyás), vezetéknél plusz a dobozonkénti és szekrénynél hagyott hossz. A ráhagyás alapból 20%, a másik kettő 0. Kerekítés csak a végén, tételenként, felfelé egész méterre
   - Kész, ha: a „Számpéldák” mind kijön; gégecső méretenként, egyerű vezeték keresztmetszet és szerep (fázis, nulla, védőföld, kapcsolt) szerint, kábel típus szerint összesítve; cső nélküli kábel is választható; a ráhagyás átírása azonnal látszik

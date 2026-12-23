@@ -13,11 +13,12 @@
 
   // ---- A cső lapján ----
   /* Ahol a lap a rajz fölé nyílik (telefon, álló iPad), a tételek egy koppintásra nyílnak (s.hw), hogy a rajzból több látszódjon; a baj és az átvehető javaslat csukva is ott van */
-  function block(p, s, c) {
+  // len: a szakasz hossza, mm, vagy null
+  function block(p, s, c, len) {
     var wide = H.broad(), open = wide || !!s.hw;
     var q = ET.pipeFill(c.size, c.wires), o = ET.wireOffer(p, c.id, H.calc(p)), text = ET.pipeText(c);
     return '<section class="hw" aria-label="Vezetékek a csőben">' + (wide ? '<div class="hw-top">' : '<button type="button" class="hw-top hw-fold" data-act="hwopen" data-key="act:hwopen" aria-expanded="' + open + '">') + '<b>' + (c.wires ? text.charAt(0).toUpperCase() + text.slice(1) : 'Vezetékek') + '</b>' + state(q) + (wide ? '</div>' : '</button>') + (q.state === 'nem' || q.state === 'meret' ? advice(q, c) : '') +
-      (open ? (c.wires || []).map(function (w) { return line(s, w); }).join('') + adder() : '') + (open || o.state === 'uj' || o.state === 'valtozott' ? offer(o, open) : '') + '</section>';
+      (open ? (c.wires || []).map(function (w) { return line(s, w, len); }).join('') + adder() : '') + (open || o.state === 'uj' || o.state === 'valtozott' ? offer(o, open) : '') + '</section>';
   }
   function state(q) {
     if (q.state === 'ures') return '<span class="hw-none">nincs megadva</span>'; if (q.state === 'nincs') return '<span class="hw-none">erre a méretre nincs adat</span>'; if (q.state === 'meret') return '';
@@ -26,10 +27,12 @@
   function advice(q, c) {
     var over = q.state === 'nem'; return '<div class="hw-tip' + (over ? ' hw-over' : '') + '"><span>' + (over ? '' : 'Nincs megadva a cső mérete. ') + ET.fillAdvice(q) + '</span>' + (q.to ? '<button type="button" class="btn" data-act="hpsize" data-v="' + q.to + '" data-key="act:hwsize">Legyen ' + ET.sizeWord(q.to) + '</button>' : '') + '</div>';
   }
-  function line(s, w) {
+  function line(s, w, len) {
+    var base = ui.plan().home.wtype; function metres(w) { return len === null ? '' : (Math.round(ET.withSpare(ui.plan().home, len * w.n) / 10) / 100).toFixed(2).replace('.', ',') + ' m'; } // ráhagyással
     var key = 'room:hw:' + w.cs, name = ET.csText(w.cs), bad = s.bad && s.bad[key];
-    return '<div class="hw-line"><b>' + name + '</b><div class="hw-step">' + btn('hwless', w.cs, '−', name + ': eggyel kevesebb') +
-      '<label class="hw-n lenf' + (bad !== undefined ? ' bad' : '') + '"><input data-key="' + key + '" inputmode="numeric" autocomplete="off" aria-label="Vezeték, ' + name + ', darab" value="' + ui.esc(bad !== undefined ? bad : w.n) + '"><i>db</i></label>' + btn('hwmore', w.cs, '+', name + ': eggyel több') + '</div>' + btn('hwdel', w.cs, ui.ic('trash', 'sm'), name + ' törlése', 'hw-del') + '</div>';
+    return '<div class="hw-line"><button type="button" class="hw-name" data-act="hwkind" data-v="' + w.cs + '" data-key="hwkind:' + w.cs + '" aria-expanded="' + (s.hwt === w.cs) + '" aria-label="' + name + ', fajtája"><b>' + name + '</b><small>' + [w.t || base || 'fajta?', metres(w)].filter(Boolean).join(' · ') + '</small></button><div class="hw-step">' + btn('hwless', w.cs, '−', name + ': eggyel kevesebb') +
+      '<label class="hw-n lenf' + (bad !== undefined ? ' bad' : '') + '"><input data-key="' + key + '" inputmode="numeric" autocomplete="off" aria-label="Vezeték, ' + name + ', darab" value="' + ui.esc(bad !== undefined ? bad : w.n) + '"><i>db</i></label>' + btn('hwmore', w.cs, '+', name + ': eggyel több') + '</div>' + btn('hwdel', w.cs, ui.ic('trash', 'sm'), name + ' törlése', 'hw-del') + '</div>' + (s.hwt !== w.cs ? '' :
+      '<label class="hw-type"><span>Fajtája</span><select data-key="room:hw:t:' + w.cs + '" aria-label="' + name + ', fajtája">' + root.HomeBox.typeList(base ? 'mint a lakásé: ' + base : 'nincs megadva').map(function (o) { return '<option value="' + ui.esc(o.v) + '"' + (o.v === (w.t || '') ? ' selected' : '') + '>' + ui.esc(o.t) + '</option>'; }).join('') + '</select></label>');
   }
   // Előbb a keresztmetszet (a legutóbbi már ki van választva), utána egy koppintás a darab
   function adder() {
@@ -64,6 +67,7 @@
     var s = ui.sheet(), v = Number(el.getAttribute('data-v')); if (!s || s.kind !== 'pipe') return;
     switch (act) {
       case 'hwopen': s.hw = !s.hw; ui.render(); break;
+      case 'hwkind': s.hwt = s.hwt === v ? null : v; ui.render(); break;
       case 'hwcs': pick(v); ui.render(); break;
       case 'hwadd': if (cs === null) { H.hint('Előbb válaszd ki, hányas vezeték: 1,5, 2,5, 4, 6, 10 vagy 16 mm².'); break; } change(s, function (p) { return ET.addWires(p.home, s.pipe, cs, v); }); break;
       case 'hwmore': change(s, function (p) { return ET.addWires(p.home, s.pipe, v, 1); }); break;
@@ -74,7 +78,7 @@
     }
   }
   function field(s, key, v) {
-    if (!s || s.kind !== 'pipe') return; var full = 'room:hw:' + key, t = v.trim(), n = /^\d+$/.test(t) ? Number(t) : t === '' ? 0 : NaN;
+    if (!s || s.kind !== 'pipe') return; if (key.indexOf('t:') === 0) { s.hwt = null; change(s, function (p) { return ET.setWireType(p.home, s.pipe, Number(key.slice(2)), v); }); return; } var full = 'room:hw:' + key, t = v.trim(), n = /^\d+$/.test(t) ? Number(t) : t === '' ? 0 : NaN;
     if (n <= ET.WIRE_MAX) { change(s, function (p) { return ET.setWires(p.home, s.pipe, Number(key), n); }); return; }
     s.bad = s.bad || {}; s.why = s.why || {}; s.bad[full] = v; s.why[full] = 'A vezetékek darabszámát egész számmal írd, legfeljebb ' + ET.WIRE_MAX + '.'; ui.render();
   }

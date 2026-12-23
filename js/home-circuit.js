@@ -72,15 +72,16 @@
 
   /* Minden, ami a körökről a rajzon látszik. Nem módosít. lay: az ET.homeLayout, shapeOf(cső): az ET.pipeShape eredménye, ha már megvan.
        on:    van-e már hozzárendelés
-       list:  [{ id, no: a kör száma, name, dev, color, fits: [szerelvény], pipes: [cső] }] a körök sorrendjében
+       list:  [{ id, no: a kör száma, name, dev, color, fits: [szerelvény], pipes: [cső], run: a legtávolabbi szerelvényéig a cső hossza, mm, vagy null, ha nem mind érhető el ismert hosszon }] a körök sorrendjében
        by:    { kör: a list eleme }
        fits:  { szerelvény: { circuit: a kör vagy null, gone: törölt köre volt, reach: elér-e az elosztóig, through: [a rajta áthaladó körök] } }
        pipes: { cső: [körök] } a kör száma szerint; üres, ha nem megy rajta egy sem
+       ups:   { cső: melyik végén jön bele a táplálás (szerelvény) }, csak amelyiken kör megy
        off:   [a körhöz nem rendelt szerelvények], far: [amelyik nem ér el az elosztóig] – az elosztó és a kör nélküli doboz nincs köztük */
   ET.homeCircuits = function (p, lay, shapeOf) {
-    var home = p.home, out = { on: !!home && ET.hasCircuits(home), list: [], by: Object.create(null), fits: Object.create(null), pipes: Object.create(null), off: [], far: [], board: null }, color, best = {}, board, all;
+    var home = p.home, out = { on: !!home && ET.hasCircuits(home), list: [], by: Object.create(null), fits: Object.create(null), pipes: Object.create(null), ups: Object.create(null), off: [], far: [], board: null }, color, best = {}, board, all;
     if (!home) return out; color = ET.circuitColors(p); all = ET.fittings(home); board = out.board = ET.boardOf(home) || null;
-    circuits(p).forEach(function (c) { var q = { id: c.dev.id, no: c.no, name: c.dev.circuit.name || '', dev: c.dev, color: color[c.dev.id], fits: [], pipes: [] }; out.list.push(q); out.by[q.id] = q; });
+    circuits(p).forEach(function (c) { var q = { id: c.dev.id, no: c.no, name: c.dev.circuit.name || '', dev: c.dev, color: color[c.dev.id], fits: [], pipes: [], run: null }; out.list.push(q); out.by[q.id] = q; });
     (home.pipes || []).forEach(function (c) { out.pipes[c.id] = []; });
     if (board && home.pipes && home.pipes.length) { if (!shapeOf) { lay = lay || ET.homeLayout(home.rooms, home.links); shapeOf = function (c) { return ET.pipeShape(home, c, lay); }; } best = ways(home, board, shapeOf); }
     all.forEach(function (f) {
@@ -92,8 +93,9 @@
     out.list.forEach(function (c) {
       var own = {}, best2 = best, seen = {}; if (split.length && c.fits.length && board) { split.forEach(function (x) { if (x.circuit === c.id) own[ends(x)] = true; }); best2 = ways(home, board, shapeOf, function (x) { return x.circuit && out.by[x.circuit] ? x.circuit !== c.id : !!own[ends(x)]; }); }
       c.fits.forEach(function (id) {
-        for (var b = best2[id]; b && b.pipe && !seen[b.pipe]; b = best2[b.prev]) { seen[b.pipe] = true; out.pipes[b.pipe].push(c.id); if (b.prev !== board.id && out.fits[b.prev].through.indexOf(c.id) < 0) out.fits[b.prev].through.push(c.id); }
+        for (var b = best2[id]; b && b.pipe && !seen[b.pipe]; b = best2[b.prev]) { seen[b.pipe] = true; if (!out.ups[b.pipe]) out.ups[b.pipe] = b.prev; out.pipes[b.pipe].push(c.id); if (b.prev !== board.id && out.fits[b.prev].through.indexOf(c.id) < 0) out.fits[b.prev].through.push(c.id); }
       });
+      if (c.fits.length && c.fits.every(function (id) { return best2[id] && !best2[id].lost; })) c.run = Math.max.apply(null, c.fits.map(function (id) { return best2[id].len; }));
       c.pipes = (home.pipes || []).filter(function (x) { return seen[x.id]; }).map(function (x) { return x.id; });
     });
     return out;

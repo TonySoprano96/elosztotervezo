@@ -1352,7 +1352,7 @@
           '<div class="grid2">' + selectF('Kábel típusa', 'dev:circuit.cable', ci.cable, ET.CABLES) + selectF('Keresztmetszet', 'dev:circuit.cs', ci.cs, ET.CS.map(function (c) { return { v: c, t: fmt(c) }; }), { unit: 'mm²', attrs: ' data-num="1"' }) +
           inputF('Kábelhossz', 'dev:circuit.length', num(ci.length) ? String(ci.length).replace('.', ',') : '', { mode: 'decimal', unit: 'm', ph: '0', attrs: ' data-num="1"' }) +
           inputF('Teljesítmény', 'dev:circuit.power', num(ci.power) ? String(ci.power).replace('.', ',') : '', { mode: 'decimal', unit: 'kW', ph: '0', attrs: ' data-num="1"' }) + '</div>' +
-          (ci.ctype === 'ev' ? '<label class="check"><input type="checkbox" data-key="dev:circuit.ev6"' + (ci.ev6 ? ' checked' : '') + '> A töltőben van 6 mA-es DC-hibaáram-érzékelés (ekkor A típusú FI is elég)</label>' : '') +
+          runNote(d) + (ci.ctype === 'ev' ? '<label class="check"><input type="checkbox" data-key="dev:circuit.ev6"' + (ci.ev6 ? ' checked' : '') + '> A töltőben van 6 mA-es DC-hibaáram-érzékelés (ekkor A típusú FI is elég)</label>' : '') +
           '<div class="calc"><div class="stat"><span>Számított áram</span><b>' + (I ? fmt(I) + ' A' : '–') + '</b></div><div class="stat"><span>Feszültségesés</span><b>' + (vd !== null ? fmt(vd) + ' %' : '–') + '</b></div></div>' +
           '<p class="note" style="margin:0">A kör típusának váltásakor a kismegszakító és a kábel a <a href="#/beallitasok">saját alapértékeid</a> szerint töltődik ki.</p></section>' + body;
       }
@@ -1650,6 +1650,7 @@
       case 'newcircuit': addDevice('mcb'); break;
       case 'close': if (sheet && HomeUI.docks(sheet)) HomeUI.keep(); closeSheet(); render(); break;
       case 'show': sel = ET.find(P, id) ? id : null; aim = { dev: id, pt: el.getAttribute('data-pt'), jump: true }; if (ET.isCore(aim) && !coresOn) { coresOn = true; LS.set('et.cores', true); } go('#/p/' + P.id + '/szekreny'); break;
+      case 'runtake': commitOp(function (p) { var f = ET.find(p, id); if (!f) return { ok: false }; f.dev.circuit.lengthFrom = 'rajz'; return { ok: true }; }); break; // a módosítás utáni számítás írja be (ET.keepCircuitLengths)
       case 'csv': download(safeName(P.meta.customer) + '_anyagjegyzek.csv', ET.bomCsv(P, settings), 'text/csv;charset=utf-8'); break;
       case 'print': window.print(); break;
       case 'laboradd': commit(function (p) { p.labor.push({ id: U.uid(), name: 'Egyéb munka', unit: 'óra', qty: 1, price: 0, auto: null }); }); break;
@@ -1684,6 +1685,13 @@
     if (el.getAttribute('data-num')) return num(v, 0);
     return v;
   }
+  // A kör hossza a lakás rajzából: innen jön, vagy átvehető; a kézzel beírt marad
+  function runNote(d) {
+    var home = P.home, c = home && home.pipes && home.pipes.length ? HomeCircuits.calc(P).by[d.id] : null, run; if (!c || !c.fits.length) return '';
+    run = ET.circuitRun(P, d.id, HomeCircuits.calc(P)); if (run === null) return '<p class="note" style="margin:0">A hossz a lakás rajzából még nem számolható: valamelyik szerelvénye nem ér el csővel az elosztóig, vagy egy cső hossza nem ismert.</p>';
+    if (d.circuit.lengthFrom === 'rajz') return '<p class="note" style="margin:0">A hossz a lakás rajzából jön: a legtávolabbi szerelvényig, ' + fmt(ET.homeSpare(home)) + '% ráhagyással. Ha mást írsz be, az marad.</p>';
+    return num(d.circuit.length) === run ? '' : '<button class="btn" data-act="runtake" data-id="' + d.id + '" data-key="act:runtake">A rajz szerint ' + fmt(run, 2) + ' m, átveszem</button>';
+  }
   function setDeviceField(id, path, v, typing) {
     var res = commitOp(function (p) {
       var f = ET.find(p, id), over; if (!f) return { ok: false };
@@ -1692,7 +1700,7 @@
         if (path === 'width') return ET.setWidth(p, id, v);
         if (path.indexOf('params.') === 0) return ET.setParam(p, id, path.slice(7), v);
         if (path === 'circuit.phase') return ET.setPhase(p, id, v);
-        if (path === 'circuit.ctype') ET.applyCircuitDefaults(f.dev, v, settings); else setp(f.dev, path, v);
+        if (path === 'circuit.ctype') ET.applyCircuitDefaults(f.dev, v, settings); else { setp(f.dev, path, v); if (path === 'circuit.length') delete f.dev.circuit.lengthFrom; }
         return { ok: true };
       }
       var done = change(); over = /^(width|params\.)/.test(path) && ET.rowUsed(p.rows[f.r]) > p.cabinet.modules;

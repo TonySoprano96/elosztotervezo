@@ -69,6 +69,12 @@
     40: [[38, 49], [25, 33], [25, 25], [21, 21], [11, 11], [7, 7]],   // 31,2
     50: [[61, 80], [41, 54], [41, 41], [33, 33], [18, 18], [12, 12]]  // 39,6
   };
+  /* Egyerű vezeték fajtája; megadni nem kötelező, alapértéke nincs. Szabványos jelölések; Szilveszter kérése (2026-12-23), hogy a fajta is megadható legyen. */
+  ET.WIRE_TYPES = { 'H07V-U': 'MCu, tömör', 'H07V-R': 'sodrott', 'H07V-K': 'MKH, hajlékony' };
+  // Ráhagyás a csőre és a vezetékre, %. Forrás: a felhasználó, 2026-12-22 (TERV.md). Tervenként átírható (p.home.spare).
+  ET.HOME_SPARE = 20;
+  // Egy ér szerepe a kötődobozban. A színek a rajz színei (a fázis, nulla, föld az ET.WIRE_LOOK-é), nem előírás.
+  ET.CORE_ROLES = { L: 'Fázis', L1: 'Fázis L1', L2: 'Fázis L2', L3: 'Fázis L3', N: 'Nulla', PE: 'Föld', K: 'Kapcsolt', J: 'Játszószál' };
   // Ennél több vezetéket egy tételben nem fogad el. Nem szakmai érték, csak elírás-szűrő.
   ET.WIRE_MAX = 200;
 

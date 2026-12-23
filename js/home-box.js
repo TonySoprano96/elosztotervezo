@@ -1,0 +1,69 @@
+/* Lakástervező – a kötődoboz bekötése: melyik csőből milyen ér jön, és mi mivel van összekötve. Képernyő nélkül (tests/home.test.js); a lap: js/home-box-ui.js.
+
+   doboz.joins = [[vég, vég, …]] egy kötés legalább két vége; a vég „cső azonosítója|ér kulcsa”. Kötést csak a felhasználó készít, a program sosem.
+   cső.cores = { ér kulcsa: szerep } a felhasználó által megnevezett erek; a cső mindkét végén ugyanaz.
+   Az erek nem tárolódnak: a cső megadott vezetékeiből (cső.wires, ha nincs, a körökből számolt javaslatból) és a rajta átmenő körökből adódnak:
+     „kör.L”, „kör.N” …: a kör vezetéke; „x1.5.0”: a megadott darabszámból ennyin felül maradt ér, ennek a szerepét a program nem találja ki. */
+(function (root) {
+  'use strict';
+  var ET = root.ET;
+
+  function pipesAt(home, id) { return (home.pipes || []).filter(function (c) { return c.a === id || c.b === id; }); }
+  function pipeAt(home, id) { return (home.pipes || []).filter(function (c) { return c.id === id; })[0] || null; }
+
+  // A cső erei: { guess: nincs megadva vezeték, a javaslatból, list: [{ key, circuit: a kör vagy null, role: az ET.CORE_ROLES egyike vagy null, cs, t }] }
+  ET.pipeCores = function (p, c, R) {
+    var home = p.home, wires = c.wires || ET.wireOffer(p, c.id, R).wires || [], left = {}, list = [], on = R.pipes[c.id] || [], own = c.cores || {};
+    var sw = [c.a, c.b].some(function (id) { var f = ET.fittingById(home, id); return f && ET.FITTINGS[f.kind].tool === 'kapcsolo'; }); // kapcsolóhoz a fázis biztos, a többi ér szerepét a felhasználó mondja meg
+    function add(key, circuit, role, w) { list.push({ key: key, circuit: circuit, role: own[key] || role, cs: w.cs, t: ET.wireTypeOf(home, w) }); }
+    wires.forEach(function (w) { left[w.cs] = w.n; });
+    on.forEach(function (id) {
+      var dev = R.by[id].dev, cs = Number(dev.circuit.cs), w = wires.filter(function (x) { return x.cs === cs; })[0]; if (!w) return;
+      (ET.is3P(dev) ? ['L1', 'L2', 'L3', 'N', 'PE'] : sw ? ['L'] : ['L', 'N', 'PE']).forEach(function (r) { if (left[cs] > 0) { left[cs]--; add(id + '.' + r, id, r, w); } });
+    });
+    wires.forEach(function (w) { for (var i = 0; i < left[w.cs]; i++) add('x' + w.cs + '.' + i, on.length === 1 ? on[0] : null, null, w); });
+    return { guess: !c.wires, list: list };
+  };
+
+  /* A doboz: { pipes: [{ id, other: a cső másik vége, from: innen jön-e a táplálás, size, guess, circuits, cores: [az ET.pipeCores erei, end, join: a kötés sorszáma vagy -1] }] előbb a táplálók,
+       joins: [{ i: a sorszáma a tárolt listában, ends: [a meglévő erek], lost: hány ér tűnt el belőle, issues: [{ level, text }] }], free: hány ér nincs összekötve } */
+  ET.boxView = function (p, id, R) {
+    var home = p.home, f = ET.fittingById(home, id), by = {}, out = { pipes: [], joins: [], free: 0 }; if (!f) return out; R = R || ET.homeCircuits(p);
+    out.pipes = pipesAt(home, id).map(function (c) {
+      var other = c.a === id ? c.b : c.a, g = ET.fittingById(home, other), q = ET.pipeCores(p, c, R), up = R.ups[c.id];
+      return { id: c.id, other: other, from: up ? up !== id : !!g && g.kind === 'eloszto', size: c.size || null, guess: q.guess, circuits: R.pipes[c.id] || [], cores: q.list.map(function (x) { x.end = c.id + '|' + x.key; x.pipe = c.id; x.join = -1; by[x.end] = x; return x; }) };
+    });
+    out.pipes = out.pipes.filter(function (q) { return q.from; }).concat(out.pipes.filter(function (q) { return !q.from; }));
+    (f.joins || []).forEach(function (l, i) { var ends = l.map(function (e) { return by[e]; }).filter(Boolean); ends.forEach(function (x) { x.join = i; }); out.joins.push({ i: i, ends: ends, lost: l.length - ends.length, issues: joinIssues(ends, R) }); });
+    out.pipes.forEach(function (q) { q.cores.forEach(function (x) { if (x.join < 0) out.free++; }); }); return out;
+  };
+  // Csak szól, nem tilt. A meg nem nevezett érről nem állít semmit
+  function joinIssues(ends, R) {
+    var has = {}, live, phases, rings = [], out = []; ends.forEach(function (x) { if (x.role) has[x.role] = true; if (x.circuit && rings.indexOf(x.circuit) < 0) rings.push(x.circuit); });
+    phases = ['L', 'L1', 'L2', 'L3'].filter(function (r) { return has[r]; }); live = phases.length || has.K || has.J;
+    if (has.PE && live) out.push({ level: 'error', text: 'Zárlat: a védőföld fázissal vagy kapcsolt szállal van összekötve.' }); if (has.PE && has.N) out.push({ level: 'error', text: 'A nulla és a védőföld össze van kötve.' }); if (has.N && live) out.push({ level: 'error', text: 'Zárlat: a nulla fázissal vagy kapcsolt szállal van összekötve.' });
+    if (phases.length > 1) out.push({ level: 'error', text: 'Zárlat: két különböző fázis van összekötve.' });
+    if (rings.length > 1 && !(has.PE && !live && !has.N)) out.push({ level: 'warn', text: rings.map(function (id) { return R.by[id].no + '.'; }).join(' és ') + ' kör vezetéke van összekötve.' }); return out;
+  }
+
+  // ---- Műveletek; false, ha nem változott semmi ----
+  function put(f, list) { list = list.filter(function (l) { return l.length > 1; }); if (list.length) f.joins = list; else delete f.joins; }
+  // Két ér összekötése; ha valamelyik már kötésben van, az a kötés bővül, két kötésből egy lesz
+  ET.joinCores = function (home, id, a, b) {
+    var f = ET.fittingById(home, id), l = f && f.joins || [], x, y; if (!f || a === b) return false; function at(e) { return l.filter(function (q) { return q.indexOf(e) >= 0; })[0] || null; } x = at(a); y = at(b); if (x && x === y) return false;
+    put(f, l.filter(function (q) { return q !== x && q !== y; }).concat([(x || [a]).concat(y || [b])])); return true;
+  };
+  ET.splitCore = function (home, id, e) { var f = ET.fittingById(home, id), l = f && f.joins || []; if (!l.some(function (q) { return q.indexOf(e) >= 0; })) return false; put(f, l.map(function (q) { return q.filter(function (x) { return x !== e; }); })); return true; };
+  ET.dropJoin = function (home, id, i) { var f = ET.fittingById(home, id); if (!f || !f.joins || !f.joins[i]) return false; put(f, f.joins.filter(function (q, k) { return k !== i; })); return true; };
+  // Az ér szerepe; null: a program szerinti
+  ET.nameCore = function (home, end, role) {
+    var i = end.indexOf('|'), c = pipeAt(home, end.slice(0, i)), key = end.slice(i + 1), o; if (!c) return false; o = Object.assign({}, c.cores); if ((o[key] || null) === role) return false;
+    if (role) o[key] = role; else delete o[key]; if (Object.keys(o).length) c.cores = o; else delete c.cores; return true;
+  };
+  // Minden módosítás után: a törölt vagy máshová kötött cső vége kikerül a kötésekből
+  ET.keepJoins = function (p) {
+    ET.fittings(p.home).forEach(function (f) {
+      if (!f.joins) return; var on = {}; pipesAt(p.home, f.id).forEach(function (c) { on[c.id] = true; }); put(f, f.joins.map(function (l) { return l.filter(function (e) { return on[e.slice(0, e.indexOf('|'))]; }); }));
+    });
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : this);

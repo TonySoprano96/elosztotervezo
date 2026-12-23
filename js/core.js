@@ -1897,7 +1897,7 @@
       lens.sort(function (a, b) { return b - a; }).forEach(function (x) { for (var i = 0; sticks[i] + x > ET.BAR_LENGTH; i++); sticks[i] = (sticks[i] || 0) + x; });
       items[name].detail = lens.length + ' db: ' + lens.join(' + ') + ' modul' + (sticks.length === Math.ceil(sum / ET.BAR_LENGTH) ? '; ' + sticks.length + ' db ' + ET.BAR_LENGTH + ' modulos szálból kivágható' : '');
     });
-    var blank = 0;
+    var blank = 0, homeItems = ET.homeBom ? ET.homeBom(p) : [];
     p.rows.forEach(function (row, r) {
       if (r < cab.rows) blank += Math.max(0, M - ET.rowUsed(row));
       row.forEach(function (d) { if (d.type === 'vakfedel' && !ET.makerOf(d)) blank += ET.modulesOf(d); });
@@ -1905,6 +1905,7 @@
     add('Vakfedél', blank, 'modul', 'Tartozékok');
     devs.forEach(function (d) { if (d.type === 'vakfedel' && ET.makerOf(d)) add('Vakfedél', ET.modulesOf(d), 'modul', 'Tartozékok', d); });
     add('Feliratcsík és jelölőanyag', 1, 'klt', 'Tartozékok');
+    homeItems.forEach(function (x) { add(x.name, x.qty, 'm', 'Lakás'); items[x.name].detail = x.detail; }); // csövek és vezetékek (js/home-measure.js)
 
     var prices = settings.prices || {};
     var arts = settings.articles || {};

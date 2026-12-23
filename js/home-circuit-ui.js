@@ -92,7 +92,7 @@
     var R = now(), c = current(R), p = ui.plan(); if (!R) return null;
     return { head: H.head('Körök', R.on && R.off.length ? R.off.length + ' szerelvény kör nélkül' : ''), body: '<div class="hc-list">' + (R.list.length ? '' : '<p class="note">Még nincs kör a tervben.</p>') + R.list.map(function (x) {
       return '<div class="hc-row' + (c === x ? ' on' : '') + '"><button type="button" class="hc-main" data-act="hcfocus" data-id="' + esc(x.id) + '" data-key="hcfocus:' + esc(x.id) + '" aria-pressed="' + (c === x) + '" aria-label="' + esc(title(x)) + ', kiemelés">' + badge(x) + '<span class="tx"><b>' + esc(name(x)) + '</b><span>' + esc(x.dev.params.char + x.dev.params.In) + ' · ' + sum(x) + '</span></span></button><button type="button" class="hc-add" data-act="hcbrush" data-id="' + esc(x.id) + '" data-key="hcbrush:' + esc(x.id) + '" aria-label="' + esc(the(x.no)) + ' körhöz szerelvények hozzáadása koppintással">' + ui.ic('plus', 'sm') + '<span>Hozzáadás</span></button></div>'; }).join('') + '</div>' +
-      '<button type="button" class="btn hc-new" data-act="hcnew" data-key="act:hcnew">' + ui.ic('plus', 'sm') + ' Új kör</button>' +
+      '<button type="button" class="btn hc-new" data-act="hcnew" data-key="act:hcnew">' + ui.ic('plus', 'sm') + ' Új kör</button>' + (p.home.pipes && p.home.pipes.length ? root.HomeBox.sumsButton() : '') +
       (R.on ? (p.home.pipes && p.home.pipes.length ? H.segR('A csövek színe', 'room:hc:color', byCircuit ? 'kor' : 'felulet', [{ v: 'kor', t: 'Kör' }, { v: 'felulet', t: 'Felület' }]) : '') + legend(p) : '<p class="note">A Hozzáadás után egymás után koppints a szerelvényekre a rajzon.</p>') };
   }
   function legend(p) {
@@ -171,10 +171,10 @@
 
   root.HomeCircuits = {
     init: function (helpers) { H = helpers; ui = H.ui; byCircuit = ui.store.get('et.pipecolor') !== 'felulet'; },
-    calc: calc, on: on, tinted: function () { return on() && byCircuit; }, current: current, pipeLook: pipeLook, pipeAttr: pipeAttr, chips: chips, fitLook: fitLook, badges: badges, look3d: look3d,
+    calc: calc, badge: badge, on: on, tinted: function () { return on() && byCircuit; }, current: current, pipeLook: pipeLook, pipeAttr: pipeAttr, chips: chips, fitLook: fitLook, badges: badges, look3d: look3d,
     strip: strip, sayBrush: sayBrush, pill: pill, listView: listView, fitRow: fitRow, pipeRow: pipeRow, todos: todos, items: items, itemBadge: itemBadge, number: number,
     step: step, done: done, ink: ink, click: click, field: field, tapped: tapped, ready: function () { var R = now(); return !!(R && brush && R.by[brush]); },
-    keep: function (p) { ET.keepCircuitColors(p); last = { p: null, R: null }; }, // minden módosítás után (js/app.js: commitOp)
+    keep: function (p) { if (p.home) { ET.keepCircuitColors(p); ET.keepJoins(p); } ET.keepCircuitLengths(p); last = { p: null, R: null }; }, // minden módosítás után (js/app.js: commitOp)
     reset: function () { focus = brush = null; }
   };
 })(window);
