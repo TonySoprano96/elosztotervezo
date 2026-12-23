@@ -3,6 +3,12 @@
 (function () {
   'use strict';
   var ET = window.ET, V3 = window.View3D, U = ET.util, num = U.num, fmt = ET.fmt;
+  /* Befogadó program (a vállalatirányítási app), ha abban fut: window.ET_HOST; önállóan nincs, és semmi nem változik.
+       saved(id), removed(id), settingsSaved(): a böngészőbe mentés, törlés után; created(p): új terv, az első mentés előtt
+       head(), note(), badge(id), menu(id), bom(p): kész HTML a kezdőlap tetejére, aljára, egy terv sorába, menüjébe és az Anyag lapra
+       act(név, elem): a saját gombjai, igaz, ha kezelte; removeText: a törlés kérdése; ready(api): indulás előtt, api: lent, az indulásnál */
+  var HOST = window.ET_HOST || null;
+  function hostHtml(name, x) { return HOST && HOST[name] ? HOST[name](x) : ''; }
 
   // ---------- Tárolás a böngészőben ----------
   var LS = {
@@ -34,7 +40,7 @@
   var app = document.getElementById('app');
   var dlg = document.getElementById('sheet');
 
-  function saveSettings() { LS.set('et.settings', settings); }
+  function saveSettings() { LS.set('et.settings', settings); if (HOST) HOST.settingsSaved(); }
 
   // ---------- Segédek ----------
   function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -122,6 +128,7 @@
     if (i >= 0) index[i] = s; else index.unshift(s);
     index.sort(function (a, b) { return b.updated - a.updated; });
     LS.set('et.index', index);
+    if (HOST) HOST.saved(P.id);
   }
   function commit(fn) { commitOp(function (p) { fn(p); return { ok: true }; }); }
   // Elutasítható művelet: ha az eredmény nem ok, a visszavonási előzmények is érintetlenek maradnak
@@ -270,17 +277,17 @@
       var st = p.err ? '<span class="pill err">' + p.err + ' hiba</span>' : p.warn ? '<span class="pill warn">' + p.warn + ' figyelm.</span>' : '<span class="pill ok">Rendben</span>';
       var d = new Date(p.updated);
       return '<div class="pitem"><a href="#/p/' + p.id + '/szekreny"><span class="pic">' + miniFor(p) + '</span><span class="tx"><b>' + esc(p.title) + '</b><span>' + esc(p.addr ? p.addr + ' · ' : '') + esc(p.sub) + '</span><span>' +
-        d.toLocaleDateString('hu-HU') + ' ' + d.toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' }) + '</span></span></a>' + st +
+        d.toLocaleDateString('hu-HU') + ' ' + d.toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' }) + '</span>' + hostHtml('badge', p.id) + '</span></a>' + st +
         '<button class="icon-btn" data-act="pmenu" data-id="' + p.id + '" aria-label="További műveletek: ' + esc(p.title) + '">' + ic('more') + '</button></div>';
     }).join('') : '<div class="empty-state">Még nincs terved. Kezdj egy újat vagy egy sablonból.</div>';
-    return '<div class="page">' +
+    return '<div class="page">' + hostHtml('head') +
       '<header class="home-head"><div style="flex:1"><div class="muted small" style="font-weight:500">Elosztószekrény-tervező</div><h1>Tervek</h1></div>' +
       '<a class="icon-btn" href="#/beallitasok" aria-label="Beállítások és saját szabályok" style="border:1px solid var(--border);background:var(--surface)">' + ic('gear') + '</a></header>' +
       '<button class="btn primary big" data-act="new">' + ic('plus') + ' Új terv</button>' +
       '<div style="display:flex;flex-direction:column;gap:8px"><div class="h2">Indítás sablonból</div><div class="tpls">' + tpls + '</div></div>' +
-      '<section class="card"><div class="h2">Tervek ezen a készüléken</div><div class="plist">' + list + '</div></section>' +
+      '<section class="card"><div class="h2">' + (HOST ? 'Tervek' : 'Tervek ezen a készüléken') + '</div><div class="plist">' + list + '</div></section>' +
       '<button class="btn big" data-act="openfile">' + ic('file') + ' Terv megnyitása fájlból</button>' +
-      '<p class="note" style="text-align:center;margin:0">A tervek ebben a böngészőben vannak mentve. A biztonság kedvéért mentsd őket fájlba is (iCloud, Drive),<br>így másik készüléken is megnyithatod.</p></div>';
+      '<p class="note" style="text-align:center;margin:0">' + (HOST ? hostHtml('note') : 'A tervek ebben a böngészőben vannak mentve. A biztonság kedvéért mentsd őket fájlba is (iCloud, Drive),<br>így másik készüléken is megnyithatod.') + '</p></div>';
   }
 
   // ---------- Terv keret ----------
@@ -1005,7 +1012,7 @@
       '<section class="card"><div class="h2">Összesítés</div><div class="totals"><div><span>Anyag</span><b>' + ET.money(t.material) + '</b></div><div><span>Munkadíj</span><b>' + ET.money(t.labor) + '</b></div>' +
       '<div><span>Nettó összesen</span><b>' + ET.money(t.net) + '</b></div><div><span>' + (t.vat ? 'ÁFA ' + t.vat + ' %' : 'Alanyi adómentes') + '</span><b>' + ET.money(t.vatAmount) + '</b></div>' +
       '<div class="grand"><span>Végösszeg</span><span>' + ET.money(t.gross) + '</span></div></div>' + noCo + '</section>' +
-      '<div class="h2">Kimenetek</div><div class="outs">' +
+      '<div class="h2">Kimenetek</div><div class="outs">' + hostHtml('bom', P) +
       '<a class="out" href="#/p/' + P.id + '/nyomtat"><span class="oi">' + ic('pdf') + '</span><span style="flex:1"><b>Dokumentáció (PDF)</b><span>Rajz, áramkörök, anyagjegyzék, ellenőrzés</span></span></a>' +
       '<a class="out" href="#/p/' + P.id + '/egyvonalas"><span class="oi">' + ic('link') + '</span><span style="flex:1"><b>Egyvonalas rajz</b><span>A tervből magától készül, egy A4-es lapon</span></span></a>' +
       '<button class="out" data-act="csv"><span class="oi">' + ic('sheet') + '</span><span style="flex:1"><b>Excel export</b><span>Anyagjegyzék és munkadíj táblázatként</span></span></button>' +
@@ -1407,7 +1414,7 @@
       body = '<div class="menu-list"><a class="btn" href="#/p/' + sheet.id + '/szekreny">' + ic('grid', 'sm') + ' Megnyitás</a>' +
         '<button class="btn" data-act="savefile" data-id="' + sheet.id + '">' + ic('save', 'sm') + ' Mentés fájlba</button>' +
         '<button class="btn" data-act="pdup" data-id="' + sheet.id + '">' + ic('copy', 'sm') + ' Másolat készítése</button>' +
-        '<button class="btn danger" data-act="pdel" data-id="' + sheet.id + '">' + ic('trash', 'sm') + ' Törlés erről a készülékről</button></div>';
+        '<button class="btn danger" data-act="pdel" data-id="' + sheet.id + '">' + ic('trash', 'sm') + ' ' + (HOST ? 'Törlés' : 'Törlés erről a készülékről') + '</button></div>' + hostHtml('menu', sheet.id);
     }
     var old = dlg.querySelector('.sheet-body'), id = sheet.kind + ':' + (sheet.id || ''), scroll = old && dlg.getAttribute('data-shown') === id ? old.scrollTop : 0;
     var docked = isDocked(), hasToast = dlg.contains(toastEl);
@@ -1557,7 +1564,7 @@
     switch (a) {
       case 'new': {
         var tpl = ET.TEMPLATES.filter(function (t) { return t.id === el.getAttribute('data-tpl'); })[0];
-        P = ET.newProject(settings, tpl || ET.NEW_PLAN); hist = []; fut = []; sel = null; saveProject();
+        P = ET.newProject(settings, tpl || ET.NEW_PLAN); if (HOST) HOST.created(P); hist = []; fut = []; sel = null; saveProject();
         go('#/p/' + P.id + '/' + (tpl ? 'szekreny' : 'adatok')); break;
       }
       case 'openfile': document.getElementById('file').click(); break;
@@ -1569,8 +1576,8 @@
         var keep = P; P = src; saveProject(); P = keep; closeSheet(); render(); toast('Másolat elkészült.'); break;
       }
       case 'pdel':
-        if (!confirm('Biztosan törlöd ezt a tervet erről a készülékről? Ha fájlba mentetted, onnan visszanyitható.')) break;
-        LS.del('et.p.' + id); HomeUI.forget(id); index = index.filter(function (x) { return x.id !== id; }); LS.set('et.index', index); closeSheet(); render(); break;
+        if (!confirm(HOST ? HOST.removeText : 'Biztosan törlöd ezt a tervet erről a készülékről? Ha fájlba mentetted, onnan visszanyitható.')) break;
+        LS.del('et.p.' + id); HomeUI.forget(id); index = index.filter(function (x) { return x.id !== id; }); LS.set('et.index', index); if (HOST) HOST.removed(id); closeSheet(); render(); break;
       case 'savefile': saveFile(id); break;
       case 'backup': backup(); break;
       case 'clearprices': if (confirm('Törlöd a teljes saját árlistát?')) { settings.prices = {}; saveSettings(); render(); } break;
@@ -1639,7 +1646,7 @@
       case 'labordel': commit(function (p) { p.labor = p.labor.filter(function (l) { return l.id !== id; }); }); break;
       case 'deflaboradd': settings.labor.push({ name: 'Új munkadíj sor', unit: 'db', price: 0, auto: null }); saveSettings(); render(); break;
       case 'deflabordel': settings.labor.splice(parseInt(el.getAttribute('data-i'), 10), 1); saveSettings(); render(); break;
-      default: HomeUI.click(a, el, e);
+      default: if (!HOST || !HOST.act(a, el)) HomeUI.click(a, el, e);
     }
   });
 
@@ -2255,9 +2262,20 @@
   window.addEventListener('storage', function (e) { if (e.key === 'et.index') { index = LS.get('et.index', []); if (view.name === 'home') render(); } });
 
   // Telepíthető, térerő nélkül is működő alkalmazás
-  if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
+  if (!HOST && 'serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
     window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { /* nem kritikus */ }); });
   }
 
+  // reload: a tárolt adat kívülről megváltozott (id: ez a terv; üres: csak a lista és a beállítások). A nyitott tervnél az előzmények törlődnek.
+  if (HOST) HOST.ready({
+    toast: toast, go: go, esc: esc, render: scheduleRender, close: closeSheet, settings: function () { return settings; },
+    openId: function () { return P && view.name !== 'home' ? P.id : null; },
+    busy: function () { return pressing || !!sheet || !!typingKey || !!(grab && grab.on) || !!(pull && pull.on) || dlg.open; },
+    reload: function (id) {
+      settings = ET.mergeSettings(LS.get('et.settings')); index = LS.get('et.index', []);
+      if (id && P && P.id === id && !openProject(id)) { P = null; go('#/'); return; }
+      scheduleRender();
+    }
+  });
   route();
 })();
