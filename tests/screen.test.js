@@ -60,13 +60,13 @@ const takesFeed = d => d.type !== 'vakfedel' && d.type !== 'npeblokk' && !(d.typ
       close: async () => { await press(h.btn('Kész')); assert(!(await h.open())); },
       selected: () => page.$eval('.dev.sel', d => d.dataset.id),
       settle: () => page.evaluate(() => new Promise(r => setTimeout(r, 30))),
-      // A kijelölt készülék teljes egészében látszik: a fejléc és az alul nyíló ablak között, vagy a jobb oldalon nyíló ablak mellett
+      // A kijelölt készülék teljes egészében a fejléc és az ablak között látszik
       visible: async () => {
         const v = await page.evaluate(() => {
           const b = s => document.querySelector(s).getBoundingClientRect(), d = b('.dev.sel');
-          return { l: d.left, r: d.right, t: d.top, b: d.bottom, top: b('.topbar').bottom, sheet: b('#sheet').top, side: b('#sheet').left, w: innerWidth, h: innerHeight };
+          return { l: d.left, r: d.right, t: d.top, b: d.bottom, top: b('.topbar').bottom, sheet: b('#sheet').top, w: innerWidth };
         });
-        assert(v.l >= 0 && v.r <= v.w && v.t >= v.top && (v.b <= v.sheet || v.r <= v.side && v.b <= v.h), 'a készülék nem látszik: ' + JSON.stringify(v));
+        assert(v.l >= 0 && v.r <= v.w && v.t >= v.top && v.b <= v.sheet, 'a készülék nem látszik: ' + JSON.stringify(v));
       }
     };
     return h;
@@ -160,7 +160,7 @@ const takesFeed = d => d.type !== 'vakfedel' && d.type !== 'npeblokk' && !(d.typ
       await h.tap(b); // a már kijelölt készülékre is elsőre nyílik
       await page.keyboard.press('Escape'); await h.settle();
       assert(!(await h.open()));
-      assert.strictEqual(await page.$eval('body', x => x.className.replace('navrail', '')), ''); // a menü ikonsávja maradhat
+      assert.strictEqual(await page.$eval('body', x => x.className), '');
     });
 
     await t(label + ': az új készülék a legutóbb szerkesztett mögé kerül', device, 'haz3f', async (h, page) => {
@@ -1048,7 +1048,7 @@ const takesFeed = d => d.type !== 'vakfedel' && d.type !== 'npeblokk' && !(d.typ
         await h.press(sw); assert.strictEqual(await wires.count(), 0); assert.strictEqual(await sw.getAttribute('aria-checked'), 'false');
         await tapPt(h, page, fi, 'bL'); assert(/vezetékek újra látszanak/.test(await said(page))); assert.strictEqual(await sw.getAttribute('aria-checked'), 'true'); await checkWires(h, page);
         const p = await at(); await out(); await h.settle(); assert.deepStrictEqual(await at(), p, 'a rajz átméreteződött');
-        assert.strictEqual(await bar(page).count(), 0); await nothing(page); assert.strictEqual(await page.$eval('body', b => b.className.replace('navrail', '')), '');
+        assert.strictEqual(await bar(page).count(), 0); await nothing(page); assert.strictEqual(await page.$eval('body', b => b.className), '');
         await h.tap(id); await h.close();
       }
       // tervváltás is megszünteti
@@ -1619,10 +1619,10 @@ placed: ends.every(t => pts.some(d => d.key === t.key && t.x > d.b.left && t.x <
     want[boiler.id] = fi1.id; assert.deepStrictEqual(await feeds(h), want);
     await tab('Ellenőrzés'); assert.deepStrictEqual(await issues('error'), []);
     await tab('Körök');
-    const lines = await page.locator('.ctable tr.row').evaluateAll(x => x.map(r => [r.dataset.id, [...r.querySelectorAll('.brk i')].map(i => i.textContent).join('+') + ' · ' + r.closest('tbody').querySelector('.gn').textContent, r.querySelector('.sub').textContent + ', ' + r.querySelector('.kw').textContent]));
+    const lines = await page.locator('.ctable tr.row').evaluateAll(x => x.map(r => [r.dataset.id, r.querySelector('.m1').textContent + ' · ' + r.closest('tbody').querySelector('.gn').textContent, r.querySelector('.m2').textContent]));
     assert.deepStrictEqual(lines.map(x => x[0]), [stove.id, boiler.id, lamp.id]);
-    assert(/^L1\+L2\+L3 · FI 1$/.test(lines[0][1]) && /L1 · FI 1$/.test(lines[1][1]) && /L2 · FI 2$/.test(lines[2][1]), JSON.stringify(lines));
-    assert(/^5×4 mm², 25 m, ΔU 1 %, 11 kW$/.test(lines[0][2]) && /^3×2,5 mm², 20 m, ΔU 1,6 %, 2,3 kW$/.test(lines[1][2]), JSON.stringify(lines));
+    assert(/3F · FI 1$/.test(lines[0][1]) && /L1 · FI 1$/.test(lines[1][1]) && /L2 · FI 2$/.test(lines[2][1]), JSON.stringify(lines));
+    assert(/5×4 mm² · 25 m · 11 kW · ΔU 1 %/.test(lines[0][2]) && /3×2,5 mm² · 20 m · 2,3 kW · ΔU 1,6 %/.test(lines[1][2]), JSON.stringify(lines));
 
     // 7. mentés fájlba, törlés a telefonról, megnyitás a fájlból, újratöltés
     const saved = await plan(), pick = p => { const { updated, ...rest } = p; return rest; };
@@ -1632,7 +1632,7 @@ placed: ends.every(t => pts.some(d => d.key === t.key && t.x > d.b.left && t.x <
     assert.strictEqual(json.kind, 'project'); assert.deepStrictEqual(json.project, saved);
     await h.press(page.getByRole('link', { name: 'Vissza a tervekhez' })); await h.press(page.locator('[data-act="pmenu"]')); await h.press(page.locator('[data-act="pdel"]')); await h.settle();
     assert.strictEqual(await page.locator('.pitem').count(), 0); assert.strictEqual(await page.evaluate(id => localStorage.getItem('et.p.' + id), saved.id), null);
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), h.press(page.getByRole('button', { name: 'Megnyitás fájlból' }))]);
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), h.press(page.getByRole('button', { name: 'Terv megnyitása fájlból' }))]);
     await chooser.setFiles({ name: dl.suggestedFilename(), mimeType: 'application/json', buffer: require('fs').readFileSync(file) });
     await page.waitForSelector('.dev'); assert.deepStrictEqual(pick(await plan()), pick(saved), 'a fájlból megnyitott terv eltér');
     await page.reload(); await page.waitForSelector('.dev');
@@ -1922,7 +1922,7 @@ placed: ends.every(t => pts.some(d => d.key === t.key && t.x > d.b.left && t.x <
       // 5. mentés fájlba, törlés, visszanyitás, újratöltés
       const saved = await plan(), [dl] = await Promise.all([page.waitForEvent('download'), h.press(page.getByRole('button', { name: 'Mentés fájlba' }))]), buffer = require('fs').readFileSync(await dl.path()); assert.deepStrictEqual(JSON.parse(buffer).project, saved);
       await h.press(page.getByRole('link', { name: 'Vissza a tervekhez' })); await h.press(page.locator('[data-act="pmenu"]')); await h.press(page.locator('[data-act="pdel"]')); await h.settle(); assert.strictEqual(await page.locator('.pitem').count(), 0);
-      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), h.press(page.getByRole('button', { name: 'Megnyitás fájlból' }))]); await chooser.setFiles({ name: dl.suggestedFilename(), mimeType: 'application/json', buffer }); await page.waitForSelector('.dev');
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), h.press(page.getByRole('button', { name: 'Terv megnyitása fájlból' }))]); await chooser.setFiles({ name: dl.suggestedFilename(), mimeType: 'application/json', buffer }); await page.waitForSelector('.dev');
       for (const again of [false, true]) { if (again) { await page.reload(); await page.waitForSelector('.dev'); } assert.deepStrictEqual(pick(await plan()), pick(saved)); assert.deepStrictEqual(await spots(h), layout); assert.deepStrictEqual(await feeds(h), fed); await checkBars(h, page); }
 
       // 6. dokumentáció: betáp módja, rajz, kötési lista, anyagjegyzék fölösleges fésűs sín nélkül, nyomtatás
@@ -2019,7 +2019,7 @@ placed: ends.every(t => pts.some(d => d.key === t.key && t.x > d.b.left && t.x <
 
   await t('gyűjtősín, gép: egérrel is áthúzható', DESKTOP, 'haz3f', async (h, page) => {
     const id = await addBus(h, page, 'PE-sín'); await h.close(); const rows = await h.rows(), [x, y] = await see(page, holeSel(id, 8)), one = await page.$eval('.cab .rail', r => (r.getBoundingClientRect().width - 5) / 24), goal = await page.$$eval('.cab .cab-row', r => r[3].getBoundingClientRect().top + 70);
-    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + one, y - 20, { steps: 4 }); await page.mouse.move(x + 5 * one, goal, { steps: 8 }); assert.strictEqual(await page.locator('.drop-mark.bus').count(), 1); await page.mouse.up(); await h.settle();
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 20, y - 20, { steps: 4 }); await page.mouse.move(x + 5 * one, goal, { steps: 8 }); assert.strictEqual(await page.locator('.drop-mark.bus').count(), 1); await page.mouse.up(); await h.settle();
     assert.deepStrictEqual((await busOf(page)).map(b => [b.lane, b.pos]), [[3, 5]]); assert.deepStrictEqual(await h.rows(), rows); await checkBus(page, '.cab', 16); assert.strictEqual(await page.locator('.dragging, .drop-mark, body.grabbing').count(), 0);
   });
 
