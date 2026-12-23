@@ -1785,6 +1785,19 @@
     made = ET.newFitting(home, Object.assign({}, a.fit, a.to)); ui.commitOp(function (p) { (p.home.fittings = p.home.fittings || []).push(made); return { ok: true }; });
     return { kind: 'fitting', id: made.room, ft: made.id, mini: true };
   }
+  // A 3D szerkesztés (js/home3d-edit.js) ugyanazt a kijelölést, adatlapot, kis menüt és mentést használja
+  function init3d() {
+    root.Home3DEdit.init({
+      home: function () { return ui.plan().home; }, snap: function () { return snapOn; }, besides: besides, menu: function () { return menuHTML(ui.plan()); },
+      picked: function () { var s = picked(ui.plan()); return s && s.kind === 'fitting' ? s.ft : null; },
+      open: function (id, room) { leaveOpening(); ui.openSheet({ kind: 'fitting', id: room, ft: id }); }, close: function () { leaveOpening(); if (docked()) ui.closeSheet(); else if (kept) letGo(); },
+      ready: function () { var f = document.activeElement; if (f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)) { f.blur(); ui.release(); ui.now(); } }, // az éppen írt érték előbb elmentődik
+      drop: function (home, id) {
+        var s = ui.sheet(), f = ET.fittingById(home, id), e; pipeCommit(function (p) { p.home = home; return { ok: true }; }); if (s && s.ft === id) { s.id = f.room; s.bad = {}; s.why = {}; near = null; }
+        e = ET.fittingIssues(home, f).filter(function (x) { return x.level === 'error'; })[0]; if (e) ui.toast('Figyelem! ' + ET.fittingName(f) + ': ' + e.text, 6000); ui.release(); ui.now();
+      }
+    });
+  }
   function dropFit(a) {
     var to = a.to, s = ui.sheet(); if (!to) return null;
     pipeCommit(function (p) {
@@ -1892,7 +1905,7 @@
       case 'ftheight': s.bad = {}; s.why = {}; changeFit(s, { height: Number(el.getAttribute('data-mm')) }); break;
       case 'ftmid': { var c = ET.roomCore(ET.roomShape(find(p, s.id))); s.bad = {}; s.why = {}; changeFit(s, { x: Math.round(c.x + c.w / 2), y: Math.round(c.y + c.h / 2) }); break; }
       case 'ftcopy': {
-        f = ET.fittingById(p.home, s.ft); leaveOpening(); origin = null; ui.closeSheet(); group = 'villany'; pickTool(ET.FITTINGS[f.kind].tool); stamp = { kind: f.kind, name: f.name }; if (f.count) stamp.count = f.count; if (f.height) stamp.height = f.height; ui.render(); break;
+        f = ET.fittingById(p.home, s.ft); leaveOpening(); origin = null; ui.closeSheet(); group = 'villany'; view = 'plan'; pickTool(ET.FITTINGS[f.kind].tool); stamp = { kind: f.kind, name: f.name }; if (f.count) stamp.count = f.count; if (f.height) stamp.height = f.height; ui.render(); break;
       }
       case 'ftdel': {
         f = ET.fittingById(p.home, s.ft); var back = s.back, room = s.id, pipes = ET.pipeSum(p.home, ET.pipesLost(p.home, function (x) { return x.id === s.ft; })); s.bad = {};
@@ -2354,7 +2367,7 @@
      Ugyanolyan, mint egy lap: { kind, id, op, ft, pipe }. Üres helyre koppintva, Escape-re, más eszköznél megszűnik (letGo, paint). */
   var kept = null;
   function keep() {
-    var s = ui.sheet(); kept = s && /^(room|opening|fitting|pipe)$/.test(s.kind) && (s.kind !== 'opening' || s.op) && !origin && view === 'plan' && curTool() === 'select' ? { kind: s.kind, id: s.id, op: s.op, ft: s.ft, pipe: s.pipe, quiet: s.quiet } : null;
+    var s = ui.sheet(); kept = s && /^(room|opening|fitting|pipe)$/.test(s.kind) && (s.kind !== 'opening' || s.op) && !origin && (view === 'plan' && curTool() === 'select' || view === '3d' && s.kind === 'fitting') ? { kind: s.kind, id: s.id, op: s.op, ft: s.ft, pipe: s.pipe, quiet: s.quiet } : null;
   }
   function letGo() { kept = null; paint(); }
   // A kijelölt elem lapja: a nyitott, vagy ami a bezárása után megmaradt; null, ha nincs, vagy közben törölték
@@ -2366,7 +2379,7 @@
 
   // ---- Kis menü ----
   function menuHTML(p) {
-    var s = mode() === 'select' && !pad && picked(p), r = s && find(p, s.id), f, o, i, list = [], next; if (!s) return '';
+    var s = (view === '3d' || mode() === 'select') && !pad && picked(p), r = s && find(p, s.id), f, o, i, list = [], next; if (!s) return '';
     function B(go, icon, text, more) { return '<button type="button" data-act="hdmenu" data-do="' + go + '" data-key="hdmenu:' + go + '"' + (more || '') + '>' + icon + '<span>' + text + '</span></button>'; }
     var del = function (go) { return B(go, ui.ic('trash', 'sm'), 'Törlés', ' class="danger"'); };
     if (s.kind === 'room' && r) list = [B('roomcopy', ui.ic('copy', 'sm'), 'Másolás'), del('roomdel')];
@@ -2751,18 +2764,18 @@
     var box = document.getElementById('dict-text'); if (box && box.scrollHeight > box.clientHeight) box.style.height = box.scrollHeight + 'px'; // a hosszabb szöveg is látszódjon, a max-height-ig
     drop(); stopDraw(); var sh = ui.sheet(); document.getElementById('sheet').classList.toggle('mini', !!sh && !!sh.mini);
     var p = ui.plan(), hm = document.querySelector('#app .hm'), st = hm && hm.querySelector('.hm-stage'), host = hm && hm.querySelector('.hm-3d');
-    if (ui.sheet() || !planSVG() || curTool() !== 'select') kept = null; if (!planSVG() && !(pad && pad.unit)) closePad(); ownKeys(); placeField();
+    if (ui.sheet() || !(planSVG() ? curTool() === 'select' : host && kept && kept.kind === 'fitting')) kept = null; if (!planSVG() && !(pad && pad.unit)) closePad(); ownKeys(); placeField();
     if (hm) hm.classList.toggle('side', roomy() && document.getElementById('sheet').open && sideways());
-    if (hm) fitItems(hm);
+    if (hm) { hm.classList.toggle('hd-full', roomy()); fitItems(hm); }
     if (!hm && laid && laid.back.length && !laid.told) { laid.told = true; leavePipe(); }
     if (st && st.firstElementChild.getAttribute('data-on') !== JSON.stringify(onOf(p))) st.firstElementChild.outerHTML = stage(p); // más szoba vagy nyílás lett kiválasztva
-    if (host) root.Home3D.show(p.home, { host: host, hidden: veiled, look: HC.look3d(), fix: todoGo, leave: function () { show('plan'); } }); else root.Home3D.close();
-    if (hm) hm.classList.toggle('hd-full', roomy()); paintTools(); fadeTools(true); document.querySelectorAll('svg.plan').forEach(place); markWall(); if (hm) markItems(hm, p);
+    if (host) root.Home3D.show(p.home, { host: host, hidden: veiled, look: HC.look3d(), edit: root.Home3DEdit, fix: todoGo, leave: function () { show('plan'); } }); else root.Home3D.close();
+    paintTools(); fadeTools(true); document.querySelectorAll('svg.plan').forEach(place); markWall(); if (hm) markItems(hm, p);
   }
 
   HC.link = function () {
     HC.init({ ui: ui, head: head, row: row, segR: segR, label: label, find: find, picked: picked, pickFit: pickFit, pickTool: function (id) { if (id === 'kor') group = 'villany'; pickTool(id); }, tool: curTool, villany: function () { return group === 'villany'; }, boxAt: boxAt,
       say: say, hint: hint, broad: broad, leave: leaveOpening, view: function () { return view; }, show: show });
   };
-  root.HomeUI = { wide: broad, owns: function (s) { return docks(s) || s.kind === 'dict'; }, docks: docks, init: function (helpers) { ui = helpers; snapOn = ui.store.get('et.snap') !== false; itemsOn = ui.store.get('et.items') !== false; penSeen = ui.store.get('et.pen') === true; fingerOn = ui.store.get('et.penfinger') === true; kindOf = ui.store.get('et.fitkind') || {}; surf = SURF[ui.store.get('et.pipeon')] ? ui.store.get('et.pipeon') : 'aljzat'; bore = ET.pipeSizeOf(ui.store.get('et.pipesize')); HC.link(); listen(); }, tab: tab, sheet: sheetView, field: field, keep: keep, click: click, find: find, paint: paint, forget: forgetDraft };
+  root.HomeUI = { wide: broad, owns: function (s) { return docks(s) || s.kind === 'dict'; }, docks: docks, init: function (helpers) { ui = helpers; snapOn = ui.store.get('et.snap') !== false; itemsOn = ui.store.get('et.items') !== false; penSeen = ui.store.get('et.pen') === true; fingerOn = ui.store.get('et.penfinger') === true; kindOf = ui.store.get('et.fitkind') || {}; surf = SURF[ui.store.get('et.pipeon')] ? ui.store.get('et.pipeon') : 'aljzat'; bore = ET.pipeSizeOf(ui.store.get('et.pipesize')); HC.link(); init3d(); listen(); }, tab: tab, sheet: sheetView, field: field, keep: keep, click: click, find: find, paint: paint, forget: forgetDraft };
 })(window);

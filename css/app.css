@@ -840,3 +840,8 @@ body.wiring > #toast { bottom: auto; top: calc(64px + env(safe-area-inset-top));
   .doc th.r { white-space: normal; } .doc .circs td:nth-child(9) { min-width: 16mm; overflow-wrap: break-word; } .doc td { overflow-wrap: anywhere; }
   .doc .wlist th:first-child { width: 14mm; } .doc .wlist thead th:nth-child(2) { width: 36%; }
 }
+/* Szerkesztés a 3D képen (js/home3d-edit.js). A kis menü az alaprajzé (hd-menu) */
+.h3-over { position: absolute; inset: 0; overflow: hidden; pointer-events: none; } .h3-over .hd-menu { pointer-events: auto; } .h3-ink { position: absolute; inset: 0; width: 100%; height: 100%; --h3-pick: var(--accent); } .h3-ink.bad { --h3-pick: var(--err); }
+.h3-ink path { fill: none; stroke-linejoin: round; stroke-linecap: round; } .h3-halo { stroke: var(--surface); stroke-width: 6px; opacity: .9; } .h3-ink .h3-ring { stroke: var(--h3-pick); stroke-width: 3px; fill: var(--h3-pick); fill-opacity: .14; } .h3-aid { stroke: var(--h3-pick); stroke-width: 2px; } .h3-snap { stroke: #DB2777; stroke-width: 2px; stroke-dasharray: 5 5; }
+.h3-tip { position: absolute; left: 0; top: 0; box-sizing: border-box; width: max-content; max-width: min(420px, calc(100% - 16px)); padding: 7px 8px; text-align: center; border-radius: 12px; background: var(--accent); color: var(--on-accent); font-size: 14px; line-height: 22px; font-variant-numeric: tabular-nums; box-shadow: 0 3px 12px rgba(15, 23, 42, .3); } .h3-tip b { font-size: 17px; } .h3-tip span { display: inline-block; margin: 0 7px; white-space: nowrap; } .h3-tip :is(i, em) { display: block; font-style: normal; font-size: 13px; line-height: 18px; } .h3-tip em { font-weight: 700; }
+.h3-dlg.h3-low > :is(.h3-rooms, .h3-miss, .v3-foot) { display: none; } @media print { .h3-over { display: none; } }
