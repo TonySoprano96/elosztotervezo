@@ -40,6 +40,8 @@
   var app = document.getElementById('app');
   var dlg = document.getElementById('sheet');
 
+  // Alanyi adómentesnél nincs nettó és bruttó, csak ár
+  function netto(w) { return num(settings.vat, 0) ? 'Nettó ' + w : w.charAt(0).toUpperCase() + w.slice(1); }
   function saveSettings() { LS.set('et.settings', settings); if (HOST) HOST.settingsSaved(); }
 
   // ---------- Segédek ----------
@@ -991,7 +993,7 @@
       var art = i.own ? '<span class="art own">' + esc(i.article) + '</span>' + (i.inherited ? '<span class="small muted">A gyártó nélküli tétel ára, átírható</span>' : '')
         : '<input class="art" data-key="art:' + esc(i.key) + '" value="' + esc(i.article) + '" placeholder="+ gyártó / cikkszám" aria-label="Gyártó és cikkszám: ' + esc(i.name) + '">';
       return g + '<tr class="it"><td class="nm">' + esc(i.name) + (i.detail ? '<span class="small muted detail">' + esc(i.detail) + '</span>' : '') + art + '</td><td class="q">' + fmt(i.qty, 2) + ' ' + esc(i.unit) + '</td>' +
-        '<td class="pr"><span class="ctl"><input inputmode="decimal" data-key="price:' + esc(i.key) + '" value="' + (i.price ? i.price : '') + '" placeholder="ár" aria-label="Nettó egységár: ' + esc(full) + '"><span class="unit">Ft</span></span></td>' +
+        '<td class="pr"><span class="ctl"><input inputmode="decimal" data-key="price:' + esc(i.key) + '" value="' + (i.price ? i.price : '') + '" placeholder="ár" aria-label="' + netto('egységár') + ': ' + esc(full) + '"><span class="unit">Ft</span></span></td>' +
         '<td class="tt">' + (i.price ? ET.money(i.total) : '–') + '</td></tr>';
     }).join('');
     var labor = P.labor.map(function (l) {
@@ -1004,13 +1006,13 @@
     }).join('');
     var t = b.totals;
     var noCo = !settings.company.name ? '<p class="note" style="margin:0">A céges adataidat a <a href="#/beallitasok">Beállításokban</a> adhatod meg, ezek kerülnek a dokumentáció fejlécébe.</p>' : '';
-    return '<section class="card"><div class="h2">Anyagjegyzék</div><table class="bom"><thead><tr><th>Megnevezés</th><th>Menny.</th><th>Nettó egységár</th><th class="tt">Összesen</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+    return '<section class="card"><div class="h2">Anyagjegyzék</div><table class="bom"><thead><tr><th>Megnevezés</th><th>Menny.</th><th>' + netto('egységár') + '</th><th class="tt">Összesen</th></tr></thead><tbody>' + rows + '</tbody></table>' +
       '<p class="note" style="margin:0">Az árakat a saját árlistádba menti a program, a következő tervnél már magától kitölti. ' + (b.missingPrices ? b.missingPrices + ' tételnek még nincs ára.' : '') +
       (b.items.some(function (i) { return i.own; }) ? ' A készüléknél megadott gyártó és cikkszám a készülék szerkesztőjében írható át.' : '') + '</p></section>' +
       '<section class="card"><div class="h2">Munkadíj</div>' + labor + '<button class="btn" data-act="laboradd">' + ic('plus', 'sm') + ' Munkadíj sor</button>' +
       '<p class="note" style="margin:0">„Áramkör bekötése” mennyisége magától követi a körök számát, de átírhatod.</p></section>' +
       '<section class="card"><div class="h2">Összesítés</div><div class="totals"><div><span>Anyag</span><b>' + ET.money(t.material) + '</b></div><div><span>Munkadíj</span><b>' + ET.money(t.labor) + '</b></div>' +
-      '<div><span>Nettó összesen</span><b>' + ET.money(t.net) + '</b></div><div><span>' + (t.vat ? 'ÁFA ' + t.vat + ' %' : 'Alanyi adómentes') + '</span><b>' + ET.money(t.vatAmount) + '</b></div>' +
+      '<div><span>' + netto('összesen') + '</span><b>' + ET.money(t.net) + '</b></div><div><span>' + (t.vat ? 'ÁFA ' + t.vat + ' %' : 'Alanyi adómentes') + '</span><b>' + ET.money(t.vatAmount) + '</b></div>' +
       '<div class="grand"><span>Végösszeg</span><span>' + ET.money(t.gross) + '</span></div></div>' + noCo + '</section>' +
       '<div class="h2">Kimenetek</div><div class="outs">' + hostHtml('bom', P) +
       '<a class="out" href="#/p/' + P.id + '/nyomtat"><span class="oi">' + ic('pdf') + '</span><span style="flex:1"><b>Dokumentáció (PDF)</b><span>Rajz, áramkörök, anyagjegyzék, ellenőrzés</span></span></a>' +
@@ -1186,8 +1188,8 @@
       (sheet.own ? rcds + lines + sheet.html + one + wiringListHTML(P) : sheet.html + one + rcds + wiringListHTML(P) + lines) +
       (own ? '<h2>Készülékek saját adatai</h2><div class="doc-wide"><table class="own"><thead><tr><th>Hely</th><th>Készülék</th><th>Felirat</th><th>Gyártó, cikkszám</th><th>Megjegyzés</th></tr></thead><tbody>' + own + '</tbody></table></div>' : '') +
       '<h2>Ellenőrzés</h2><p class="disc">Az ellenőrzés tájékoztató jellegű, az MSZ HD 60364 szabványsorozat és a tervező saját szabályai alapján készült. Nem helyettesíti a szakszerű tervezést és a kivitelezés utáni mérést, felülvizsgálatot.</p>' + issues +
-      '<h2>Anyagjegyzék</h2><table class="mat"><thead><tr><th>Megnevezés</th><th class="r">Mennyiség</th><th class="r">Nettó egységár</th><th class="r">Nettó összesen</th></tr></thead><tbody>' + bomRows +
-      '<tr class="sum"><td colspan="3">Nettó összesen</td><td class="r">' + ET.money(t.net) + '</td></tr><tr><td colspan="3">' + (t.vat ? 'ÁFA ' + t.vat + ' %' : 'Alanyi adómentes') + '</td><td class="r">' + ET.money(t.vatAmount) + '</td></tr>' +
+      '<h2>Anyagjegyzék</h2><table class="mat"><thead><tr><th>Megnevezés</th><th class="r">Mennyiség</th><th class="r">' + netto('egységár') + '</th><th class="r">' + netto('összesen') + '</th></tr></thead><tbody>' + bomRows +
+      '<tr class="sum"><td colspan="3">' + netto('összesen') + '</td><td class="r">' + ET.money(t.net) + '</td></tr><tr><td colspan="3">' + (t.vat ? 'ÁFA ' + t.vat + ' %' : 'Alanyi adómentes') + '</td><td class="r">' + ET.money(t.vatAmount) + '</td></tr>' +
       '<tr class="sum"><td colspan="3">Bruttó végösszeg</td><td class="r">' + ET.money(t.gross) + '</td></tr></tbody></table>' + '</article>';
   }
 

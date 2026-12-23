@@ -1940,14 +1940,15 @@
     // Képletnek látszó szöveg elé aposztróf kerül, hogy a táblázatkezelő ne futtassa le (a számok maradnak)
     function cell(v) { v = String(v === undefined || v === null ? '' : v); if (/^[=+\-@\t\r]/.test(v) && !/^-?\d+(,\d+)?$/.test(v)) v = "'" + v; return /[;"\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
     function n(v) { return String(Math.round(v * 100) / 100).replace('.', ','); }
+    var net = b.totals.vat ? ['Nettó egységár', 'Nettó összesen'] : ['Egységár', 'Összesen']; // alanyi adómentesnél nincs nettó és bruttó
     var rows = [['Elosztószekrény anyagjegyzék'], ['Megrendelő', p.meta.customer], ['Cím', p.meta.address], ['Dátum', p.meta.date], [],
-      ['Csoport', 'Megnevezés', 'Gyártó / cikkszám', 'Mennyiség', 'Egység', 'Nettó egységár (Ft)', 'Nettó összesen (Ft)']];
+      ['Csoport', 'Megnevezés', 'Gyártó / cikkszám', 'Mennyiség', 'Egység', net[0] + ' (Ft)', net[1] + ' (Ft)']];
     b.items.forEach(function (i) { rows.push([i.group, i.name + (i.detail ? ' (' + i.detail + ')' : ''), i.article, n(i.qty), i.unit, n(i.price), n(i.total)]); });
     b.labor.forEach(function (i) { rows.push(['Munkadíj', i.name, '', n(i.qty), i.unit, n(i.price), n(i.total)]); });
     rows.push([]);
     rows.push(['', 'Anyag összesen', '', '', '', '', n(b.totals.material)]);
     rows.push(['', 'Munkadíj összesen', '', '', '', '', n(b.totals.labor)]);
-    rows.push(['', 'Nettó összesen', '', '', '', '', n(b.totals.net)]);
+    rows.push(['', net[1], '', '', '', '', n(b.totals.net)]);
     rows.push(['', b.totals.vat ? 'ÁFA ' + b.totals.vat + ' %' : 'Alanyi adómentes', '', '', '', '', n(b.totals.vatAmount)]);
     rows.push(['', 'Bruttó végösszeg', '', '', '', '', n(b.totals.gross)]);
     return '\ufeff' + rows.map(function (r) { return r.map(cell).join(';'); }).join('\r\n');
