@@ -44,7 +44,8 @@ tervekben nem szerepelt, ezeket az Ellenőrzés hiányként jelzi, amíg be nem 
   a korábban mentett tervek készülékei a régi szélességüket tartják meg
 - Készülékenként saját felirat (üresen a kör megnevezése kerül a rajzra és a feliratcsíkra), gyártó, típus/cikkszám és megjegyzés;
   az anyagjegyzékben az eltérő gyártójú vagy cikkszámú készülékek külön sorba kerülnek, külön árral
-- Áramkörök táblázata: megnevezés, típus, fázis, kábel, hossz, teljesítmény, védő FI
+- Áramkörök táblázata: megnevezés, típus, fázis, kábel, hossz, teljesítmény, védő FI, FI szerint csoportosítva
+- A tervek listájában minden tervnél a szekrény kis rajza látszik; telefonon a Szekrény fülön, a rajz fölött kis áttekintő mutatja, melyik részt látod, koppintással oda ugrik
 - Automatikus ellenőrzés (tájékoztató, MSZ HD 60364 alapján + saját szabályok):
   bekötetlen csatlakozópont (a jelzésre koppintva a rajzon oda ugrik), kismegszakító–kábel, feszültségesés, 30 mA-es FI, EV-töltő FI típusa, FI terhelése és
   köreinek száma, fázisaszimmetria, főbiztosító, modulhely, tartalékhely, túlfeszültség-védelem

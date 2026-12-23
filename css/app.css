@@ -73,10 +73,12 @@ svg.i.sm { width: 18px; height: 18px; }
 .pitem { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
 .pitem:first-child { border-top: 0; }
 .pitem a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; color: var(--text); }
-.pitem .ic { width: 44px; height: 44px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.mini { display: block; height: auto; } .pitem .pic { width: 84px; flex-shrink: 0; display: flex; justify-content: center; } .pitem .mini { width: min(84px, calc(76px * var(--r))); }
 .pitem .tx { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .pitem .tx b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pitem .tx span { font-size: 12px; color: var(--muted); }
+/* Telefonon a jelzés a három pont alá kerül, így a név kifér a rajz mellett */
+@media (max-width: 559px) { .pitem { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; } .pitem a { grid-row: 1 / 3; } .pitem .icon-btn { grid-area: 1 / 2; justify-self: end; margin-right: -8px; } .pitem .pill { grid-area: 2 / 2; justify-self: end; align-self: start; } .pitem .tx b { white-space: normal; overflow-wrap: anywhere; } }
 .empty-state { text-align: center; color: var(--muted); padding: 12px 0; font-size: 14px; }
 
 /* ---------- Lakás ---------- */
@@ -151,12 +153,12 @@ svg.i.sm { width: 18px; height: 18px; }
 .hd-pad .why { color: var(--err); font-size: 13px; line-height: 17px; padding: 0 4px; } .hd-pad .why:not(:empty) { margin-bottom: 8px; }
 .hd-pad .keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 72px; grid-auto-rows: 48px; gap: 6px; } .hd-pad button { min-width: 0; padding: 0; border: 0; border-radius: 11px; background: var(--surface2); color: var(--text); display: grid; place-items: center; font-size: 20px; font-weight: 600; touch-action: manipulation; } .hd-pad button:active { background: var(--border2); }
 .hd-pad .side { font-size: 14px; color: var(--muted); } .hd-pad .side .i { width: 22px; height: 22px; } .hd-pad .ok { grid-row: span 2; background: var(--accent); color: var(--on-accent); font-size: 16px; } .hd-pad .zero { grid-column: span 2; } @media print { .hd-menu, .hd-pad { display: none; } }
-dialog.sheet.hd-away { visibility: hidden; } .hd-all { flex-shrink: 0; min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--accent); font-size: 14px; font-weight: 600; }
+dialog.sheet.hd-away { visibility: hidden; } .hm-stage:has(> .home-empty) .plan-none { visibility: hidden; } .hd-del { margin-left: -4px; color: var(--err); } .hd-all { flex-shrink: 0; min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--accent); font-size: 14px; font-weight: 600; }
 .hd-offer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0; padding: 6px 6px 6px 14px; border-radius: 13px; background: var(--accent-soft); font-size: 14px; } .hd-offer .btn { min-height: 44px; padding: 0 14px; font-size: 14px; flex-shrink: 0; } .hd-offer span { min-width: 0; overflow-wrap: anywhere; }
 .hd-ways > div { display: flex; gap: 4px; margin: 4px 0 4px auto; } .hd-ways button { width: 46px; height: 44px; padding: 0; border: 1px solid var(--border); border-radius: 10px; background: none; color: var(--muted); display: grid; place-items: center; } .hd-ways .i { width: 24px; height: 32px; stroke-width: 1.8; } .hd-ways .soft { opacity: .55; } .hd-ways button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); } .hd-ways.need .hl b { color: var(--warn); } .hd-ways.need button { border-color: var(--warn); }
 /* Szerelvények (js/home-ui.js: Szerelvények). Minden osztálya hf- kezdetű */
 .hm { --volt: #0F766E; } @media (prefers-color-scheme: dark) { .hm { --volt: #5EEAD4; } }
-.hf-groups { flex-shrink: 0; display: flex; margin-right: 6px; } .hd-strip .hf-groups button { flex: none; width: auto; min-width: 44px; height: 44px; padding: 0 9px; border-radius: 0; font-size: 14px; font-weight: 600; } .hd-strip .hf-groups [aria-selected="true"] { color: var(--accent); box-shadow: inset 0 -2px var(--accent); }
+.hf-groups { flex-shrink: 0; display: flex; margin-right: 6px; } .hd-strip .hf-groups button { flex: none; width: auto; min-width: 44px; height: 44px; padding: 0 9px; border-radius: 0; font-size: 14px; font-weight: 600; } .hd-strip .hf-groups [aria-selected="true"] { position: relative; color: var(--accent); } .hf-groups [aria-selected="true"]::after { content: ''; position: absolute; left: 9px; right: 9px; bottom: 7px; height: 2px; border-radius: 1px; background: var(--accent); }
 .hd-strip:has(.hd-say.live, .hd-say.bad, [data-act="penback"], [data-act="hpback"]) .hf-groups { display: none; }
 .hd-tools.hf-villany { gap: 0; padding: 0 4px; } .hd-tools.hf-villany button { min-width: 44px; } .hd-tools.hf-more { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); } .hd-tools.hf-less { -webkit-mask-image: linear-gradient(90deg, transparent, #000 40px); mask-image: linear-gradient(90deg, transparent, #000 40px); } .hd-tools.hf-more.hf-less { -webkit-mask-image: linear-gradient(90deg, transparent, #000 40px calc(100% - 40px), transparent); mask-image: linear-gradient(90deg, transparent, #000 40px calc(100% - 40px), transparent); }
 .hf-kinds { display: flex; align-items: center; gap: 6px; padding: 4px 16px 0; overflow-x: auto; scrollbar-width: none; font-size: 14px; } .hf-kinds::-webkit-scrollbar { display: none; } .hf-kinds > span { flex: 1; min-width: 0; color: var(--muted); } .hf-kinds > span b { color: var(--text); }
@@ -179,6 +181,11 @@ dialog.sheet.hd-away { visibility: hidden; } .hd-all { flex-shrink: 0; min-heigh
 .hp-lift { display: flex; align-items: center; gap: 8px; max-width: 560px; padding: 4px 16px 0; } .hp-from { flex: 1; min-width: 0; display: flex; border-radius: 11px; background: var(--surface2); } .hp-from button { flex: 1 1 auto; min-width: 44px; height: 44px; padding: 0 6px; border: 0; border-radius: 11px; background: none; color: var(--muted); font-size: 13px; font-weight: 600; white-space: nowrap; } .hp-from [aria-checked="true"] { background: var(--accent-soft); color: var(--accent); }
 .hseg .seg:has([data-key="room:hp:ref"]) { flex-basis: 236px !important; } .hp-lift .hp-level b { font-size: 11px; color: var(--warn); } .hp-lift .hp-ask { flex-basis: 118px; } @media (max-width: 480px) { .hp-lift:has(.hp-ask) .hp-from button { padding: 0 2px; font-size: 11.5px; letter-spacing: -.02em; } } .hm.hd-full:not(.side) .hp-lift { display: none; } @media (max-width: 374px) { .hp-lift { padding: 4px 6px 0; gap: 4px; } .hp-from button { padding: 0 3px; font-size: 12px; } .hp-lift .hp-level { flex-basis: 62px; padding: 0 6px; } .hp-lift .hp-ask { flex-basis: 62px; } .hp-lift .hp-ask b { display: none; } }
 .hd-strip .hp-done { flex: 0 0 auto; width: auto; padding: 0 13px; background: var(--accent); color: var(--on-accent); font-size: 14px; font-weight: 600; } .hd-say span b { color: var(--text); } .hd-say.live span b { color: inherit; }
+.hp-bend { flex: 0 0 auto; display: flex; border-radius: 11px; background: var(--surface2); } .hf-kinds .hp-bend button { flex: 1 0 auto; } .hd-strip .hp-turn { flex: 0 0 auto; width: auto; padding: 0 12px; display: inline-flex; align-items: center; gap: 7px; color: var(--accent); background: var(--accent-soft); font-size: 14px; font-weight: 600; white-space: nowrap; }
+@media (max-width: 480px), (max-height: 500px) { .hd-strip .hp-turn { width: 44px; padding: 0; justify-content: center; } .hp-turn span { display: none; } .hp-kinds:has(.hp-bend) { gap: 2px; } .hf-kinds.hp-kinds:has(.hp-bend) button { padding: 0 6px; gap: 4px; } .hp-kinds:has(.hp-bend) .hp-key { width: 14px; } }
+@media (max-height: 500px) { .hm:has(.hp-bend) .hm-over { display: none; } }
+@media (max-width: 374px) { .hp-kinds:has(.hp-bend) .hp-key { display: none; } .hf-kinds.hp-kinds:has(.hp-bend) button { padding: 0 4px; font-size: 11.5px; letter-spacing: -.02em; } }
+.hp-square { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 0; } .hp-square .btn { flex: 1 1 150px; min-height: 44px; font-size: 14px; color: var(--accent); }
 .hp-ends { margin: 0; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; } .hp-sum { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 8px 0 6px; font-size: 14px; font-variant-numeric: tabular-nums; } .hp-sum span { display: inline-flex; align-items: center; gap: 6px; } .hp-foot .btn { flex: 1 1 0; min-width: 0; min-height: 46px; font-size: 14px; } .hs-foot.hp-foot .del { flex: 1 1 0; }
 /* A Lakás fül lapjai: alulról nyílnak, a rajz felettük látható és használható marad */
 dialog.sheet.hs { background: var(--surface); }
@@ -240,11 +247,11 @@ button.hl { flex: 1; min-height: 44px; padding: 0; border: 0; background: none; 
   .hi-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 5px 8px 5px 12px; border: 0; border-radius: 10px; background: none; text-align: left; touch-action: manipulation; } .hi-row .i { width: 20px; height: 20px; color: var(--muted); }
   .hi-row .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 12px; line-height: 16px; color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; } .hi-row b { font-size: 13.5px; line-height: 18px; font-weight: 500; color: var(--text); } .hi-room b { font-size: 15px; line-height: 20px; font-weight: 700; } .hi-row.warn .tx span { color: var(--warn); } .hi-row.error .tx span { color: var(--err); }
   .hi-row:hover { background: var(--surface2); } .hi-row[aria-current] { background: var(--accent-soft); } .hi-row[aria-current] :is(b, .i) { color: var(--accent); } .hi-cap { padding: 8px 12px 4px; font-size: 15px; font-weight: 700; }
-  .hm-bar:has(.hd-tools) { display: grid; grid-template-columns: auto minmax(0, 560px) auto 1fr; } .hm-bar:has(.hd-tools) > * { grid-column: 1 / -1; min-width: 0; }
-  .hm-bar:has(.hd-tools) > .seg { grid-area: 1 / 2; width: calc(100% - 32px); } .hm:not(.items) .hi-open { display: inline-flex; grid-area: 1 / 1; margin: 0 -8px 0 12px; } .hd-strip { grid-row: 2; } .hm-bar > .hd-tools { grid-area: 3 / 1 / auto / 3; }
-  .hm-bar > .hd-steps { grid-area: 3 / 3; display: flex; align-items: center; gap: 2px; padding: 0 8px 0 6px; border-left: 1px solid var(--border); margin: 4px 0; } .hd-steps .icon-btn:not(:disabled) { color: var(--text); }
+  .hm:not(.items) .hi-open { display: inline-flex; margin: 0 -4px 0 0; }
+  .hm-bar > .hd-steps { display: flex; flex: none; align-items: center; gap: 2px; padding: 0 8px 0 6px; border-left: 1px solid var(--border); margin: 4px 0; } .hd-steps .icon-btn:not(:disabled) { color: var(--text); }
   /* a kis lap is jobbra nyílik, a gombok mellé */
   dialog.sheet.beside.mini { inset: auto 16px 16px auto; overflow: hidden; } #app:has(~ dialog.mini[open]) .hm-over { margin-right: 452px; }
+  dialog.sheet.beside.mini.hd-left { inset: auto auto 16px calc(var(--nav) + 16px); width: 380px; } #app:has(~ dialog.mini.hd-left[open]) .hm-over { margin-left: 412px; margin-right: 16px; } #app:has(~ dialog.mini.hd-left[open]) .hm.items .hm-over { margin-left: calc(412px - var(--items)); }
   .wiring-bar.wiring-bar { left: calc(var(--nav) + 16px); }
 }
 @media screen and (min-width: 900px) and (max-width: 1279px) and (min-height: 501px) { :root { --items: 218px; --side: 360px; } }
@@ -268,6 +275,17 @@ button.hl { flex: 1; min-height: 44px; padding: 0; border: 0; background: none; 
 .hf-kinds.hp-kinds .hp-pill { display: none; } .plan .hp-tag text { font-size: 10.5px; font-weight: 700; text-anchor: middle; dominant-baseline: central; stroke: none; } .hp-tag rect { fill: var(--surface); stroke-width: 1px; } .hp-tag.hp-fal text { fill: var(--hp-fal); } .hp-tag.hp-aljzat text { fill: var(--hp-aljzat); } .hp-tag.hp-fodem text { fill: var(--hp-fodem); }
 /* Álló telefonon rajzoláskor a Diktálás és a Szoba gomb helye a rajzé */
 @media (max-width: 480px) and (min-height: 641px) { .hm:has([data-act="hpon"]) .hm-acts { display: none; } .hm:has([data-act="hpon"]) .hm-over { margin-bottom: 8px; } }
+/* iPad, gép: a nézetváltó és a súgó egy sorban, alatta az eszközök, mellettük a fajta; csak a cső beállításai kapnak saját sort. Ami nem fér ki, új sorba törik.
+   Rajzoló eszköznél a Diktálás és a Szoba gomb helye a rajzé (hd-draw), Kijelölésnél ott vannak */
+@media screen and (min-width: 900px) and (min-height: 501px), screen and (min-width: 700px) and (min-height: 641px) {
+  .hm-bar:has(.hd-tools) { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 6px 12px 4px; } .hm-bar .seg { max-width: 290px; } .hm-bar:has(.hd-tools) > .seg, .hm.hd-full:not(.side) .hm-bar:has(.hd-tools) > .seg { flex: 0 1 290px; margin: 0; } .hm-bar .seg button { padding: 0 6px; }
+  .hm-bar > .hd-strip { flex: 1 1 400px; max-width: none; min-width: 0; margin: 0; } .hm-bar > .hd-tools { flex: 0 1 480px; max-width: none; min-width: 0; padding: 0; margin: 0; }
+  .hm-bar > .hf-kinds { flex: 1 1 230px; max-width: 480px; min-width: 0; padding: 0; gap: 2px; } .hf-kinds button { padding: 0 8px; } .hp-kinds .hp-key { width: 22px; }
+  .hm-bar > .hp-top { flex: 0 1 auto; display: flex; align-items: center; gap: 8px; min-width: 0; } .hp-top .hf-kinds { flex: 1 0 auto; padding: 0; gap: 2px; } .hp-top .hf-kinds button { flex: 1 0 auto; } .hp-bores { flex: 1 1 auto; min-width: 0; padding: 0; gap: 6px; background: none; } .hp-bores > b { flex: 0 0 48px; font-size: 11.5px; line-height: 14px; } .hp-bores .hp-size { flex: 0 0 232px; } .hp-bores .hp-own { flex: 0 0 56px; }
+  .hm-bar > .hp-lift { flex: 1 1 290px; max-width: 420px; padding: 0; } .hp-lift .hp-from button { padding: 0 6px; font-size: 12.5px; line-height: 14px; white-space: normal; } .hp-lift .hp-ask b { display: none; } .hp-lift .hp-ask { flex-basis: 74px; }
+  .hm.hd-draw .hm-acts { display: none; } .hm.hd-draw .hm-over { margin-bottom: 12px; } #app:has(.hm.hd-draw) ~ #toast { bottom: 68px; }
+}
+@media screen and (min-width: 700px) and (max-width: 899px) and (min-height: 641px) { #app:has(.hm.hd-draw) ~ #toast { bottom: calc(var(--tabbar-h) + 68px + env(safe-area-inset-bottom)); } }
 /* Kis képernyőn a méretek sora csak koppintásra nyílik, a felületek sora fölé */
 @media (max-height: 500px), (max-height: 640px) and (max-width: 899px) { .hp-bores { display: none; } .hp-bores.hp-open { display: flex; position: absolute; z-index: 1; inset: 0; } .hp-bores.hp-open > b { display: none; } .hf-kinds.hp-kinds .hp-pill { display: block; flex: 0 0 auto; border: 1px solid var(--border2); background: var(--surface); color: var(--text); font-size: 14px; white-space: nowrap; } .hf-kinds.hp-kinds .hp-pill.hp-want { border-color: var(--warn); background: var(--warn-soft); color: var(--warn); } }
 @media (max-height: 500px) { .hm-bar:has(.hp-lift) .hf-groups ~ .hd-say:not(.live) { font-size: 11.5px; line-height: 14px; } .hm-bar:has(.hp-lift) .hd-strip { row-gap: 0; } .hm-bar:has(.hp-lift) > .seg { padding: 0; } .hp-lift .hp-level { margin-top: 0; } .hp-bores.hp-open { padding: 0 8px; align-items: flex-start; } .hp-own { padding: 0 2px; } .hp-own input::placeholder { font-size: 12px; } .hp-bores .hp-own i { display: none; } .hf-kinds.hp-kinds:has(.hp-pill) button:not(.hp-pill) { flex-direction: column; gap: 5px; } .hf-kinds.hp-kinds .hp-pill { flex: 1 0 58px; padding: 0 4px; font-size: 13px; } .hm:has([data-act="hpon"]) .hm-acts { display: none; } }
@@ -339,6 +357,16 @@ button.fact { min-height: 44px; } .fact.fixed { background: var(--accent-soft); 
   .tab .badge { right: -2px; }
   .content { padding: 24px 28px 48px; }
 }
+
+/* ---------- Áttekintő a szekrényrajz fölött (js/app.js: paintNav) ---------- */
+.cab-nav { display: none; }
+@media screen and (max-width: 899px) and (min-height: 501px) {
+  .cab-nav { position: sticky; top: calc(51px + max(6px, env(safe-area-inset-top))); z-index: 9; display: flex; align-items: center; gap: 14px; margin: 0 -16px -8px; padding: 6px 16px; background: var(--bg); border-bottom: 1px solid var(--border); }
+  body.docked .cab-nav, body.wiring-pick .cab-nav { position: static; }
+  .cab-nav .btn { min-height: 44px; padding: 0 14px; } .nav-tx { flex: 1; min-width: 0; font-size: 14px; line-height: 18px; color: var(--muted); } .nav-tx b { display: block; font-size: 16px; line-height: 20px; font-weight: 600; color: var(--text); }
+}
+.nav-map { position: relative; flex-shrink: 0; padding: 0; border: 0; background: none; touch-action: manipulation; } .nav-map .mini { width: min(96px, calc(60px * var(--r))); }
+.nav-map { overflow: hidden; border-radius: 3px; } .nav-map i { position: absolute; box-sizing: border-box; border: 2px solid #1D4ED8; border-radius: 2px; box-shadow: 0 0 0 200px rgba(245, 247, 250, .66); }
 
 /* ---------- Szekrényrajz (valósághű) ---------- */
 .cab-wrap { overflow-x: auto; margin: 0 -4px; padding: 4px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -600,13 +628,16 @@ table.ctable { width: 100%; border-collapse: collapse; }
 .ctable td { padding: 10px 8px; border-bottom: 1px solid var(--border); font-size: 14px; vertical-align: middle; }
 .ctable tr.row { cursor: pointer; }
 .ctable tr.row:hover td { background: var(--surface2); }
+.ctable .grp th { text-align: left; padding: 18px 8px 8px; font-weight: 400; white-space: normal; } .gn { font-size: 16px; line-height: 22px; font-weight: 700; color: var(--text); margin-right: 8px; } .gd { font-size: 13px; }
+.grp .state { float: right; min-height: 32px; padding: 0; border: 0; background: none; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; text-align: left; color: var(--err); cursor: pointer; } .grp .state.warn { color: var(--warn); }
+.grp .state::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
 .ctable .no { font-weight: 700; }
 .ctable .st { width: 28px; }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
 .dot.error { background: var(--err); } .dot.warn { background: #DC6803; } .dot.tip { background: var(--accent); } .dot.ok { background: var(--ok); }
 @media (max-width: 899px) {
   table.ctable, .ctable tbody { display: block; }
-  .ctable thead { display: none; }
+  .ctable thead { display: none; } .ctable .grp, .ctable .grp th { display: block; } .ctable .grp th { padding: 12px 2px 8px; border: 0; } .ctable tbody:first-of-type .grp th { padding-top: 0; } .grp .state { float: none; display: flex; }
   .ctable tr.row { display: grid; grid-template-columns: 40px 1fr auto; gap: 2px 10px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; margin-bottom: 10px; }
   .ctable td { display: none; border: 0; padding: 0; font-size: 13px; }
   .ctable td.no { display: flex; grid-row: span 3; width: 36px; height: 36px; border-radius: 10px; background: var(--surface2); align-items: center; justify-content: center; }
@@ -841,6 +872,10 @@ body.wiring > #toast { bottom: auto; top: calc(64px + env(safe-area-inset-top));
   .doc th.r { white-space: normal; } .doc .circs td:nth-child(9) { min-width: 16mm; overflow-wrap: break-word; } .doc td { overflow-wrap: anywhere; }
   .doc .wlist th:first-child { width: 14mm; } .doc .wlist thead th:nth-child(2) { width: 36%; }
 }
+
+/* Válaszfal rajzolása */
+.hd-ink .vf-band { fill: var(--accent); stroke: none; } .hd-ink .vf-hit { fill: none; stroke: #DB2777; stroke-width: 3px; } #sheet .vf-join { width: 100%; margin-top: 10px; }
+
 /* Szerkesztés a 3D képen (js/home3d-edit.js). A kis menü az alaprajzé (hd-menu) */
 .h3-over { position: absolute; inset: 0; overflow: hidden; pointer-events: none; } .h3-over .hd-menu { pointer-events: auto; } .h3-ink { position: absolute; inset: 0; width: 100%; height: 100%; --h3-pick: var(--accent); } .h3-ink.bad { --h3-pick: var(--err); }
 .h3-ink path { fill: none; stroke-linejoin: round; stroke-linecap: round; } .h3-halo { stroke: var(--surface); stroke-width: 6px; opacity: .9; } .h3-ink .h3-ring { stroke: var(--h3-pick); stroke-width: 3px; fill: var(--h3-pick); fill-opacity: .14; } .h3-aid { stroke: var(--h3-pick); stroke-width: 2px; } .h3-snap { stroke: #DB2777; stroke-width: 2px; stroke-dasharray: 5 5; }

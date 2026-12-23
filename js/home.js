@@ -7,7 +7,8 @@
             fittings: [szerelvény], heights: { eszköz: a tervben átírt alapmagasság } – mindkettő csak akkor van, ha a felhasználó megadta
    szoba  = { id, name, height: belmagasság, level: szint (0 = földszint), walls: [fal], openings: [nyílás],
               at: { x, y: az 1. fal eleje, rot: 0–3 negyedfordulat } a kézzel rajzolt helye az alaprajzon; hiányzik, ha nem rajzolták }
-   fal    = { id, len: hossz, turn: a fal végén lévő sarok iránya, 'jobb' vagy 'bal' }
+   fal    = { id, len: hossz, turn: a fal végén lévő sarok iránya, 'jobb' vagy 'bal',
+              valasz: 'válaszfal/szakasz', csak a szoba kettéosztásakor húzott válaszfalnál; a két oldalán lévő szobák falain ugyanaz (js/home-split.js) }
             A falak abban a sorrendben állnak, ahogy a szobából a falakra nézve balról jobbra körbeérünk (felülről nézve az
             óramutató járása szerint). A fal bal sarka így mindig az eleje; a szoba szokásos sarka 'jobb', a beugró sarok 'bal'.
    nyílás = { id, type: az ET.OPENINGS egyike, wall: a fal azonosítója, left: a fal bal sarkától a nyílás bal széléig, width, height,
@@ -18,7 +19,8 @@
               on: 'fal':       wall: a fal azonosítója, at: a fal bal sarkától a szerelvény közepéig (a szobából nézve), height: a kész padlótól a közepéig
               on: 'mennyezet': x, y: a helye a szobában: x az 1. fal mentén annak bal sarkától, y az 1. faltól befelé (a szoba elforgatásától független) }
               A szobához és a falhoz képest van megadva, ezért velük együtt mozog és fordul.
-   cső    = { id, a, b: két szerelvény azonosítója (csomópont), runs: [{ on: 'fal' | 'aljzat' | 'fodem', pts: [töréspont] }], size: a cső mérete, egész mm; nincs ilyen mező, ha még nincs megadva }
+   cső    = { id, a, b: két szerelvény azonosítója (csomópont), runs: [{ on: 'fal' | 'aljzat' | 'fodem', pts: [töréspont] }], size: a cső mérete, egész mm; nincs ilyen mező, ha még nincs megadva,
+            way: 'derek' | 'egyenes' az aljzatban; nincs ilyen mező a régi és az aljzatot nem érintő csőnél (ET.pipeWay) }
             – p.home.pipes, csak ha a felhasználó rajzolt csövet; depths: { aljzat, fodem } a tervben átírt mélység; below: a tervben átírt ET.PIPE_BELOW, csak új csőhöz. Elágazni csak csomópontban lehet: ott új cső indul.
             A runs az a-tól a b-ig sorban a felületek, mindegyiken a letett töréspontok; pont nélkül egyenesen megy. A falban:
               { id, room, wall, at: a fal bal sarkától, height: a kész padlótól }, az aljzatban és a födémben { id, room, x, y }, mint a mennyezeti szerelvénynél.
@@ -61,6 +63,7 @@
     fixId(w, ids);
     w.len = whole(w.len, 1);
     if (w.turn !== 'jobb' && w.turn !== 'bal') w.turn = null;
+    if (w.valasz !== undefined && (typeof w.valasz !== 'string' || !/^[^/]+\/[^/]+$/.test(w.valasz))) delete w.valasz;
   }
   // walls: { a fal azonosítója a fájlban: a mostani azonosítója }
   function fixOpening(o, ids, walls) {
@@ -134,7 +137,7 @@
      Az ismeretlen felület és hely null marad; az egymás utáni azonos pont, az üres falrész és a kettévágott azonos felület összevonva. */
   ET.fixPipe = function (c, ids, where, nodes) {
     c.a = nodes[text(c.a)]; c.b = nodes[text(c.b)]; if (!c.a || !c.b || c.a === c.b) return false;
-    fixId(c, ids); if (c.size !== undefined && (c.size = ET.pipeSizeOf(c.size)) === null) delete c.size; var runs = objects(c.runs);
+    fixId(c, ids); if (c.size !== undefined && (c.size = ET.pipeSizeOf(c.size)) === null) delete c.size; if (c.way !== undefined && c.way !== 'derek' && c.way !== 'egyenes') delete c.way; var runs = objects(c.runs);
     runs.forEach(function (r) {
       if (r.on !== 'fal' && !has(ET.PIPE_DEPTHS, r.on)) r.on = null;
       r.pts = objects(r.pts); r.pts.forEach(function (q) {
@@ -191,7 +194,7 @@
   // Másolat ugyanazokkal a méretekkel, saját azonosítókkal; a nyílások a másolat megfelelő falára kerülnek
   ET.copyRoom = function (room) {
     var r = ET.util.clone(room), ids = Object.create(null);
-    r.walls.forEach(function (w) { var id = uid(); ids[w.id] = id; w.id = id; });
+    r.walls.forEach(function (w) { var id = uid(); ids[w.id] = id; w.id = id; delete w.valasz; });
     r.openings.forEach(function (o) { delete o.id; o.wall = ids[o.wall] || null; });
     delete r.id; delete r.at; if (r.name) r.name += ' (másolat)';
     fixRoom(r, Object.create(null)); return r;
@@ -505,7 +508,7 @@
   function marks(list) { return list.slice().sort(function (a, b) { return a - b; }).filter(function (v, i, l) { return !i || v !== l[i - 1]; }); }
   // Benne van-e a pont az összezáró alakban: a függőleges falak közül balra páratlan sok van. Falra eső pontra nem használható
   function within(shape, x, y) {
-    return shape.walls.filter(function (w) { return w.dir.y && w.from.x < x && (w.from.y - y) * (w.to.y - y) < 0; }).length % 2 === 1;
+    return shape.walls.filter(function (w) { return w.dir.y && w.from.x < x && w.from.y > y !== w.to.y > y; }).length % 2 === 1;
   }
   // Az xs, ys vonalak rácsán a legnagyobb téglalap, amelynek minden cellájára igaz az inside(x, y); null, ha nincs
   function largest(xs, ys, inside) {

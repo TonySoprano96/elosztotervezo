@@ -80,14 +80,15 @@
     var shift = {}, m = shift[c.b.item.part] = { x: 0, y: 0 }; m[c.a.axis === 'x' ? 'y' : 'x'] = (mm - c.gap) * c.a.out;
     chase(home, lay, lay, c.b.item.part, shift, c.a.item.part); return true;
   };
-  // Egy szoba arrébb tolása a vele összekötöttekkel együtt
+  // Egy szoba arrébb tolása a vele összekötöttekkel és a válaszfallal elválasztottakkal együtt
   ET.moveRooms = function (home, id, dx, dy) {
-    var lay = layout(home), it = itemOf(lay, id); lay.rooms.forEach(function (o) { if (o.part === it.part) { o.room.at.x += dx; o.room.at.y += dy; } });
+    var lay = layout(home), on = ET.roomsWith(lay, id); lay.rooms.forEach(function (o) { if (on[o.room.id]) { o.room.at.x += dx; o.room.at.y += dy; } });
   };
 
   /* Egy fal eltolása kifelé d-vel (mínusz: befelé). A szoba többi fala és a rajtuk lévő ajtók, ablakok a helyükön maradnak: csak a két szomszédos fal
-     hossza változik. A d-t a lehetséges legnagyobbra rövidíti. A valódi elmozdulást adja vissza, null: ezt a falat nem lehet tolni */
+     hossza változik; válaszfalnál a túloldali szoba is (ET.moveSplit). A d-t a lehetséges legnagyobbra rövidíti. A valódi elmozdulást adja vissza, null: ezt a falat nem lehet tolni */
   ET.moveWall = function (home, id, wall, d) {
+    if (ET.splitOf(home, wall)) return ET.moveSplit(home, wall, d);
     var was = layout(home), it = itemOf(was, id), s = it && it.shape, r = it && it.room, n = r ? r.walls.length : 0, i = r ? r.walls.map(function (w) { return w.id; }).indexOf(wall) : -1; if (i < 0 || s.area === null || !it.fixed) return null;
     var W = s.walls, w = W[i], p = (i + n - 1) % n, q = (i + 1) % n, out = { x: 0 - w.inside.x, y: 0 - w.inside.y };
     function along(v) { return out.x * v.x + out.y * v.y; }

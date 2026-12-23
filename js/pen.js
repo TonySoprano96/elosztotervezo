@@ -21,8 +21,8 @@
     ghosts = ghosts.filter(function (g) { return g.palm; }); tap = null;
   }
   function penEnd(time) { on = false; upAt = time; }
-  // Az imént tollal megnyitott billentyűkre rögtön jöhet az ujj is; ha a toll már azokon járt, ott is tenyér
-  function late(e) { var o = page(); return on || e.timeStamp - upAt < PALM_MS && !(o && o.holds && !tipHeld && o.holds(e.target)); }
+  // Az imént tollal megnyitott billentyűkre rögtön jöhet az ujj is; ha a toll már azokon járt, ott is tenyér. Az eszközsáv gombjaira a felemelt toll után is
+  function late(e) { var o = page(); if (!on && o && o.frees && o.frees(e.target)) return false; return on || e.timeStamp - upAt < PALM_MS && !(o && o.holds && !tipHeld && o.holds(e.target)); }
   function muted(f) { if (f && f.palm && page()) f.mute = true; return !!f && !!f.mute; }
   function ghost(p, e, palm) { ghosts.push({ x: p.clientX, y: p.clientY, t: e.timeStamp, palm: palm }); }
   function swallow(e) { e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); }
@@ -105,6 +105,7 @@
   window.Pen = {
     // o.active(): szűrjön-e most; o.owns(elem): az innen induló tollmozdulatot az oldal maga kezeli (nincs görgetés és kattintás);
     // o.holds(elem): ugyanez a rajzon kívül, csak a tollra (a több ujjal koppintásra nem);
+    // o.frees(elem): ide az ujj a toll felemelése után rögtön koppinthat (eszközsáv);
     // o.tap(n): két vagy három ujjal koppintottak ugyanitt; o.tapStart(): leért az első ujj, amelyből ez még lehet
     use: function (o) { pages.push(o); return o; },
     down: function () { return on; },
