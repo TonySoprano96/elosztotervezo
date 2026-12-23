@@ -89,7 +89,8 @@ A minta: a kismegszakító, `buildSwitch` a `js/view3d.js`-ben; 2026-12-23 óta 
 ## 4. Szerkesztés 3D-ben: közös szabályok
 
 - **Egy szabály, egy helyen.** 3D-ből ugyanazt a függvényt hívd, mint az alaprajzról (például `ET.moveWall`, `ET.moveRooms`, `ET.snapFitting`). Ha hiányzik, a `js/home-draw.js`-be kerül, és mindkét nézet azt használja.
-- **Kamera és találat a lakásban:** `ET.home3dCamera`, `ET.home3dSpot` (pont → képpont), `ET.home3dRay` (képpont → sugár), `ET.home3dOn` (sugár → hely falon, padlón, mennyezeten), `ET.home3dPick` (mi van az ujj alatt). Leírásuk a `js/home3d.js` fejlécében. Másikat ne írj; új megfogható fajta a `targets` függvénybe kerül.
+- **Kamera és találat a lakásban:** `ET.home3dCamera`, `ET.home3dSpot` (pont → képpont), `ET.home3dRay` (képpont → sugár), `ET.home3dOn` (sugár → hely falon, padlón, mennyezeten), `ET.home3dPick` (mi van az ujj alatt). Leírásuk a `js/home3d.js` fejlécében. Másikat ne írj; új megfogható test a `targets` függvénybe kerül; a csövet a `nearPipe` keresi, mert az vonal.
+- **Húzás a lakásban:** `ET.home3dGrab` (megfogás) és `ET.home3dAim` (az ujj helyéből hely a tervben, tengelyzárral és igazodással) a `js/home3d-edit.js`-ben. Nyílásnál ugyanez a kettő, a megfogott éllel (`rész`); a fogópontok helye `ET.home3dGrips`, legalább 44 képpontra egymástól és az elem közepétől. A mutatókat csak a `js/home3d.js` figyeli, és a `Home3DEdit` objektumnak adja tovább; külön eseménykezelőt a 3D vászonra ne tégy.
 - Mozdulat közben a terv nem változik, csak a kép. A terv elengedéskor változik, egyetlen visszavonható lépésben.
 - Félbeszakadt mozdulatnál (`pointercancel`, `lostpointercapture`, `webglcontextlost`, háttérbe kerülés, második ujj) minden visszaáll.
 - Húzás közben a kamera nem mozdul.
@@ -112,9 +113,12 @@ Ez volt a kiindulás. A 6. feladat után, 2026-12-22-én, ugyanazon a gépen, ug
 | Programidő, medián | Teljes sebesség | Négyszer lassított processzor |
 | --- | --- | --- |
 | Szerelvény mozgatása, egy képkocka | 0,6 ms | 2,6 ms |
+| Szerelvény húzása tollal, a hely kiszámításával és a méretfelirattal együtt (7. feladat, 2026-12-23) | 0,6 ms | 3,2 ms |
+| Közös ajtó húzása tollal, a hely kiszámításával és a méretfelirattal együtt (8. feladat, 2026-12-23) | 2,9 ms | 12,6 ms |
 | Közös ajtó mozgatása | 2,0 ms | 10,4 ms |
 | Külső fal mozgatása | 2,5 ms | 10,3 ms |
 | Közös fal, három szobával együtt | 2,4 ms | 11,9 ms |
+| Cső az aljzatban, falban (48 csöves lakásnál) | 0,9–1,0 ms | 3,4–4,2 ms |
 | Elengedés, a teljes kép elkészültéig | 41 ms | 81 ms |
 
 Így működik: `Home3D.move` → `ET.home3dMove` (új modell) → `ET.home3dChange` (mi más) → csak az készül újra, ami más. Ami csak arrébb került, annak a kész háromszögei eltolva rajzolódnak. Falnál és nyílásnál a falak rácsa egészben készül újra (225 cella, 1 ms alatt); a szerelvények, a többi nyílás és ajtónál az árnyék nem. A leírás a `js/home3d.js` fejlécében van. Valódi iPaden a `?meres` címmel megnyitott program írja ki a képkockaszámot és a programidőt.

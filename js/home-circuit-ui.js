@@ -65,7 +65,7 @@
   function look3d() {
     var R = now(), f; if (!R || !R.on) return null; f = current(R);
     return {
-      key: JSON.stringify([byCircuit, f && f.id, R.list.map(function (c) { return [c.id, c.no, c.color, c.fits]; }), R.pipes]),
+      key: JSON.stringify([byCircuit, f && f.id, R.list.map(function (c) { return [c.id, c.no, c.color, c.fits]; }), R.pipes, R.far]),
       pipe: function (id) { var l = R.pipes[id] || [], c = f && l.indexOf(f.id) >= 0 ? f : l.length === 1 ? R.by[l[0]] : null; return { color: !byCircuit ? null : c ? '--hc-' + c.color : l.length ? '--text' : '--faint', dim: !!f && c !== f, chips: chips(id) }; },
       fit: function (id) { var x = ET.fittingById(ui.plan().home, id), k = x && fitLook(x); return k && { dim: !!k.cls, far: k.far, mark: k.cls ? null : k.mark, color: k.c ? '--hc-' + k.c.color : null }; }
     };

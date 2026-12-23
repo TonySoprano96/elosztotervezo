@@ -129,7 +129,7 @@ Amíg a toll a képernyőn van, a tenyér nem számít (`TERV-toll.md`). A megk�
 - [x] 6. Folyamatos mozgás húzás közben (a csőpont kivételével; az a 10. feladatban készül el)
   - Az álló rész és a mozgó rész külön rajzolódik (szabálykönyv, 5. fejezet)
   - Kész, ha: a 8 szobás, 80 szerelvényes lakásnál egy szerelvény, egy ajtó, egy fal és egy csőpont mozgatásának programideje képkockánként legfeljebb 8 ms, négyszer lassított processzoron 16 ms; 200 képkocka alatt nem jön létre új WebGL-tároló; álló képnél nem rajzol; a `?meres` címmel megnyitott próbaverzió a képernyőn kiírja a képkockaszámot és a programidőt, hogy a felhasználó iPaden leolvashassa
-- [ ] 7. Kijelölés, és szerelvény húzása 3D-ben
+- [x] 7. Kijelölés, és szerelvény húzása 3D-ben
   - A kijelölt elem kiemelve; az adatlapja ugyanaz, mint az alaprajzon; a kis menü is
   - Dugalj, kapcsoló, lámpa, kiállás, doboz, elosztó: a falon oldalra és magasságban is húzható, átvihető másik falra, másik szobába, falról mennyezetre, ha a fajtája engedi
   - Kész, ha: a „Kézmozdulatok” táblázat szerelvényre vonatkozó része tollal, ujjal, egérrel tesztelve; húzás közben látszik a távolság a fal két végétől és a padlótól; az igazodás (másik szerelvény, rács) ugyanaz, mint az alaprajzon, és kikapcsolható; koppintás után a pontos méret beírható; félbeszakadt mozdulatnál a terv nem változik; a cső vége húzás közben is követi; az alaprajz utána ugyanazt mutatja
@@ -138,8 +138,10 @@ Amíg a toll a képernyőn van, a tenyér nem számít (`TERV-toll.md`). A megk�
 
 ### 2. szakasz: minden megfogható
 
-- [ ] 8. Ajtó, ablak, átjáró 3D-ben
+- [x] 8. Ajtó, ablak, átjáró 3D-ben (átfedésnél és lelógásnál egyelőre megáll és szól; az 1. feladat oldja fel)
   - Kész, ha: a falon húzható, másik falra átvihető; a két széle külön is húzható (szélesség), a teteje (magasság) és az ablak alja (parapet) is; közös ajtónál a túloldal követi; az ajtó nyitásiránya a kis menüből fordítható; átfedésnél figyelmeztet, de otthagyja
+- [ ] 8/b. Apró javítások 3D-ben
+  - Kész, ha: közös ajtót másik falra húzva egész szoba nem mozdul el; ferdén látszó falra húzva a szerelvény sem akad el; a „Röntgen” kapcsoló (10. feladat első pontja) működik; az igazodás kapcsolója 3D-ben is elérhető; két ujjal koppintva 3D-ben is visszavon, hárommal újra
 - [ ] 9. Fal, szoba, belmagasság 3D-ben
   - Kész, ha: a fal a felületénél fogva tolható; a szoba a padlójánál fogva arrébb húzható; a fal felső élével a szoba belmagassága állítható; a fal egy pontján kettéosztható, így beugró készíthető, és a rajta lévő elemek a helyükön maradnak; húzás közben látszanak a változó hosszak és a terület, beírt méretnél a régi is; F1 átváltható; a két oldalról is elérhető falnál egyértelmű, melyik szoba falát fogja
 - [ ] 10. Cső 3D-ben
