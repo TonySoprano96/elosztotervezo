@@ -200,7 +200,8 @@
     if (out.path) out.path = out.path.filter(function (p, i, l) { var q = l[i - 1]; return !q || p.x !== q.x || p.y !== q.y || p.z !== q.z; }); // ismétlődés nélkül
     return out;
   };
-  ET.pipeIssues = function (home, pipe, lay) { return ET.pipeShape(home, pipe, lay).issues; };
+  // shape: ha már megvan. Az útvonal hibái után az, ha a vezetékek nem férnek a csőbe (js/home-wire.js)
+  ET.pipeIssues = function (home, pipe, lay, shape) { return (shape || ET.pipeShape(home, pipe, lay)).issues.concat(ET.fillIssues(pipe)); };
 
   // ---- Műveletek. Mind { ok: true, pipe, point } vagy { ok: false, code, text }; elutasításkor semmi nem változik ----
 

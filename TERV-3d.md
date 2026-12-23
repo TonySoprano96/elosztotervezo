@@ -112,7 +112,7 @@ Amíg a toll a képernyőn van, a tenyér nem számít (`TERV-toll.md`). A megk�
 
 ### 1. szakasz: az alapok és az első megfogható elem
 
-- [ ] 1. A program nem tilt, csak szól
+- [x] 1. A program nem tilt, csak szól
   - Ma több helyen tilt vagy eltüntet: `ET.moveWall` megáll a szomszéd fal első eleménél; `ET.slideOpening` nem enged átfedést; `tryOpening` és `twinWhy` elutasítja a beírt méretet; a 3D a hibás nyílást ki sem rajzolja („Itt addig nem látszik”); a `fixOpening` a negatív helyet megnyitáskor `null`-ra írja, tehát az adat elveszne
   - Kész, ha: a „Nem tilt, csak szól” lista minden sora alaprajzon húzással és számmal is megtehető, mentés és újranyitás után pontosan ugyanott van, alaprajzon és 3D-ben is látszik jelölve, és a teendők között szerepel; a három lehetetlen eset megáll és indokol. Az a mai teszt, amely a tiltást várja, az új szabályt várja, ugyanolyan szigorúan; a napló felsorolja, melyik teszt változott
 - [ ] 2. A beírt adat jele
@@ -138,7 +138,7 @@ Amíg a toll a képernyőn van, a tenyér nem számít (`TERV-toll.md`). A megk�
 
 ### 2. szakasz: minden megfogható
 
-- [x] 8. Ajtó, ablak, átjáró 3D-ben (átfedésnél és lelógásnál egyelőre megáll és szól; az 1. feladat oldja fel)
+- [x] 8. Ajtó, ablak, átjáró 3D-ben
   - Kész, ha: a falon húzható, másik falra átvihető; a két széle külön is húzható (szélesség), a teteje (magasság) és az ablak alja (parapet) is; közös ajtónál a túloldal követi; az ajtó nyitásiránya a kis menüből fordítható; átfedésnél figyelmeztet, de otthagyja
 - [x] 8/b. Apró javítások 3D-ben
   - Kész, ha: közös ajtót másik falra húzva egész szoba nem mozdul el; ferdén látszó falra húzva a szerelvény sem akad el; a „Röntgen” kapcsoló (10. feladat első pontja) működik; az igazodás kapcsolója 3D-ben is elérhető; két ujjal koppintva 3D-ben is visszavon, hárommal újra

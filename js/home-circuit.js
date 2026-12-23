@@ -2,7 +2,8 @@
 
    A szerelvény köre: f.circuit = a kör készülékének azonosítója (ET.circuits). Csak a felhasználó rendeli hozzá. Ha a kört törlik, az azonosító megmarad,
    de már nem mutat sehová: ez a „nincs körhöz rendelve” állapot, a visszavonással a hozzárendelés is visszajön.
-   A cső köre nem tárolódik: az elosztótól a szerelvényig vezető legrövidebb útból adódik.
+   A cső köre nem tárolódik: az elosztótól a szerelvényig vezető legrövidebb útból adódik. A körönként külön húzott gerinccsövek (pipe.circuit) közül mindegyik kör a sajátját
+   választja; ha az a kör megszűnt, a cső olyan, mint a többi.
    p.home.colors = { kör: a színe sorszáma } – az első hozzárendeléskor készül, hogy egy kör színe másik kör törlésétől ne változzon meg. */
 (function (root) {
   'use strict';
@@ -38,18 +39,19 @@
   };
 
   // Az elosztótól minden szerelvényig a legrövidebb út: { szerelvény: { prev: honnan, pipe: melyik csövön } }; az elosztóé üres
-  function ways(home, board, shapeOf) {
+  // foreign(cső): másik kör külön csöve-e; azon csak akkor megy át, ha nincs más út
+  function ways(home, board, shapeOf, foreign) {
     var links = Object.create(null), best = Object.create(null), done = Object.create(null), at;
     // az ismeretlen hosszú cső csak akkor jó, ha nincs végig ismert út; egyforma hossznál a kevesebb cső, utána a korábban rajzolt nyer
-    function less(a, b) { return a.lost - b.lost || a.len - b.len || a.hops - b.hops || a.no - b.no; }
+    function less(a, b) { return a.alien - b.alien || a.lost - b.lost || a.len - b.len || a.hops - b.hops || a.no - b.no; }
     (home.pipes || []).forEach(function (c, i) {
-      if (c.a === c.b || !ET.fittingById(home, c.a) || !ET.fittingById(home, c.b)) return; var s = shapeOf(c), e = { id: c.id, no: i, lost: s.len === null ? 1 : 0, len: s.len === null ? s.known : s.len };
+      if (c.a === c.b || !ET.fittingById(home, c.a) || !ET.fittingById(home, c.b)) return; var s = shapeOf(c), e = { id: c.id, no: i, alien: foreign && foreign(c) ? 1 : 0, lost: s.len === null ? 1 : 0, len: s.len === null ? s.known : s.len };
       [[c.a, c.b], [c.b, c.a]].forEach(function (q) { (links[q[0]] = links[q[0]] || []).push({ to: q[1], e: e }); });
     });
-    best[board.id] = { lost: 0, len: 0, hops: 0, no: -1 }; at = board.id;
+    best[board.id] = { alien: 0, lost: 0, len: 0, hops: 0, no: -1 }; at = board.id;
     while (at) { // mindenki egyszer kerül sorra: körbeérő nyomvonalnál is véget ér
       done[at] = true; (links[at] || []).forEach(function (l) {
-        if (done[l.to]) return; var b = best[at], q = { lost: b.lost + l.e.lost, len: b.len + l.e.len, hops: b.hops + 1, no: l.e.no, prev: at, pipe: l.e.id }; if (!best[l.to] || less(q, best[l.to]) < 0) best[l.to] = q;
+        if (done[l.to]) return; var b = best[at], q = { alien: b.alien + l.e.alien, lost: b.lost + l.e.lost, len: b.len + l.e.len, hops: b.hops + 1, no: l.e.no, prev: at, pipe: l.e.id }; if (!best[l.to] || less(q, best[l.to]) < 0) best[l.to] = q;
       });
       at = null; Object.keys(best).forEach(function (id) { if (!done[id] && (at === null || less(best[id], best[at]) < 0)) at = id; });
     }
@@ -73,9 +75,12 @@
       var c = f.circuit && out.by[f.circuit] || null, q = out.fits[f.id] = { circuit: c ? c.id : null, gone: !!f.circuit && !c, reach: !!best[f.id] || f === board, through: [] };
       if (f === board) return; if (c) c.fits.push(f.id); else if (ET.needsCircuit(f)) out.off.push(f.id); if (!q.reach && (c || ET.needsCircuit(f))) out.far.push(f.id);
     });
+    // külön gerincek: azonos két vég közt a kör a saját csövén megy
+    var split = (home.pipes || []).filter(function (x) { return x.circuit && out.by[x.circuit]; }); function ends(x) { return x.a < x.b ? x.a + '|' + x.b : x.b + '|' + x.a; }
     out.list.forEach(function (c) {
-      var seen = {}; c.fits.forEach(function (id) {
-        for (var b = best[id]; b && b.pipe && !seen[b.pipe]; b = best[b.prev]) { seen[b.pipe] = true; out.pipes[b.pipe].push(c.id); if (b.prev !== board.id && out.fits[b.prev].through.indexOf(c.id) < 0) out.fits[b.prev].through.push(c.id); }
+      var own = {}, best2 = best, seen = {}; if (split.length && c.fits.length && board) { split.forEach(function (x) { if (x.circuit === c.id) own[ends(x)] = true; }); best2 = ways(home, board, shapeOf, function (x) { return x.circuit && out.by[x.circuit] ? x.circuit !== c.id : !!own[ends(x)]; }); }
+      c.fits.forEach(function (id) {
+        for (var b = best2[id]; b && b.pipe && !seen[b.pipe]; b = best2[b.prev]) { seen[b.pipe] = true; out.pipes[b.pipe].push(c.id); if (b.prev !== board.id && out.fits[b.prev].through.indexOf(c.id) < 0) out.fits[b.prev].through.push(c.id); }
       });
       c.pipes = (home.pipes || []).filter(function (x) { return seen[x.id]; }).map(function (x) { return x.id; });
     });

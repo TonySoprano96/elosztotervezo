@@ -51,10 +51,26 @@
      Forrás: a felhasználó jóváhagyta, 2026-12-22 (TERV.md, 12/b). Tervenként (p.home.below) és csövenként is átírható; a meglévő csövek nem változnak tőle. */
   ET.PIPE_BELOW = 400;
 
-  /* Választható gégecsőméretek, mm. Alapméret nincs. Forrás: a felhasználó, 2026-12-22 (TERV.md, 12/d). Mellettük saját méret is írható. */
-  ET.PIPE_SIZES = [16, 20, 25, 32];
+  /* Választható gégecsőméretek, mm. Alapméret nincs. Forrás: a felhasználó, 2026-12-22 (TERV.md, 12/d), a 40 és az 50: 2026-12-23 (13/f). Mellettük saját méret is írható. */
+  ET.PIPE_SIZES = [16, 20, 25, 32, 40, 50];
   // Ezen kívüli saját méretet nem fogad el, mm. Nem szakmai érték, csak elírás-szűrő.
   ET.PIPE_SIZE_LIMITS = { min: 5, max: 200 };
+
+  // Egyerű vezeték a csőben: választható keresztmetszetek, mm². Forrás: Szilveszter, 2026-12-23 (TERV.md, 13/f)
+  ET.WIRE_SIZES = [1.5, 2.5, 4, 6, 10, 16];
+  /* Csőtelítettség: hány egyforma vezeték fér a csőbe. { cső: a WIRE_SIZES sorrendjében [eddig elfér, eddig szoros] }; null: egy szál sem fér el.
+     Csak erre az egy táblázatra épül minden jelzés (js/home-wire.js). Forrás: Szilveszter, 2026-12-23 (TERV.md, 13/f). */
+  ET.PIPE_FILL = {
+    //    1,5       2,5       4         6         10        16 mm²
+    16: [[4, 5],   [3, 3],   [3, 3],   [2, 2],   [1, 1],   null],     // belső Ø 10,7
+    20: [[7, 10],  [5, 6],   [5, 5],   [4, 4],   [2, 2],   [1, 1]],   // 14,1
+    25: [[13, 17], [8, 11],  [8, 8],   [7, 7],   [3, 3],   [2, 2]],   // 18,3
+    32: [[23, 30], [15, 20], [15, 15], [12, 12], [6, 6],   [4, 4]],   // 24,3
+    40: [[38, 49], [25, 33], [25, 25], [21, 21], [11, 11], [7, 7]],   // 31,2
+    50: [[61, 80], [41, 54], [41, 41], [33, 33], [18, 18], [12, 12]]  // 39,6
+  };
+  // Ennél több vezetéket egy tételben nem fogad el. Nem szakmai érték, csak elírás-szűrő.
+  ET.WIRE_MAX = 200;
 
   // A diktálásban felismert szobanevek, ékezet nélkül, kisbetűvel. Más név is lehet: a mondat elején, a méretek előtt.
   ET.ROOM_WORDS = ('nappali konyha halo haloszoba furdo furdoszoba wc vece mosdo eloszoba eloter folyoso kozlekedo etkezo gyerekszoba vendegszoba dolgozo dolgozoszoba ' +

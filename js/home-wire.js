@@ -1,0 +1,83 @@
+/* Lakástervező – vezetékek a csőben: darabszám, telítettség, javaslat a körökből. Képernyő nélkül (tests/home.test.js).
+
+   cső.wires = [{ n, cs }], cső.offer = az utoljára átvett javaslat ugyanebben az alakban (js/home.js fejléce; javításuk: ET.wireList).
+   A telítettség egyetlen forrása az ET.PIPE_FILL táblázat (js/home-data.js). Ami abban nincs, arra nincs adat: a program nem becsül. */
+(function (root) {
+  'use strict';
+  var ET = root.ET, EPS = 1e-9;
+
+  function pipeAt(home, id) { return (home.pipes || []).filter(function (c) { return c.id === id; })[0] || null; }
+  function same(a, b) { return JSON.stringify(a || []) === JSON.stringify(b || []); }
+  function num(v) { return String(v).replace('.', ','); }
+
+  // ---- Szövegek ----
+  // „16-os”, „20-as”, „25-ös”, „32-es”
+  ET.sizeWord = function (mm) {
+    var END = ['', 'es', 'es', 'as', 'es', 'ös', 'os', 'es', 'as', 'es'], TEN = ['as', 'es', 'as', 'as', 'es', 'es', 'as', 'es', 'as', 'es'];
+    return mm + '-' + (END[mm % 10] || TEN[mm / 10 % 10]);
+  };
+  ET.wireCount = function (list) { return (list || []).reduce(function (s, w) { return s + w.n; }, 0); };
+  // „32-es cső, 12 vezeték”; ami nincs megadva, kimarad
+  ET.pipeText = function (c) { return [c.size ? ET.sizeWord(c.size) + ' cső' : '', c.wires ? ET.wireCount(c.wires) + ' vezeték' : ''].filter(Boolean).join(', '); };
+  // A rajzra: „32 · 12 vez.”
+  ET.wireTag = function (c) { return [c.size || '', c.wires ? ET.wireCount(c.wires) + ' vez.' : ''].filter(Boolean).join(' · '); };
+  ET.csText = function (cs) { return num(cs) + ' mm²'; };
+  // „6 × 1,5 mm² + 4 × 2,5 mm²”
+  ET.wireText = function (list) { return (list || []).map(function (w) { return w.n + ' × ' + ET.csText(w.cs); }).join(' + '); };
+
+  // ---- Telítettség ----
+  /* Egy cső kihasználtsága a táblázatból. { state, low, high, to, tight }
+       state: 'ures': nincs benne vezeték; 'meret': nincs megadva a cső mérete; 'nincs': erre a méretre nincs adat; 'elfer', 'szoros', 'nem' (nem fér el)
+       low, high: a tételek aránya az alsó, illetve a felső értékhez, összeadva (1 = 100%); Infinity, ha valamelyikből egy szál sem fér el; adat nélkül null
+       to: a legkisebb cső a táblázatból, amelyikben elfér, csak a 'nem' és a 'meret' állapotnál; ha olyan nincs, amelyikben szorosan (tight); ha az sincs, null */
+  function load(size, list, k) {
+    return list.reduce(function (s, w) { var q = ET.PIPE_FILL[size][ET.WIRE_SIZES.indexOf(w.cs)]; return s + (q ? w.n / q[k] : Infinity); }, 0);
+  }
+  function fits(size, list, k) { return load(size, list, k) <= 1 + EPS; }
+  ET.pipeFill = function (size, list) {
+    var out = { state: 'ures', low: null, high: null, to: null, tight: false }, all; if (!list || !list.length) return out;
+    if (size && !Object.prototype.hasOwnProperty.call(ET.PIPE_FILL, size)) { out.state = 'nincs'; return out; }
+    if (size) { out.low = load(size, list, 0); out.high = load(size, list, 1); out.state = fits(size, list, 0) ? 'elfer' : fits(size, list, 1) ? 'szoros' : 'nem'; } else out.state = 'meret';
+    if (out.state !== 'nem' && out.state !== 'meret') return out;
+    all = Object.keys(ET.PIPE_FILL).map(Number).sort(function (a, b) { return a - b; });
+    [0, 1].some(function (k) { out.to = all.filter(function (v) { return fits(v, list, k); })[0] || null; out.tight = !!k && !!out.to; return out.to; }); return out;
+  };
+  // „Legkisebb, amelyikben elfér: 25-ös.”
+  ET.fillAdvice = function (q) {
+    return q.to ? 'Legkisebb, amelyikben ' + (q.tight ? 'szorosan elfér: ' : 'elfér: ') + ET.sizeWord(q.to) + '.' : 'A táblázat egyik csövében sem fér el, oszd el több csőbe.';
+  };
+  // Csak a „nem fér el” hiba: az ET.pipeIssues része, így a teendők közt és a rajzon jelként is megjelenik
+  ET.fillIssues = function (c) {
+    var q = c.wires ? ET.pipeFill(c.size, c.wires) : null; if (!q || q.state !== 'nem') return [];
+    return [{ code: 'telitett', level: 'error', text: ET.sizeWord(c.size) + ' csőben ' + ET.wireCount(c.wires) + ' vezeték nem fér el. ' + ET.fillAdvice(q), pt: null }];
+  };
+
+  // ---- Műveletek; false, ha nem változott semmi ----
+  function put(c, list) { list = ET.wireList(list); if (same(c.wires, list)) return false; if (list) c.wires = list; else { delete c.wires; delete c.offer; } return true; }
+  // Egy keresztmetszet darabszáma; 0: a tétel törlése
+  ET.setWires = function (home, id, cs, n) {
+    var c = pipeAt(home, id); return !!c && put(c, (c.wires || []).filter(function (w) { return w.cs !== cs; }).concat({ n: n, cs: cs }));
+  };
+  ET.addWires = function (home, id, cs, n) {
+    var c = pipeAt(home, id), had = c && (c.wires || []).filter(function (w) { return w.cs === cs; })[0]; return !!c && ET.setWires(home, id, cs, Math.max(0, Math.min((had ? had.n : 0) + n, ET.WIRE_MAX)));
+  };
+
+  // ---- Javaslat a csövön átmenő körökből ----
+  /* Körönként fázis, nulla, föld: 3 szál, háromfázisú körnél 5, a kör keresztmetszetével. Nem módosít. R: az ET.homeCircuits eredménye, ha már megvan.
+     { wires: a javaslat vagy null, three: van benne háromfázisú kör, skip: [{ no, cs }] a választékban nem szereplő keresztmetszetű körök, ezek nincsenek benne,
+       live: kapcsoló vagy lámpa csöve: a kapcsolt és a játszószálakat a javaslat még nem tudja (TERV.md, 14. feladat),
+       state: 'nincs': nincs mit javasolni; 'uj': még nincs vezeték a csőben; 'egyezik'; 'kezi': a felhasználó mást adott meg; 'valtozott': az átvétel óta megváltoztak a körök } */
+  ET.wireOffer = function (p, id, R) {
+    var home = p.home, c = pipeAt(home, id), out = { wires: null, three: false, skip: [], live: false, state: 'nincs' }, list = []; if (!c) return out; R = R || ET.homeCircuits(p);
+    (R.pipes[id] || []).forEach(function (k) {
+      var q = R.by[k], cs = Number(q.dev.circuit.cs) || null, three = ET.is3P(q.dev); if (ET.WIRE_SIZES.indexOf(cs) < 0) { out.skip.push({ no: q.no, cs: cs }); return; }
+      if (three) out.three = true; list.push({ n: three ? 5 : 3, cs: cs });
+    });
+    out.wires = ET.wireList(list); out.live = [c.a, c.b].some(function (n) { var f = ET.fittingById(home, n); return !!f && (f.kind === 'lampa' || ET.FITTINGS[f.kind].tool === 'kapcsolo'); });
+    out.state = !c.wires ? out.wires ? 'uj' : 'nincs' : same(c.wires, out.wires) ? 'egyezik' : c.offer && !same(c.offer, out.wires) ? 'valtozott' : out.wires ? 'kezi' : 'nincs'; return out;
+  };
+  // A javaslat átvétele a mostani tételek helyére. R: az ET.homeCircuits eredménye, ha már megvan
+  ET.takeOffer = function (p, id, R) { var c = pipeAt(p.home, id), o = ET.wireOffer(p, id, R); if (!o.wires) return false; put(c, o.wires); c.offer = ET.util.clone(o.wires); return true; };
+  // Eltérésnél: a mostani tételek maradnak, a program ehhez a változáshoz többet nem szól
+  ET.keepWires = function (p, id) { var c = pipeAt(p.home, id), o = ET.wireOffer(p, id); if (o.state !== 'valtozott') return false; if (o.wires) c.offer = ET.util.clone(o.wires); else delete c.offer; return true; };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
