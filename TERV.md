@@ -152,7 +152,7 @@ A darabszám minden csőszakaszon átírható.
 - [x] 12. Nyomvonal rajzolása
   - Kézi rajzolás: a felhasználó választja a felületet (fal, aljzat, födém), és pontról pontra ő rajzolja a csövet oda, ahová akarja; a pontok utólag ujjal húzhatók, törölhetők, beszúrhatók. A függőleges fel- és leállás a felületváltásból adódik. Automatikus útvonal nincs
   - Kész, ha: telefonon, tetszőleges töréspontokkal berajzolható egy cső a dugaljtól az elosztóig; a pont a közeli szerelvényhez, falhoz és derékszöghöz igazodik, de ez kikapcsolható; sorban több szerelvény is felfűzhető; a három felület színben és vonalfajtában is eltér, fekete-fehérben is megkülönböztethető; felületenként ki-be kapcsolható; nyíláson átmenő fali csövet jelez
-- [ ] 13/b. Csövek a fal mentén, 90 fokban (Szilveszter, 2026-12-23: „össze-vissza átlósan húzza be a nyomvonalat, nem szépen a fal mentén”)
+- [x] 13/b. Csövek a fal mentén, 90 fokban (Szilveszter, 2026-12-23: „össze-vissza átlósan húzza be a nyomvonalat, nem szépen a fal mentén”)
   - Kész, ha: két pont között a fali cső a falakon körbe, vízszintesen és függőlegesen megy; a födémben a falakkal párhuzamosan, 90 fokos töréssel; az aljzatban csövenként választható: 90 fok vagy egyenes (átlós is); a pontokat ő rakja; a régi átlós cső magától nem változik, egy gombbal 90 fokba igazítható
 - [ ] 13/c. Lerakott elem újra megfogható (Szilveszter: „ha lerakok egy elemet, nem tudom azt még egyszer megfogni”; „Amit mozgatni lehet, azt lehessen is mozgatni”)
   - Kész, ha: a Falak és a Cső kivételével bármelyik rajzoló eszköznél a meglévő szerelvényen vagy nyíláson kezdett húzás azt mozgatja, a koppintás megnyitja; a most lerakott elem rögtön húzható; a cső és pontjai is mozgathatók
@@ -169,6 +169,25 @@ A darabszám minden csőszakaszon átírható.
   - Kész, ha: szerelvény, pont, fal és szoba húzásakor a hozzá tartozó csövek a rajzon folyamatosan követik, az elengedéskor kapott állapottal egyezően; a megszakított húzás nem módosít semmit; nagy lakásnál sem akad
 - [x] 13. Körök hozzárendelése, körönkénti szín és kiemelés
   - Kész, ha: szerelvényhez a terv meglévő köre rendelhető, vagy innen új kör vehető fel; a kör törlésekor a szerelvény megmarad „nincs körhöz rendelve” jellel; egy kör kiválasztásakor az összes szerelvénye és csöve kiemelődik alaprajzon, falnézeten és 3D-ben; 3D-ben az aljzatban és födémben futó cső is látszik
+
+- [ ] 13/f. Vezetékek a csőben: darabszám és telítettség (Szilveszter, 2026-12-23)
+  - A vezeték nem külön vonalként látszik, hanem feliratként a csövön, például „32-es, 12 vezeték”; koppintásra a részletek. Csövenként megadható darab és keresztmetszet; ha a cső körhöz van rendelve, a program javasol, ő átírhatja
+  - Csőméretek: 16, 20, 25, 32, 40, 50 mm és saját. Telítettség az alábbi, tőle kapott táblázattal: az alsó értékig rendben, a kettő között „szoros”, a felső fölött „nem fér el”, és nagyobb csövet ajánl; vegyesen arányosan összeadva (25-ösben 6 db 1,5-ös és 4 db 2,5-ös kb. 96%, rendben). Csak szól, nem tilt
+- [ ] 13/g. Automatikus csövezés gombnyomásra (Szilveszter szabálya, 2026-12-23)
+  - Az elosztótól szobánként egy gerinccső megy a szoba kötődobozáig, onnan ágaznak le a csövek a dugaljakhoz, kapcsolókhoz, kiállásokhoz. Egy szoba összes köre alapból egy közös gerinccsőben megy („egy csőbe lesz húzva. De ezt is lehessen változtatni”); ha nem fér el, a program szól
+  - Feltételezés, általa még nem kifogásolt, átírható: a lámpa is a kötődobozból kap csövet; a doboz az ajtó közelében, 40 cm-rel a mennyezet alatt; a gerinc és a leágazás a falban
+  - Kézi rajzolás mellett, nem helyette: csak gombra indul, a kézzel húzott csőhöz nem nyúl, egy lépésben visszavonható, utána szabadon szerkeszthető
+
+Csőtelítettség, vezeték darab (forrás: Szilveszter, 2026-12-23; jelzés és vegyes számítás jóváhagyva: „Igen, ez így jó lesz”):
+
+| Gégecső (belső Ø) | 1,5 mm² | 2,5 mm² | 4 mm² | 6 mm² | 10 mm² | 16 mm² |
+| --- | --- | --- | --- | --- | --- | --- |
+| 16 (10,7) | 4–5 | 3 | 3 | 2 | 1 | – |
+| 20 (14,1) | 7–10 | 5–6 | 5 | 4 | 2 | 1 |
+| 25 (18,3) | 13–17 | 8–11 | 8 | 7 | 3 | 2 |
+| 32 (24,3) | 23–30 | 15–20 | 15 | 12 | 6 | 4 |
+| 40 (31,2) | 38–49 | 25–33 | 25 | 21 | 11 | 7 |
+| 50 (39,6) | 61–80 | 41–54 | 41 | 33 | 18 | 12 |
 
 **Megálló: a felhasználó kipróbálja, és jóváhagyja a számpéldákat. A 3. szakasz enélkül nem indulhat.**
 
