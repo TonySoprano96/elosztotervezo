@@ -1851,11 +1851,12 @@
   }
   function showTarget() {
     var g = grab, t = grabTarget(), x = g.x - g.dx, y = g.y - g.h - 44; // az ujj fölött, hogy a célhely jele látszódjon
-    markTarget(t, g.id);
+    // a jelek és a felirat csak új célhelynél változnak: képkockánként cserélve a böngésző az egész szekrényt újraszámolná
+    var key = t ? [t.r, t.ok, t.stay, t.pos, t.before, t.lane, t.side, t.y === undefined ? '' : Math.round(t.y - app.querySelector('.cab-in').getBoundingClientRect().top)].join() : '', fresh = key !== g.key; g.key = key; if (fresh) markTarget(t, g.id);
     g.ghost.style.transform = 'translate(' + x + 'px,' + y + 'px)';
-    g.layer.classList.toggle('bad', !!t && !t.ok);
-    g.tip.textContent = !t || t.stay ? 'Marad a helyén' : t.bar ? (t.r + 1) + '. sor ' + (t.side === 'top' ? 'felül' : 'alul') + ', ' + (t.pos + 1) + '. modultól' + (t.ok ? '' : ': nem fér ide') : t.busbar ? laneName(t.lane).replace(/^a/, 'A') + ', ' + (t.pos + 1) + '. modultól' : (t.r + 1) + '. sor' + (t.ok ? '' : ': nincs elég hely');
-    var half = g.tip.offsetWidth / 2 + 8, tx = Math.min(Math.max(x + g.w / 2, half), innerWidth - half);
+    if (fresh) g.layer.classList.toggle('bad', !!t && !t.ok);
+    if (fresh) g.tip.textContent = !t || t.stay ? 'Marad a helyén' : t.bar ? (t.r + 1) + '. sor ' + (t.side === 'top' ? 'felül' : 'alul') + ', ' + (t.pos + 1) + '. modultól' + (t.ok ? '' : ': nem fér ide') : t.busbar ? laneName(t.lane).replace(/^a/, 'A') + ', ' + (t.pos + 1) + '. modultól' : (t.r + 1) + '. sor' + (t.ok ? '' : ': nincs elég hely');
+    if (fresh) g.half = g.tip.offsetWidth / 2 + 8; var half = g.half, tx = Math.min(Math.max(x + g.w / 2, half), innerWidth - half);
     g.tip.style.transform = 'translate(-50%,-100%) translate(' + tx + 'px,' + Math.max(y - 10, 40) + 'px)';
   }
 

@@ -1436,6 +1436,17 @@ const HOME = { rooms: [
     await s.tool('walls'); await tap(await emptyAt(page, g)); await h.settle(); assert(!(await g.say()).includes('első sarkára')); await tap(await num('b1')); await h.settle(); assert.strictEqual(await padUp(page), 0);
   });
 
+  await t('húzás ujjal, iPad: a kijelölt szerelvény és ajtó tartás nélkül mozdul, a többi csak tartva; a szoba és a fal nyitott lap mellett is megfogható', PRO, 'lakas1f', async (h, page) => {
+    await h.put(PHOME()); await h.tab('Lakás'); const c = await pencil(page), g = await pen(h, page, PRO), start = await h.plan(), back = async () => { await page.locator('[data-act="undo"]').first().click(); await h.settle(); assert.deepStrictEqual(await h.plan(), start); assert(await undoOff(page), 'egynél több lépés'); };
+    const drag = async (a, b, hold) => { await c.down('ujj', await g.at(...a)); if (hold) await c.wait(450); await c.to('ujj', await g.at(...b)); await c.up('ujj', false); await h.settle(); };
+    for (const [a, b] of [[PXY.d1, [3990, 2300]], [[3050, 2990], [1900, 2990]]]) {
+      await drag(a, b); assert.deepStrictEqual(await h.plan(), start, 'kijelölés nélkül csak a nézet mozog'); if (await page.locator('[data-act="planfit"]').isEnabled()) { await page.locator('[data-act="planfit"]').click(); await h.settle(); }
+      await c.tap('ujj', await g.at(...a)); await h.settle(); assert(await h.sheet()); await drag(a, b); assert.notDeepStrictEqual((await h.plan()).home, start.home, 'nyitott lap mellett'); await back(); if (await h.sheet()) await g.close(); await page.keyboard.press('Escape'); await h.settle();
+    }
+    await c.tap('ujj', await g.at(1200, 2200)); await h.settle(); assert(await h.sheet()); await drag([1500, 0], [1500, -500], true); assert((await h.plan()).home.rooms[0].walls[1].len > 3000, 'fal'); await back();
+    if (!await h.sheet()) { await c.tap('ujj', await g.at(1200, 2200)); await h.settle(); } await drag([5600, 2200], [5600, 2900], true); assert.notDeepStrictEqual((await h.plan()).home.rooms[1].at, start.home.rooms[1].at, 'szoba'); await back();
+  });
+
   await t('számmezők, iPad: tollal a saját számbillentyűk nyílnak, a rendszeré nem; a beírt érték bekerül; ujjal toll előtt minden a régi', PRO, 'lakas1f', async (h, page) => {
     await h.put(FROOMS()); await h.tab('Lakás'); const s = await stylus(h, page, PRO), { c, g } = s, e = await editing(h, page), start = await h.plan(), f = k => page.locator('#sheet [data-key="' + k + '"]'), mid = async l => { const b = await l.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
     await g.tap(await g.at(1500, 1500)); assert(!await f('room:height').evaluate(i => i.readOnly), 'toll előtt a megszokott mező'); await f('room:height').click(); assert.strictEqual(await padUp(page), 0);
