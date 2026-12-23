@@ -1097,7 +1097,7 @@ t('A körlista FI oszlopában más a „nincs FI” és a „nincs bekötve”',
   ET.setFeed(p, k.id, null); assert.strictEqual(ET.protectionText(p, k), 'saját (kombi), nincs bekötve');
 });
 
-// ---- A felhasználó által jóváhagyott, kézzel kiszámolt példák (TERV.md, 2026-12-21) ----
+// ---- A felhasználó által jóváhagyott, kézzel kiszámolt példák (TERV-bekotes.md, 2026-12-21) ----
 // A várt értékek rögzített számok, ne képletből jöjjenek, és csak a felhasználó jóváhagyásával változhatnak.
 // Az összevetés a képernyő kerekítésével (ET.fmt, egy tizedes) történik; a záró nullát a program nem írja ki (1,0 → „1”).
 const BOJLER = { ctype: 'bojler', power: 2.3, length: 20, cs: 2.5, phase: 'L1' };
@@ -1196,7 +1196,7 @@ t('Szabály: a feszültségesés 0,0225 Ω·mm²/m értékkel számol (0,0175-te
   assert.strictEqual(ET.vdrop(approved3F(0.5).devs[0]).toFixed(3), '0.967');
 });
 
-// ---- Szélességek a felhasználó táblázata szerint (TERV.md 14/b, 2026-12-22) ----
+// ---- Szélességek a felhasználó táblázata szerint (TERV-bekotes.md 14/b, 2026-12-22) ----
 // [típus, adatok, mm, modul]: rögzített számok, ne a js/data.js-ből jöjjenek
 const WIDTHS = [
   ['mcb', { poles: '1P' }, 18, 1], ['mcb', { poles: '2P' }, 36, 2], ['mcb', { poles: '3P' }, 54, 3], ['mcb', { poles: '4P' }, 72, 4],
@@ -1326,7 +1326,7 @@ t('A sablonok a táblázat szerinti szélességekkel is elférnek, tartalékhell
   ET.TEMPLATES.forEach(tpl => assert(tpl.desc.startsWith(tpl.cabinet.rows + '×' + tpl.cabinet.modules + ' modul')));
 });
 
-// ---- Csatlakozópontok és vezetékek (TERV.md 15) ----
+// ---- Csatlakozópontok és vezetékek (TERV-bekotes.md 15) ----
 const pts = (p, d) => ET.pointsOf(p, d).map(x => x.id + ':' + x.name + '@' + x.at + (x.side === 'both' ? '' : x.side === 'top' ? '↑' : '↓')).join(' ');
 const end = (d, pt) => ({ dev: d === 'main' ? d : d.id, pt });
 const link = (p, ...list) => list.forEach(([a, x, b, y]) => { const r = ET.connect(p, end(a, x), end(b, y)); assert.deepStrictEqual(r, { ok: true }, r.error); });

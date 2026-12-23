@@ -1,0 +1,1421 @@
+{
+ "lakas1f": {
+  "uj": {
+   "analyze": {
+    "issues": [
+     {
+      "level": "error",
+      "title": "Még nincs bekötve semmi",
+      "text": "16 készülék vár bekötésre. A Szekrény fülön nyomd meg az egyik csatlakozópontot, utána a másikat. Az FI-védelmet a program a bekötés után ellenőrzi.",
+      "id": null
+     }
+    ],
+    "passed": [
+     "Minden készülék elfér a szekrényben",
+     "Tartalékhely: 22 %",
+     "Túlfeszültség-védelem megvan",
+     "Főkapcsoló megvan",
+     "Kismegszakítók és kábelek összhangban",
+     "Feszültségesés a határon belül",
+     "Főbiztosító terhelése: 25,3 / 32 A"
+    ],
+    "count": {
+     "error": 1,
+     "warn": 0,
+     "tip": 0
+    },
+    "stats": {
+     "free": 8,
+     "total": 36,
+     "reservePct": 22.22222222222222,
+     "phases": {
+      "L1": 25.289855072463766,
+      "L2": 0,
+      "L3": 0
+     },
+     "maxPhase": 25.289855072463766
+    }
+   },
+   "bom": {
+    "items": [
+     {
+      "key": "Főelosztó kapocs L",
+      "name": "Főelosztó kapocs L",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "general": "Főelosztó kapocs",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Főelosztó kapocs N",
+      "name": "Főelosztó kapocs N",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "general": "Főelosztó kapocs",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Főelosztó kapocs PE",
+      "name": "Főelosztó kapocs PE",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "general": "Főelosztó kapocs",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Főkapcsoló 2P 40 A",
+      "name": "Főkapcsoló 2P 40 A",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Túlfeszültség-levezető T1+T2 1P+N",
+      "name": "Túlfeszültség-levezető T1+T2 1P+N",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "FI-relé 2P 40 A 30 mA A típus",
+      "name": "FI-relé 2P 40 A 30 mA A típus",
+      "qty": 2,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Kismegszakító B10 1P 6 kA",
+      "name": "Kismegszakító B10 1P 6 kA",
+      "qty": 2,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Kismegszakító B16 1P 6 kA",
+      "name": "Kismegszakító B16 1P 6 kA",
+      "qty": 5,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Kismegszakító C16 1P 6 kA",
+      "name": "Kismegszakító C16 1P 6 kA",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Csengőtrafó 8/12 V",
+      "name": "Csengőtrafó 8/12 V",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Elosztószekrény 3×12 modul, falon kívüli, IP40",
+      "name": "Elosztószekrény 3×12 modul, falon kívüli, IP40",
+      "qty": 1,
+      "unit": "db",
+      "group": "Tartozékok",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "N sín (sorkapocs)",
+      "name": "N sín (sorkapocs)",
+      "qty": 1,
+      "unit": "db",
+      "group": "Tartozékok",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "PE sín (sorkapocs)",
+      "name": "PE sín (sorkapocs)",
+      "qty": 1,
+      "unit": "db",
+      "group": "Tartozékok",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Fésűs sín 1P+N, 12 modul",
+      "name": "Fésűs sín 1P+N, 12 modul",
+      "qty": 2,
+      "unit": "db",
+      "group": "Tartozékok",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Vakfedél",
+      "name": "Vakfedél",
+      "qty": 8,
+      "unit": "modul",
+      "group": "Tartozékok",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Feliratcsík és jelölőanyag",
+      "name": "Feliratcsík és jelölőanyag",
+      "qty": 1,
+      "unit": "klt",
+      "group": "Tartozékok",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     }
+    ],
+    "labor": [
+     {
+      "id": "#16",
+      "name": "Elosztószekrény szerelése",
+      "unit": "db",
+      "qty": 1,
+      "price": 0,
+      "total": 0,
+      "auto": "one"
+     },
+     {
+      "id": "#17",
+      "name": "Áramkör bekötése",
+      "unit": "kör",
+      "qty": 8,
+      "price": 0,
+      "total": 0,
+      "auto": "circuits"
+     }
+    ],
+    "totals": {
+     "material": 0,
+     "labor": 0,
+     "net": 0,
+     "vat": 27,
+     "vatAmount": 0,
+     "gross": 0
+    },
+    "missingPrices": 16
+   }
+  },
+  "bekotve": {
+   "analyze": {
+    "issues": [
+     {
+      "level": "error",
+      "title": "Főelosztó kapcsok: nincs bekötve a betáphoz az N és PE",
+      "text": "A betáp vezetői nem érkeznek meg a kapcsokhoz. A Szekrény fülön köthető be.",
+      "id": "#1",
+      "pt": "N",
+      "items": [
+       {
+        "id": "#1",
+        "pt": "N",
+        "name": "Főelosztó kapocs N"
+       },
+       {
+        "id": "#2",
+        "pt": "PE",
+        "name": "Főelosztó kapocs PE"
+       }
+      ]
+     },
+     {
+      "level": "error",
+      "title": "Túlfeszültség-levezető: nincs bekötve a felső PE, az alsó N",
+      "text": "A többi szükséges pontja már be van kötve. A Szekrény fülön köthető be.",
+      "id": "#4",
+      "pt": "tPE"
+     },
+     {
+      "level": "error",
+      "title": "FI 1: nincs bekötve a felső N",
+      "text": "A többi szükséges pontja már be van kötve. A Szekrény fülön köthető be.",
+      "id": "#5",
+      "pt": "tN"
+     },
+     {
+      "level": "error",
+      "title": "FI 2: nincs bekötve a felső N",
+      "text": "A többi szükséges pontja már be van kötve. A Szekrény fülön köthető be.",
+      "id": "#11",
+      "pt": "tN"
+     },
+     {
+      "level": "tip",
+      "title": "N nélkül: Főkapcsoló, Csengőtrafó",
+      "text": "Ezekhez a készülékekhez csak fázis érkezik. Ha kell nekik nulla, a Szekrény fülön köthető be.",
+      "id": "#3",
+      "pt": "tN",
+      "items": [
+       {
+        "id": "#3",
+        "pt": "tN",
+        "name": "Főkapcsoló"
+       },
+       {
+        "id": "#15",
+        "pt": "tN",
+        "name": "Csengőtrafó"
+       }
+      ]
+     }
+    ],
+    "passed": [
+     "Minden készülék elfér a szekrényben",
+     "Tartalékhely: 22 %",
+     "Túlfeszültség-védelem megvan",
+     "Főkapcsoló megvan",
+     "Kismegszakítók és kábelek összhangban",
+     "Feszültségesés a határon belül",
+     "FI-védelem a szükséges köröknél megvan",
+     "FI-k terhelése rendben",
+     "Főbiztosító terhelése: 25,3 / 32 A"
+    ],
+    "count": {
+     "error": 4,
+     "warn": 0,
+     "tip": 1
+    },
+    "stats": {
+     "free": 8,
+     "total": 36,
+     "reservePct": 22.22222222222222,
+     "phases": {
+      "L1": 25.289855072463766,
+      "L2": 0,
+      "L3": 0
+     },
+     "maxPhase": 25.289855072463766
+    }
+   },
+   "bom": {
+    "items": [
+     {
+      "key": "Főelosztó kapocs L",
+      "name": "Főelosztó kapocs L",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "general": "Főelosztó kapocs",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Főelosztó kapocs N",
+      "name": "Főelosztó kapocs N",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "general": "Főelosztó kapocs",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Főelosztó kapocs PE",
+      "name": "Főelosztó kapocs PE",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "general": "Főelosztó kapocs",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Főkapcsoló 2P 40 A",
+      "name": "Főkapcsoló 2P 40 A",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Túlfeszültség-levezető T1+T2 1P+N",
+      "name": "Túlfeszültség-levezető T1+T2 1P+N",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "FI-relé 2P 40 A 30 mA A típus",
+      "name": "FI-relé 2P 40 A 30 mA A típus",
+      "qty": 2,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Kismegszakító B10 1P 6 kA",
+      "name": "Kismegszakító B10 1P 6 kA",
+      "qty": 2,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Kismegszakító B16 1P 6 kA",
+      "name": "Kismegszakító B16 1P 6 kA",
+      "qty": 5,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Kismegszakító C16 1P 6 kA",
+      "name": "Kismegszakító C16 1P 6 kA",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Csengőtrafó 8/12 V",
+      "name": "Csengőtrafó 8/12 V",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Elosztószekrény 3×12 modul, falon kívüli, IP40",
+      "name": "Elosztószekrény 3×12 modul, falon kívüli, IP40",
+      "qty": 1,
+      "unit": "db",
+      "group": "Tartozékok",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "N sín (sorkapocs)",
+      "name": "N sín (sorkapocs)",
+      "qty": 1,
+      "unit": "db",
+      "group": "Tartozékok",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "PE sín (sorkapocs)",
+      "name": "PE sín (sorkapocs)",
+      "qty": 1,
+      "unit": "db",
+      "group": "Tartozékok",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Fésűs sín 1P+N, 12 modul",
+      "name": "Fésűs sín 1P+N, 12 modul",
+      "qty": 2,
+      "unit": "db",
+      "group": "Tartozékok",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Vakfedél",
+      "name": "Vakfedél",
+      "qty": 8,
+      "unit": "modul",
+      "group": "Tartozékok",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Feliratcsík és jelölőanyag",
+      "name": "Feliratcsík és jelölőanyag",
+      "qty": 1,
+      "unit": "klt",
+      "group": "Tartozékok",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     }
+    ],
+    "labor": [
+     {
+      "id": "#16",
+      "name": "Elosztószekrény szerelése",
+      "unit": "db",
+      "qty": 1,
+      "price": 0,
+      "total": 0,
+      "auto": "one"
+     },
+     {
+      "id": "#17",
+      "name": "Áramkör bekötése",
+      "unit": "kör",
+      "qty": 8,
+      "price": 0,
+      "total": 0,
+      "auto": "circuits"
+     }
+    ],
+    "totals": {
+     "material": 0,
+     "labor": 0,
+     "net": 0,
+     "vat": 27,
+     "vatAmount": 0,
+     "gross": 0
+    },
+    "missingPrices": 16
+   }
+  }
+ },
+ "haz3f": {
+  "uj": {
+   "analyze": {
+    "issues": [
+     {
+      "level": "error",
+      "title": "Még nincs bekötve semmi",
+      "text": "27 készülék vár bekötésre. A Szekrény fülön nyomd meg az egyik csatlakozópontot, utána a másikat. Az FI-védelmet a program a bekötés után ellenőrzi.",
+      "id": null
+     }
+    ],
+    "passed": [
+     "Minden készülék elfér a szekrényben",
+     "Tartalékhely: 36 %",
+     "Túlfeszültség-védelem megvan",
+     "Főkapcsoló megvan",
+     "Kismegszakítók és kábelek összhangban",
+     "Feszültségesés a határon belül",
+     "Főbiztosító terhelése: 23,3 / 32 A",
+     "Fázisok kiegyenlítettek"
+    ],
+    "count": {
+     "error": 1,
+     "warn": 0,
+     "tip": 0
+    },
+    "stats": {
+     "free": 35,
+     "total": 96,
+     "reservePct": 36.45833333333333,
+     "phases": {
+      "L1": 21.985327806095036,
+      "L2": 23.337984810925953,
+      "L3": 20.76793650174721
+     },
+     "maxPhase": 23.337984810925953
+    }
+   },
+   "bom": {
+    "items": [
+     {
+      "key": "Főelosztó kapocs L1",
+      "name": "Főelosztó kapocs L1",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "general": "Főelosztó kapocs",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Főelosztó kapocs L2",
+      "name": "Főelosztó kapocs L2",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "general": "Főelosztó kapocs",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Főelosztó kapocs L3",
+      "name": "Főelosztó kapocs L3",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "general": "Főelosztó kapocs",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Főelosztó kapocs N",
+      "name": "Főelosztó kapocs N",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "general": "Főelosztó kapocs",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Főelosztó kapocs PE",
+      "name": "Főelosztó kapocs PE",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "general": "Főelosztó kapocs",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Főkapcsoló 4P 40 A",
+      "name": "Főkapcsoló 4P 40 A",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Túlfeszültség-levezető T1+T2 3P+N",
+      "name": "Túlfeszültség-levezető T1+T2 3P+N",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "FI-relé 4P 40 A 30 mA A típus",
+      "name": "FI-relé 4P 40 A 30 mA A típus",
+      "qty": 3,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "FI-relé 4P 40 A 30 mA B típus",
+      "name": "FI-relé 4P 40 A 30 mA B típus",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Kismegszakító B10 1P 6 kA",
+      "name": "Kismegszakító B10 1P 6 kA",
+      "qty": 3,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Kismegszakító B16 1P 6 kA",
+      "name": "Kismegszakító B16 1P 6 kA",
+      "qty": 8,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Kismegszakító B16 3P 6 kA",
+      "name": "Kismegszakító B16 3P 6 kA",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Kismegszakító C16 1P 6 kA",
+      "name": "Kismegszakító C16 1P 6 kA",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Kismegszakító C16 3P 6 kA",
+      "name": "Kismegszakító C16 3P 6 kA",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Fázisjelző lámpa",
+      "name": "Fázisjelző lámpa",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Csengőtrafó 8/12 V",
+      "name": "Csengőtrafó 8/12 V",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Elosztószekrény 4×24 modul, süllyesztett, IP40",
+      "name": "Elosztószekrény 4×24 modul, süllyesztett, IP40",
+      "qty": 1,
+      "unit": "db",
+      "group": "Tartozékok",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "N sín (sorkapocs)",
+      "name": "N sín (sorkapocs)",
+      "qty": 1,
+      "unit": "db",
+      "group": "Tartozékok",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "PE sín (sorkapocs)",
+      "name": "PE sín (sorkapocs)",
+      "qty": 1,
+      "unit": "db",
+      "group": "Tartozékok",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Fésűs sín 3P+N, 24 modul",
+      "name": "Fésűs sín 3P+N, 24 modul",
+      "qty": 3,
+      "unit": "db",
+      "group": "Tartozékok",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Vakfedél",
+      "name": "Vakfedél",
+      "qty": 35,
+      "unit": "modul",
+      "group": "Tartozékok",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Feliratcsík és jelölőanyag",
+      "name": "Feliratcsík és jelölőanyag",
+      "qty": 1,
+      "unit": "klt",
+      "group": "Tartozékok",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     }
+    ],
+    "labor": [
+     {
+      "id": "#27",
+      "name": "Elosztószekrény szerelése",
+      "unit": "db",
+      "qty": 1,
+      "price": 0,
+      "total": 0,
+      "auto": "one"
+     },
+     {
+      "id": "#28",
+      "name": "Áramkör bekötése",
+      "unit": "kör",
+      "qty": 14,
+      "price": 0,
+      "total": 0,
+      "auto": "circuits"
+     }
+    ],
+    "totals": {
+     "material": 0,
+     "labor": 0,
+     "net": 0,
+     "vat": 27,
+     "vatAmount": 0,
+     "gross": 0
+    },
+    "missingPrices": 22
+   }
+  },
+  "bekotve": {
+   "analyze": {
+    "issues": [
+     {
+      "level": "error",
+      "title": "Főelosztó kapcsok: nincs bekötve a betáphoz az N és PE",
+      "text": "A betáp vezetői nem érkeznek meg a kapcsokhoz. A Szekrény fülön köthető be.",
+      "id": "#3",
+      "pt": "N",
+      "items": [
+       {
+        "id": "#3",
+        "pt": "N",
+        "name": "Főelosztó kapocs N"
+       },
+       {
+        "id": "#4",
+        "pt": "PE",
+        "name": "Főelosztó kapocs PE"
+       }
+      ]
+     },
+     {
+      "level": "error",
+      "title": "Túlfeszültség-levezető: nincs bekötve a felső PE, az alsó N",
+      "text": "A többi szükséges pontja már be van kötve. A Szekrény fülön köthető be.",
+      "id": "#6",
+      "pt": "tPE"
+     },
+     {
+      "level": "error",
+      "title": "FI 1: nincs bekötve a felső N",
+      "text": "A többi szükséges pontja már be van kötve. A Szekrény fülön köthető be.",
+      "id": "#8",
+      "pt": "tN"
+     },
+     {
+      "level": "error",
+      "title": "FI 2: nincs bekötve a felső N",
+      "text": "A többi szükséges pontja már be van kötve. A Szekrény fülön köthető be.",
+      "id": "#13",
+      "pt": "tN"
+     },
+     {
+      "level": "error",
+      "title": "FI 3: nincs bekötve a felső N",
+      "text": "A többi szükséges pontja már be van kötve. A Szekrény fülön köthető be.",
+      "id": "#20",
+      "pt": "tN"
+     },
+     {
+      "level": "error",
+      "title": "FI 4: nincs bekötve a felső N",
+      "text": "A többi szükséges pontja már be van kötve. A Szekrény fülön köthető be.",
+      "id": "#25",
+      "pt": "tN"
+     },
+     {
+      "level": "tip",
+      "title": "N nélkül: Főkapcsoló, Fázisjelző, Csengőtrafó",
+      "text": "Ezekhez a készülékekhez csak fázis érkezik. Ha kell nekik nulla, a Szekrény fülön köthető be.",
+      "id": "#5",
+      "pt": "tN",
+      "items": [
+       {
+        "id": "#5",
+        "pt": "tN",
+        "name": "Főkapcsoló"
+       },
+       {
+        "id": "#7",
+        "pt": "tN",
+        "name": "Fázisjelző"
+       },
+       {
+        "id": "#24",
+        "pt": "tN",
+        "name": "Csengőtrafó"
+       }
+      ]
+     }
+    ],
+    "passed": [
+     "Minden készülék elfér a szekrényben",
+     "Tartalékhely: 36 %",
+     "Túlfeszültség-védelem megvan",
+     "Főkapcsoló megvan",
+     "Kismegszakítók és kábelek összhangban",
+     "Feszültségesés a határon belül",
+     "FI-védelem a szükséges köröknél megvan",
+     "FI-k terhelése rendben",
+     "Főbiztosító terhelése: 23,3 / 32 A",
+     "Fázisok kiegyenlítettek"
+    ],
+    "count": {
+     "error": 6,
+     "warn": 0,
+     "tip": 1
+    },
+    "stats": {
+     "free": 35,
+     "total": 96,
+     "reservePct": 36.45833333333333,
+     "phases": {
+      "L1": 21.985327806095036,
+      "L2": 23.337984810925953,
+      "L3": 20.76793650174721
+     },
+     "maxPhase": 23.337984810925953
+    }
+   },
+   "bom": {
+    "items": [
+     {
+      "key": "Főelosztó kapocs L1",
+      "name": "Főelosztó kapocs L1",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "general": "Főelosztó kapocs",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Főelosztó kapocs L2",
+      "name": "Főelosztó kapocs L2",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "general": "Főelosztó kapocs",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Főelosztó kapocs L3",
+      "name": "Főelosztó kapocs L3",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "general": "Főelosztó kapocs",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Főelosztó kapocs N",
+      "name": "Főelosztó kapocs N",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "general": "Főelosztó kapocs",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Főelosztó kapocs PE",
+      "name": "Főelosztó kapocs PE",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "general": "Főelosztó kapocs",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Főkapcsoló 4P 40 A",
+      "name": "Főkapcsoló 4P 40 A",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Túlfeszültség-levezető T1+T2 3P+N",
+      "name": "Túlfeszültség-levezető T1+T2 3P+N",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "FI-relé 4P 40 A 30 mA A típus",
+      "name": "FI-relé 4P 40 A 30 mA A típus",
+      "qty": 3,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "FI-relé 4P 40 A 30 mA B típus",
+      "name": "FI-relé 4P 40 A 30 mA B típus",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Kismegszakító B10 1P 6 kA",
+      "name": "Kismegszakító B10 1P 6 kA",
+      "qty": 3,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Kismegszakító B16 1P 6 kA",
+      "name": "Kismegszakító B16 1P 6 kA",
+      "qty": 8,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Kismegszakító B16 3P 6 kA",
+      "name": "Kismegszakító B16 3P 6 kA",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Kismegszakító C16 1P 6 kA",
+      "name": "Kismegszakító C16 1P 6 kA",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Kismegszakító C16 3P 6 kA",
+      "name": "Kismegszakító C16 3P 6 kA",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Fázisjelző lámpa",
+      "name": "Fázisjelző lámpa",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Csengőtrafó 8/12 V",
+      "name": "Csengőtrafó 8/12 V",
+      "qty": 1,
+      "unit": "db",
+      "group": "Készülékek",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Elosztószekrény 4×24 modul, süllyesztett, IP40",
+      "name": "Elosztószekrény 4×24 modul, süllyesztett, IP40",
+      "qty": 1,
+      "unit": "db",
+      "group": "Tartozékok",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "N sín (sorkapocs)",
+      "name": "N sín (sorkapocs)",
+      "qty": 1,
+      "unit": "db",
+      "group": "Tartozékok",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "PE sín (sorkapocs)",
+      "name": "PE sín (sorkapocs)",
+      "qty": 1,
+      "unit": "db",
+      "group": "Tartozékok",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Fésűs sín 3P+N, 24 modul",
+      "name": "Fésűs sín 3P+N, 24 modul",
+      "qty": 3,
+      "unit": "db",
+      "group": "Tartozékok",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Vakfedél",
+      "name": "Vakfedél",
+      "qty": 35,
+      "unit": "modul",
+      "group": "Tartozékok",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     },
+     {
+      "key": "Feliratcsík és jelölőanyag",
+      "name": "Feliratcsík és jelölőanyag",
+      "qty": 1,
+      "unit": "klt",
+      "group": "Tartozékok",
+      "own": false,
+      "brand": "",
+      "code": "",
+      "price": 0,
+      "article": "",
+      "total": 0
+     }
+    ],
+    "labor": [
+     {
+      "id": "#27",
+      "name": "Elosztószekrény szerelése",
+      "unit": "db",
+      "qty": 1,
+      "price": 0,
+      "total": 0,
+      "auto": "one"
+     },
+     {
+      "id": "#28",
+      "name": "Áramkör bekötése",
+      "unit": "kör",
+      "qty": 14,
+      "price": 0,
+      "total": 0,
+      "auto": "circuits"
+     }
+    ],
+    "totals": {
+     "material": 0,
+     "labor": 0,
+     "net": 0,
+     "vat": 27,
+     "vatAmount": 0,
+     "gross": 0
+    },
+    "missingPrices": 22
+   }
+  }
+ }
+}

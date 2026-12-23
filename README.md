@@ -4,9 +4,25 @@ Magyar nyelvű, telefonon és számítógépen is használható program elosztó
 megtervezéséhez, ellenőrzéséhez és dokumentálásához. Telepíthető webalkalmazás (PWA):
 a telefon kezdőképernyőjére tehető, és első megnyitás után térerő nélkül is működik.
 
-## Mit tud (3. változat)
+## Mit tud (4. változat)
 
-Újdonság a 2. változathoz képest: a vezetékeket két csatlakozópont megnyomásával te kötöd be, a készülékek bármelyik üres helyre
+Újdonság a 3. változathoz képest: a **Lakás** fül. A korábban mentett tervek változatlanul megnyílnak.
+
+### Lakás
+
+- Szobák bediktálva, beírva vagy tollal, ujjal, egérrel rajzolva; ajtó, ablak, átjáró. A házon belül faltól falig húzott válaszfal kettéosztja a szobát
+- Alaprajz, forgatható 3D nézet és szobalista; a szerelvények és a nyílások 3D-ben is húzhatók
+- Elosztó, dugalj, kapcsoló, lámpa, kiállás és kötődoboz kézzel lerakva; bármelyik eszköznél újra megfogható és arrébb tehető, a csövek követik
+- Csövek falban, aljzatban, födémben: a fal mentén, 90 fokban, az aljzatban egyenesen is; méret csövenként (16–50 mm vagy saját), hossz számolva
+- Vezetékek csövenként: darab és keresztmetszet, telítettség a felhasználó táblázata szerint (`js/home-data.js`, `ET.PIPE_FILL`), javaslat a körökből
+- Körök hozzárendelése a szerelvényekhez, körönkénti szín és kiemelés
+- Automatikus csövezés gombra: szobánként egy gerinccső és egy kötődoboz, onnan leágazás minden szerelvényhez; egy lépésben visszavonható, a kézi csövekhez nem nyúl
+- iPaden Apple Pencillel: a toll rajzol és mozgat, az ujj a nézetet tolja, a tenyér nem számít
+- Még nincs benne: falnézet, a játszószálak számolása, a cső és a vezeték az anyagjegyzékben
+
+### Elosztószekrény
+
+A 3. változat óta a vezetékeket két csatlakozópont megnyomásával te kötöd be, a készülékek bármelyik üres helyre
 tehetők, a főelosztó kapcsok különállók, PEN betáp is választható, és van villás elosztósín. A korábban mentett tervek és biztonsági
 mentések megnyílnak: a körök ugyanahhoz az FI-hez tartoznak, a régi kötésekből fázisvezetékek lesznek. Az N és a PE a régi
 tervekben nem szerepelt, ezeket az Ellenőrzés hiányként jelzi, amíg be nem kötöd.
@@ -44,7 +60,8 @@ tervekben nem szerepelt, ezeket az Ellenőrzés hiányként jelzi, amíg be nem 
   a korábban mentett tervek készülékei a régi szélességüket tartják meg
 - Készülékenként saját felirat (üresen a kör megnevezése kerül a rajzra és a feliratcsíkra), gyártó, típus/cikkszám és megjegyzés;
   az anyagjegyzékben az eltérő gyártójú vagy cikkszámú készülékek külön sorba kerülnek, külön árral
-- Áramkörök táblázata: megnevezés, típus, fázis, kábel, hossz, teljesítmény, védő FI
+- Áramkörök táblázata: megnevezés, típus, fázis, kábel, hossz, teljesítmény, védő FI, FI szerint csoportosítva
+- A tervek listájában minden tervnél a szekrény kis rajza látszik; telefonon a Szekrény fülön, a rajz fölött kis áttekintő mutatja, melyik részt látod, koppintással oda ugrik
 - Automatikus ellenőrzés (tájékoztató, MSZ HD 60364 alapján + saját szabályok):
   bekötetlen csatlakozópont (a jelzésre koppintva a rajzon oda ugrik), kismegszakító–kábel, feszültségesés, 30 mA-es FI, EV-töltő FI típusa, FI terhelése és
   köreinek száma, fázisaszimmetria, főbiztosító, modulhely, tartalékhely, túlfeszültség-védelem
@@ -68,11 +85,17 @@ Nincs külső függőség és nincs fordítási lépés, sima HTML/CSS/JavaScrip
 | `js/data.js` | készülékkatalógus, kör-típusok, alapbeállítások, sablonok |
 | `js/core.js` | adatmodell, ellenőrzések, anyagjegyzék – képernyőtől független, más rendszerbe átvehető |
 | `js/oneline.js` | az egyvonalas rajz (SVG), képernyőtől független |
+| `js/view3d.js` | a készülékek 3D rajza a szekrényben |
+| `js/home.js`, `js/home-data.js`, `js/home-*.js` | a lakás adatmodellje és számításai (rajz, csövek, válaszfal, körök, vezetékek, automatikus csövezés, diktálás) és a hozzájuk tartozó lapok |
+| `js/home3d.js`, `js/home3d-edit.js` | a lakás 3D képe és szerkesztése |
+| `js/home-ui.js`, `js/pen.js` | a Lakás fül kezelése, toll és ujj szétválasztása |
 | `js/app.js` | képernyők és kezelés |
 | `sw.js`, `manifest.webmanifest`, `icons/` | telepíthetőség és offline működés |
 | `tests/core.test.js` | a számítások tesztjei, köztük a kézzel kiszámolt, jóváhagyott számpéldák |
 | `tests/screen.test.js` | a képernyő tesztjei igazi böngészőben, telefon-, iPad- és gépméretben, köztük az egész munkamenet üres tervtől a dokumentációig |
-| `TERV.md`, `NAPLO.md` | feladatlista, szakmai döntések, munkanapló |
+| `tests/home.test.js`, `tests/home-screen.test.js` | a lakástervező számításainak és képernyőinek tesztjei |
+| `TERV.md`, `TERV-toll.md`, `TERV-3d.md` | a lakástervező, a tollas kezelés és a 3D szerkesztés feladatlistája |
+| `TERV-bekotes.md`, `NAPLO.md` | a bekötés kész feladatlistája és szakmai döntései, munkanapló |
 
 A tervek fájlformátuma JSON (`*.elosztoterv.json`).
 
@@ -88,6 +111,8 @@ majd böngészőben: http://localhost:8000
 ```
 node tests/core.test.js
 node tests/screen.test.js
+node tests/home.test.js
+node tests/home-screen.test.js
 ```
 
 A képernyőtesztekhez Playwright és Chromium kell; ha nincs a gépen, a teszt üzenettel kihagyja magát.
@@ -99,6 +124,6 @@ A repó Settings → Pages oldalán: Source = „Deploy from a branch”, Branch
 Pár perc múlva elérhető: `https://<felhasználónév>.github.io/elosztotervezo/`.
 
 Új változat kiadásakor az `sw.js` elején a `VERSION` értékét növelni kell, hogy a telepített
-alkalmazások is frissüljenek (most `v7`). Ha új fájl kerül a programba, a `FILES` listába is fel kell venni, különben hálózat
+alkalmazások is frissüljenek (most `v8`). Ha új fájl kerül a programba, a `FILES` listába is fel kell venni, különben hálózat
 nélkül hiányozni fog. A telepített alkalmazás az első megnyitáskor még a régi változatot mutatja, közben letölti az újat;
 a következő megnyitáskor már az új indul.

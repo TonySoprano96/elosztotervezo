@@ -1,0 +1,413 @@
+/* Lakástervező – szerkesztés a 3D képen: kijelölés; szerelvény húzása falon, mennyezeten, egyik felületről a másikra; ajtó, ablak, átjáró húzása és méretezése.
+   A képet, a kamerát és a mutatók nyilvántartását a js/home3d.js adja, a kijelölést, az adatlapot, a kis menüt és a mentést a js/home-ui.js (init3d); a tollat és a tenyeret a js/pen.js választja szét.
+
+   Számítás, képernyő nélkül (tests/home.test.js):
+   ET.home3dGrab(modell, home, kamera, id) → fogás { m, cam, home, id, kind, from: a mostani helye, hold: [sx, sy] a közepe a képen, cur, lock, free }, vagy null. Az ujj és a hold különbsége végig megmarad, így a megfogott pont az ujj alatt marad.
+   ET.home3dAim(fogás, sx, sy, igazodás) → hová kerül az elem, ha a közepe a képernyő (sx, sy) pontjára kerülne: { to: az ET.moveFitting helye, how, snap: [a szerelvény, amelyikhez igazodott], x, y, z }; null: marad, ahol van. A cur, lock, free a mozdulat emlékezete.
+     Melyik felület: a mostani, amíg az ujj fölötte van; azután a szembe látszó fal, a padlón a szoba legközelebbi fala (mint az alaprajzon), a mennyezetre is tehetőnél a mennyezet. Mennyezetről falra a fal felső élénél lehet átvinni.
+     Tengelyzár: amíg az ujj LOCK képponton belül van a kiindulási magasság (vagy a kiindulási függőleges) vonalától, a másik méret pontosan a régi. Az ismeretlen magasság csak magasságban húzva lesz szám.
+     A szobák közti áttetsző fal közül a mostani szobáé számít az ujj alatt lévőnek.
+     Éléről látszó felületen (FLAT) csak a vonala mentén mozog, a nézésirányba eső vonalon (EDGE) sehogy: így nem ugrik.
+   ET.home3dPlace(home, id, to) → a lakás a szerelvénnyel és a csöve végével az új helyen; az eredeti érintetlen.
+   ET.home3dSpans(home, to) → a kiírandó távolságok: [[név, mm]]
+   ET.snapCeiling(home, szoba, { x, y }, { grid, tol, except }) → { x, y, to: [szerelvények] }: az alaprajz szabálya (js/home-ui.js: stepFit).
+
+   Nyílás (ajtó, ablak, átjáró): ugyanaz a fogás és ugyanaz az ET.home3dAim. A közös ajtó bármelyik oldalának azonosítójával megfogható, a helyek annak a szobának a felől értendők.
+   ET.home3dGrab(modell, home, kamera, id, rész): rész: üres (az egész), vagy a húzott éle: 'bal' | 'jobb' (szélesség), 'teteje' (magasság), 'alja' (az ablak parapete).
+   ET.home3dAim ekkor: { to: { room, on: 'fal', wall, left, és csak ami a mozdulattól függ: tleft (a közös ajtó túloldali helye), width, height, sill }, why: miért állt meg, vagy '', x, y, z }
+     Az egész csak a fal mentén mozog, az alaprajz szabályával (ET.slideOpening), a szélessége az ET.sizeOpeninggel: ahol azok nem engedik (átfedés, lelógás), ott az utolsó jó helyen áll.
+     Méretezésnél a szemközti él áll: az ablak alját húzva a magassága is változik, de csak ha mindkettő ismert volt. Ismeretlen adat ismeretlen marad, kivéve, amelyiket húzzák.
+   ET.home3dGrips(modell, home, kamera, id) → a fogópontok a képen: [{ part, x, y: a pont, px, py: a nyílás valódi éle, turn: a húzás iránya fokban }]. Egymástól és a nyílás közepétől legalább GRIP képpontra;
+     amelyik éppen a nézés irányába mozogna (felülről a teteje), az nincs köztük.
+   ET.home3dSet(home, id, to) → a home helyben módosul, úgy, mint az alaprajzon; false: nem változott semmi. A közös ajtó ugyanannak a szobának másik falára téve összekötve marad, a túloldali szoba hozzá igazodik (mint az adatlap
+     „Fal” sorával); másik szobába téve az összekötés megszűnik, a túloldali nyílás a helyén marad.
+   ET.home3dPut(home, id, to, eredeti elrendezés) → ugyanez másolaton, az igazodó szobákkal; húzás közben ennek a képe látszik. */
+(function (root) {
+  'use strict';
+  var ET = root.ET, GRIP = 46, LOCK = 12, LOCK_MOST = 26, STICK = 32, FLAT = .35, EDGE = .25, RIM = 18;
+
+  function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+  function minus(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function gap(cam, p, sx, sy) { var q = ET.home3dSpot(cam, p); return q ? Math.hypot(q[0] - sx, q[1] - sy) : Infinity; }
+  // A p + s·v egyenesnek (v egységvektor) az ujjhoz a képen legközelebbi pontja: s; null: az egyenes majdnem a nézés irányába esik
+  function onLine(cam, ray, p, v, sx, sy) {
+    var s = meet(ray, p, v), a, b, u, w, l, k; if (s === null) return null; a = ET.home3dSpot(cam, add(p, v, s)); b = ET.home3dSpot(cam, add(p, v, s + 100)); if (!a || !b) return s;
+    u = b[0] - a[0]; w = b[1] - a[1]; l = u * u + w * w; if (!l) return null; k = ((sx - a[0]) * u + (sy - a[1]) * w) / l; return meet(ET.home3dRay(cam, a[0] + u * k, a[1] + w * k), p, v);
+  }
+  function add(p, v, s) { return [p[0] + v[0] * s, p[1] + v[1] * s, p[2] + v[2] * s]; }
+  function meet(ray, p, v) { var b = dot(ray.d, v), k = 1 - b * b, w = minus(ray.o, p); return k < EDGE * EDGE ? null : (dot(v, w) - b * dot(ray.d, w)) / k; }
+  function shapeOf(m, room) { return m.shapes.filter(function (r) { return r.room.id === room; })[0] || null; }
+  function sideOf(m, room, wall) { var r = shapeOf(m, room); return r && r.sides.filter(function (s) { return s.id === wall; })[0] || null; }
+  function wallPoint(s, at, z) { var u = s.start + s.step * at; return s.axis === 'x' ? [u, s.at, z] : [s.at, u, z]; }
+  function lengthOf(s) { return s.hi - s.lo; }
+  function facing(s, ray) { return ray.d[s.axis === 'x' ? 1 : 0] * s.out; } // 1: szemből, a szoba felől; mínusz: hátulról
+
+  ET.home3dGrab = function (m, home, cam, id, part) {
+    var q = openingOf(m, home, id); if (q) return grabOpening(m, home, cam, q, part || null);
+    var row = m.fittings.filter(function (f) { return f.id === id; })[0], f = ET.fittingById(home, id), hold = row && f && ET.home3dSpot(cam, [row.x, row.y, row.z]); if (!hold) return null;
+    var from = f.on === 'fal' ? { room: f.room, on: 'fal', wall: f.wall, at: f.at, height: f.height } : { room: f.room, on: 'mennyezet', x: f.x, y: f.y };
+    return { m: m, cam: cam, home: home, id: id, kind: f.kind, from: from, spot: [row.x, row.y, row.z], hold: hold, cur: { room: f.room, on: from.on, wall: f.wall }, lock: null, free: false, open: {} };
+  };
+
+  /* Az A és B vonal (a két tengelyzár) és a felület közül melyik szerint mozog. A, B: { px: az ujj távolsága a vonaltól } vagy null, P: a felület pontja vagy null */
+  function choose(g, A, B, P, moved, flat) { // flat: mennyire szemből látszik a felület, 0–1; ferdén kisebb a tűrés, mert egy képpont több mm
+    var lim = clamp(moved * .12, LOCK, flat > .6 ? LOCK_MOST : LOCK), a = A ? A.px - (g.lock === 'a' ? 5 : 0) : Infinity, b = B ? B.px - (g.lock === 'b' ? 5 : 0) : Infinity;
+    if (!P && moved > 30 && (g.lock === 'a' && A || g.lock === 'b' && B)) return g.lock; // csak vonal mentén mozoghat: az eleje dönti el, melyiken, közben nem vált
+    if (Math.min(a, b) <= lim) return a <= b ? 'a' : 'b'; if (P) return 'p'; return A || B ? (a <= b ? 'a' : 'b') : null;
+  }
+
+  function onWall(g, s, ray, sx, sy, snap) {
+    var from = g.from, wall = from.on === 'fal', same = wall && from.wall === s.id && from.room === s.item.room.id, len = lengthOf(s), H = s.item.height, z0 = wall ? Math.min(g.spot[2], H) : H, dir = minus(wallPoint(s, 1, 0), wallPoint(s, 0, 0)), n = facing(s, ray), A, B = null, P = null, at, z, k, how, p, t, v;
+    v = onLine(g.cam, ray, wallPoint(s, 0, z0), dir, sx, sy); A = v === null ? null : { at: v, px: gap(g.cam, wallPoint(s, v, z0), sx, sy) };
+    if (same && (v = onLine(g.cam, ray, wallPoint(s, from.at, 0), [0, 0, 1], sx, sy)) !== null) B = { z: v, px: gap(g.cam, wallPoint(s, from.at, v), sx, sy) };
+    if (g.open[s.id] === undefined) g.open[s.id] = Math.abs(n) >= FLAT; if (g.open[s.id] && Math.abs(n) < EDGE) return null; // egy mozdulat alatt nem vált: a felület szélén megáll, nem ugrik
+    if (g.open[s.id] && (p = ET.home3dOn(g.m, ray, { room: s.item.room.id, wall: s.id }))) P = { at: p.at, z: p.height };
+    // majdnem felülről a magasság nem fogható pontosan, ott a fal mentén mozog; a padlón és a mennyezeten túl sem a magasságot húzza
+    if (B && A && g.lock !== 'b' && (Math.hypot(ray.d[0], ray.d[1]) < .4 || gap(g.cam, wallPoint(s, from.at, clamp(B.z, 0, H)), sx, sy) > STICK)) B = null;
+    if (wall && from.height === null && !same) how = A ? 'a' : null; // másik falra is ismeretlen magassággal kerül
+    else how = wall ? choose(g, A, B, P, Math.hypot(sx - g.hold[0], sy - g.hold[1]), Math.abs(n)) : P ? 'p' : A ? 'a' : null;
+    if (how === 'p' && g.lock === 'a' && A && (P.z < 0 || P.z > H)) how = 'a'; // oldalra húzva kissé a padló alá vagy a mennyezet fölé ért: a magasság marad
+    if (!how) return null;
+    at = how === 'a' ? A.at : how === 'b' ? from.at : P.at; z = how === 'a' ? z0 : how === 'b' ? B.z : P.z;
+    p = wallPoint(s, clamp(at, 0, len), clamp(z, 0, H)); t = Math.sqrt(dot(minus(p, ray.o), minus(p, ray.o)));
+    var out = { lock: how, room: s.item.room.id, wall: s.id, px: gap(g.cam, p, sx, sy), t: t, to: { room: s.item.room.id, on: 'fal', wall: s.id, at: clamp(at, 0, len), height: clamp(z, 0, H) }, snap: [], p: p }, to = out.to;
+    if (how === 'b') to.at = from.at;
+    else { k = tolerance(g.cam, p, dir, snap); v = ET.snapFitting(g.home, s.item.room, s.id, to.at, { grid: grid(snap), tol: k, except: g.id }); to.at = v.at; if (v.to) out.snap.push(v.to); }
+    if (how === 'a') to.height = wall ? from.height : ET.defaultHeight(g.home, g.kind);
+    else {
+      k = tolerance(g.cam, p, [0, 0, 1], snap); v = null; ET.fittings(g.home).forEach(function (f) { if (f.id === g.id || f.on !== 'fal' || f.wall !== s.id || f.height === null || f.height > H) return; var d = Math.abs(f.height - to.height); if (d <= k && (!v || d < v.d)) v = { d: d, f: f }; });
+      to.height = v ? v.f.height : Math.min(Math.round(to.height / grid(snap)) * grid(snap), H); if (v && out.snap.indexOf(v.f) < 0) out.snap.push(v.f);
+    }
+    out.p = wallPoint(s, to.at, to.height === null ? z0 : to.height); return out;
+  }
+
+  // ---- Nyílás ----
+  // Egy nyílás a képen és a tervben: { o, room, s: a fala, row: a modellben, twin: a túloldala vagy null, joined: a két oldala összeér }; null, ha nem látszik
+  function openingOf(m, home, id) {
+    var row = m.openings.filter(function (x) { return x.id === id || x.twin === id; })[0], q = null; if (!row) return null;
+    home.rooms.forEach(function (r) { r.openings.forEach(function (o) { if (o.id === id) q = { o: o, room: r, row: row }; }); }); if (!q) return null;
+    q.s = sideOf(m, q.room.id, q.o.wall); if (!q.s || q.o.left === null || !q.o.width) return null; q.twin = ET.twinOf(home, id);
+    q.joined = !!q.twin && m.lay.doors.some(function (d) { return d.joined && (d.a.opening.id === id || d.b.opening.id === id); }); return q;
+  }
+  function known(v) { return v === undefined ? null : v; }
+  function cm(mm) { return String(mm / 10).replace('.', ',') + ' cm'; }
+  // Az él (vagy üres résznél a közép) helye és mozgásának iránya a térben
+  function edgeAt(q, part) {
+    var o = q.o, b = q.row.box, u = o.left + (part === 'bal' ? 0 : part === 'jobb' ? o.width : o.width / 2), z = part === 'teteje' ? b.z1 : part === 'alja' ? b.z0 : (b.z0 + b.z1) / 2;
+    return { p: wallPoint(q.s, u, z), v: part === 'teteje' || part === 'alja' ? [0, 0, 1] : minus(wallPoint(q.s, 1, 0), wallPoint(q.s, 0, 0)) };
+  }
+  // A mozdulat eredménye; csak azok a mezők, amelyek a húzott résztől függenek
+  function placed(q, part, v) {
+    var to = { room: v.room || q.room.id, on: 'fal', wall: v.wall || q.o.wall, left: v.left };
+    if (v.tleft !== undefined && v.tleft !== null) to.tleft = v.tleft; if (part === 'bal' || part === 'jobb') to.width = v.width; if (part === 'alja') to.sill = v.sill; if (part === 'teteje' || part === 'alja') to.height = v.height; return to;
+  }
+  function grabOpening(m, home, cam, q, part) {
+    var e = edgeAt(q, part), hold = ET.home3dSpot(cam, e.p), o = q.o, t = q.twin && q.twin.opening; if (!hold) return null;
+    var from = placed(q, part, { left: o.left, width: o.width, height: known(o.height), sill: known(o.sill), tleft: t && (part === 'bal' || part === 'jobb' || !part && q.joined) ? t.left : null });
+    return { m: m, cam: cam, home: home, id: o.id, kind: 'nyilas', op: q, part: part, from: from, spot: e.p, hold: hold, cur: { room: q.room.id, on: 'fal', wall: o.wall }, lock: null, free: true, open: {}, why: '', last: { to: from, how: 'a', snap: [], x: e.p[0], y: e.p[1], z: e.p[2] } };
+  }
+  // Hol van az ujj a fal mentén: szemből a síkján, éléről nézve a z magasságú vonalán; amíg azon a falon van, nem vált
+  function alongWall(g, s, ray, sx, sy, z) {
+    var n = Math.abs(facing(s, ray)), p; if (g.open[s.id] === undefined || s.id !== g.cur.wall) g.open[s.id] = n >= FLAT; if (g.open[s.id]) { p = n >= EDGE && ET.home3dOn(g.m, ray, { room: s.item.room.id, wall: s.id }); return p ? p.at : null; }
+    return onLine(g.cam, ray, wallPoint(s, 0, z), minus(wallPoint(s, 1, 0), wallPoint(s, 0, 0)), sx, sy);
+  }
+  // Miért nem kerülhet oda, ahová húzzák; x: a nyílás a kívánt helyen, there: a túloldala ugyanígy, vagy null
+  function whyNot(room, x, there) {
+    var e = ET.openingIssues(room, x).filter(function (i) { return i.code === 'utkozik'; })[0], len = room.walls.filter(function (w) { return w.id === x.wall; })[0].len; if (e) return 'Így ' + e.text;
+    if (x.left < 0 || x.left + x.width > len) return 'A fal végén tovább nem húzható.';
+    e = there && ET.openingIssues(there.room, there.x).filter(function (i) { return i.code === 'utkozik'; })[0]; return e ? 'A túloldalon így ' + e.text : 'A túloldalon itt nem fér el.';
+  }
+  function openingOnWall(g, s, ray, sx, sy) {
+    var q = g.op, t = q.twin && q.twin.opening; if (t && s.id === t.wall) s = q.s; if (g.m.only && s.item.room.id !== g.m.only) return null; // a közös fal túloldala ugyanaz a fal
+    var same = s === q.s, H = s.item.height, len = lengthOf(s), z = Math.min(g.spot[2], H), at = alongWall(g, s, ray, sx, sy, z), w = q.o.width, x, want, left, p, near, tleft = null; if (at === null) return null;
+    x = Object.assign({}, q.o, { wall: s.id }); want = Math.round((at - w / 2) / 10) * 10; left = ET.slideOpening(s.item.room, x, want, same && q.joined ? q.twin : null);
+    if (left === null) { if (!same) { g.why = 'Ezen a falon ekkora nem fér el.'; return null; } left = q.o.left; }
+    if (same && g.from.tleft !== undefined) tleft = t.left - (left - q.o.left);
+    if (Math.abs(want - left) > 10) { x.left = want; g.stop = whyNot(s.item.room, x, tleft === null ? null : { room: q.twin.room, x: Object.assign({}, t, { left: t.left - (want - q.o.left) }) }); }
+    near = Math.abs(facing(s, ray)) >= EDGE && ET.home3dOn(g.m, ray, { room: s.item.room.id, wall: s.id }); near = near ? wallPoint(s, clamp(near.at, 0, len), clamp(near.height, 0, H)) : wallPoint(s, clamp(at, 0, len), z); p = minus(near, ray.o);
+    return { lock: 'a', room: s.item.room.id, wall: s.id, px: gap(g.cam, near, sx, sy), t: Math.sqrt(dot(p, p)), snap: [], p: wallPoint(s, left + w / 2, z), to: placed(q, null, { room: s.item.room.id, wall: s.id, left: left, tleft: tleft }) };
+  }
+  // Az egyik él húzása; a szemközti áll
+  function aimEdge(g, sx, sy, snap) {
+    var q = g.op, o = q.o, room = q.room, ray = ET.home3dRay(g.cam, sx, sy), e = edgeAt(q, g.part), step = grid(snap), MIN = ET.DRAW_GRID, tol = Math.max(0, tolerance(g.cam, e.p, e.v, snap)), why = '', got, v, to, u, x, base, was, lim, top, tw = q.twin, big = 60, H = room.height;
+    if (g.part === 'bal' || g.part === 'jobb') {
+      v = alongWall(g, q.s, ray, sx, sy, g.spot[2]); if (v === null) return g.last; got = ET.sizeOpening(room, o, g.part, v, tw, { grid: step, tol: tol }); if (!got) return Object.assign({}, g.last, { why: 'Itt a nyílás nem fér el. Előbb húzd arrébb.' });
+      u = g.part === 'bal' ? got.left : got.left + got.width; to = placed(q, g.part, got);
+      if (Math.abs(v - u) > big) { was = g.part === 'bal' ? o.left + o.width - v : v - o.left; x = Object.assign({}, o, { left: g.part === 'bal' ? Math.round(v) : o.left, width: Math.round(was) }); why = was < MIN ? 'Ennél keskenyebb nem lehet.' : whyNot(room, x, tw && got.tleft !== null ? { room: tw.room, x: Object.assign({}, tw.opening, { left: got.tleft + got.width - Math.round(was), width: Math.round(was) }) } : null); }
+      v = wallPoint(q.s, u, g.spot[2]);
+    } else {
+      v = onLine(g.cam, ray, [e.p[0], e.p[1], 0], [0, 0, 1], sx, sy); if (v === null) return g.last; if (tw && tw.room.height !== null) H = H === null ? tw.room.height : Math.min(H, tw.room.height);
+      lim = H === null ? ET.DICT_LIMITS.height.max : H; var sill = o.type === 'ablak' ? known(o.sill) : 0, high = known(o.height), floor = sill === null ? q.row.box.z0 : sill;
+      function near(val, old, from) { return old !== null && Math.abs(val - old) < step / 2 ? old : from + Math.round((val - from) / step) * step; } // mint az ET.sizeOpening: a régi méret közelében pontosan a régi
+      if (g.part === 'teteje') {
+        base = floor; if (sill === null) lim = Math.min(lim, q.s.item.height) - 100; top = near(v, high === null ? null : base + high, base); if (Math.abs(v - lim) <= tol) top = lim; top = Math.max(base + MIN, Math.min(top, lim));
+        if (v > lim + big) why = sill === null ? 'Előbb a parapet magassága kell.' : 'A belmagasságnál (' + cm(lim) + ') feljebb nem érhet.'; else if (v < base + MIN - big) why = 'Ennél alacsonyabb nem lehet.';
+        to = placed(q, g.part, { left: o.left, height: Math.round(top - base) }); u = top;
+      } else {
+        top = sill !== null && high !== null ? sill + high : null; was = top === null ? lim - (high || 100) : top - MIN; u = near(v, sill, 0); if (v <= tol) u = 0; u = Math.round(Math.max(0, Math.min(u, was)));
+        if (v < -big) why = 'A padlónál lejjebb nem lehet.'; else if (v > was + big) why = top === null ? 'Feljebb már nem fér el.' : 'Ennél alacsonyabb nem lehet.';
+        to = placed(q, g.part, { left: o.left, sill: u, height: top === null ? high : top - u });
+      }
+      v = [e.p[0], e.p[1], u];
+    }
+    return g.last = { to: to, how: 'a', snap: [], why: why, x: v[0], y: v[1], z: v[2] };
+  }
+
+  ET.home3dGrips = function (m, home, cam, id) {
+    var q = openingOf(m, home, id), eye = ET.home3dRay(cam, cam.w / 2, cam.h / 2).o, C = q && ET.home3dSpot(cam, edgeAt(q, null).p), list = [], M = 24, i, j, k; if (!C) return list;
+    ['bal', 'jobb', 'teteje'].concat(q.o.type === 'ablak' ? 'alja' : []).forEach(function (part) {
+      var e = edgeAt(q, part), d = minus(e.p, eye), c = dot(d, e.v), E = ET.home3dSpot(cam, e.p), F = ET.home3dSpot(cam, add(e.p, e.v, 50)), x, y, l, s = 1; if (!E || !F || 1 - c * c / dot(d, d) < (e.v[2] ? .16 : EDGE * EDGE)) return;
+      x = E[0] - C[0]; y = E[1] - C[1]; l = Math.hypot(x, y); if (l < 1) { x = part === 'bal' ? -1 : part === 'jobb' ? 1 : 0; y = part === 'teteje' ? -1 : part === 'alja' ? 1 : 0; l = 1; } s = Math.max(l, GRIP) / l;
+      if (C[0] > M && C[0] < cam.w - M && C[1] > M && C[1] < cam.h - M) [[C[0], x, cam.w], [C[1], y, cam.h]].forEach(function (a) { if (a[1] < 0) s = Math.min(s, (M - a[0]) / a[1]); else if (a[1] > 0) s = Math.min(s, (a[2] - M - a[0]) / a[1]); }); // a kép szélén túli él pontja a kép szélére kerül
+      list.push({ part: part, x: C[0] + x * s, y: C[1] + y * s, px: E[0], py: E[1], turn: Math.atan2(F[1] - E[1], F[0] - E[0]) * 180 / Math.PI });
+    });
+    function push(a, b, fix) { // b eltávolodik a-tól, vagy mindkettő egymástól
+      var x = b.x - a.x, y = b.y - a.y, d = Math.hypot(x, y), n = GRIP + .5 - d; if (n <= 0) return false; if (d < .01) { x = 1; y = .3; d = Math.hypot(x, y); } n = n / d * (fix ? 1 : .5); b.x += x * n; b.y += y * n; if (!fix) { a.x -= x * n; a.y -= y * n; } return true;
+    }
+    for (k = 0; k < 80; k++) {
+      var moved = false; for (i = 0; i < list.length; i++) { for (j = 0; j < i; j++) if (push(list[j], list[i])) moved = true; if (push({ x: C[0], y: C[1] }, list[i], true)) moved = true; }
+      if (!moved) break; if (k < 60) list.forEach(function (g) { if (C[0] > M && C[0] < cam.w - M) g.x = clamp(g.x, M, cam.w - M); if (C[1] > M && C[1] < cam.h - M) g.y = clamp(g.y, M, cam.h - M); });
+    }
+    return list;
+  };
+
+  ET.home3dSet = function (home, id, to) {
+    var from = null, o = null, t = ET.twinOf(home, id), n = 0, room = home.rooms.filter(function (r) { return r.id === to.room; })[0];
+    home.rooms.forEach(function (r) { r.openings.forEach(function (x) { if (x.id === id) { o = x; from = r; } }); }); if (!o || !room) return false;
+    function put(x, k, v) { if (known(x[k]) !== v) { x[k] = v; n++; } }
+    if (from !== room) { from.openings.splice(from.openings.indexOf(o), 1); room.openings.push(o); if (t) home.links = home.links.filter(function (l) { return l !== t.link; }); t = null; n++; }
+    put(o, 'wall', to.wall); put(o, 'left', to.left); if (t && to.tleft !== undefined) put(t.opening, 'left', to.tleft); if (to.sill !== undefined) put(o, 'sill', to.sill);
+    ['width', 'height'].forEach(function (k) { if (to[k] !== undefined && ET.setShared(home, id, k, to[k])) n++; }); return n > 0;
+  };
+  ET.home3dPut = function (home, id, to, was) {
+    var out = Object.assign({}, home), wall = null, it; out.rooms = home.rooms.map(function (r) { return Object.assign({}, r, { openings: r.openings.map(function (o) { if (o.id === id) wall = o.wall; return Object.assign({}, o); }) }); });
+    if (wall === to.wall || !ET.twinOf(home, id)) { ET.home3dSet(out, id, to); return out; }
+    // a szobák is mozdulhatnak; amíg húzzák, a nem kézzel rajzolt lakásban is a megfogott ajtó szobája áll
+    was = was || ET.homeLayout(home.rooms, home.links); it = was.rooms.filter(function (r) { return r.room.id === to.room; })[0]; if (it && !it.fixed) ET.pinHome(out); ET.home3dSet(out, id, to); ET.followHome(out, was, to.room); return out;
+  };
+  // Mi lesz a közös ajtó párjával: { room: a túloldali szoba, how: 'igazodik' | 'nem' (a kötések miatt nem ér össze) | 'bont' }, vagy null, ha a falán maradt
+  ET.home3dPair = function (home, id, to) {
+    var t = ET.twinOf(home, id), own = null, d; home.rooms.forEach(function (r) { r.openings.forEach(function (o) { if (o.id === id) own = { room: r.id, wall: o.wall }; }); }); if (!t || !own || own.wall === to.wall) return null; if (own.room !== to.room) return { room: t.room, how: 'bont' };
+    var put = ET.home3dPut(home, id, to); d = ET.homeLayout(put.rooms, put.links).doors.filter(function (x) { return x.link === t.link.id; })[0]; return { room: t.room, how: d && d.joined ? 'igazodik' : 'nem' };
+  };
+
+  function grid(snap) { return snap ? ET.DRAW_GRID : 10; }
+  // A képen 8 képpont, mm-ben ezen a helyen és ebben az irányban; legfeljebb annyi, mint az alaprajzon. −1: ki van kapcsolva
+  function tolerance(cam, p, v, snap) {
+    if (!snap) return -1; var a = ET.home3dSpot(cam, p), b = ET.home3dSpot(cam, [p[0] + v[0] * 50, p[1] + v[1] * 50, p[2] + v[2] * 50]), px = a && b ? Math.hypot(a[0] - b[0], a[1] - b[1]) : 0; return px ? Math.min(60, 400 / px) : 60;
+  }
+
+  ET.snapCeiling = function (home, room, v, o) {
+    var core = ET.roomCore(ET.roomShape(room)), out = { to: [] };
+    ['x', 'y'].forEach(function (c) {
+      var best = null, who = null;
+      if (o.tol >= 0) [{ v: core[c] + core[c === 'x' ? 'w' : 'h'] / 2, f: null }].concat(ET.fittings(home).filter(function (f) { return f.room === room.id && f.on !== 'fal' && f.id !== o.except && f[c] !== null; }).map(function (f) { return { v: f[c], f: f }; })).forEach(function (q) {
+        var d = Math.abs(q.v - v[c]); if (d <= o.tol && (best === null || d < Math.abs(best - v[c]))) { best = q.v; who = q.f; }
+      });
+      out[c] = best === null ? Math.round(v[c] / o.grid) * o.grid : Math.round(best); if (who) out.to.push(who);
+    }); return out;
+  };
+  function inRoom(r, p) { return ET.insideRoom(r.shape, p.x - r.x, p.y - r.y); }
+  function onCeil(g, r, ray, sx, sy, snap) {
+    var H = r.height, from = g.from, same = from.on !== 'fal' && from.room === r.room.id, S = g.spot, A = null, B = null, P = null, v, how, q, w, s; if (r.shape.area === null) return null;
+    if (same) { if ((v = onLine(g.cam, ray, S, [1, 0, 0], sx, sy)) !== null) A = { x: S[0] + v, y: S[1] }; if ((v = onLine(g.cam, ray, S, [0, 1, 0], sx, sy)) !== null) B = { x: S[0], y: S[1] + v }; [A, B].forEach(function (l) { if (l) l.px = gap(g.cam, [l.x, l.y, H], sx, sy); }); }
+    if (Math.abs(ray.d[2]) >= FLAT) P = ET.home3dOn(g.m, ray, { room: r.room.id, on: 'mennyezet' });
+    how = choose(g, A, B, P, Math.hypot(sx - g.hold[0], sy - g.hold[1]), Math.abs(ray.d[2])); if (!how) return null;
+    q = how === 'a' ? A : how === 'b' ? B : P; if (!inRoom(r, q)) return null; w = ET.roomPoint(r.src, q);
+    s = ET.snapCeiling(g.home, r.room, w, { grid: grid(snap), tol: tolerance(g.cam, [q.x, q.y, H], g.cam.r, snap), except: g.id });
+    if (how !== 'p') ['x', 'y'].forEach(function (c) { if (Math.abs(w[c] - from[c]) < .5) s[c] = from[c]; }); // a zárt irány mérete pontosan a régi
+    var to = { room: r.room.id, on: 'mennyezet', x: s.x, y: s.y }, at = ET.fittingPlace(r.src, to); return { lock: how, room: r.room.id, wall: null, to: to, snap: s.to, p: [at.x, at.y, H], raw: q };
+  }
+  // A szoba legközelebbi fala; a mostani előnyben. skip: ez a fal nem jöhet szóba
+  function nearWall(r, p, cur, skip) {
+    var best = null; r.sides.forEach(function (s) {
+      if (skip && skip(s)) return; var x = s.axis === 'x', u = clamp(x ? p.x : p.y, s.lo, s.hi), d = Math.hypot((x ? p.x : p.y) - u, (x ? p.y : p.x) - s.at), k = cur && s.id === cur.wall ? d * .85 : d; if (!best || k < best.k) best = { k: k, d: d, s: s, u: u };
+    }); return best;
+  }
+
+  ET.home3dAim = function (g, sx, sy, snap) {
+    if (g.part) return aimEdge(g, sx, sy, snap);
+    var m = g.m, cam = g.cam, face = ET.home3dFace(m, cam, sx, sy), ray = face.ray, ceil = !g.op && ET.FITTINGS[g.kind].ceil, cur = g.cur, now = null, out = null, r, s, e, q;
+    g.why = ''; function wall(x) { g.stop = ''; return x && (g.op ? openingOnWall(g, x, ray, sx, sy) : onWall(g, x, ray, sx, sy, snap)); }
+    function over() { var t = g.op && g.op.twin; return face.wall === cur.wall && face.room === cur.room || !!t && cur.wall === g.op.o.wall && face.wall === t.opening.wall; } // az ujj a mostani falon van; a közös fal bármelyik oldalán
+    // A mostani szoba szembe látszó fala az ujj alatt; a szobák közti fal áttetsző, mégis az az első
+    function front() {
+      var hit = null; r = shapeOf(m, cur.room); if (r) r.sides.forEach(function (x) { if (x.id === cur.wall || facing(x, ray) < EDGE) return; var p = ET.home3dOn(m, ray, { room: cur.room, wall: x.id }); if (p && p.inside && Math.hypot(p.x - ray.o[0], p.y - ray.o[1], p.z - ray.o[2]) <= face.t + 80) hit = x; }); return hit;
+    }
+    // A hátulról néző, tömör fal szoba felőli oldala nem látszik
+    function unseen(x) { if (facing(x, ray) > -EDGE) return false; var o = wall(x), v = o && ET.home3dSpot(cam, o.p), f = v && ET.home3dFace(m, cam, v[0], v[1]); return !f || f.t < Math.sqrt(dot(minus(o.p, ray.o), minus(o.p, ray.o))) - 60 && f.wall !== x.id; }
+    function above(first) { // melyik szoba mennyezete van az ujj alatt
+      var l = m.shapes.slice().sort(function (a, b) { return (b.room.id === first) - (a.room.id === first); }), i, o; for (i = 0; i < l.length; i++) { o = onCeil(g, l[i], ray, sx, sy, snap); if (o) return o; } return null;
+    }
+    if (cur.on !== 'fal') {
+      r = shapeOf(m, cur.room); now = r && onCeil(g, r, ray, sx, sy, snap);
+      e = r && now && nearWall(r, now.raw, null, unseen);
+      if (e) { q = e.s.axis === 'x' ? [e.u, e.s.at, r.height] : [e.s.at, e.u, r.height]; q = gap(cam, q, sx, sy); if (g.rim === undefined) g.rim = q; if (q > RIM * 1.5 || g.rim > RIM && g.rim - q > 5) g.free = true; if (g.free && q <= RIM) out = wall(e.s); }
+      if (!out) out = now || above(cur.room); // a szobán kívül: a mellette lévő fal, vagy amelyik fal az ujj alatt van
+      if (!out && r && (q = ET.home3dOn(m, ray, { room: cur.room, on: 'mennyezet' }))) { e = nearWall(r, q, null, unseen); out = e && wall(e.s); if (out && out.px > STICK) out = null; }
+      if (!out) out = wall(front()); if (!out && face.face) out = wall(sideOf(m, face.room, face.wall));
+    } else {
+      now = wall(sideOf(m, cur.room, cur.wall));
+      if (now && now.px <= STICK && (now.t <= face.t + 80 || over())) out = now;
+      if (!out) out = wall(front()); if (!out && face.face) out = wall(sideOf(m, face.room, face.wall));
+      if (!out && ceil) out = above(face.room || cur.room);
+      if (!out && face.room && !ceil) { r = shapeOf(m, face.room); e = r && nearWall(r, face, cur, unseen); out = e && wall(e.s); }
+      if (!out && !g.why) out = wall(sideOf(m, cur.room, cur.wall));
+    }
+    if (g.op) {
+      if (!out) return g.why ? Object.assign({}, g.last, { why: g.why }) : g.last; // az utolsó jó helyen marad
+      if (out.wall !== cur.wall) out = wall(sideOf(m, out.room, out.wall)); g.cur = { room: out.room, on: 'fal', wall: out.wall }; return g.last = { to: out.to, how: 'a', snap: [], why: g.stop, x: out.p[0], y: out.p[1], z: out.p[2] };
+    }
+    if (!out) return null;
+    g.lock = out.lock; g.cur = { room: out.room, on: out.to.on, wall: out.wall }; if (out.to.on === 'fal') g.free = true;
+    return { to: out.to, how: out.lock, snap: out.snap, x: out.p[0], y: out.p[1], z: out.p[2] };
+  };
+
+  ET.home3dPlace = function (home, id, to) {
+    var out = Object.assign({}, home); out.fittings = home.fittings.map(function (f) { return f.id === id ? Object.assign({}, f) : f; });
+    if (home.pipes) out.pipes = home.pipes.map(function (c) { return c.a === id || c.b === id ? ET.util.clone(c) : c; });
+    ET.moveFitting(out, id, to); return out;
+  };
+  ET.home3dSpans = function (home, to) {
+    var r = home.rooms.filter(function (x) { return x.id === to.room; })[0], w = to.on === 'fal' && r.walls.filter(function (x) { return x.id === to.wall; })[0];
+    return w ? [['bal', to.at], ['jobb', w.len === null ? null : w.len - to.at], ['padlótól', to.height]] : [[r.walls.length + '. faltól', Math.abs(to.x)], ['1. faltól', Math.abs(to.y)]];
+  };
+
+  // ---------- A képernyőn ----------
+  if (typeof document === 'undefined') return;
+  var SLOP = 8, KNOB = 12, api = null, held = null, seen = '', still = null, drawn = {}, NS = 'http://www.w3.org/2000/svg';
+  /* held: a lenyomott toll, ujj vagy egér, amelyik elemet foghat: { x, y: hol ért le, px, py: hol van, id: a szerelvény, a nyílás vagy null, part: a nyílás húzott éle, on: már húzza, dirty: mozdult az utolsó képkocka óta, touch, box: a kép helye, g: a fogás, res, to: az utolsó hely, base, home } */
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function metres(mm) { return (mm / 1000).toFixed(mm % 10 ? 3 : 2).replace('.', ',') + ' m'; }
+  function upper(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  function canvas() { return document.querySelector('.h3-view canvas'); }
+  function under(x, y) { var v = root.Home3D.view(), b = canvas().getBoundingClientRect(), p = v && ET.home3dPick(v.model, v.camera, x - b.left, y - b.top, { hidden: v.hidden }); return p && (p.kind === 'szerelveny' || p.kind === 'nyilas') ? p : null; }
+  function gripsOf(v, id) { return v && id ? ET.home3dGrips(v.model, api.home(), v.camera, id) : []; }
+  /* Mi van az ujj alatt: { id, room, kind, part }, vagy null. Előbb a kijelölt nyílás fogópontja (a szerelvény, amelyiken az ujj pontosan rajta áll, megelőzi, ha nem magán a ponton van), azután a pontos találat,
+     végül a kijelölt nyílás közepe: a kicsire zsugorodott is megfogható. A közös ajtónak az a szobája számít, amelyik felől látszik */
+  function touched(x, y) {
+    var v = root.Home3D.view(), b = canvas().getBoundingClientRect(), hit = under(x, y), id = api.picked(), q = v && id && openingOf(v.model, api.home(), id), sure = !!hit && hit.kind === 'szerelveny' && !hit.off, near = null, t, s, c;
+    if (q) {
+      gripsOf(v, id).forEach(function (g) { var d = Math.hypot(b.left + g.x - x, b.top + g.y - y); if (d <= 22 && (!near || d < near.d)) near = { d: d, part: g.part }; }); if (near && !(sure && near.d > KNOB)) return { id: id, room: q.room.id, kind: 'nyilas', part: near.part };
+      c = ET.home3dSpot(v.camera, edgeAt(q, null).p); if (!sure && (hit && hit.item === q.row || c && Math.hypot(b.left + c[0] - x, b.top + c[1] - y) <= 22)) return { id: id, room: q.room.id, kind: 'nyilas', part: null };
+    }
+    if (!hit) return null; if (hit.kind === 'nyilas' && hit.item.twin && !v.model.only) { s = sideOf(v.model, hit.item.room, hit.item.wall); t = ET.twinOf(api.home(), hit.id); if (s && t && facing(s, ET.home3dRay(v.camera, x - b.left, y - b.top)) < 0) return { id: t.opening.id, room: t.room.id, kind: 'nyilas', part: null }; }
+    return { id: hit.id, room: hit.item.room, kind: hit.kind, part: null };
+  }
+
+  function down(x, y, type) {
+    var hit = touched(x, y), pen = type === 'pen'; held = null; if (!pen && !(hit && hit.id === api.picked())) return false; // ujjal, egérrel csak a kijelölt elem húzható, máshol forog a kép
+    if (hit) api.ready(); held = { x: x, y: y, px: x, py: y, id: hit && hit.id, part: hit && hit.part, on: false, dirty: false, touch: type !== 'mouse' }; return true;
+  }
+  function move(x, y) {
+    if (!held || !held.id) return; held.px = x; held.py = y; held.dirty = true;
+    if (!held.on) { if (Math.hypot(x - held.x, y - held.y) < SLOP) return; if (!begin()) { held = null; return; } } root.Home3D.ask();
+  }
+  function begin() {
+    var v = root.Home3D.view(), home = api.home(), b = canvas().getBoundingClientRect(); if (!v || v.moving) return false;
+    held.g = ET.home3dGrab(v.model, home, v.camera, held.id, held.part); if (!held.g) return false;
+    held.base = home; held.box = b; held.home = null; held.to = held.was = JSON.stringify(held.g.from); held.dx = held.x - b.left - held.g.hold[0]; held.dy = held.y - b.top - held.g.hold[1]; return held.on = true;
+  }
+  // Képkockánként egyszer, és elengedéskor; ha az elem helye nem változott, új kép sem kell
+  function step() {
+    var h = held, r, to; h.dirty = false; r = ET.home3dAim(h.g, h.px - h.box.left - h.dx, h.py - h.box.top - h.dy, api.snap()); if (!r) return true; to = JSON.stringify(r.to); h.res = r; if (to === h.to) return true;
+    h.home = h.g.op ? ET.home3dPut(h.base, h.id, r.to, h.g.m.lay) : ET.home3dPlace(h.base, h.id, r.to);
+    if (h.g.op && h.at !== r.to.wall) { h.at = r.to.wall; h.pair = pairText(ET.home3dPair(h.base, h.id, r.to), true); }
+    if (!root.Home3D.move(h.home, { kind: h.g.kind === 'nyilas' ? 'nyilas' : 'szerelveny', id: h.id, room: r.to.room })) return false; h.to = to; return true;
+  }
+  function stop() { var h = held; held = null; if (h && h.on) { root.Home3D.cancel(); root.Home3D.ask(); } }
+  function up(x, y) {
+    var h = held, ok; if (!h) return; if (!h.on) { held = null; if (!h.part) tap(h.x, h.y); return; }
+    if (x !== h.px || y !== h.py) { h.px = x; h.py = y; h.dirty = true; } ok = !h.dirty || step(); if (!ok || h.to === h.was) { stop(); return; }
+    held = null; if (root.Home3D.drop()) api.drop(h.home, h.id, h.g.op ? h.res.to : null, h.pair ? pairText(ET.home3dPair(h.base, h.id, h.res.to)) : ''); else root.Home3D.cancel(); root.Home3D.ask();
+  }
+  function tap(x, y) { var hit = touched(x, y); api.ready(); if (hit) api.open(hit.id, hit.room, hit.kind); else api.close(); root.Home3D.ask(); }
+
+  function pairText(p, live) {
+    if (!p) return ''; var name = ET.roomLabel(api.home().rooms, p.room); if (p.how === 'bont') return live ? 'Az összekötés megszűnik' : 'Az összekötés megszűnt, a túloldali ajtó a helyén maradt (' + name + ').';
+    return p.how === 'nem' ? 'A két oldala így nem ér össze (' + name + ')' + (live ? '' : ', de össze van kötve.') : live ? 'Vele mozog: ' + name : 'A közös ajtó összekötve maradt, ezért a szoba vele mozdult: ' + name + '.';
+  }
+
+  // ---- A kép fölött: a kijelölés, a távolságok és a kis menü ---- csak azt írja át, ami változott
+  function set(e, k, v) { if (e['h3' + k] === v) return; e['h3' + k] = v; if (k === 'html') e.innerHTML = v; else if (k === 'hidden') e.style.display = v ? 'none' : ''; else if (k === 'move') e.style.transform = v; else e.setAttribute(k, v); }
+  function layer(host) {
+    if (drawn.host === host) return drawn; drawn = { host: host, svg: document.createElementNS(NS, 'svg'), tip: document.createElement('div'), menu: document.createElement('div') };
+    ['aid', 'snap', 'halo', 'ring'].forEach(function (c) { var p = drawn[c] = document.createElementNS(NS, 'path'); p.setAttribute('class', 'h3-' + c); drawn.svg.appendChild(p); });
+    drawn.grips = {}; ['bal', 'jobb', 'teteje', 'alja'].forEach(function (k) {
+      var g = drawn.grips[k] = document.createElementNS(NS, 'g'); g.setAttribute('class', 'h3-grip'); g.setAttribute('data-part', k); g.innerHTML = '<path class="lead"/><g><circle r="' + KNOB + '"/><path d="M-6.5 0H6.5M-3 -3.5L-6.5 0L-3 3.5M3 -3.5L6.5 0L3 3.5"/></g>'; drawn.svg.appendChild(g);
+    });
+    drawn.svg.setAttribute('class', 'h3-ink'); drawn.svg.setAttribute('aria-hidden', 'true'); drawn.tip.className = 'h3-tip'; drawn.menu.className = 'hd-menu'; drawn.menu.setAttribute('role', 'group'); drawn.menu.setAttribute('aria-label', 'A kijelölt elem műveletei');
+    [drawn.svg, drawn.menu, drawn.tip].forEach(function (e) { host.appendChild(e); }); return drawn;
+  }
+  function one(v) { return v.toFixed(1); }
+  function line(cam, a, b) { var p = ET.home3dSpot(cam, a), q = ET.home3dSpot(cam, b); return p && q ? 'M' + one(p[0]) + ' ' + one(p[1]) + 'L' + one(q[0]) + ' ' + one(q[1]) : ''; }
+  function ringOf(o) {
+    if (o.r < 9) { var x = o.mid[0], y = o.mid[1]; return 'M' + one(x - 15) + ' ' + one(y) + 'a15 15 0 1 0 30 0a15 15 0 1 0 -30 0Z'; }
+    return 'M' + o.hull.map(function (p) { var d = Math.hypot(p[0] - o.mid[0], p[1] - o.mid[1]) || 1; return one(p[0] + (p[0] - o.mid[0]) / d * 5) + ' ' + one(p[1] + (p[1] - o.mid[1]) / d * 5); }).join('L') + 'Z';
+  }
+  // A nyílás hibája a saját vagy a túloldali szobájában
+  function badOpening(q) { return ET.openingIssues(q.room, q.o).concat(q.twin ? ET.openingIssues(q.twin.room, q.twin.opening) : []).filter(function (e) { return e.level === 'error'; })[0] || null; }
+  function badOf(home, f) { return ET.fittingIssues(home, f).filter(function (e) { return e.level === 'error'; })[0] || null; }
+  function guides(v, h) {
+    var r = h.res, to = r.to, p = [r.x, r.y, r.z], s = to.on === 'fal' && sideOf(v.model, to.room, to.wall), aid = '', snap = '', q;
+    if (h.g.op) { // a fal két végéig, vagy a húzott élig a padlótól
+      if ((q = openingOf(v.model, h.home || h.base, h.id))) aid = h.part === 'teteje' || h.part === 'alja' ? line(v.camera, wallPoint(q.s, q.o.left + q.o.width / 2, 0), wallPoint(q.s, q.o.left + q.o.width / 2, r.z)) : line(v.camera, wallPoint(q.s, 0, r.z), wallPoint(q.s, q.o.left, r.z)) + line(v.camera, wallPoint(q.s, q.o.left + q.o.width, r.z), wallPoint(q.s, lengthOf(q.s), r.z)); return [aid, ''];
+    }
+    if (s) aid = line(v.camera, wallPoint(s, 0, r.z), wallPoint(s, lengthOf(s), r.z)) + line(v.camera, p, [r.x, r.y, 0]);
+    else if ((q = shapeOf(v.model, to.room))) [{ x: 0, y: to.y }, { x: to.x, y: 0 }].forEach(function (c) { var a = ET.fittingPlace(q.src, { on: 'mennyezet', x: c.x, y: c.y }); aid += line(v.camera, p, [a.x, a.y, r.z]); });
+    r.snap.forEach(function (f) { var row = v.model.fittings.filter(function (x) { return x.id === f.id; })[0]; if (row) snap += line(v.camera, p, [row.x, row.y, row.z]); }); return [aid, snap];
+  }
+  // Nyílásnál elöl, amit húznak; a hiányzó méret „?”
+  function openingTip(h, bad) {
+    var home = h.home || h.base, to = h.res.to, o = null, room, list, p = h.part, n; home.rooms.forEach(function (r) { r.openings.forEach(function (x) { if (x.id === h.id) { o = x; room = r; } }); }); n = room.walls.map(function (w) { return w.id; }).indexOf(o.wall);
+    list = [['bal', o.left], ['jobb', room.walls[n].len - o.left - o.width]]; if (p === 'bal' || p === 'jobb') list.unshift(['szélesség', o.width]); if (p === 'teteje') list = [['magasság', known(o.height)]]; if (p === 'alja') list = [['parapet', known(o.sill)], ['magasság', known(o.height)]];
+    return (to.wall !== h.g.from.wall ? '<i>' + esc(ET.roomLabel(home.rooms, room)) + ', ' + (n + 1) + '. fal</i>' : '') + list.map(function (q) { return '<span>' + q[0] + ' <b>' + (q[1] === null ? '?' : metres(q[1])) + '</b></span>'; }).join('') + (h.pair ? '<i>' + esc(h.pair) + '</i>' : '') + (h.res.why || bad ? '<em>' + esc(h.res.why || upper(bad.text)) + '</em>' : '');
+  }
+  function tipHTML(h, bad) {
+    if (h.g.op) return openingTip(h, bad); var to = h.res.to, r = h.home || h.base, room = r.rooms.filter(function (x) { return x.id === to.room; })[0], from = h.g.from, moved = to.room !== from.room || to.on !== from.on || to.wall !== from.wall;
+    return (moved ? '<i>' + esc(ET.roomLabel(r.rooms, room)) + (to.on === 'fal' ? ', ' + (room.walls.map(function (w) { return w.id; }).indexOf(to.wall) + 1) + '. fal' : ', mennyezet') + '</i>' : '') +
+      ET.home3dSpans(r, to).map(function (q) { return '<span>' + q[0] + ' <b>' + (q[1] === null ? '?' : q[0] === 'padlótól' ? String(q[1] / 10).replace('.', ',') + ' cm' : metres(q[1])) + '</b></span>'; }).join('') + (bad ? '<em>' + esc(upper(bad.text)) + '</em>' : '');
+  }
+  function paint(v, busy) {
+    var host = document.querySelector('.h3-over'); if (!host) return; var L = layer(host), h = held && held.on && held.res ? held : null, id = h ? h.id : api.picked(), o = id && ET.home3dOutline(v.model, v.camera, id), W = v.camera.w, H = v.camera.h, home = h ? h.home || h.base : id && api.home(), f = id && ET.fittingById(home, id), op = o && !f && openingOf(v.model, home, id), bad = f ? badOf(home, f) : op ? badOpening(op) : null, grips = op ? ET.home3dGrips(v.model, home, v.camera, id) : [], hard, g, d, x, y, s, html, at;
+    set(L.svg, 'class', 'h3-ink' + (bad ? ' bad' : '')); d = o ? ringOf(o) : ''; set(L.halo, 'd', d); set(L.ring, 'd', d); g = h ? guides(v, h) : ['', '']; set(L.aid, 'd', g[0]); set(L.snap, 'd', g[1]);
+    Object.keys(L.grips).forEach(function (k) { // húzás közben csak a húzott él pontja, a valódi helyén
+      var e = L.grips[k], q = (!h || h.part === k) && grips.filter(function (x) { return x.part === k; })[0], a = q && h ? q.px : q && q.x, b = q && h ? q.py : q && q.y; set(e, 'hidden', !q); if (!q) return; set(e, 'class', 'h3-grip' + (h ? ' on' : ''));
+      set(e.lastChild, 'transform', 'translate(' + one(a) + ' ' + one(b) + ') rotate(' + one(q.turn) + ')'); set(e.firstChild, 'd', Math.hypot(a - q.px, b - q.py) > 2 ? 'M' + one(a) + ' ' + one(b) + 'L' + one(q.px) + ' ' + one(q.py) : '');
+    });
+    set(L.tip, 'hidden', !h);
+    if (h) {
+      html = tipHTML(h, bad); if (L.tip.h3html !== html) { set(L.tip, 'html', html); L.tipSize = [L.tip.offsetWidth, L.tip.offsetHeight]; } s = L.tipSize;
+      x = h.px - h.box.left; y = Math.min(h.py - h.box.top, o && !h.g.op ? o.mid[1] - o.r : Infinity) - (h.touch ? 52 : 26) - s[1];
+      if (y < 8) { y = 8; x += x - s[0] - 60 > 0 ? -(s[0] / 2 + 60) : s[0] / 2 + 60; } // felül nem fér el: az ujj mellé
+      x = clamp(x - s[0] / 2, 8, Math.max(8, W - s[0] - 8)); set(L.tip, 'move', 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)');
+    }
+    html = o && !held && !busy ? api.menu() : ''; if (html) { set(L.menu, 'hidden', false); if (L.menu.h3html !== html) { set(L.menu, 'html', html); L.menuSize = [L.menu.offsetWidth, L.menu.offsetHeight]; } }
+    if (html) {
+      s = L.menuSize; d = Math.max(20, o.r + 8); g = [Math.min(o.mid[0] - d, ext(o, 0, Math.min) - 8), Math.min(o.mid[1] - d, ext(o, 1, Math.min) - 8), Math.max(o.mid[0] + d, ext(o, 0, Math.max) + 8), Math.max(o.mid[1] + d, ext(o, 1, Math.max) + 8)];
+      at = o.mid[0] > 0 && o.mid[0] < W && o.mid[1] > 0 && o.mid[1] < H && api.besides(s[0], s[1], g, [8, 8, W - 8, H - 8], [g].concat(hard = grips.map(function (q) { return [q.x - 24, q.y - 24, q.x + 24, q.y + 24]; })), op ? v.model.fittings.map(function (x) { return [x.x, x.y, x.z]; }).concat(v.model.openings.map(function (x) { var b = x.box; return [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2]; })).map(function (p) { var q = ET.home3dSpot(v.camera, p) || [-99, -99]; return [[q[0] - 16, q[1] - 16, q[0] + 16, q[1] + 16], 60]; }) : []); // a közeli szerelvényt, másik ajtót se takarja
+      if (!at && op) at = api.besides(s[0], s[1], g, [8, 8, W - 8, H - 8], hard.concat([[o.mid[0] - 40, o.mid[1] - 40, o.mid[0] + 40, o.mid[1] + 40]]), []); /* a képet kitöltő nyílásnál a pontok és a közepe marad szabadon */ if (at) set(L.menu, 'move', 'translate(' + Math.round(at.x) + 'px,' + Math.round(at.y) + 'px)'); else html = '';
+    }
+    set(L.menu, 'hidden', !html);
+    // új kijelölés vagy más képméret (kinyílt a lap): a kijelölt elem maradjon a képen
+    d = id + ' ' + W + ' ' + H; if (h || busy) return; if (o && seen !== d) { x = clamp(o.mid[0], 48, W - 48) - o.mid[0]; y = clamp(o.mid[1], 48, H - 48) - o.mid[1]; if (Math.abs(x) + Math.abs(y) > 1) root.Home3D.pan(x, y); } seen = d;
+  }
+  /* A lap kinyílásakor és bezárásakor változik a kép szélessége: a kijelölt elem ilyenkor is ott marad az ujj alatt, ahol volt, hogy rögtön húzható legyen.
+     A still a legutóbb kijelölt elem azonosítója, mert a bezáráskor a kijelölés már megszűnhetett. Elfordított készüléknél a kép újra középre kerül */
+  function steady() {
+    var c = canvas(), v = root.Home3D.view(), id = api.picked() || still, f, q, W, H; still = id; if (!c || !v || !id || held) return; W = c.clientWidth; H = c.clientHeight;
+    if (Math.abs(W - v.camera.w) < 2 || W > H !== v.camera.w > v.camera.h && Math.abs(H - v.camera.h) > 60) return; f = v.model.fittings.filter(function (x) { return x.id === id; })[0] || middle(openingOf(v.model, api.home(), id)); q = f && ET.home3dSpot(v.camera, [f.x, f.y, f.z]);
+    if (q && q[0] > 0 && q[0] < v.camera.w && q[1] > 0 && q[1] < v.camera.h) root.Home3D.keep([f.x, f.y, f.z], clamp(q[0], 48, W - 48), clamp(q[1], 48, H - 48));
+  }
+  function middle(q) { var p = q && edgeAt(q, null).p; return p && { x: p[0], y: p[1], z: p[2] }; }
+  function ext(o, i, fn) { return fn.apply(null, o.hull.map(function (p) { return p[i]; })); }
+
+  root.Pen.use({ active: function () { return !!canvas(); }, owns: function (el) { return !!el.closest && !!el.closest('.h3-view canvas'); } });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) stop(); }); window.addEventListener('blur', function (e) { if (e.target === window) stop(); });
+  root.Home3DEdit = {
+    init: function (helpers) { api = helpers; }, down: down, move: move, up: up, tap: tap, stop: stop, paint: paint,
+    frame: function () { steady(); if (held && held.on && held.dirty && !step()) stop(); },
+    escape: function () { if (held) { stop(); return true; } if (!api.picked()) return false; api.close(); return true; }
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
