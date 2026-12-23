@@ -156,7 +156,7 @@ A darabszám minden csőszakaszon átírható.
   - Kész, ha: két pont között a fali cső a falakon körbe, vízszintesen és függőlegesen megy; a födémben a falakkal párhuzamosan, 90 fokos töréssel; az aljzatban csövenként választható: 90 fok vagy egyenes (átlós is); a pontokat ő rakja; a régi átlós cső magától nem változik, egy gombbal 90 fokba igazítható
 - [x] 13/c. Lerakott elem újra megfogható (Szilveszter: „ha lerakok egy elemet, nem tudom azt még egyszer megfogni”; „Amit mozgatni lehet, azt lehessen is mozgatni”)
   - Kész, ha: a Falak és a Cső kivételével bármelyik rajzoló eszköznél a meglévő szerelvényen vagy nyíláson kezdett húzás azt mozgatja, a koppintás megnyitja; a most lerakott elem rögtön húzható; a cső és pontjai is mozgathatók
-- [ ] 13/d. Válaszfal a házon belül (Szilveszter jóváhagyta, 2026-12-23: „Így jó lesz, szerintem”)
+- [x] 13/d. Válaszfal a házon belül (Szilveszter jóváhagyta, 2026-12-23: „Így jó lesz, szerintem”)
   - Kész, ha: a külső körvonalon belül húzott fal, ha a két vége meglévő falhoz ér, kettéosztja a szobát, plusz fal nélkül; a két terület és a válaszfal helyes; a benne lévő nyílás, szerelvény és cső a jó szobához kerül; „egymásba lóg” hiba nincs; egy lépésben visszavonható
 - [ ] 13/e. Végigpróbálás iPad-méretben, tollal, a talált hibák javítása
 - [ ] 10. Falnézet (a 12. után, mert a felhasználó előbb a szerelvényeket és a nyomvonalat kérte)

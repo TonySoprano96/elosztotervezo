@@ -121,10 +121,11 @@
       if (!back) go(pt(s.x, s.y, z));
     }
     function go(p) { if (out.path) out.path.push(p); }
-    // Átmegy-e a vízszintes rész olyan közös falon, amelynek a vastagsága még nem ismert (a rajzon a két oldala összeér)
+    // Átmegy-e a vízszintes rész olyan közös falon, amelynek a vastagsága még nem ismert (a rajzon a két oldala összeér). Válaszfalnál a külső falak helye
+    // biztos, a hossz ezért a vastagságtól nem függ
     function thin(P, Q) {
       return lay.issues.some(function (e) { return e.code === 'vastagsag' && contacts.some(function (c) {
-        if (c.gap || e.rooms.indexOf(c.a.item.room.id) < 0 || e.rooms.indexOf(c.b.item.room.id) < 0) return false;
+        if (c.gap || ET.splitOf(home, c.a.id) || ET.splitOf(home, c.b.id) || e.rooms.indexOf(c.a.item.room.id) < 0 || e.rooms.indexOf(c.b.item.room.id) < 0) return false;
         var flat = c.a.axis === 'x', d = [P, Q].map(function (s) { var v = ((flat ? s.y : s.x) - c.a.at) * c.a.out; return v || (s.item === c.a.item ? -1e-9 : s.item === c.b.item ? 1e-9 : 0); }), u = [P, Q].map(function (s) { return flat ? s.x : s.y; });
         if (d[0] * d[1] >= 0) return false; var at = u[0] + (u[1] - u[0]) * d[0] / (d[0] - d[1]); return at >= c.lo && at <= c.hi;
       }); });

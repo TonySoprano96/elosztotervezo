@@ -860,3 +860,6 @@ body.wiring > #toast { bottom: auto; top: calc(64px + env(safe-area-inset-top));
   .doc th.r { white-space: normal; } .doc .circs td:nth-child(9) { min-width: 16mm; overflow-wrap: break-word; } .doc td { overflow-wrap: anywhere; }
   .doc .wlist th:first-child { width: 14mm; } .doc .wlist thead th:nth-child(2) { width: 36%; }
 }
+
+/* Válaszfal rajzolása */
+.hd-ink .vf-band { fill: var(--accent); stroke: none; } .hd-ink .vf-hit { fill: none; stroke: #DB2777; stroke-width: 3px; } #sheet .vf-join { width: 100%; margin-top: 10px; }
