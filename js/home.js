@@ -3,6 +3,7 @@
    p.home = { rooms: [szoba], links: [kötés], thick: a legutóbb megadott falvastagság, csak ajánlat }
             – csak akkor van a tervben, ha a felhasználó vett fel lakást; a links és a thick csak az első kötéstől
             sizes: { fajta: { width, height, sill } } a legutóbb berajzolt nyílás mérete, csak ajánlat
+            colors: { kör: a színe sorszáma } az első hozzárendeléstől (js/home-circuit.js)
             fittings: [szerelvény], heights: { eszköz: a tervben átírt alapmagasság } – mindkettő csak akkor van, ha a felhasználó megadta
    szoba  = { id, name, height: belmagasság, level: szint (0 = földszint), walls: [fal], openings: [nyílás],
               at: { x, y: az 1. fal eleje, rot: 0–3 negyedfordulat } a kézzel rajzolt helye az alaprajzon; hiányzik, ha nem rajzolták }

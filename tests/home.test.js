@@ -2,7 +2,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-['data', 'core', 'home-data', 'home', 'home-draw', 'home-pipe', 'home-speech', 'home3d'].forEach(f => require('../js/' + f + '.js'));
+['data', 'core', 'home-data', 'home', 'home-draw', 'home-pipe', 'home-circuit', 'home-speech', 'home3d'].forEach(f => require('../js/' + f + '.js'));
 const ET = globalThis.ET, S = ET.mergeSettings(null), copy = o => JSON.parse(JSON.stringify(o));
 let n = 0;
 function t(name, fn) { try { fn(); } catch (e) { console.error('✗ ' + name); throw e; } n++; console.log('✓ ' + name); }
@@ -1093,6 +1093,51 @@ t('Szoba és fal húzása: mely csövek mennek másképp', () => {
   const h = PH([PP('p', 'e', 'd1', RN('aljzat')), PP('q', 'g', 'k', RN('aljzat')), PP('r', 'g', 'e', RN('aljzat'))]); h.rooms.push(D('c', 20000, 0, 3000, 3000)); h.fittings.push(FT('k', 'dugalj', { room: 'b', wall: 'b3' }), FT('m', 'dugalj', { room: 'c', wall: 'c1' }), FT('o', 'dugalj', { room: 'c', wall: 'c3' })); h.pipes.push(PP('s', 'm', 'o', RN('aljzat')));
   const go = fn => { const x = copy(h), own = fn(x), was = ET.homeLayout(h.rooms); return ET.pipesMoved(x, was, ET.homeLayout(x.rooms), own).join(); };
   assert.strictEqual(go(x => { ET.moveRooms(x, 'c', 100, 0); return 'c'; }), 's', 'a messzi szoba csöve egyedül'); assert.strictEqual(go(x => { ET.moveRooms(x, 'b', 100, 0); return 'b'; }), 'p,q,r', 'a közös fal túloldala is'); assert.strictEqual(go(x => { ET.moveWall(x, 'a', 'a2', 200); return 'a'; }), 'p,q,r');
+});
+
+// ---- Körök ----
+// Minden cső padlón, pont nélkül; a hossza a két szerelvény helyéből adódik
+const HP = (id, a, b, x) => ({ id, a, b, runs: [{ on: 'aljzat', pts: [] }], ...x });
+const KP = (fittings, pipes) => { const p = ET.newProject(S, ET.TEMPLATES.find(x => x.id === 'lakas1f')); p.home = { ...FH(fittings), pipes }; return p; };
+const KF = [FT('e', 'eloszto', { at: 200, height: 1500 }), FT('d1', 'dugalj', { at: 1000 }), FT('d2', 'dugalj', { at: 2000 }), FT('d3', 'dugalj', { at: 3000 }), FT('x', 'doboz', { at: 3500 }), CL('l', 'lampa', 2000, 1500)];
+const cid = (p, no) => ET.circuits(p)[no - 1].dev.id, inPipes = (p, R) => Object.fromEntries(Object.entries(R.pipes).map(([k, l]) => [k, l.map(id => R.by[id].no)]));
+
+t('Kör: a csövé az elosztótól a szerelvényig vezető útból; a közös csőben több kör, a körüljárás véget ér, az eredmény mindig ugyanaz', () => {
+  const p = KP(copy(KF), [HP('p1', 'e', 'd1'), HP('p2', 'd1', 'd2'), HP('p3', 'd2', 'd3'), HP('p4', 'd3', 'd1'), HP('p5', 'd2', 'd2')]), was = JSON.stringify(p); let R = ET.homeCircuits(p);
+  assert.deepStrictEqual([R.on, R.off, JSON.stringify(p) === was], [false, ['d1', 'd2', 'd3', 'l'], true]); assert(Object.values(R.pipes).every(l => !l.length));
+  ET.assignCircuit(p, ['d1', 'd3'], cid(p, 4)); ET.assignCircuit(p, ['d2'], cid(p, 3)); const kept = JSON.stringify(p); R = ET.homeCircuits(p);
+  assert.deepStrictEqual(inPipes(p, R), { p1: [3, 4], p2: [3], p3: [], p4: [4], p5: [] }); assert.deepStrictEqual(R.by[cid(p, 4)].pipes, ['p1', 'p4']); assert.deepStrictEqual(R.fits.d1.through, [cid(p, 3), cid(p, 4)]); assert.deepStrictEqual([R.off, R.far], [['l'], ['l']]); assert.strictEqual(JSON.stringify(p), kept, 'a számítás nem módosít');
+  for (let i = 0; i < 3; i++) assert.strictEqual(JSON.stringify(ET.homeCircuits(copy(p))), JSON.stringify(R));
+  // a fordítva rajzolt csövek ugyanazt adják; két egyforma hosszú közül a korábban rajzolt a köré
+  p.home.pipes.forEach(c => { [c.a, c.b] = [c.b, c.a]; }); assert.deepStrictEqual(inPipes(p, ET.homeCircuits(p)), { p1: [3, 4], p2: [3], p3: [], p4: [4], p5: [] }); p.home.pipes.unshift(HP('p0', 'e', 'd1')); assert.deepStrictEqual([inPipes(p, ET.homeCircuits(p)).p0, inPipes(p, ET.homeCircuits(p)).p1], [[3, 4], []]);
+});
+
+t('Kör: az el nem érhető és a kör nélküli szerelvény külön jelzés; a dobozon átmegy, neki nem kell; elosztó nélkül sincs hiba', () => {
+  const p = KP(copy(KF), [HP('p1', 'e', 'x'), HP('p2', 'x', 'd1'), HP('p3', 'd2', 'd3')]); ET.assignCircuit(p, ['d1', 'd2'], cid(p, 3)); let R = ET.homeCircuits(p);
+  assert.deepStrictEqual(inPipes(p, R), { p1: [3], p2: [3], p3: [] }); assert.deepStrictEqual([R.off, R.far, R.fits.x.through, R.fits.d1.reach, R.fits.d2.reach], [['d3', 'l'], ['d2', 'd3', 'l'], [cid(p, 3)], true, false]);
+  assert(!ET.takesCircuit(p.home.fittings[0]) && ET.takesCircuit(p.home.fittings[4]) && !ET.needsCircuit(p.home.fittings[4]));
+  p.home.pipes.push(HP('rossz', 'e', 'nincs')); p.home.fittings.shift(); p.home.pipes.shift(); R = ET.homeCircuits(p); assert.strictEqual(R.board, null); assert(R.far.includes('d1')); delete p.home.pipes; assert(ET.homeCircuits(p).on); delete p.home; assert(!ET.homeCircuits(p).on);
+});
+
+t('Kör: hozzárendelni csak meglévőt lehet, elosztóhoz nem; a szín más kör törlésekor és új körnél is marad, a törölt köré a „nincs” állapot', () => {
+  const p = KP(copy(KF), []), clean = JSON.stringify(p); assert.strictEqual(ET.assignCircuit(p, ['d1'], 'nincs'), 0); assert.strictEqual(ET.assignCircuit(p, ['e'], cid(p, 1)), 0); assert.strictEqual(ET.assignCircuit(p, ['d1'], null), 0); assert.strictEqual(JSON.stringify(p), clean);
+  assert.strictEqual(ET.assignCircuit(p, ['d1', 'd2'], cid(p, 3)), 2); assert.strictEqual(ET.assignCircuit(p, ['d1', 'd2'], cid(p, 3)), 0); ET.assignCircuit(p, ['d3'], cid(p, 4)); const col = ET.circuitColors(p), ids = Object.keys(col), gone = cid(p, 3); assert.strictEqual(new Set(Object.values(col)).size, ids.length, 'nyolc körnek nyolc színe');
+  ET.removeDevice(p, gone); ET.keepCircuitColors(p); let now = ET.circuitColors(p); assert(!(gone in now)); ids.filter(id => id !== gone).forEach(id => assert.strictEqual(now[id], col[id])); let R = ET.homeCircuits(p); assert.deepStrictEqual([R.fits.d1, R.on, R.off], [{ circuit: null, gone: true, reach: false, through: [] }, true, ['d1', 'd2', 'l']]); assert.strictEqual(p.home.fittings[1].circuit, gone, 'a visszavonáshoz és a jelzéshez megmarad');
+  const dev = ET.newDevice('mcb', S, '1F'); assert(ET.addDevice(p, dev, null).ok); ET.keepCircuitColors(p); assert.strictEqual(ET.circuitColors(p)[dev.id], col[gone], 'a felszabadult szín'); Object.keys(now).forEach(id => assert.strictEqual(ET.circuitColors(p)[id], now[id]));
+  // megnyitás után ugyanaz; hibás színadattal is
+  const back = ET.normalize(copy(p), S); assert.deepStrictEqual(back.home, p.home); assert.deepStrictEqual(ET.circuitColors(back), ET.circuitColors(p)); [null, 5, 'x', { [dev.id]: 'a' }, { [dev.id]: -1 }, { [dev.id]: 1.5 }].forEach(bad => { back.home.colors = bad; assert(Object.values(ET.circuitColors(back)).every(v => v >= 0 && v < ET.CIRCUIT_COLORS && v % 1 === 0)); });
+  // az utolsó hozzárendelés törlésével nem marad nyoma
+  const q = KP(copy(KF), []), was = JSON.stringify(q); ET.assignCircuit(q, ['d1'], cid(q, 1)); assert(q.home.colors); ET.assignCircuit(q, ['d1'], null); assert.strictEqual(JSON.stringify(q), was);
+});
+
+t('Kör: az ajánlat a csővel hozzákötött szomszédé, dobozon át is, az elosztón túl nem; magától nem rendel hozzá', () => {
+  const p = KP(copy(KF), [HP('p1', 'e', 'd1'), HP('p2', 'd1', 'x'), HP('p3', 'x', 'd2'), HP('p4', 'e', 'd3'), HP('p5', 'x', 'd1')]), was = JSON.stringify(p); assert.deepStrictEqual(ET.circuitOffers(p, 'd2'), []); assert.strictEqual(JSON.stringify(p), was);
+  ET.assignCircuit(p, ['d1'], cid(p, 4)); ET.assignCircuit(p, ['d3'], cid(p, 3)); assert.deepStrictEqual(ET.circuitOffers(p, 'd2'), [cid(p, 4)]); assert.deepStrictEqual(ET.circuitOffers(p, 'l'), []); ET.removeDevice(p, cid(p, 4)); assert.deepStrictEqual(ET.circuitOffers(p, 'd2'), []);
+});
+
+t('Kör: az ellenőrzés és az anyaglista nem változik a hozzárendeléstől; a hozzárendelés nélküli terv megnyitva változatlan', () => {
+  const p = KP(copy(KF), [HP('p1', 'e', 'd1', { size: 20 })]), an = JSON.stringify(ET.analyze(p, S)), bom = JSON.stringify(ET.bom(p, S)); assert.deepStrictEqual(ET.normalize(copy(p), S).home, p.home); assert(!('colors' in ET.normalize(copy(p), S).home));
+  ET.assignCircuit(p, ['d1', 'd2', 'l'], cid(p, 2)); assert.strictEqual(JSON.stringify(ET.analyze(p, S)), an); assert.strictEqual(JSON.stringify(ET.bom(p, S)), bom);
 });
 
 console.log(n + ' lakásteszt rendben.');

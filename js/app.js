@@ -99,6 +99,7 @@
     var res = fn(P);
     if (!res.ok) return res;
     ET.fitBusbars(P); // a szekrény mérete is változhatott
+    window.HomeCircuits.keep(P); // a lakás körszínei
     // villás sín: ami a változtatás miatt összeférhetetlen lett, arról mindig szólunk
     var bad = ET.barProblems(P).filter(function (x) { return !was[x.key]; });
     if (bad.length) { barNote = 'Villás sín, kihagyott villa: ' + bad[0].tine.error + (bad.length > 1 ? ' És még ' + (bad.length - 1) + '.' : ''); setTimeout(function () { if (barNote) toast(''); }, 0); }
@@ -280,11 +281,16 @@
   HomeUI.init({
     esc: esc, ic: ic, inputF: inputF, selectF: selectF, segF: segF, toast: toast, commitOp: commitOp, openSheet: openSheet, closeSheet: closeSheet, render: scheduleRender,
     undo: undo, redo: redo, step: tapStep, can: function (back) { return (back ? hist : fut).length > 0; },
-    store: LS, pressing: function () { return pressing; },
+    newCircuit: newCircuit, store: LS, pressing: function () { return pressing; },
     release: release, // rajzolás után nem kell a kattintásra várni
     now: flushRender, // azonnali kirajzolás: a kattintás közben kapott fókusztól jelenik meg a telefon billentyűzete
     plan: function () { return P; }, sheet: function () { return sheet; }
   });
+  // Új kör a Lakás fülről: ugyanaz, mint a Körök fül „Új kör” gombja. fn(terv, a kör azonosítója): ami vele egy lépésben történik
+  function newCircuit(fn) {
+    var dev = ET.newDevice('mcb', settings, P.meta.supply), res = commitOp(function (p) { var r = ET.addDevice(p, dev, sel); if (r.ok && fn) fn(p, dev.id); return r; });
+    if (!res.ok) { toast(ET.roomProblem(P, dev), 6000); return null; } tellPacked(res); openSheet({ kind: 'device', id: dev.id }); return dev.id;
+  }
   function lakasTab() { return HomeUI.tab(P); }
 
   // ---------- Adatok ----------
@@ -876,7 +882,7 @@
       var phase = ET.is3P(d) ? '3F' : P.meta.supply === '1F' ? 'L1' : ci.phase;
       var cable = ci.cable + ' ' + (ET.is3P(d) ? '5' : '3') + '×' + fmt(num(ci.cs)) + ' mm²';
       var st = marks[d.id] ? '<span class="dot ' + marks[d.id] + '" title="' + { error: 'Hiba', warn: 'Figyelmeztetés', tip: 'Javaslat' }[marks[d.id]] + '"></span>' : '<span class="dot ok" title="Rendben"></span>';
-      return '<tr class="row" data-act="edit" data-id="' + d.id + '" tabindex="0"><td class="no">' + c.no + '</td><td class="nm">' + esc(ci.name || 'Névtelen kör') + '</td>' +
+      return '<tr class="row" data-act="edit" data-id="' + d.id + '" tabindex="0"><td class="no">' + window.HomeCircuits.number(P, d.id, c.no) + '</td><td class="nm">' + esc(ci.name || 'Névtelen kör') + '</td>' +
         '<td>' + esc(ct.name || '') + '</td><td>' + esc(d.params.char + d.params.In) + (d.type === 'kombi' ? ' FI' : '') + '</td><td>' + esc(phase) + '</td><td>' + esc(cable) + '</td><td>' + (num(ci.length) ? fmt(num(ci.length), 0) + ' m' : '–') + '</td>' +
         '<td>' + (num(ci.power) ? fmt(num(ci.power)) + ' kW' : '–') + '</td><td>' + esc(prot) + '</td><td>' + (vd !== null ? fmt(vd) + ' %' : '–') + '</td><td class="st">' + st + '</td>' +
         '<td class="m1">' + esc(d.params.char + d.params.In) + ' · ' + esc(ct.name || '') + ' · ' + esc(phase) + ' · ' + esc(prot) + '</td>' +
@@ -1433,10 +1439,10 @@
     tellPacked(res);
   }
   function delDev(id) {
-    var res = commitOp(function (p) { return ET.removeDevice(p, id); }), n = res.ok && res.unwired.length;
+    var lone = ET.fittings(P.home).filter(function (f) { return f.circuit === id; }).length, res = commitOp(function (p) { return ET.removeDevice(p, id); }), n = res.ok && res.unwired.length;
     if (!res.ok) return;
     if (sel === id) sel = null; closeSheet();
-    toast('Törölve' + (res.cut ? ', ' + res.cut + ' vezetékkel együtt' : '') + (n ? '; emiatt ' + n + ' készülék nincs bekötve' : '') + ' – a visszavonás gombbal visszahozhatod.');
+    toast('Törölve' + (res.cut ? ', ' + res.cut + ' vezetékkel együtt' : '') + (n ? '; emiatt ' + n + ' készülék nincs bekötve' : '') + (lone ? '; a lakásban ' + lone + ' szerelvény kör nélkül maradt' : '') + ' – a visszavonás gombbal visszahozhatod.');
   }
   // Üzenet a megszűnt pontok vezetékeiről; üres, ha nem volt ilyen
   function cutText(n) { return n ? n + ' vezeték bontva, mert megszűnt a pontja. ' : ''; }

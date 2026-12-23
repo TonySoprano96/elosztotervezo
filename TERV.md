@@ -152,6 +152,13 @@ A darabszám minden csőszakaszon átírható.
 - [x] 12. Nyomvonal rajzolása
   - Kézi rajzolás: a felhasználó választja a felületet (fal, aljzat, födém), és pontról pontra ő rajzolja a csövet oda, ahová akarja; a pontok utólag ujjal húzhatók, törölhetők, beszúrhatók. A függőleges fel- és leállás a felületváltásból adódik. Automatikus útvonal nincs
   - Kész, ha: telefonon, tetszőleges töréspontokkal berajzolható egy cső a dugaljtól az elosztóig; a pont a közeli szerelvényhez, falhoz és derékszöghöz igazodik, de ez kikapcsolható; sorban több szerelvény is felfűzhető; a három felület színben és vonalfajtában is eltér, fekete-fehérben is megkülönböztethető; felületenként ki-be kapcsolható; nyíláson átmenő fali csövet jelez
+- [ ] 13/b. Csövek a fal mentén, 90 fokban (Szilveszter, 2026-12-23: „össze-vissza átlósan húzza be a nyomvonalat, nem szépen a fal mentén”)
+  - Kész, ha: két pont között a fali cső a falakon körbe, vízszintesen és függőlegesen megy; a födémben a falakkal párhuzamosan, 90 fokos töréssel; az aljzatban csövenként választható: 90 fok vagy egyenes (átlós is); a pontokat ő rakja; a régi átlós cső magától nem változik, egy gombbal 90 fokba igazítható
+- [ ] 13/c. Lerakott elem újra megfogható (Szilveszter: „ha lerakok egy elemet, nem tudom azt még egyszer megfogni”; „Amit mozgatni lehet, azt lehessen is mozgatni”)
+  - Kész, ha: a Falak és a Cső kivételével bármelyik rajzoló eszköznél a meglévő szerelvényen vagy nyíláson kezdett húzás azt mozgatja, a koppintás megnyitja; a most lerakott elem rögtön húzható; a cső és pontjai is mozgathatók
+- [ ] 13/d. Válaszfal a házon belül (Szilveszter jóváhagyta, 2026-12-23: „Így jó lesz, szerintem”)
+  - Kész, ha: a külső körvonalon belül húzott fal, ha a két vége meglévő falhoz ér, kettéosztja a szobát, plusz fal nélkül; a két terület és a válaszfal helyes; a benne lévő nyílás, szerelvény és cső a jó szobához kerül; „egymásba lóg” hiba nincs; egy lépésben visszavonható
+- [ ] 13/e. Végigpróbálás iPad-méretben, tollal, a talált hibák javítása
 - [ ] 10. Falnézet (a 12. után, mert a felhasználó előbb a szerelvényeket és a nyomvonalat kérte)
   - Kész, ha: bármelyik fal szemből megnyitható, a nyílások és szerelvények mérethelyesen, a saroktól és padlótól mért méretekkel látszanak; itt is letehető és húzható szerelvény; a falak között lapozni lehet; az alaprajz és a falnézet mindig ugyanazt mutatja
 - [x] 12/b. Nyomvonal 3D-ben, a fali cső 40 cm-rel a mennyezet alatt (a felhasználó iPades rajza, 2026-12-22)
@@ -160,7 +167,7 @@ A darabszám minden csőszakaszon átírható.
   - Kész, ha: 16, 20, 25, 32 mm és saját méret választható rajzoláskor és utólag, csövenként; nincs alapméret (a felhasználó: „Nincs leggyakrabban, mindegyik fajtát, attól függ”): az első csőnél a program kérdezi, utána a legutóbbi marad beállítva; méret nélküli cső is megmaradhat, jelzéssel; a méret az alaprajzon és 3D-ben is leolvasható; a régi csövek változatlanok, méret nélkül nyílnak
 - [x] 12/c. A cső húzás közben élőben követi a szerelvényt
   - Kész, ha: szerelvény, pont, fal és szoba húzásakor a hozzá tartozó csövek a rajzon folyamatosan követik, az elengedéskor kapott állapottal egyezően; a megszakított húzás nem módosít semmit; nagy lakásnál sem akad
-- [ ] 13. Körök hozzárendelése, körönkénti szín és kiemelés
+- [x] 13. Körök hozzárendelése, körönkénti szín és kiemelés
   - Kész, ha: szerelvényhez a terv meglévő köre rendelhető, vagy innen új kör vehető fel; a kör törlésekor a szerelvény megmarad „nincs körhöz rendelve” jellel; egy kör kiválasztásakor az összes szerelvénye és csöve kiemelődik alaprajzon, falnézeten és 3D-ben; 3D-ben az aljzatban és födémben futó cső is látszik
 
 **Megálló: a felhasználó kipróbálja, és jóváhagyja a számpéldákat. A 3. szakasz enélkül nem indulhat.**
