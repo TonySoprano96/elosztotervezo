@@ -2480,12 +2480,14 @@
     var l = (home.pipes || []).filter(function (c) { return c.size === undefined; }); if (!l.length) return [];
     return [{ level: 'warn', title: l.length > 1 ? 'Csőméret, ' + l.length + ' cső' : 'Cső, ' + ET.pipeName(home, l[0]), text: 'nincs megadva a mérete.' + (l.length > 1 ? ' Az elsőt nyitja meg.' : ''), pipe: l[0].id, pt: null, focus: null }];
   }
+  // Nyomvonal-ajánlások (js/home-route.js): csendes lista, nem hiba és nem teendő
+  function tips(home, c, lay, shape) { var l = ET.routeTips(home, c, lay, ui.settings().rules, shape); return l.length ? '<div class="hp-tips"><b>Ajánlás</b>' + l.map(function (t) { return '<p>' + ui.esc(t.text) + '</p>'; }).join('') + '</div>' : ''; }
   function pipeView(p, s) {
     var c = pipeById(s.pipe), lay, shape, q, run; if (!c) return null; editing = s; lay = layout(p); shape = ET.pipeShape(p.home, c, lay); q = s.pt && byId(ET.pipeStops(p.home, c), s.pt); if (!q) s.pt = null; run = q && q.on;
     return {
       head: head('Cső · ' + (shape.len === null ? '?' : about(shape.len)), shape.len === null ? shape.known ? 'az ismert rész ' + about(shape.known) : '' : 'ráhagyással ' + about(ET.withSpare(p.home, shape.len))),
       body: '<p class="hp-ends">' + ui.esc(ET.pipeName(p.home, c)) + '</p><div class="hp-sum' + (HC.tinted() ? ' hc-sum' : '') + '">' + Object.keys(SURF).filter(function (k) { return shape.by[k] !== 0; }).map(function (k) { return '<span>' + sample(k) + SURF[k].name + ' <b>' + (shape.by[k] === null ? '?' : about(shape.by[k])) + '</b></span>'; }).join('') + '</div>' + sizeRow(p, s, c) + HW.block(p, s, c, shape.len) + HC.pipeRow(p, c) +
-        alerts(shape.issues.reduce(function (l, e) { var o = l.filter(function (x) { return x.said === e.text; })[0]; if (o) o.text = e.text.replace(/\.$/, '') + ' (' + ++o.n + ' helyen).'; else l.push({ level: e.level, text: e.text, said: e.text, n: 1 }); return l; }, [])) + (q ? segR('Töréspont', 'room:hp:on', run, Object.keys(SURF).map(function (k) { return { v: k, t: SURF[k].name }; })) : '') +
+        alerts(shape.issues.reduce(function (l, e) { var o = l.filter(function (x) { return x.said === e.text; })[0]; if (o) o.text = e.text.replace(/\.$/, '') + ' (' + ++o.n + ' helyen).'; else l.push({ level: e.level, text: e.text, said: e.text, n: 1 }); return l; }, [])) + tips(p.home, c, lay, shape) + (q ? segR('Töréspont', 'room:hp:on', run, Object.keys(SURF).map(function (k) { return { v: k, t: SURF[k].name }; })) : '') +
         squareRow(p, c, lay) + (run === 'fal' ? pointRow(p, s, q) : q ? '' : wayRow(p, c, lay) + levelRows(p, s, c)) + fitWhy(s),
       foot: '<div class="hs-foot hp-foot"><button type="button" class="btn del" data-act="hpdel" data-key="act:hpdel">' + ui.ic('trash', 'sm') + ' Cső törlése</button>' +
         (q ? '<button type="button" class="btn" data-act="hpptdel" data-key="act:hpptdel">' + ui.ic('x', 'sm') + ' Pont törlése</button>' : s.mark ? '<button type="button" class="btn primary" data-act="hpadd" data-key="act:hpadd">' + ui.ic('plus', 'sm') + ' Pont ide</button>' : '') + '</div>'

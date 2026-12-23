@@ -32,6 +32,7 @@ A bekötés kész terve és a korábban jóváhagyott számpéldák: `TERV-bekot
 - Szobánként egy világítási és egy dugaljkör, a nagyobb fogyasztók (tűzhely, bojler, klíma) külön kört kapnak (jóváhagyva, 2026-12-23). Feltételezés: alapból minden kör FI alá kerül.
 - Az egész lakás egyszerre (a felhasználó kérése, 2026-12-23: egyenként túl sok idő): az első három lépés egy gombnyomásra, `ET.autoHome` (`js/home-auto.js`). A meg nem adott csőméret a legkisebb, amelyikben a vezetékek elférnek. Kézi csőhöz, megadott körhöz, mérethez nem nyúl.
 - Feltételezés: a közös gerinc legfeljebb 32-es, ami abba nem fér, új gerincet kap; kapcsoló és lámpa csövében az erek száma a K5 táblázat szerint. A nyomvonal távolságai egy helyen: `ET.ROUTE` (`js/home-data.js`).
+- Nyomvonal-ajánlások (2026-12-23, a kutatásból; a felhasználó még nem hagyta jóvá): csak jelzés, `js/home-route.js`, határok: Beállítások `rules.tip…`. Az érvényes MSZ szövegét nem láttuk. A program nem tudja, melyik fal teherhordó.
 
 ## Feltételezések
 
@@ -61,7 +62,9 @@ K2 és K3: a felhasználó 2026-12-22-én jóváhagyta a javasolt értékeket (`
 
 Fali cső alapmagassága: 40 cm-rel a kész mennyezet alatt (a felhasználó döntése, 2026-12-22), csövenként átírható. K1 eldőlt (2026-12-22): a csőbe mindig egyerű vezeték megy, kábel nem.
 
-### Vezetékek száma (K5, jóváhagyandó)
+### Vezetékek száma (K5; az egypólusú kapcsoló 2 erét a felhasználó megerősítette, a többit az ő kérésére leírásokkal egyeztettük, 2026-12-23)
+
+A kapcsolókhoz menő föld nincs benne. Váltókapcsolás két kötődoboz között: a gerincen futó váltószálakat a program még nem számolja (14. feladat).
 
 | Hová megy | Vezetékek | Darab |
 | --- | --- | --- |

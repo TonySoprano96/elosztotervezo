@@ -370,7 +370,14 @@
       vdropOther: 5, // % egyéb köröknél
       maxPerFi: 6,
       reserve: 20, // % tartalékhely
-      asym: 30 // % fázisaszimmetria
+      asym: 30, // % fázisaszimmetria
+      // nyomvonal-ajánlások, csak jelzés (js/home-route.js, forrással); 0 vagy üres: kikapcsolva. A felhasználó még nem hagyta jóvá
+      tipEdge: 10, // cm, függőleges cső saroktól, nyílástól
+      tipFloor: 20, // cm, aljzatban a faltól
+      tipPull: 15, // m, ennél hosszabb csőnél húzódoboz
+      tipBends: 2, // ennél több irányváltásnál húzódoboz
+      tipGroove: 20, // mm, ennél vastagabb cső hosszú vízszintes horonyban
+      tipBath: 5 // cm, mélység a kád és a zuhany mellett
     },
     // új körnél előtöltött értékek típusonként
     circuitDefaults: {

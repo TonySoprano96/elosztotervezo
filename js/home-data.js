@@ -37,12 +37,12 @@
     egyeb: { name: 'Egyéb', tool: 'doboz', ceil: true }
   };
 
-  /* Az automatikus csövezés nyomvonalának szabályai, mm (js/home-auto.js). Rajzi alapértékek, nem szabványból valók; ha lesz jóváhagyott szabály, itt kell átírni.
+  /* Az automatikus csövezés nyomvonalának szabályai, mm (js/home-auto.js). Rajzi alapértékek, nem előírások; a 15 cm nyílástól és a 20 cm saroktól német ajánlás közepe, illetve a sávján belül van. A jelzések határai: js/home-route.js.
      opening: ennyivel megy le a cső az ajtó, ablak széle mellett; boxDoor: a doboz közepe legalább ennyire az ajtó szélétől; boxNear: ennél messzebb már nem az ajtó mellett van;
      boxCorner: a doboz ennyire a saroktól; boxApart: más szerelvénytől, előbb a kényelmes, helyhiányban a kisebb; maxSpine: ennél vastagabb gerincet magától nem választ */
-  ET.ROUTE = { opening: 100, boxDoor: 150, boxNear: 1000, boxCorner: 200, boxApart: [450, 300, 150], maxSpine: 32 };
+  ET.ROUTE = { opening: 150, boxDoor: 150, boxNear: 1000, boxCorner: 200, boxApart: [450, 300, 150], maxSpine: 32 };
 
-  /* Hány ér megy a kötődobozból a kapcsolóhoz és a lámpához, és melyik mi (TERV.md, K5; a felhasználó még nem erősítette meg, a darabszám csövenként átírható).
+  /* Hány ér megy a kötődobozból a kapcsolóhoz és a lámpához, és melyik mi (TERV.md, K5; a darabszám csövenként átírható).
      L: fázis, K: kapcsolt, J: váltó- vagy keresztszál; '': fázis vagy kapcsolt, a váltópár melyik tagja. A lámpa csillárkapcsolóval két kapcsolt eret kap. */
   ET.END_CORES = { kapcsolo: ['L', 'K'], csillar: ['L', 'K', 'K'], valto: ['', 'J', 'J'], kereszt: ['J', 'J', 'J', 'J'], lampa: ['K', 'N', 'PE'], lampa2: ['K', 'N', 'PE', 'K'] };
 

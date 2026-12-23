@@ -2,7 +2,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-['data', 'core', 'home-data', 'home', 'home-draw', 'home-pipe', 'home-split', 'home-circuit', 'home-wire', 'home-measure', 'home-box', 'home-plan', 'home-auto', 'home-speech', 'home3d', 'home3d-edit'].forEach(f => require('../js/' + f + '.js'));
+['data', 'core', 'home-data', 'home', 'home-draw', 'home-pipe', 'home-split', 'home-circuit', 'home-wire', 'home-measure', 'home-box', 'home-plan', 'home-route', 'home-auto', 'home-speech', 'home3d', 'home3d-edit'].forEach(f => require('../js/' + f + '.js'));
 const ET = globalThis.ET, S = ET.mergeSettings(null), copy = o => JSON.parse(JSON.stringify(o));
 let n = 0;
 const only = process.argv.slice(2).map(s => s.toLowerCase());
@@ -1968,6 +1968,17 @@ t('Egész lakás egyszerre: a kézzel rajzolt cső, a megadott kör és méret m
 });
 t('A kapcsoló és a lámpa csövében az erek száma a fajtájából jön', () => {
   const { q } = whole(BARE()), R = ET.homeCircuits(q); let n = 0; q.home.pipes.forEach(c => { const f = [c.a, c.b].map(id => ET.fittingById(q.home, id)).find(f => f.kind === 'kapcsolo' || f.kind === 'lampa'); if (!f) return; n++; const w = ET.endCores(q, c, R); if (f.id === 'l3') { assert.strictEqual(w, null, 'kapcsoló nélküli lámpánál nem tudja'); return; } assert(w && w.length); assert.strictEqual(c.wires.reduce((s, x) => s + x.n, 0), w.length); }); assert(n > 1);
+});
+
+// ---- Nyomvonal-ajánlások (js/home-route.js) ----
+t('Nyomvonal-ajánlások: fürdő, vastag cső vízszintes horonyban, húzódoboz, sarok és nyílás, aljzat; 0-val kikapcsol, és nem lesz belőle hiba', () => {
+  const T = S.rules, wall = (id, w, pts) => ({ id, a: 'x', b: 'y', runs: [{ on: 'fal', pts }], ...w }), base = (name = 'Szoba', at = 1500) => ({ rooms: [AR('a', 0, 0, 5000, 4000, [AD('a1', 2000)])].map(r => ({ ...r, name })), fittings: [AF('x', 'doboz', 'a', 'a1', 500, 2300), AF('y', 'dugalj', 'a', 'a1', at, 300)] });
+  const codes = (h, c, R = T) => { const lay = ET.homeLayout(h.rooms, h.links), was = copy(h), l = ET.routeTips(h, c, lay, R).map(x => x.code); assert.deepStrictEqual(h, was); return l; }, P = (at, height) => ({ id: 'q' + at, room: 'a', wall: 'a1', at, height });
+  assert.deepStrictEqual(codes(base(), wall('p', { size: 16 }, [P(1500, 2300)])), []); assert.deepStrictEqual(codes(base('Fürdő'), wall('p', { size: 16 }, [P(1500, 2300)])), ['furdo']); assert.deepStrictEqual(codes(base('Szoba', 1950), wall('p', { size: 16 }, [P(1950, 2300)])), ['szel']); assert.deepStrictEqual(codes(base('Szoba', 1900), wall('p', { size: 16 }, [P(1900, 2300)])), []); assert.deepStrictEqual(codes(base('Szoba', 4950), wall('p', { size: 16 }, [P(4950, 2300)])), ['szel']);
+  assert.deepStrictEqual(codes(base('Szoba', 1800), wall('p', { size: 32 }, [P(1800, 2300)])), ['horony']); assert.deepStrictEqual(codes(base('Szoba', 1800), wall('p', { size: 20 }, [P(1800, 2300)])), []); assert.deepStrictEqual(codes(base('Szoba', 1800), wall('p', {}, [P(1800, 2300)])), [], 'ismeretlen méretnél nem találgat');
+  const zig = wall('p', { size: 16 }, [P(800, 2300), P(800, 1500), P(1500, 1500)]); assert.deepStrictEqual(codes(base(), zig), ['huzo']); assert.deepStrictEqual(codes(base(), zig, { ...T, tipBends: 0 }), []); assert.deepStrictEqual(codes(base(), wall('p', { size: 16 }, [P(1500, 2300)]), { ...T, tipPull: 2 }), ['huzo']);
+  const floor = d => ({ id: 'p', a: 'x', b: 'y', size: 16, runs: [{ on: 'aljzat', pts: [{ id: 'r', room: 'a', x: 500, y: d }, { id: 's', room: 'a', x: 1500, y: d }] }] }), F = { ...T, tipBends: 0 }; assert.deepStrictEqual(codes(base(), floor(100), F), ['aljzat']); assert.deepStrictEqual(codes(base(), floor(300), F), []);
+  const off = { ...T, tipEdge: 0, tipFloor: 0, tipPull: 0, tipBends: 0, tipGroove: 0, tipBath: 0 }, { q } = whole(BARE()), lay = ET.homeLayout(q.home.rooms, q.home.links); assert.deepStrictEqual(ET.routeSummary(q.home, null, lay, off), []); const sums = ET.routeSummary(q.home, null, lay, T); sums.forEach(x => assert(x.n === x.pipes.length && x.n > 0 && x.text)); assert(!sums.some(x => x.code === 'szel'), 'az automatikus cső nem megy sarokban'); q.home.pipes.forEach(c => assert(!ET.pipeIssues(q.home, c, lay).some(e => e.level === 'error')));
 });
 
 console.log(n + ' lakásteszt rendben.');
