@@ -338,6 +338,10 @@
   function centi(mm) { return String(mm / 10).replace('.', ',') + ' cm'; }
 
   // A szoba neve; ha több ugyanolyan van, a sorszámával együtt
+  // Az új szobák belmagassága: ahol nincs megadva, az előző szobáé; ha előtte egyiké sem ismert, üres marad. Visszatérés: hány szoba kapott így
+  ET.takeHeights = function (rooms, fresh) {
+    var last = null, n = 0; rooms.forEach(function (r) { if (r.height !== null) last = r.height; }); fresh.forEach(function (r) { if (r.height !== null) last = r.height; else if (last !== null) { r.height = last; n++; } }); return n;
+  };
   ET.roomLabel = function (rooms, r) {
     var name = r.name || 'Névtelen szoba', same = rooms.filter(function (x) { return (x.name || 'Névtelen szoba') === name; });
     return same.length > 1 ? name + ' (' + (same.indexOf(r) + 1) + '.)' : name;

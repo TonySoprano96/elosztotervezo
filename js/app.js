@@ -329,9 +329,12 @@
     now: flushRender, // azonnali kirajzolás: a kattintás közben kapott fókusztól jelenik meg a telefon billentyűzete
     plan: function () { return P; }, sheet: function () { return sheet; }
   });
-  // Új kör a Lakás fülről: ugyanaz, mint a Körök fül „Új kör” gombja. fn(terv, a kör azonosítója): ami vele egy lépésben történik
-  function newCircuit(fn) {
-    var dev = ET.newDevice('mcb', settings, P.meta.supply), res = commitOp(function (p) { var r = ET.addDevice(p, dev, sel); if (r.ok && fn) fn(p, dev.id); return r; });
+  // Új kör a Lakás fülről: ugyanaz, mint a Körök fül „Új kör” gombja. fn(terv, a kör azonosítója): ami vele egy lépésben történik;
+  // hint: a kör típusa és neve a szerelvényből (ET.circuitHint), a kismegszakító és a kábel a típus saját alapértékeivel
+  function newCircuit(fn, hint) {
+    var dev = ET.newDevice('mcb', settings, P.meta.supply), res;
+    if (hint) { ET.applyCircuitDefaults(dev, hint.ctype, settings); dev.circuit.name = hint.name; if (hint.three) { dev.params.poles = '3P'; dev.circuit.phase = '3F'; } }
+    res = commitOp(function (p) { var r = ET.addDevice(p, dev, sel); if (r.ok && fn) fn(p, dev.id); return r; });
     if (!res.ok) { toast(ET.roomProblem(P, dev), 6000); return null; } tellPacked(res); openSheet({ kind: 'device', id: dev.id }); return dev.id;
   }
   function lakasTab() { return HomeUI.tab(P); }
@@ -1033,10 +1036,13 @@
       var d = settings.circuitDefaults[k] || {};
       return '<tr><td>' + ET.CIRCUIT_TYPES[k].name + '</td>' +
         '<td><span class="ctl"><select data-key="set:circuitDefaults/' + k + '/cs" data-num="1" aria-label="Keresztmetszet">' + ET.CS.map(function (c) { return '<option value="' + c + '"' + (num(d.cs) === c ? ' selected' : '') + '>' + fmt(c) + '</option>'; }).join('') + '</select></span></td>' +
+        '<td><span class="ctl"><select data-key="set:circuitDefaults/' + k + '/cable" aria-label="Kábel típusa">' + ET.CABLES.map(function (c) { return '<option' + (d.cable === c ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></span></td>' +
         '<td><span class="ctl"><select data-key="set:circuitDefaults/' + k + '/char" aria-label="Jelleg">' + ['B', 'C', 'D'].map(function (c) { return '<option' + (d.char === c ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></span></td>' +
         '<td><span class="ctl"><select data-key="set:circuitDefaults/' + k + '/In" data-num="1" aria-label="Névleges áram">' + [6, 10, 13, 16, 20, 25, 32, 40, 50, 63].map(function (c) { return '<option' + (num(d.In) === c ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></span></td>' +
         '<td><span class="ctl"><input inputmode="decimal" data-num="1" data-key="set:circuitDefaults/' + k + '/power" value="' + String(d.power || 0).replace('.', ',') + '" aria-label="Teljesítmény kW"></span></td></tr>';
     }).join('');
+    // ha minden típusnál ugyanaz a kábel, az; különben üres
+    var oneCable = ET.CIRCUIT_ORDER.map(function (k) { return (settings.circuitDefaults[k] || {}).cable; }).reduce(function (a, b) { return a === b ? a : ''; });
     var laborDefs = settings.labor.map(function (l, i) {
       return '<div class="labor"><span class="ctl nmf"><input data-key="set:labor.' + i + '.name" value="' + esc(l.name) + '" aria-label="Megnevezés"></span>' +
         '<span class="ctl"><input data-key="set:labor.' + i + '.unit" value="' + esc(l.unit) + '" aria-label="Egység"></span>' +
@@ -1059,7 +1065,8 @@
       inputF('Fázisaszimmetria legfeljebb', 'set:rules.asym', R.asym, { mode: 'numeric', unit: '%', attrs: ' data-num="1"' }) + '</div>' +
       '<div class="small" style="font-weight:600">Legnagyobb kismegszakító keresztmetszetenként</div><div class="scroll-x"><table class="deftable"><thead><tr><th>Kábel</th><th>Saját határ</th><th>Szabvány szerint (tájékoztató)</th></tr></thead><tbody>' + maxRows + '</tbody></table></div>' +
       '<p class="note" style="margin:0">Ha a szabvány szerinti határt lépi túl egy kör, az hiba. Ha csak a saját határodat, az figyelmeztetés.</p></section>' +
-      '<section class="card"><div class="h2">Új kör alapértékei típusonként</div><div class="scroll-x"><table class="deftable"><thead><tr><th>Típus</th><th>mm²</th><th>Jelleg</th><th>A</th><th>kW</th></tr></thead><tbody>' + defs + '</tbody></table></div>' +
+      '<section class="card"><div class="h2">Új kör alapértékei típusonként</div>' +
+      selectF('Kábel típusa minden körnél', 'allcable', oneCable, (oneCable ? [] : [{ v: '', t: 'Típusonként más' }]).concat(ET.CABLES)) + '<div class="scroll-x"><table class="deftable"><thead><tr><th>Típus</th><th>mm²</th><th>Kábel</th><th>Jelleg</th><th>A</th><th>kW</th></tr></thead><tbody>' + defs + '</tbody></table></div>' +
       '<p class="note" style="margin:0">Új kör felvételekor, vagy ha egy kör típusát átállítod, ezekkel tölti ki a kismegszakítót és a kábelt.</p></section>' +
       '<section class="card"><div class="h2">Munkadíj sorok új tervhez</div>' + laborDefs + '<button class="btn" data-act="deflaboradd">' + ic('plus', 'sm') + ' Sor hozzáadása</button></section>' +
       '<section class="card"><div class="h2">Árlista és biztonsági mentés</div><p class="small" style="margin:0">Saját árlistádban ' + nPrices + ' tétel van. Az árakat az Anyag fülön tudod beírni.</p>' +
@@ -1339,14 +1346,15 @@
         var ci = d.circuit, I = ET.currentOf(d), vd = ET.vdrop(d);
         var wiredPh = ET.wiredPhase(P, d); // bekötött körnél a vezeték adja meg a fázist, itt csak látszik
         var phases = ET.is3P(d) ? '' : P.meta.supply === '3F' ? selectF(wiredPh === ci.phase ? 'Fázis (a vezetéke szerint)' : 'Fázis', 'dev:circuit.phase', ci.phase, ['L1', 'L2', 'L3'], { attrs: wiredPh === ci.phase ? ' disabled' : '' }) : '';
-        body += '<section class="card"><div class="h2">Áramkör</div>' + inputF('Megnevezés', 'dev:circuit.name', ci.name, { ph: 'pl. Konyha dugalj' }) +
+        // a kör neve és típusa van legfelül, a kismegszakító adatai alatta
+        body = '<section class="card"><div class="h2">Áramkör</div>' + inputF('Megnevezés', 'dev:circuit.name', ci.name, { ph: 'pl. Konyha dugalj' }) +
           '<div class="grid2">' + selectF('Kör típusa', 'dev:circuit.ctype', ci.ctype, ET.CIRCUIT_ORDER.map(function (k) { return { v: k, t: ET.CIRCUIT_TYPES[k].name }; })) + phases + '</div>' +
           '<div class="grid2">' + selectF('Kábel típusa', 'dev:circuit.cable', ci.cable, ET.CABLES) + selectF('Keresztmetszet', 'dev:circuit.cs', ci.cs, ET.CS.map(function (c) { return { v: c, t: fmt(c) }; }), { unit: 'mm²', attrs: ' data-num="1"' }) +
           inputF('Kábelhossz', 'dev:circuit.length', num(ci.length) ? String(ci.length).replace('.', ',') : '', { mode: 'decimal', unit: 'm', ph: '0', attrs: ' data-num="1"' }) +
           inputF('Teljesítmény', 'dev:circuit.power', num(ci.power) ? String(ci.power).replace('.', ',') : '', { mode: 'decimal', unit: 'kW', ph: '0', attrs: ' data-num="1"' }) + '</div>' +
           (ci.ctype === 'ev' ? '<label class="check"><input type="checkbox" data-key="dev:circuit.ev6"' + (ci.ev6 ? ' checked' : '') + '> A töltőben van 6 mA-es DC-hibaáram-érzékelés (ekkor A típusú FI is elég)</label>' : '') +
           '<div class="calc"><div class="stat"><span>Számított áram</span><b>' + (I ? fmt(I) + ' A' : '–') + '</b></div><div class="stat"><span>Feszültségesés</span><b>' + (vd !== null ? fmt(vd) + ' %' : '–') + '</b></div></div>' +
-          '<p class="note" style="margin:0">A kör típusának váltásakor a kismegszakító és a kábel a <a href="#/beallitasok">saját alapértékeid</a> szerint töltődik ki.</p></section>';
+          '<p class="note" style="margin:0">A kör típusának váltásakor a kismegszakító és a kábel a <a href="#/beallitasok">saját alapértékeid</a> szerint töltődik ki.</p></section>' + body;
       }
       if (d.type !== 'vakfedel') body += wiresCard(d);
       body += '<section class="card"><div class="h2">Felirat, gyártó, megjegyzés</div>' +
@@ -1707,6 +1715,7 @@
       if (path === 'vat') v = num(v);
       setp(settings, path, v); saveSettings(); scheduleRender(); return;
     }
+    if (key === 'allcable') { if (v) { ET.CIRCUIT_ORDER.forEach(function (k) { setp(settings, 'circuitDefaults.' + k + '.cable', v); }); saveSettings(); } scheduleRender(); return; }
     if (key.indexOf('art:') === 0) {
       var an = key.slice(4), av = el.value.trim();
       settings.articles = settings.articles || {};

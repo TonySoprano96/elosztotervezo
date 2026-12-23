@@ -161,7 +161,7 @@
       case 'hcpick': s.hc = !s.hc; ui.render(); break;
       case 'hcset': s.hc = false; if (!assign([s.ft], id || null)) ui.render(); break;
       case 'hcnew': { // a meglévő út: kismegszakító a szekrénybe, utána a kör lapja; a szerelvényhez rendeléssel együtt egy lépés
-        var ft = s && s.kind === 'fitting' ? s.ft : null; id = ui.newCircuit(ft ? function (p, id) { ET.assignCircuit(p, [ft], id); } : null); if (id) focus = id; break;
+        var ft = s && s.kind === 'fitting' ? s.ft : null; id = ui.newCircuit(ft ? function (p, id) { ET.assignCircuit(p, [ft], id); } : null, ft && ET.circuitHint(ui.plan(), ft)); if (id) focus = id; break;
       }
     }
   }

@@ -1,7 +1,8 @@
 /* Lakástervező – automatikus csövezés gombnyomásra, képernyő nélkül (tests/home.test.js). A lap és az előnézet: js/home-auto-ui.js.
 
    Szilveszter szabálya (TERV.md, 13/g, 2026-12-23): az elosztótól szobánként egy gerinccső megy a szoba kötődobozáig, onnan ágazik le minden cső a dugaljakhoz,
-   kapcsolókhoz, lámpákhoz, kiállásokhoz; mindegyik külön, felfűzés nincs. A fali cső a falakon körbe, 90 fokban megy, ET.pipeBelow-val a mennyezet alatt,
+   kapcsolókhoz, lámpákhoz, kiállásokhoz; mindegyik külön. Választható (chain), hogy egy szoba azonos körű dugaljai egymás után legyenek
+   felfűzve: ilyenkor csak az elsőhöz megy cső a dobozból, a többi a legközelebbi előzőtől kap, a falban a legrövidebb úton, a dugalj magasságában is. A fali cső a falakon körbe, 90 fokban megy, ET.pipeBelow-val a mennyezet alatt,
    és csak a végén, függőlegesen megy le vagy fel. Feltételezés, amit a lap is kimond: a doboz helye és magassága, a lámpa csöve a födémben.
    Csak hozzátesz: a meglévő csőhöz, szerelvényhez nem nyúl, és amihez már vezet cső (az elosztótól vagy a szoba dobozától), oda nem húz újat.
    A kész csövek ugyanolyanok, mint a kézzel rajzoltak: az ET.addPipe veszi fel őket, a hosszukat és a hibáikat az ET.pipeShape adja. */
@@ -76,14 +77,15 @@
   // ---- A legrövidebb út a falakban ----
   /* P, Q: { s: fal, u: helye a rajzon a fal tengelyén, z: magassága }. { cost, len, pts: a közbülső pontok, level }, vagy null, ha a falakban nem jut el oda.
      A vízszintes rész egy csőnél végig egy magasságban van: a bejárt szobák közül a legalacsonyabb mennyezete alatt */
-  function route(W, P, Q) {
+  // near: a szerelvények magasságában is szabadon futhat vízszintesen, nem csak a mennyezet alatt (felfűzött dugaljak)
+  function route(W, P, Q, near) {
     var best = null, max = Math.min(W.H[P.s.room.id], W.H[Q.s.room.id]); if (W.H[P.s.room.id] === null || W.H[Q.s.room.id] === null || P.s.item.group !== Q.s.item.group) return null;
     tidy(Object.keys(W.H).map(function (id) { return W.H[id]; }).filter(function (h) { return h !== null && h <= max; })).reverse().forEach(function (L) {
-      if (best && best.bare) return; var r = search(W, P, Q, L); if (r && (!best || r.cost < best.cost - .5)) best = r;
+      if (best && best.bare) return; var r = search(W, P, Q, L, near ? 1 : LOW); if (r && (!best || r.cost < best.cost - .5)) best = r;
     });
     return best;
   }
-  function search(W, P, Q, L) {
+  function search(W, P, Q, L, low1) {
     var us = {}, base = {}, node = [], total = 0, dist, prev, done, heap = [], end = -1, s;
     [P, Q].forEach(function (p) { if (p.s.us.indexOf(p.u) < 0) us[p.s.id] = tidy((us[p.s.id] || p.s.us).concat(p.u)); }); if (Object.keys(us).length) { spread(W, us); spread(W, us); }
     function low(s) { return tidy([L].concat(s.room === P.s.room ? P.z : [], s.room === Q.s.room ? Q.z : [])); }
@@ -108,7 +110,7 @@
       var go = function (k, len, d, bad, more) {
         if (k < 0 || bad > 1) return; var w = k * 3 + d, c = q[0] + len * (more || 1) + (d === dir ? 0 : TURN) + (bad ? SOFT : 0); if (c < dist[w]) { dist[w] = c; prev[w] = v; push(c, w); }
       };
-      [a.i - 1, a.i + 1].forEach(function (i) { var u = a.b.U[i]; if (u !== undefined) go(a.b.at + i * a.b.Z.length + a.k, Math.abs(u - a.u), flat, hits(s, a.u, u, a.z, a.z), a.z === L ? 1 : LOW); });
+      [a.i - 1, a.i + 1].forEach(function (i) { var u = a.b.U[i]; if (u !== undefined) go(a.b.at + i * a.b.Z.length + a.k, Math.abs(u - a.u), flat, hits(s, a.u, u, a.z, a.z), a.z === L ? 1 : low1); });
       [a.k - 1, a.k + 1].forEach(function (k) { var z = a.b.Z[k]; if (z !== undefined) go(a.b.at + a.i * a.b.Z.length + k, Math.abs(z - a.z), 2, hits(s, a.u, a.u, a.z, z)); });
       if (s.next[a.u]) go(id(s.next[a.u], s.next[a.u].axis === s.axis ? a.u : s.at, a.z), 0, dir, 0); // a sarokban a szomszéd fal ugyanaz a hely
       if (a.z === L) W.contacts.forEach(function (c) {
@@ -219,7 +221,7 @@
     function add(c) { var a = top(c.a), b = top(c.b); if (a !== b) up[a] = b; } (home.pipes || []).forEach(add); return { add: add, same: function (a, b) { return !!a && !!b && top(a) === top(b); } };
   }
   /* A hiányzó dobozok és csövek. Nem módosítja a tervet: a home a kiegészített lakás, azt a hívó teszi a tervbe.
-     o: { rooms: a szobák azonosítói vagy null (mind), spine, branch: a gerinc és a leágazás mérete, mm vagy null, each: körönként külön gerinccső, lamp: 'fodem' | 'fal', wires: a vezetékek is a körökből }
+     o: { rooms: a szobák azonosítói vagy null (mind), spine, branch: a gerinc és a leágazás mérete, mm vagy null, each: körönként külön gerinccső, chain: a dugaljak körönként felfűzve, lamp: 'fodem' | 'fal', wires: a vezetékek is a körökből }
      { home, boxes, spines, branches: az új elemek azonosítói, len: az új csövek hossza, unsure: van köztük nem teljesen ismert hosszú, loose: van új doboz, amelyik nem ajtó mellé került,
        lamps: mennyezeti szerelvényhez is készült cső, over, tight: az új csövek, amelyekbe a vezetékek nem férnek, illetve szorosan, bare: hány vezetékes csőnek nincs mérete,
        notes: [{ level: 'error': kimaradt valami, 'warn', text, room, fitting, focus }] } */
@@ -268,9 +270,16 @@
         if (J.same(x.f.id, box.id)) return; // egy most bekötött szerelvényről kézzel már tovább van fűzve
         if (!x.runs || !add(out.branches, box.id, x.f.id, x.runs, o.branch)) { note('error', name(w.id) + ': ' + ET.fittingName(x.f).toLowerCase() + ': csak ajtón vagy ablakon át lehetne odavezetni. Rajzold be kézzel.', { room: w.id, fitting: x.f.id }); return; }
         if (x.f.on !== 'fal') out.lamps = true;
+        if (o.chain && x.f.kind === 'dugalj') chain(x.f, miss, box);
       });
       todo.push({ id: w.id, box: box, D: D });
     });
+    // A dobozhoz most bekötött dugaljról sorban tovább az azonos körűekhez, mindig a legközelebbihez; amelyikhez így nem jut el, az a dobozból kap csövet
+    function chain(f, list, box) {
+      var left = list.filter(function (x) { return x.kind === 'dugalj' && (x.circuit || null) === (f.circuit || null) && !J.same(x.id, box.id); }), next;
+      function closest() { return left.map(function (x) { return { f: x, r: route(W, stop(W, f), stop(W, x), true) }; }).filter(function (x) { return x.r; }).sort(function (a, b) { return a.r.cost - b.r.cost; })[0]; }
+      while ((next = closest()) && add(out.branches, f.id, next.f.id, [{ on: 'fal', pts: next.r.pts }], o.branch)) { f = next.f; left = left.filter(function (x) { return !J.same(x.id, box.id); }); }
+    }
     // Ismert és jó helyen van-e a szerelvény
     function ready(f, w) {
       var bad = ET.fittingIssues(home, f).filter(function (e) { return e.level === 'error' || e.code !== 'nyilas'; })[0]; if (!bad) return true;

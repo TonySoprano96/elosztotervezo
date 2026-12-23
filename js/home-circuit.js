@@ -38,6 +38,18 @@
     if (!n) return 0; if (!ET.hasCircuits(home)) delete home.colors; else { home.colors = home.colors || {}; ET.keepCircuitColors(p); } return n;
   };
 
+  /* Új kör a szerelvényből: { ctype, name, three: háromfázisú }, például „Nappali világítás”. A típus csak a szerelvény fajtájából, a saját nevéből és a fürdő
+     nevéből adódik; amiből nem derül ki, az „egyéb”. A kismegszakítót és a kábelt a típus saját alapértékei adják. Foglalt névnél sorszámot kap. */
+  var OWN_TYPES = [[/bojler|vízmeleg/, 'bojler'], [/klíma/, 'klima'], [/tűzhely|főzőlap/, 'tuzhely'], [/tölt/, 'ev']], TYPE_NOUN = { vilagitas: 'világítás', furdo: 'dugalj', dugalj: 'dugalj', egyeb: 'kiállás' };
+  ET.circuitHint = function (p, id) {
+    var home = p.home, f = ET.fittingById(home, id); if (!f) return null;
+    var room = home.rooms.filter(function (r) { return r.id === f.room; })[0], place = room && room.name || '', own = (f.name || '').trim(), low = own.toLowerCase(), tool = ET.FITTINGS[f.kind].tool, type, name, used = {}, n = 1;
+    type = tool === 'lampa' || tool === 'kapcsolo' ? 'vilagitas' : tool === 'dugalj' ? /fürd/i.test(place) ? 'furdo' : 'dugalj' : (OWN_TYPES.filter(function (t) { return t[0].test(low); })[0] || [])[1] || 'egyeb';
+    name = own || (f.kind === 'doboz' || f.kind === 'egyeb' ? place : (place ? place + ' ' : '') + TYPE_NOUN[type]); name = name.charAt(0).toUpperCase() + name.slice(1);
+    circuits(p).forEach(function (c) { used[c.dev.circuit.name] = 1; }); own = name; while (name && used[name]) name = own + ' ' + ++n;
+    return { ctype: type, name: name, three: f.kind === 'kiallas3' && p.meta.supply === '3F' };
+  };
+
   // Az elosztótól minden szerelvényig a legrövidebb út: { szerelvény: { prev: honnan, pipe: melyik csövön } }; az elosztóé üres
   // foreign(cső): másik kör külön csöve-e; azon csak akkor megy át, ha nincs más út
   function ways(home, board, shapeOf, foreign) {

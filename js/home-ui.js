@@ -1109,9 +1109,9 @@
         answer(i, el.getAttribute('aria-pressed') === 'true' ? undefined : o.value); dict.open[i] = false; paintDict(false); break;
       }
       case 'dictok': {
-        var list = ET.util.clone(dict.now.rooms); if (!list.length) break;
+        var list = ET.util.clone(dict.now.rooms), taken; if (!list.length) break; taken = ET.takeHeights(rooms(ui.plan()), list);
         ui.commitOp(function (p) { p.home = p.home || { rooms: [] }; p.home.rooms = p.home.rooms.concat(list); return { ok: true }; });
-        putText('', []); cam = null; view = 'plan'; origin = null; ui.closeSheet(); ui.toast(list.length + ' szoba felkerült a tervbe. Visszavonható.'); break;
+        putText('', []); cam = null; view = 'plan'; origin = null; ui.closeSheet(); ui.toast(list.length + ' szoba felkerült a tervbe. Visszavonható.' + (taken ? ' Ahol nem hangzott el belmagasság, ott az előző szobáé lett.' : ''), taken ? 6000 : undefined); break;
       }
     }
   }
@@ -1229,7 +1229,7 @@
       case 'wallopen': s.wall = s.wall === wall ? null : wall; ui.render(); break;
       case 'roomadd': {
         var byWall = el.getAttribute('data-shape') === 'walls', r = ET.newRoom({ walls: byWall ? [newWall()] : ET.rectWalls(null, null) });
-        ui.commitOp(function (p) { p.home = p.home || { rooms: [] }; p.home.rooms.push(r); return { ok: true }; });
+        ui.commitOp(function (p) { p.home = p.home || { rooms: [] }; ET.takeHeights(p.home.rooms, [r]); p.home.rooms.push(r); return { ok: true }; });
         cam = null; openS({ kind: 'room', id: r.id, mode: byWall ? 'walls' : 'rect' }); break;
       }
       case 'roomcopy': {
@@ -1628,7 +1628,7 @@
     lost = [res.lost.openings.length ? res.lost.openings.length + ' nyílás' : '', ET.fittingSum(res.lost.fittings), res.lost.pipes.length ? res.lost.pipes.length + ' cső' : ''].filter(Boolean).join(', ');
     ui.toast('Egyesítve: ' + names.join(' és ') + (lost ? '. A válaszfallal együtt törölve: ' + lost : '') + '. Visszavonható.', 6000);
   }
-  function addRoom(a, data) { var r = ET.newRoom(data); a.base.rooms.push(r); commitHome(a.base); return { kind: 'room', id: r.id, mini: true, tab: 'walls' }; }
+  function addRoom(a, data) { var r = ET.newRoom(data); ET.takeHeights(a.base.rooms, [r]); a.base.rooms.push(r); commitHome(a.base); return { kind: 'room', id: r.id, mini: true, tab: 'walls' }; }
   function moved2(a) { var s = ui.sheet(); if (a.grip && s && s.bad) Object.keys(s.bad).forEach(function (k) { if (k !== 'room:height') delete s.bad[k]; }); if (a.next && JSON.stringify(a.next) !== JSON.stringify(a.base)) commitHome(a.next); return null; }
   var DONE = {
     room: function (a) {
