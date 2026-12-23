@@ -1512,4 +1512,11 @@ t('Cső egyenes részének tolása: csak merőlegesen, a szomszédos részek hos
   });
 }
 
+t('Szobában lévő pont a beugró sarok vonalában: a mennyezeti elem ott is a szobában van', () => {
+  // L alakú szoba: a bal alsó 2000 x 2600 mm hiányzik; a (2400, 4300) a beugró sarokkal egy magasságban van
+  const r = { id: 'l', name: '', height: 2700, level: 0, openings: [], walls: [[7900, 'jobb'], [6900, 'jobb'], [5900, 'jobb'], [2600, 'bal'], [2000, 'jobb'], [4300, 'jobb']].map(([len, turn], i) => ({ id: 'l' + i, len, turn })) }, s = ET.roomShape(r);
+  assert.strictEqual(s.area, 7900 * 6900 - 2000 * 2600); [[2400, 4300, true], [7000, 4300, true], [1000, 4300, true], [2000, 5000, true], [1000, 4301, false], [-10, 4300, false], [8000, 4300, false], [1900, 6900, false]].forEach(([x, y, want]) => assert.strictEqual(ET.insideRoom(s, x, y), want, x + ', ' + y));
+  const h = { rooms: [r], links: [], fittings: [{ id: 'd', kind: 'doboz', room: 'l', on: 'mennyezet', x: 2400, y: 4300, name: '', circuit: null }] }; assert.deepStrictEqual(ET.fittingIssues(h, h.fittings[0]).filter(e => e.level === 'error'), []);
+});
+
 console.log(n + ' lakásteszt rendben.');

@@ -158,7 +158,7 @@ A darabszám minden csőszakaszon átírható.
   - Kész, ha: a Falak és a Cső kivételével bármelyik rajzoló eszköznél a meglévő szerelvényen vagy nyíláson kezdett húzás azt mozgatja, a koppintás megnyitja; a most lerakott elem rögtön húzható; a cső és pontjai is mozgathatók
 - [x] 13/d. Válaszfal a házon belül (Szilveszter jóváhagyta, 2026-12-23: „Így jó lesz, szerintem”)
   - Kész, ha: a külső körvonalon belül húzott fal, ha a két vége meglévő falhoz ér, kettéosztja a szobát, plusz fal nélkül; a két terület és a válaszfal helyes; a benne lévő nyílás, szerelvény és cső a jó szobához kerül; „egymásba lóg” hiba nincs; egy lépésben visszavonható
-- [ ] 13/e. Végigpróbálás iPad-méretben, tollal, a talált hibák javítása
+- [x] 13/e. Végigpróbálás iPad-méretben, tollal, a talált hibák javítása
 - [ ] 10. Falnézet (a 12. után, mert a felhasználó előbb a szerelvényeket és a nyomvonalat kérte)
   - Kész, ha: bármelyik fal szemből megnyitható, a nyílások és szerelvények mérethelyesen, a saroktól és padlótól mért méretekkel látszanak; itt is letehető és húzható szerelvény; a falak között lapozni lehet; az alaprajz és a falnézet mindig ugyanazt mutatja
 - [x] 12/b. Nyomvonal 3D-ben, a fali cső 40 cm-rel a mennyezet alatt (a felhasználó iPades rajza, 2026-12-22)

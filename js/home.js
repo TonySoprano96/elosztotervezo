@@ -508,7 +508,7 @@
   function marks(list) { return list.slice().sort(function (a, b) { return a - b; }).filter(function (v, i, l) { return !i || v !== l[i - 1]; }); }
   // Benne van-e a pont az összezáró alakban: a függőleges falak közül balra páratlan sok van. Falra eső pontra nem használható
   function within(shape, x, y) {
-    return shape.walls.filter(function (w) { return w.dir.y && w.from.x < x && (w.from.y - y) * (w.to.y - y) < 0; }).length % 2 === 1;
+    return shape.walls.filter(function (w) { return w.dir.y && w.from.x < x && w.from.y > y !== w.to.y > y; }).length % 2 === 1;
   }
   // Az xs, ys vonalak rácsán a legnagyobb téglalap, amelynek minden cellájára igaz az inside(x, y); null, ha nincs
   function largest(xs, ys, inside) {

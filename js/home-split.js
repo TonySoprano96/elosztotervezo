@@ -20,8 +20,8 @@
   function itemOf(lay, id) { return lay.rooms.filter(function (it) { return it.room.id === id; })[0] || null; }
   function wallOf(room, id) { return room.walls.filter(function (w) { return w.id === id; })[0] || null; }
   function corners(it) { return it.shape.corners.map(function (c) { return { x: it.x + c.x, y: it.y + c.y }; }); }
-  function inside(pts, x, y) { // rácsvonalra eső pontra nem használható
-    var n = 0; pts.forEach(function (a, i) { var b = pts[(i + 1) % pts.length]; if (a.x === b.x && a.x < x && (a.y - y) * (b.y - y) < 0) n++; }); return n % 2 === 1;
+  function inside(pts, x, y) { // a falra eső pontra nem használható
+    var n = 0; pts.forEach(function (a, i) { var b = pts[(i + 1) % pts.length]; if (a.x === b.x && a.x < x && a.y > y !== b.y > y) n++; }); return n % 2 === 1;
   }
   function inRect(r, x, y) { return x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1; }
   // A fal menti lo–hi és a rá merőleges a–b közti téglalap; axis: a fal tengelye
