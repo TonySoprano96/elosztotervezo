@@ -1183,7 +1183,7 @@
       case 'plan': planClick(el, e); break;
       case 'tool': pickTool(el.getAttribute('data-tool')); break;
       case 'fingerdraw': fingerOn = !fingerOn; ui.store.set('et.penfinger', fingerOn); paintTools(); ui.toast(fingerOn ? 'Mostantól az ujjad is rajzol.' : 'Az ujjad a rajzot mozgatja, a toll rajzol.'); break;
-      case 'snap': snapOn = !snapOn; ui.store.set('et.snap', snapOn); paintTools(); break;
+      case 'snap': flipSnap(); paintTools(); break;
       case 'penback': pen.pop(); paintTools(); repaint(); break;
       case 'penend': closePen(); break;
       case 'whole': s.mini = false; ui.render(); break;
@@ -1356,6 +1356,7 @@
       return '<button type="button" role="radio" data-act="tool" data-tool="' + t.id + '" data-key="tool:' + t.id + '" aria-checked="' + (curTool() === t.id) + '">' + svgIc(t.icon) + '<span>' + t.name + '</span></button>'; }).join('') + '</div>' + (steps ? '<div class="hd-steps" role="group" aria-label="Visszavonás és újra">' + [['hdundo', 'undo', 'Visszavonás'], ['hdredo', 'redo', 'Újra']].map(function (b) {
       return '<button type="button" class="icon-btn" data-act="' + b[0] + '" data-key="act:' + b[0] + '" aria-label="' + b[2] + '" title="' + b[2] + '"' + (ui.can(b[1] === 'undo') ? '' : ' disabled') + '>' + ui.ic(b[1]) + '</button>'; }).join('') + '</div>' : '') + kindsHTML();
   }
+  function flipSnap() { snapOn = !snapOn; ui.store.set('et.snap', snapOn); }
   function paintTools() { var el = document.querySelector('#app .hd-strip'); if (el) el.innerHTML = stripHTML(); }
   function say(html, bad) { act.say = html; act.warn = !!bad; var el = document.querySelector('#app .hd-say'); if (el) { el.innerHTML = html; el.classList.toggle('live', !bad); el.classList.toggle('bad', !!bad); } }
   function repaint() { var svg = planSVG(); if (svg) place(svg); }
@@ -1788,7 +1789,7 @@
   // A 3D szerkesztés (js/home3d-edit.js) ugyanazt a kijelölést, adatlapot, kis menüt és mentést használja
   function init3d() {
     root.Home3DEdit.init({
-      home: function () { return ui.plan().home; }, snap: function () { return snapOn; }, besides: besides, menu: function () { return menuHTML(ui.plan()); },
+      home: function () { return ui.plan().home; }, snap: function (flip) { if (flip) flipSnap(); return snapOn; }, step: function (back) { ui.release(); ui.step(back); }, besides: besides, menu: function () { return menuHTML(ui.plan()); },
       picked: function () { var s = picked(ui.plan()); return s && s.kind === 'fitting' ? s.ft : s && s.kind === 'opening' && s.op || null; },
       open: function (id, room, kind) { leaveOpening(); ui.openSheet(kind === 'nyilas' ? { kind: 'opening', id: room, op: id } : { kind: 'fitting', id: room, ft: id }); }, close: function () { leaveOpening(); if (docked()) ui.closeSheet(); else if (kept) letGo(); },
       ready: function () { var f = document.activeElement; if (f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)) { f.blur(); ui.release(); ui.now(); } }, // az éppen írt érték előbb elmentődik

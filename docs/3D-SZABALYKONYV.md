@@ -80,6 +80,7 @@ A minta: a kismegszakító, `buildSwitch` a `js/view3d.js`-ben; 2026-12-23 óta 
 
 - A falak tömör testek, valós vastagsággal. Ismeretlen vastagságnál jelképesek, és ezt a program kiírja.
 - A néző felőli fal áttetsző (`ET.home3dAlpha`). Az áttetsző falak előbb csak mélységet írnak, így nem halmozódnak és nem villognak. Ezt a sorrendet ne változtasd meg.
+- Röntgen (`kamera.xray`, a kapcsolója a kép fölött): minden fal, a padló és az aljzat áttetsző, a csövek mindenen át, teljes színnel. Csak a rajzolás sorrendje más (`through` a `js/home3d.js`-ben, az erősségek az `XRAY` táblában), új háromszög nem készül. Itt is érvényes: a fátyol előbb csak mélységet ír. Bekapcsolva a találatnál egyetlen fal sem takar.
 - Hiányzó méret: csíkos fal vagy borostyánszín és „?” jel. Hibás helyen lévő elem: **ott látszik, ahová tették**, piros körvonallal. Eltüntetni tilos.
 - Szerelvény a falon: a hátlapja pontosan a fal síkján van, a teste a szoba felé áll. Lebegés és belesüllyedés hiba.
 - Két felület ne essen egy síkba, mert villog. Rátét legalább 1 mm-rel emelkedjen ki.
@@ -92,6 +93,8 @@ A minta: a kismegszakító, `buildSwitch` a `js/view3d.js`-ben; 2026-12-23 óta 
 - **Kamera és találat a lakásban:** `ET.home3dCamera`, `ET.home3dSpot` (pont → képpont), `ET.home3dRay` (képpont → sugár), `ET.home3dOn` (sugár → hely falon, padlón, mennyezeten), `ET.home3dPick` (mi van az ujj alatt). Leírásuk a `js/home3d.js` fejlécében. Másikat ne írj; új megfogható test a `targets` függvénybe kerül; a csövet a `nearPipe` keresi, mert az vonal.
 - **Húzás a lakásban:** `ET.home3dGrab` (megfogás) és `ET.home3dAim` (az ujj helyéből hely a tervben, tengelyzárral és igazodással) a `js/home3d-edit.js`-ben. Nyílásnál ugyanez a kettő, a megfogott éllel (`rész`); a fogópontok helye `ET.home3dGrips`, legalább 44 képpontra egymástól és az elem közepétől. A mutatókat csak a `js/home3d.js` figyeli, és a `Home3DEdit` objektumnak adja tovább; külön eseménykezelőt a 3D vászonra ne tégy.
 - Mozdulat közben a terv nem változik, csak a kép. A terv elengedéskor változik, egyetlen visszavonható lépésben.
+- Két ujjal koppintva visszavon, hárommal újra (`js/pen.js`), mint az alaprajzon. Az igazodás kapcsolója ugyanaz az állapot, mint az alaprajzon.
+- Közös ajtó másik falra vagy szobába húzva: az összekötés megszűnik, a túloldala marad, szoba nem mozdul (`ET.home3dSet`).
 - Félbeszakadt mozdulatnál (`pointercancel`, `lostpointercapture`, `webglcontextlost`, háttérbe kerülés, második ujj) minden visszaáll.
 - Húzás közben a kamera nem mozdul.
 - Az ujj ne takarja, amit mozgat: a méretek a kép szélén, olvashatóan látszanak.
@@ -119,6 +122,7 @@ Ez volt a kiindulás. A 6. feladat után, 2026-12-22-én, ugyanazon a gépen, ug
 | Külső fal mozgatása | 2,5 ms | 10,3 ms |
 | Közös fal, három szobával együtt | 2,4 ms | 11,9 ms |
 | Cső az aljzatban, falban (48 csöves lakásnál) | 0,9–1,0 ms | 3,4–4,2 ms |
+| Röntgennel (2026-12-23): szerelvény / ajtó / közös fal mozgatása | 1,1 / 2,2 / 2,9 ms | 4,3 / 9,1 / 13,9 ms |
 | Elengedés, a teljes kép elkészültéig | 41 ms | 81 ms |
 
 Így működik: `Home3D.move` → `ET.home3dMove` (új modell) → `ET.home3dChange` (mi más) → csak az készül újra, ami más. Ami csak arrébb került, annak a kész háromszögei eltolva rajzolódnak. Falnál és nyílásnál a falak rácsa egészben készül újra (225 cella, 1 ms alatt); a szerelvények, a többi nyílás és ajtónál az árnyék nem. A leírás a `js/home3d.js` fejlécében van. Valódi iPaden a `?meres` címmel megnyitott program írja ki a képkockaszámot és a programidőt.
