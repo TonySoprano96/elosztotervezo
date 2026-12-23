@@ -15,7 +15,7 @@ tervekben nem szerepelt, ezeket az Ellenőrzés hiányként jelzi, amíg be nem 
 - Szekrény: sorok × modulok, falon kívüli / süllyesztett, IP védettség
 - Szekrényrajz DIN-sínnel, valós modulszélességgel; egy készülék közepére koppintva megnyílik
   a szerkesztő ablak (adatok, mozgatás, másolás, törlés), a változás rögtön látszik a rajzon; mozgatás hosszan nyomva és ujjal húzva (telefon), egérrel húzva (gép) vagy gombokkal.
-  Fektetett telefonon a szerkesztő a rajz mellett, jobb oldalt nyílik. A készülék sarkában pont jelzi az ellenőrzés eredményét: piros = hiba, narancs = figyelmeztetés, kék = javaslat
+  Fektetett telefonon a szerkesztő a rajz mellett, jobb oldalt nyílik. A készülék sarkában pont jelzi az ellenőrzés eredményét: piros = hiba, narancs = figyelmeztetés, szürke = javaslat
 - Szabad elhelyezés: a készülék bármelyik szabad modulhelyre tehető, az üres hely megmarad (a feliratcsíkon is). A nyilak egy modult lépnek,
   foglalt szomszédnál helyet cserélnek; foglalt helyre húzva a szomszédok csak annyira mozdulnak, amennyire kell
 - Bekötés két ponttal, a Szekrény lapon: nyomj meg egy csatlakozópontot (a készülék felső vagy alsó sávját), aztán a másikat, és a kettő össze van kötve;
@@ -44,7 +44,9 @@ tervekben nem szerepelt, ezeket az Ellenőrzés hiányként jelzi, amíg be nem 
   a korábban mentett tervek készülékei a régi szélességüket tartják meg
 - Készülékenként saját felirat (üresen a kör megnevezése kerül a rajzra és a feliratcsíkra), gyártó, típus/cikkszám és megjegyzés;
   az anyagjegyzékben az eltérő gyártójú vagy cikkszámú készülékek külön sorba kerülnek, külön árral
-- Áramkörök táblázata: megnevezés, típus, fázis, kábel, hossz, teljesítmény, védő FI
+- Áramkörök FI szerint csoportosítva, felül a fázisok terhelésével: megnevezés, típus, fázis, kábel, hossz, teljesítmény, feszültségesés
+- Kinézet: a színek a vezetőket és a hibákat jelölik, a gombok szürkék; a Barlow betűtípus a `fonts/` mappában van (szabad licenc), így offline is megjelenik.
+  Telefonon a szekrény fölötti kis áttekintő mutatja, melyik részt látod; koppintással oda ugrik
 - Automatikus ellenőrzés (tájékoztató, MSZ HD 60364 alapján + saját szabályok):
   bekötetlen csatlakozópont (a jelzésre koppintva a rajzon oda ugrik), kismegszakító–kábel, feszültségesés, 30 mA-es FI, EV-töltő FI típusa, FI terhelése és
   köreinek száma, fázisaszimmetria, főbiztosító, modulhely, tartalékhely, túlfeszültség-védelem

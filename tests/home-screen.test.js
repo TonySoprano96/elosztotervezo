@@ -61,7 +61,7 @@ const HOME = { rooms: [
         await page.reload(); await page.waitForSelector('.tabbar');
       },
       open: async text => {
-        const [chooser] = await Promise.all([page.waitForEvent('filechooser'), h.press(page.getByRole('button', { name: 'Terv megnyitása fájlból' }))]);
+        const [chooser] = await Promise.all([page.waitForEvent('filechooser'), h.press(page.getByRole('button', { name: 'Megnyitás fájlból' }))]);
         await chooser.setFiles({ name: 'terv.json', mimeType: 'application/json', buffer: Buffer.from(text) }); await page.waitForSelector('.dev');
       },
       // Szobák a tervben: { name, height, walls: [[hossz, sarok]] }
@@ -1548,8 +1548,8 @@ const HOME = { rooms: [
       const x = await page.$$eval('.tabbar .tab, .tabbar .nav-fold', l => l.map(e => { const b = e.getBoundingClientRect(), i = e.querySelector('.i').getBoundingClientRect(); return { label: e.getAttribute('aria-label'), title: e.title, w: b.width, h: b.height, in: i.left >= b.left && i.right <= b.right }; })); assert(x.every(b => b.w >= 44 && b.h >= 44 && b.in), where + JSON.stringify(x));
       assert.strictEqual(await nav(), slim ? 56 : 210, where); assert.strictEqual(await fold.getAttribute('aria-expanded'), String(!slim)); if (slim) TABS.forEach((n, i) => assert(x[i + 1].label.startsWith(n) && x[i + 1].title.startsWith(n), where + n)); else assert(x.slice(1).every(b => !b.title)); assert(!(await frame(page)).over, where);
     };
-    // amíg nem választ: a Lakás fülön ikonsáv, máshol a teljes menü
-    for (const n of TABS) { await h.tab(n); await look(n === 'Lakás', n); } const was = await h.plan(); await h.press(fold); for (const n of TABS) { await h.tab(n); await look(true, n + ', csukva'); }
+    // amíg nem választ: a Lakás és a Szekrény fülön ikonsáv, máshol a teljes menü
+    for (const n of TABS) { await h.tab(n); await look(n === 'Lakás' || n === 'Szekrény', n); } const was = await h.plan(); await h.press(fold); for (const n of TABS) { await h.tab(n); await look(true, n + ', csukva'); }
     await page.reload(); await page.waitForSelector('.tabbar'); await look(true, 'újratöltve'); assert(/hiba|figyelm/.test(await page.locator('.tab').nth(4).getAttribute('aria-label')), 'a jelzés szövege'); await h.press(fold); await h.tab('Lakás'); await look(false, 'Lakás, nyitva'); await page.reload(); await page.waitForSelector('.home-plan'); await look(false, 'Lakás, újratöltve'); await beside(page, 560, 'teljes menü'); assert.deepStrictEqual(await h.plan(), was); assert(await undoOff(page));
     await h.tab('Szekrény'); await h.press(page.locator('.cab .pt[data-side="bottom"]').first()); await h.settle(); if (await page.locator('.wiring-bar').count()) assert((await rectOf(page, '.wiring-bar')).l >= 210 && (await h.press(fold), (await rectOf(page, '.wiring-bar')).l >= 56));
   });
