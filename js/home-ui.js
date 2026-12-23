@@ -2,7 +2,7 @@
    A közös segédeket az app.js adja át (HomeUI.init): kirajzolás, mentés, visszavonás és ablak csak azokon keresztül. */
 (function (root) {
   'use strict';
-  var ET = root.ET, ui = null, HC = root.HomeCircuits, HW = root.HomeWires, HA = root.HomeAuto, HB = root.HomeBox; // HA: az automatikus csövezés (js/home-auto-ui.js), HB: a kötődoboz bekötése és a mennyiségek (js/home-box-ui.js), HC: a körök színei, kiemelése (js/home-circuit-ui.js), HW: a vezetékek a csőben (js/home-wire-ui.js)
+  var ET = root.ET, ui = null, HC = root.HomeCircuits, HW = root.HomeWires, HA = root.HomeAuto, HB = root.HomeBox, HS = root.HomePlan; // HA: az automatikus csövezés (js/home-auto-ui.js), HB: a kötődoboz bekötése, HS: a négy lépés és a szekrény összeállítása és a mennyiségek (js/home-box-ui.js), HC: a körök színei, kiemelése (js/home-circuit-ui.js), HW: a vezetékek a csőben (js/home-wire-ui.js)
 
   // ---------- Segédek ----------
   function num(mm) { return (mm / 1000).toFixed(mm % 10 ? 3 : 2).replace('.', ','); }
@@ -413,7 +413,7 @@
   // ---------- A fül ----------
   /* view: 'plan' | '3d' | 'rooms'. origin: ha a szoba a listából vagy a 3D képről nyílt, bezáráskor oda tér vissza.
      Az alsó lapok (docks) mellett a rajz látható és használható marad; a diktálás külön ablak. */
-  var view = 'plan', origin = null, planId = null, DOCK = { circuits: 1, fitting: 1, pipe: 1, heights: 1, room: 1, opening: 1, align: 1, todo: 1, newroom: 1, help: 1, auto: 1, box: 1, sums: 1 };
+  var view = 'plan', origin = null, planId = null, DOCK = { circuits: 1, fitting: 1, pipe: 1, heights: 1, room: 1, opening: 1, align: 1, todo: 1, newroom: 1, help: 1, auto: 1, box: 1, sums: 1, steps: 1, rings: 1, fill: 1 };
   function docks(s) { return DOCK[s.kind] === 1; }
   function show(v) { origin = null; stopDraw(); leavePipe(); view = v; if (docked()) { leaveOpening(); ui.closeSheet(); } ui.render(); ui.now(); }
   // A szoba, a nyílás és az igazítás lapja mindig a rajz mellett nyílik
@@ -526,7 +526,7 @@
     return '<div class="hm v-' + now + (now === 'plan' && list.length && curTool() !== 'select' ? ' hd-draw' : '') + (HC.tinted() ? ' hc-by' : '') + '">' + (items && itemsOn ? itemsHTML(p) : '') + '<div class="hm-bar">' + (items ? '<button type="button" class="icon-btn hi-open" data-act="items" data-v="1" data-key="act:items" aria-expanded="false" aria-label="Elemlista megnyitása" title="Elemlista megnyitása">' + ui.ic('list') + '</button>' : '') + ('<div class="seg" role="group" aria-label="Nézet">' + [['plan', 'Alaprajz'], ['3d', '3D'], ['rooms', 'Szobák']].map(function (v) {
         return '<button type="button" data-act="' + (v[0] === '3d' ? 'home3d' : 'view') + '" data-v="' + v[0] + '" data-key="view:' + v[0] + '" aria-pressed="' + (now === v[0]) + '"' + (list.length || v[0] === 'plan' ? '' : ' disabled') + '>' + v[1] + '</button>'; }).join('') + '</div>') + (now === 'plan' ? toolsHTML(side) : now === '3d' ? pipeKinds('3d') : '') + '</div>' +
       (now === 'rooms' ? roomsView(p) : now === '3d' ? '<div class="hm-3d"></div>' : '<div class="hm-stage">' + stage(p) + (list.length ? '' : '<div class="home-empty"><b>Még nincs szoba ebben a tervben</b><span>Rajzold ide az elsőt, vagy diktáld be a méreteket.</span></div>') + '</div><div class="hm-over">' +
-        (todo.length ? '<button type="button" class="hm-todo ' + (err ? 'error' : '') + '" data-act="todo" data-key="act:todo">' + ui.ic('alert') + '<span>' + todoText(todo) + '</span></button>' : '') + fabs) +
+        (todo.length ? '<button type="button" class="hm-todo ' + (err ? 'error' : '') + '" data-act="todo" data-key="act:todo" data-n="' + todo.length + '">' + ui.ic('alert') + '<span>' + todoText(todo) + '</span></button>' : '') + (list.length ? HS.pill(p) : '') + fabs) +
       (now === '3d' ? '' : add) + '</div>';
   }
 
@@ -612,6 +612,7 @@
     if (s.kind === 'circuits') return HC.listView();
     if (s.kind === 'auto') return HA.view(p, s);
     if (s.kind === 'box' || s.kind === 'sums') return HB.view(p, s);
+    if (s.kind === 'steps' || s.kind === 'rings' || s.kind === 'fill') return HS.view(p, s);
     if (s.kind === 'align') return alignView(p, s);
     var r = find(p, s.id); if (!r) return null;
     if (s.mini) return miniRoom(r, s);
@@ -1161,7 +1162,7 @@
   }
   // on: ha nem a nyitott lap mezője, akkor annak a lapnak az adatai, amelyiken a mező lenne (a rajzon átírt méretszám)
   function field(key, v, on) {
-    var s = on || ui.sheet(); if (key.indexOf('room:hp:') === 0) { pipeField(s, key.slice(8), v); return; } if (key.indexOf('room:hw:') === 0) { HW.field(s, key.slice(8), v); return; } if (key.indexOf('room:ha:') === 0) { HA.field(s, key.slice(8), v); return; } if (key.indexOf('room:bx:') === 0) { HB.field(s, key.slice(8), v); return; } if (key.indexOf('room:hc:') === 0) { HC.field(key.slice(8), v); return; } if (key.indexOf('room:op:gap:') === 0) { gapField(s, key, v); return; } if (key.indexOf('room:ft:') === 0) { fittingField(s, key.slice(8), v); return; } if (s && s.kind === 'opening') { openingField(s, key.split(':')[2], v); return; }
+    var s = on || ui.sheet(); if (key.indexOf('room:hp:') === 0) { pipeField(s, key.slice(8), v); return; } if (key.indexOf('room:hw:') === 0) { HW.field(s, key.slice(8), v); return; } if (key.indexOf('room:ha:') === 0) { HA.field(s, key.slice(8), v); return; } if (key.indexOf('room:bx:') === 0) { HB.field(s, key.slice(8), v); return; } if (key.indexOf('room:ps:') === 0) { HS.field(s, key.slice(8), v); return; } if (key.indexOf('room:hc:') === 0) { HC.field(key.slice(8), v); return; } if (key.indexOf('room:op:gap:') === 0) { gapField(s, key, v); return; } if (key.indexOf('room:ft:') === 0) { fittingField(s, key.slice(8), v); return; } if (s && s.kind === 'opening') { openingField(s, key.split(':')[2], v); return; }
     if (s && s.kind === 'align') { alignField(s, key.split(':')[2], v); return; } if (!s || s.kind !== 'room') return;
     var parts = key.split(':'), what = parts[1], wall = parts.slice(2).join(':');
     if (what === 'mode') { s.mode = v; ui.render(); return; }
@@ -1199,6 +1200,7 @@
     if (act.indexOf('hw') === 0) { HW.click(act, el); return; }
     if (act.indexOf('hc') === 0) { HC.click(act, el); return; }
     if (act.indexOf('bx') === 0) { HB.click(act, el); return; }
+    if (act.indexOf('ps') === 0) { HS.click(act, el); return; }
     if (act.indexOf('ha') === 0) { HA.click(act, el); return; }
     if (act.indexOf('al') === 0 || act === 'fit') { fitClick(act, el); return; }
     switch (act) {
@@ -3044,7 +3046,7 @@
   HC.link = function () {
     var kit = { ui: ui, head: head, row: row, segR: segR, selectR: selectR, openPipe: function (id) { openPipe({ pipe: id }); showPipe(id); }, label: label, find: find, picked: picked, pickFit: pickFit, pickTool: function (id) { if (id === 'kor') group = 'villany'; pickTool(id); }, tool: curTool, villany: function () { return group === 'villany'; }, boxAt: boxAt,
       say: say, hint: hint, broad: broad, leave: leaveOpening, view: function () { return view; }, show: show, calc: HC.calc,
-      sizeSeg: sizeSeg, readSize: readSize, SIZE_HELP: SIZE_HELP, about: about, go: todoGo, screenOf: screenOf, pipeLines: pipeLines, fitSVG: fitSVG, fitZoom: fitZoom }; HC.init(kit); HW.init(kit); HA.init(kit); HB.init(kit);
+      sizeSeg: sizeSeg, readSize: readSize, SIZE_HELP: SIZE_HELP, about: about, go: todoGo, screenOf: screenOf, pipeLines: pipeLines, fitSVG: fitSVG, fitZoom: fitZoom }; HC.init(kit); HW.init(kit); HA.init(kit); HB.init(kit); HS.init(kit);
   };
   root.HomeUI = { wide: broad, owns: function (s) { return docks(s) || s.kind === 'dict'; }, docks: docks, init: function (helpers) { ui = helpers; snapOn = ui.store.get('et.snap') !== false; itemsOn = ui.store.get('et.items') !== false; penSeen = ui.store.get('et.pen') === true; fingerOn = ui.store.get('et.penfinger') === true; kindOf = ui.store.get('et.fitkind') || {}; surf = SURF[ui.store.get('et.pipeon')] ? ui.store.get('et.pipeon') : 'aljzat'; bore = ET.pipeSizeOf(ui.store.get('et.pipesize')); HC.link(); init3d(); listen(); }, tab: tab, sheet: sheetView, field: field, keep: keep, click: click, find: find, paint: paint, forget: forgetDraft };
 })(window);

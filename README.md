@@ -19,6 +19,9 @@ a telefon kezdőképernyőjére tehető, és első megnyitás után térerő né
 - Automatikus csövezés gombra: szobánként egy gerinccső és egy kötődoboz, onnan leágazás minden szerelvényhez; egy lépésben visszavonható, a kézi csövekhez nem nyúl
 - Az automatikus csövezésnél választható a közös gerinc (egy cső az első kötődobozig, onnan a többi szoba) és a felfűzött dugalj
 - Cső és vezeték hossza szakaszonként, a megadott csőméret, érszám és vezetékfajta szerint; átírható ráhagyással az anyagjegyzékbe és a kör kábelhosszába kerül. A kézzel beírt hosszt nem írja felül
+- A tervezés négy lépése (kiállások és körök, csövezés, vezetékezés, szekrény): a Lakás fülön látszik, hol tartasz, és mi a következő
+- Körök javaslata a kör nélküli szerelvényekhez, vezetékek egy gombbal minden üres csőbe
+- Szekrény összeállítása a lakás köreiből: kismegszakítók és FI-relék javaslata, átnézés és jóváhagyás után kerül be; vezetéket nem köt
 - Kötődoboz bekötése: látszik, melyik ér melyik csőből és körből jön; két koppintás összeköti, a zárlatos kötést jelzi
 - Új kör a szerelvényről indítva a szoba nevét és a megfelelő típust kapja; az új szoba belmagassága az előzőé
 - iPaden Apple Pencillel: a toll rajzol és mozgat, az ujj a nézetet tolja, a tenyér nem számít
@@ -90,7 +93,7 @@ Nincs külső függőség és nincs fordítási lépés, sima HTML/CSS/JavaScrip
 | `js/core.js` | adatmodell, ellenőrzések, anyagjegyzék – képernyőtől független, más rendszerbe átvehető |
 | `js/oneline.js` | az egyvonalas rajz (SVG), képernyőtől független |
 | `js/view3d.js` | a készülékek 3D rajza a szekrényben |
-| `js/home.js`, `js/home-data.js`, `js/home-*.js` | a lakás adatmodellje és számításai (rajz, csövek, válaszfal, körök, vezetékek, mennyiségek, kötődoboz bekötése, automatikus csövezés, diktálás) és a hozzájuk tartozó lapok |
+| `js/home.js`, `js/home-data.js`, `js/home-*.js` | a lakás adatmodellje és számításai (rajz, csövek, válaszfal, körök, vezetékek, mennyiségek, kötődoboz bekötése, automatikus csövezés, a négy lépés és a szekrény összeállítása, diktálás) és a hozzájuk tartozó lapok |
 | `js/home3d.js`, `js/home3d-edit.js` | a lakás 3D képe és szerkesztése |
 | `js/home-ui.js`, `js/pen.js` | a Lakás fül kezelése, toll és ujj szétválasztása |
 | `js/app.js` | képernyők és kezelés |

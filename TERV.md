@@ -25,6 +25,12 @@ A bekötés kész terve és a korábban jóváhagyott számpéldák: `TERV-bekot
 - A dugaljakat, a csöveket és az elosztót kézzel rajzolja be oda, ahová akarja. A program magától semmit nem helyez el és nem vezet útvonalat; az alapérték csak a magasságot tölti ki, és átírható.
 - A Lakás fül kinézete a jóváhagyott látványterv szerinti: `docs/lakas-ful-latvanyterv.png`.
 
+### A tervezés négy lépése (2026-12-23, a felhasználó döntése)
+- Sorrend: kiállások és körök → csövezés (itt nem kérdez vezetéket) → vezetékezés (javaslat minden csőbe egyszerre, ő javít) → szekrény. Egyik lépés sem zárja el a másikat.
+- A szekrény a lakás köreiből áll össze, gombnyomásra: a program kismegszakítókra és FI-kre tesz javaslatot, ő átnézi, és csak jóváhagyás után kerül be. Vezetéket nem köt.
+- Hány kör lehet egy FI alatt, és mi kerül mindig külön FI-re: tőle kérdezi (Beállítások: `rules.maxPerFi`, `rules.fiSet`, `rules.fiOwn`). Kód: `js/home-plan.js`, `js/home-plan-ui.js`.
+- Feltételezés: javaslatban szobánként egy világítási és egy dugaljkör, a kiállások külön; alapból minden kör FI alá kerül.
+
 ## Feltételezések
 
 Ezek a terv készítőjének javaslatai. A terv jóváhagyásával érvényesek, amíg a felhasználó mást nem mond.

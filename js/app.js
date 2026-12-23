@@ -324,7 +324,7 @@
   HomeUI.init({
     esc: esc, ic: ic, inputF: inputF, selectF: selectF, segF: segF, toast: toast, commitOp: commitOp, openSheet: openSheet, closeSheet: closeSheet, render: scheduleRender,
     undo: undo, redo: redo, step: tapStep, can: function (back) { return (back ? hist : fut).length > 0; },
-    newCircuit: newCircuit, store: LS, pressing: function () { return pressing; },
+    newCircuit: newCircuit, store: LS, settings: function () { return settings; }, saveSettings: saveSettings, pressing: function () { return pressing; },
     release: release, // rajzolás után nem kell a kattintásra várni
     now: flushRender, // azonnali kirajzolás: a kattintás közben kapott fókusztól jelenik meg a telefon billentyűzete
     plan: function () { return P; }, sheet: function () { return sheet; }
