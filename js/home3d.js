@@ -12,7 +12,7 @@
      issues:   [{ level, title, text, room, opening, fitting, link, what }] – ami hiányzik vagy hibás, és ezért nem vagy csak jelképesen látszik
      box:      { x0, x1, y0, y1, z0, z1 } az egész befoglalója
      at(x, y, z): 'fal' | 'padlo' | null – mi van ezen a ponton
-   ET.home3dPipes(home, only) → { parts: [{ pipe: a cső azonosítója, leg: hányadik része az ET.pipeShape legs listájában, on: 'fal' | 'aljzat' | 'fodem', from, to: { x, y, z } }],
+   ET.home3dPipes(home, only) → { parts: [{ pipe: a cső azonosítója, size: a mérete, ha meg van adva, leg: hányadik része az ET.pipeShape legs listájában, on: 'fal' | 'aljzat' | 'fodem', from, to: { x, y, z } }],
      issues: ami miatt egy része nem rajzolható }. only: csak a szobába eső rész.
    ET.home3dMesh(modell, színek) → a kirajzolandó háromszögek és élek. */
 (function (root) {
@@ -250,7 +250,7 @@
       var s = ET.pipeShape(home, c, lay), apart = s.issues.some(function (e) { return e.code === 'kulon'; }), lost = !s.legs.length || s.gaps.length > 0, stops = ET.pipeStops(home, c);
       s.legs.forEach(function (g, i) {
         if (g.from.z === null || g.to.z === null || apart && g.len === null) { lost = true; return; }
-        (only ? it ? clip(it, g.from, g.to) : [] : [[g.from, g.to]]).forEach(function (q) { out.parts.push({ pipe: c.id, leg: i, on: g.on, from: q[0], to: q[1] }); });
+        (only ? it ? clip(it, g.from, g.to) : [] : [[g.from, g.to]]).forEach(function (q) { var part = { pipe: c.id, leg: i, on: g.on, from: q[0], to: q[1] }; if (c.size) part.size = c.size; out.parts.push(part); });
       });
       if (!lost && s.path || only && !stops.some(function (q) { return q.room === only; })) return;
       s.issues.filter(function (e) { return UNSEEN[e.code]; }).forEach(function (e) {
@@ -382,12 +382,12 @@
     'vec2 d=(b.xy/b.w-a.xy/a.w)*S.xy;d=length(d)<.0001?vec2(1.,0.):normalize(d);a.xy+=vec2(-d.y,d.x)/S.xy*s*S.z*a.w;a.z-=S.w*a.w;gl_Position=a;}';
   var LFS = 'precision mediump float;uniform vec4 K;void main(){gl_FragColor=vec4(K.rgb*K.a,K.a);}';
   /* Csövek: képernyőn egyforma vastag vonalak, lekerekített véggel. e: x: melyik oldal, y: 0 az eleje, 1 a vége. H: fél vastagság, G: ennyivel hoz közelebb a mélységvizsgálat,
-     hogy a fal síkjában és a padló alatt futó cső ne tűnjön el a saját felületében; D: a minta (0 folytonos, 1 szaggatott, 2 pontozott), J: egy CSS képpont */
+     hogy a fal síkjában és a padló alatt futó cső ne tűnjön el a saját felületében; D: a minta (0 folytonos, 1 szaggatott, 2 pontozott), J: egy CSS képpont, P: ugyanez a pontok közéhez, a vastagabb csőnél több */
   var PVS = 'attribute vec3 p,q;attribute vec2 e;uniform vec2 S;uniform float H,G,J;' + CAM + 'varying vec3 F;varying float R;void main(){vec4 a=cam(p),b=cam(q);if(a.w<V.w)a=mix(a,b,(V.w-a.w)/(b.w-a.w));else if(b.w<V.w)b=mix(b,a,(V.w-b.w)/(a.w-b.w));' +
     'vec2 k=(b.xy/b.w-a.xy/a.w)*S*.5;R=length(k);vec2 d=R<.01?vec2(1.,0.):k/R;float h=H+J;vec2 o=vec2(-d.y,d.x)*e.x*h-d*h;a.xy+=o*2./S*a.w;' +
     'float w=max(a.w-G,V.w);a.z=(w*(V.x*2.)-V.w*(V.x*2.-V.w)*2.)/(V.x*2.-V.w*2.)/w*a.w;F=vec3((e.y>.5?R+h:-h)*a.w,e.x*(e.y>.5?-h:h)*a.w,a.w);gl_Position=a;}';
-  var PFS = 'precision highp float;uniform vec4 K;uniform float H,D,J;varying vec3 F;varying float R;void main(){vec2 f=F.xy/F.z;float x=f.x-clamp(f.x,0.,R);' +
-    'if(D>1.5){float m=8.*J,t=mod(f.x+m*.5,m)-m*.5;x=abs(x)>0.&&abs(t)<abs(x)?x:t;}else if(D>.5){float m=16.*J,t=mod(f.x,m),l=9.*J;t=t<l?0.:min(t-l,m-t);x=abs(x)>0.?x:t;}' +
+  var PFS = 'precision highp float;uniform vec4 K;uniform float H,D,J,P;varying vec3 F;varying float R;void main(){vec2 f=F.xy/F.z;float x=f.x-clamp(f.x,0.,R);' +
+    'if(D>1.5){float m=8.*P,t=mod(f.x+m*.5,m)-m*.5;x=abs(x)>0.&&abs(t)<abs(x)?x:t;}else if(D>.5){float m=16.*J,t=mod(f.x,m),l=9.*J;t=t<l?0.:min(t-l,m-t);x=abs(x)>0.?x:t;}' +
     'float o=K.a*clamp((H-length(vec2(x,f.y)))/J*1.4+.5,0.,1.);if(o<.004)discard;gl_FragColor=vec4(K.rgb*o,o);}';
   var stat = { contexts: 0, live: 0, draws: 0 }; // méréshez és teszthez
 
@@ -410,7 +410,7 @@
       names.forEach(function (n) { o.a[n] = gl.getAttribLocation(pr, n); }); unis.forEach(function (n) { o.u[n] = gl.getUniformLocation(pr, n); }); return o;
     }
     function setup() {
-      face = program(VS, FS, ['p', 'n', 'a', 'm'], ['r', 'u', 'c', 'T', 'V', 'O', 'W', 'L', 'E']); line = program(LVS, LFS, ['p', 'q', 's'], ['r', 'u', 'c', 'T', 'V', 'S', 'K']); pipe = program(PVS, PFS, ['p', 'q', 'e'], ['r', 'u', 'c', 'T', 'V', 'S', 'H', 'G', 'K', 'D', 'J']); if (!face || !line || !pipe) return false;
+      face = program(VS, FS, ['p', 'n', 'a', 'm'], ['r', 'u', 'c', 'T', 'V', 'O', 'W', 'L', 'E']); line = program(LVS, LFS, ['p', 'q', 's'], ['r', 'u', 'c', 'T', 'V', 'S', 'K']); pipe = program(PVS, PFS, ['p', 'q', 'e'], ['r', 'u', 'c', 'T', 'V', 'S', 'H', 'G', 'K', 'D', 'J', 'P']); if (!face || !line || !pipe) return false;
       fb = gl.createBuffer(); lb = gl.createBuffer(); pb = gl.createBuffer(); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.frontFace(gl.CW); gl.cullFace(gl.BACK); // a rajz y tengelye lefelé nő, ezért fordított a körbejárás
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.clearColor(0, 0, 0, 0); return true;
     }
@@ -425,11 +425,12 @@
       });
       gl.bindBuffer(gl.ARRAY_BUFFER, fb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(F), gl.STATIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, lb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(L), gl.STATIC_DRAW); loadPipes(model.pipes);
     }
-    // Felületenként egy tömb; a parts sorrendje adja, melyik rész melyik csőé
+    // Felületenként és méretenként egy tömb; a parts sorrendje adja, melyik rész melyik csőé
     function loadPipes(list) {
-      var P = []; parts.pipes = Object.keys(PIPES).map(function (on) {
-        var from = P.length / 8; list.forEach(function (g) { if (g.on !== on) return; var a = [g.from.x, g.from.y, g.from.z], b = [g.to.x, g.to.y, g.to.z], c = [a.concat(b, 1, 0), a.concat(b, -1, 0), b.concat(a, 1, 1), b.concat(a, -1, 1)]; [0, 1, 2, 0, 2, 3].forEach(function (i) { P.push.apply(P, c[i]); }); });
-        return { on: on, from: from, n: P.length / 8 - from };
+      var P = [], kinds = []; Object.keys(PIPES).forEach(function (on) { list.forEach(function (g) { var f = ET.pipeWeight(g.size); if (g.on === on && !kinds.some(function (k) { return k.on === on && k.f === f; })) kinds.push({ on: on, f: f }); }); });
+      parts.pipes = kinds.map(function (k) {
+        var on = k.on, from = P.length / 8; list.forEach(function (g) { if (g.on !== on || ET.pipeWeight(g.size) !== k.f) return; var a = [g.from.x, g.from.y, g.from.z], b = [g.to.x, g.to.y, g.to.z], c = [a.concat(b, 1, 0), a.concat(b, -1, 0), b.concat(a, 1, 1), b.concat(a, -1, 1)]; [0, 1, 2, 0, 2, 3].forEach(function (i) { P.push.apply(P, c[i]); }); });
+        return { on: on, f: k.f, from: from, n: P.length / 8 - from };
       });
       gl.bindBuffer(gl.ARRAY_BUFFER, pb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(P), gl.STATIC_DRAW);
     }
@@ -440,7 +441,7 @@
       [[gl.GREATER, .5, 0], [gl.LEQUAL, 1, .9]].forEach(function (z) {
         gl.depthFunc(z[0]); [0, 1].forEach(function (top) {
           if (!top && !z[2]) return; list.forEach(function (b) {
-            var o = PIPES[b.on], c = top ? C[b.on] : C.edge; gl.uniform1f(pipe.u.D, top ? o.dash : 0); gl.uniform1f(pipe.u.H, (top ? o.half : 4) * v.px); gl.uniform1f(pipe.u.G, o.lift + o.deep / Math.max(.2, v.sp));
+            var o = PIPES[b.on], c = top ? C[b.on] : C.edge; gl.uniform1f(pipe.u.D, top ? o.dash : 0); gl.uniform1f(pipe.u.H, (o.half * (top ? b.f : b.f - 1) + (top ? 0 : 4)) * v.px); gl.uniform1f(pipe.u.P, b.f * v.px); gl.uniform1f(pipe.u.G, o.lift + o.deep / Math.max(.2, v.sp));
             gl.uniform4f(pipe.u.K, c[0], c[1], c[2], top ? z[1] : z[2]); gl.drawArrays(gl.TRIANGLES, b.from, b.n);
           });
         });
@@ -520,6 +521,9 @@
       miss.firstChild.textContent = n + ' hiányzó vagy hibás adat';
       miss.lastChild.innerHTML = model.issues.map(function (e, i) { return '<button type="button" class="op-row short ' + e.level + '" data-issue="' + i + '"><span class="tx"><b>' + esc(e.title) + '</b><span class="why">' + esc(e.text.charAt(0).toUpperCase() + e.text.slice(1)) + '</span></span></button>'; }).join('');
       names.innerHTML = model.rooms.map(function (r) { return '<span class="nm" data-id="' + esc(r.id) + '"><b>' + esc(r.name || 'Névtelen szoba') + '</b>' + (r.temp ? '<i>belmagasság ?</i>' : '') + '</span>'; }).join('') + model.openings.map(function (x) { return x.temp ? '<span class="q">?</span>' : ''; }).join('');
+      // a csövek mérete a leghosszabb részükön
+      var by = {}; model.pipes.forEach(function (g) { if (!g.size) return; var p = g.from, q = g.to; (by[g.pipe] = by[g.pipe] || []).push({ on: g.on, size: g.size, a: [p.x, p.y, p.z], b: [q.x, q.y, q.z], l: Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) }); });
+      Object.keys(by).forEach(function (id) { var e = document.createElement('span'), l = by[id].sort(function (a, b) { return b.l - a.l; }).slice(0, 4); e.className = 'h3-bore'; e.textContent = l[0].size; e.legs = l; names.appendChild(e); });
       Array.prototype.forEach.call(names.querySelectorAll('.nm'), function (e, i) { var r = model.rooms[i]; e.at = [r.x, r.y, 0]; });
       var k = 0; Array.prototype.forEach.call(names.querySelectorAll('.q'), function (e) { while (!model.openings[k].temp) k++; var b = model.openings[k++].box; e.at = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2]; });
       cv.setAttribute('aria-label', '3D rajz: ' + (only ? model.rooms.map(function (r) { return r.name || 'Névtelen szoba'; }).join('') : model.rooms.length + ' szoba') + ', ' + model.openings.length + ' nyílás' + (model.fittings.length ? ', ' + model.fittings.length + ' szerelvény' : '') + (model.pipes.length ? ', ' + model.pipes.map(function (g) { return g.pipe; }).filter(function (id, i, l) { return l.indexOf(id) === i; }).length + ' cső' : ''));
@@ -554,8 +558,20 @@
     function spot(v, p, w, h) { var q = [p[0] - v.T[0], p[1] - v.T[1], p[2] - v.T[2]], s = function (a) { return a[0] * q[0] + a[1] * q[1] + a[2] * q[2]; }, z = v.d - s(v.c); return z < v.near ? null : [w / 2 + s(v.r) * eng.fo * h / z / 2, h / 2 - s(v.u) * eng.fo * h / z / 2]; }
     // A nevek a szobájuk közepén; ha kettő egymásra kerülne, a kisebb szobáé feljebb vagy lejjebb csúszik
     function place(v, w, h) {
-      var taken = [], els = Array.prototype.slice.call(names.children); els.forEach(function (e, i) { if (!e.size) e.size = [e.offsetWidth, e.offsetHeight]; e.big = e.className === 'q' ? 0 : model.rooms[i].w * model.rooms[i].h; });
+      // A cső mérete a vonalán, ha az a része elég hosszú a képen, és nincs ott név vagy másik méret
+      function tag(e) {
+        var s = e.size; return e.legs.some(function (g) {
+          if (v.hidden && v.hidden[g.on]) return false; var p = spot(v, g.a, w, h), q = spot(v, g.b, w, h); if (!p || !q || Math.hypot(p[0] - q[0], p[1] - q[1]) < s[0] + 22) return false;
+          return [.5, .3, .7].some(function (t) {
+            var m = spot(v, [0, 1, 2].map(function (i) { return g.a[i] + (g.b[i] - g.a[i]) * t; }), w, h), b = [m[0] - s[0] / 2, m[1] - s[1] / 2, m[0] + s[0] / 2, m[1] + s[1] / 2];
+            if (b[0] < 2 || b[2] > w - 2 || b[1] < 2 || b[3] > h - 2 || taken.some(function (t) { return b[0] < t[2] + 2 && t[0] < b[2] + 2 && b[1] < t[3] + 1 && t[1] < b[3] + 1; })) return false;
+            taken.push(b); e.setAttribute('data-on', g.on); e.style.transform = 'translate(' + Math.round(b[0]) + 'px,' + Math.round(b[1]) + 'px)'; return true;
+          });
+        });
+      }
+      var taken = [], els = Array.prototype.slice.call(names.children); els.forEach(function (e, i) { if (!e.size) e.size = [e.offsetWidth, e.offsetHeight]; e.big = e.legs ? -1 : e.className === 'q' ? 0 : model.rooms[i].w * model.rooms[i].h; });
       els.sort(function (a, b) { return b.big - a.big; }).forEach(function (e) {
+        if (e.legs) { e.style.visibility = tag(e) ? '' : 'hidden'; return; }
         var p = spot(v, e.at, w, h), s = e.size, on = false; if (p) [0, -1, 1, -2, 2].some(function (k) {
           var x = Math.max(s[0] / 2 + 4, Math.min(w - s[0] / 2 - 4, p[0])), y = p[1] + k * (s[1] * .75), b = [x - s[0] / 2, y - s[1] / 2, x + s[0] / 2, y + s[1] / 2];
           if (p[0] < 0 || p[0] > w || b[1] < 2 || b[3] > h - 2 || k && !e.big || taken.some(function (t) { return b[0] < t[2] + 2 && t[0] < b[2] + 2 && b[1] < t[3] + 1 && t[1] < b[3] + 1; })) return false;

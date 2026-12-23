@@ -51,6 +51,11 @@
      Forrás: a felhasználó jóváhagyta, 2026-12-22 (TERV.md, 12/b). Tervenként (p.home.below) és csövenként is átírható; a meglévő csövek nem változnak tőle. */
   ET.PIPE_BELOW = 400;
 
+  /* Választható gégecsőméretek, mm. Alapméret nincs. Forrás: a felhasználó, 2026-12-22 (TERV.md, 12/d). Mellettük saját méret is írható. */
+  ET.PIPE_SIZES = [16, 20, 25, 32];
+  // Ezen kívüli saját méretet nem fogad el, mm. Nem szakmai érték, csak elírás-szűrő.
+  ET.PIPE_SIZE_LIMITS = { min: 5, max: 200 };
+
   // A diktálásban felismert szobanevek, ékezet nélkül, kisbetűvel. Más név is lehet: a mondat elején, a méretek előtt.
   ET.ROOM_WORDS = ('nappali konyha halo haloszoba furdo furdoszoba wc vece mosdo eloszoba eloter folyoso kozlekedo etkezo gyerekszoba vendegszoba dolgozo dolgozoszoba ' +
     'kamra spajz eleskamra gardrob garazs terasz erkely loggia lepcsohaz mosokonyha tarolo pince padlas iroda kazanhaz szoba helyiseg').split(' ');
