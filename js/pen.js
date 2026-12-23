@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   var PALM_MS = 500, CLICK_MS = 700, CLICK_NEAR = 25, TAP_MS = 300, TAP_SLOP = 10;
-  var on = false, upAt = -Infinity, at = null, own = null, touchId = null; // a toll: lent van-e, mikor emelték fel, hol van, melyik oldal kezeli, a touch párja
+  var on = false, upAt = -Infinity, at = null, own = null, touchId = null, tipHeld = false; // a toll: lent van-e, mikor emelték fel, hol van, melyik oldal kezeli, a touch párja, az oldal lebegő billentyűin ért-e le
   var ptrs = {}, fingers = {}; // a képernyőn lévő nem toll érintések: { palm, mute }, pointerId és Touch.identifier szerint
   var ghosts = []; // ezeken a helyeken a hamarosan érkező kattintás már kezelt tollkoppintásé vagy tenyéré
   var pages = []; // az oldalak, amelyek a szűrést kérik; egyszerre legfeljebb egy látszik
@@ -16,12 +16,13 @@
   function page() { return pages.filter(function (o) { return o.active(); })[0] || null; }
 
   function penStart(e, p) {
-    var o = page(); on = true; own = o && o.owns(e.target) ? o : null; at = { x: p.clientX, y: p.clientY };
+    var o = page(); on = true; tipHeld = !!(o && o.holds && o.holds(e.target)); own = o && (o.owns(e.target) || o.holds && o.holds(e.target)) ? o : null; at = { x: p.clientX, y: p.clientY };
     [ptrs, fingers].forEach(function (m) { Object.keys(m).forEach(function (k) { m[k].palm = true; }); }); // ami már lent volt, az a tenyér
     ghosts = ghosts.filter(function (g) { return g.palm; }); tap = null;
   }
   function penEnd(time) { on = false; upAt = time; }
-  function late(e) { return on || e.timeStamp - upAt < PALM_MS; }
+  // Az imént tollal megnyitott billentyűkre rögtön jöhet az ujj is; ha a toll már azokon járt, ott is tenyér
+  function late(e) { var o = page(); return on || e.timeStamp - upAt < PALM_MS && !(o && o.holds && !tipHeld && o.holds(e.target)); }
   function muted(f) { if (f && f.palm && page()) f.mute = true; return !!f && !!f.mute; }
   function ghost(p, e, palm) { ghosts.push({ x: p.clientX, y: p.clientY, t: e.timeStamp, palm: palm }); }
   function swallow(e) { e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); }
@@ -103,6 +104,7 @@
 
   window.Pen = {
     // o.active(): szűrjön-e most; o.owns(elem): az innen induló tollmozdulatot az oldal maga kezeli (nincs görgetés és kattintás);
+    // o.holds(elem): ugyanez a rajzon kívül, csak a tollra (a több ujjal koppintásra nem);
     // o.tap(n): két vagy három ujjal koppintottak ugyanitt; o.tapStart(): leért az első ujj, amelyből ez még lehet
     use: function (o) { pages.push(o); return o; },
     down: function () { return on; },

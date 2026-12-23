@@ -48,3 +48,6 @@ Szilveszter 2026-12-22-én („Következő lépés”) elindította.
 - [x] 9. Próbaverzió iPadre, teljes teszt
 
 **Megálló: a felhasználó az iPadjén kipróbálja a 2. lépést.**
+
+- [x] 10. Javítás az első iPades próba alapján (2026-12-23)
+  - Kész, ha: a méretszám rajzoló eszköznél is koppintásra átírható; tollhasználat után a számmezők is a program saját számbillentyűivel írhatók; a kijelölt nyílás és szerelvény ujjal is tartás nélkül húzható; a villás sín húzható; nyitott szerkesztő mellett is megfogható a készülék
