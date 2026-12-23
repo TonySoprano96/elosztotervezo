@@ -2388,6 +2388,16 @@ placed: ends.every(t => pts.some(d => d.key === t.key && t.x > d.b.left && t.x <
     await page.evaluate(async () => { const w = document.querySelector('.cab-wrap'); for (let i = 0; i < 20; i++) { w.scrollLeft += 40; scrollBy(0, 60); await new Promise(requestAnimationFrame); } }); await h.press(page.locator('[data-act="wires"]')); await h.press(page.locator('[data-act="wires"]')); assert.deepStrictEqual(await st(), a);
   });
 
+  // ---- Kis szekrényrajz és áttekintő ----
+  await t('áttekintő, telefon: a kis rajzra koppintva oda ugrik, a keret és a felirat követi; a tervek listájában is ott a kis rajz, régi mentésnél is', PHONE, 'haz3f', async (h, page) => {
+    const map = page.locator('.nav-map'), label = () => page.locator('.nav-tx b').innerText(), before = await h.rows(), b = await map.boundingBox();
+    const jump = async (x, y) => { const m = await map.boundingBox(); await page.touchscreen.tap(m.x + m.width * x, m.y + m.height * y); await page.waitForTimeout(80); };
+    assert(b.width >= 44 && b.height >= 44); await jump(.9, .9); assert.match(await label(), /4\. sor/); assert(await page.evaluate(() => scrollY > 100 && document.querySelector('.cab-wrap').scrollLeft > 100));
+    const seen = await page.evaluate(() => { const r = [...document.querySelectorAll('.cab .rail')][3].getBoundingClientRect(); return r.top > document.querySelector('.cab-nav').getBoundingClientRect().bottom - 1 && r.bottom <= document.querySelector('.tabbar').getBoundingClientRect().top + 1; }); assert(seen, 'a 4. sor nem látszik');
+    await jump(.1, .1); assert.match(await label(), /^1/); assert.deepStrictEqual(await h.rows(), before); assert(!(await h.open()));
+    await page.evaluate(() => { const x = JSON.parse(localStorage.getItem('et.index')); x.forEach(p => { delete p.mini; }); localStorage.setItem('et.index', JSON.stringify(x)); location.hash = '#/'; }); await page.reload(); await page.waitForSelector('.pitem'); assert.strictEqual(await page.locator('.pitem .mini').count(), 1); assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  });
+
   // ---- Koppintás két és három ujjal ----
   for (const [label, device] of [['telefon', PHONE], ['iPad', IPAD], ['fekvő iPad', { viewport: { width: 1194, height: 834 }, hasTouch: true, isMobile: true }]]) await t('ujjas visszavonás, szekrény, ' + label + ': két ujjal koppintva visszavon, hárommal újra; nem köt, nem nyit meg és nem mozdít semmit; nagyítás, toll és tenyér nem váltja ki', device, 'lakas1f', async (h, page) => {
     const c = await pencil(page), f = await finger(page), ids = await h.ids(), [a, b] = ids[0], said = () => page.locator('#toast').innerText();
