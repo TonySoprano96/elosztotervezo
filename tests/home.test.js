@@ -1819,7 +1819,7 @@ t('Automatikus csövezés: körönként külön gerinc a kör jelével, a vezet�
   const p = plan(FLAT()), ids = ET.circuits(p).map(c => c.dev.id); ET.assignCircuit(p, ['d1', 'd2', 'd5', 'k0'], ids[0]); ET.assignCircuit(p, ['d3', 'l1'], ids[1]);
   let r = ET.autoPipe(p, AO({ each: true })); sound(r, { each: true }); const box = room => r.boxes.find(id => ET.fittingById(r.home, id).room === room), nap = made(r, 'e', box('nap')); assert.deepStrictEqual(nap.map(c => c.circuit || null).sort(), [ids[0], ids[1], null].sort()); assert(r.notes.every(e => e.level === 'warn')); assert(r.home.pipes.every(c => !c.wires));
   const R = ET.homeCircuits({ ...p, home: r.home }); nap.filter(c => c.circuit).forEach(c => assert.deepStrictEqual(R.pipes[c.id], [c.circuit], 'a kör a saját csövén megy')); assert.deepStrictEqual(ET.normalize(copy({ ...p, home: r.home }), S).home, r.home, 'megnyitáskor megmarad');
-  r = ET.autoPipe(p, AO({ wires: true, spine: 16, branch: 16 })); const common = made(r, 'e', box('nap'))[0]; assert(common.wires && common.wires.length); r.spines.concat(r.branches).forEach(id => { const c = r.home.pipes.find(x => x.id === id); if (c.wires) assert.strictEqual(r.over.includes(id), ET.pipeFill(16, c.wires).state === 'nem'); }); assert.strictEqual(ET.autoPipe(p, AO({ wires: true })).bare > 0, true);
+  r = ET.autoPipe(p, AO({ wires: true, spine: 16, branch: 16 })); const common = made(r, 'e', box('nap'))[0]; assert(common.wires && common.wires.length); r.spines.concat(r.branches).forEach(id => { const c = r.home.pipes.find(x => x.id === id); if (c.wires) assert.strictEqual(r.over.includes(id), ET.pipeFill(16, c.wires).state === 'nem'); }); r = ET.autoPipe(p, AO({ wires: true })); assert.strictEqual(r.bare, 0, 'a meg nem adott méret a vezetékekhez választva'); r.home.pipes.filter(c => c.wires).forEach(c => { assert.strictEqual(ET.pipeFill(c.size, c.wires).state, 'elfer'); assert(Object.keys(ET.PIPE_FILL).every(mm => mm >= c.size || ET.pipeFill(Number(mm), c.wires).state !== 'elfer'), 'a legkisebb jó'); });
 });
 
 t('Automatikus csövezés, felfűzött dugaljak: körönként egymás után, a dugalj magasságában, ajtót kikerülve; rövidebb, mint külön; alapból nincs', () => {
@@ -1882,7 +1882,7 @@ const BOX = () => { const h = RUN(); h.fittings.push(AF('b', 'doboz', 'a', 'a1',
 t('Kötődoboz: honnan jön és hová megy a cső, melyik kör melyik ere; a ki nem osztott ér szerepét nem találja ki', () => {
   const p = plan(BOX()), c = ET.circuits(p).map(x => x.dev); c[0].circuit.cs = 2.5; c[1].circuit.cs = 1.5; ET.assignCircuit(p, ['d1'], c[0].id); ET.assignCircuit(p, ['k', 'l'], c[1].id); const V = () => ET.boxView(p, 'b'), say = id => V().pipes.find(q => q.id === id).cores.map(x => [x.circuit && ET.circuits(p).find(k => k.dev.id === x.circuit).no, x.role, x.cs]);
   assert.deepStrictEqual(V().pipes.map(q => [q.id, q.other, q.from, q.guess]), [['pe', 'e', true, true], ['pd', 'd1', false, true], ['pk', 'k', false, true], ['pl', 'l', false, true]]); assert.deepStrictEqual(say('pd'), [[1, 'L', 2.5], [1, 'N', 2.5], [1, 'PE', 2.5]]); assert.strictEqual(say('pe').length, 6);
-  assert.deepStrictEqual(say('pk'), [[2, 'L', 1.5], [2, null, 1.5], [2, null, 1.5]], 'kapcsolónál csak a fázis biztos'); ET.setWires(p.home, 'pl', 1.5, 4); assert.deepStrictEqual(say('pl').map(x => x[1]), ['L', 'N', 'PE', null]);
+  assert.deepStrictEqual(say('pk'), [[2, 'L', 1.5], [2, 'K', 1.5]], 'egypólusú kapcsoló: fázis és kapcsolt szál'); ET.setWires(p.home, 'pl', 1.5, 4); assert.deepStrictEqual(say('pl').map(x => x[1]), ['L', 'N', 'PE', null]);
   const extra = V().pipes[3].cores[3].end; assert(ET.nameCore(p.home, extra, 'K')); assert(!ET.nameCore(p.home, extra, 'K')); assert.strictEqual(say('pl')[3][1], 'K'); assert.deepStrictEqual(ET.normalize(copy(p), S).home, p.home); assert(ET.nameCore(p.home, extra, null)); assert(!('cores' in p.home.pipes[3]));
 });
 
@@ -1947,6 +1947,27 @@ t('Szekrény összeállítása: bekötött szekrényben semmi nem mozdul és a v
 t('Automatikus csövezés, közös gerinc: egy cső az elosztótól az első dobozig, onnan a többi szoba; minden kör eléri az elosztót', () => {
   const r = auto(FLAT(), { shared: true, spine: 32, link: 25, branch: 16 }); sound(r, { shared: true }); const from = id => r.home.pipes.find(c => c.id === id); assert.strictEqual(r.spines.filter(id => from(id).a === 'e').length, 1); assert.strictEqual(r.links.length, 3); assert.deepStrictEqual([from(r.spines[0]).size, ...r.links.map(id => from(id).size)], [32, 25, 25, 25]);
   r.links.forEach(id => assert(ET.fittingById(r.home, from(id).a).kind === 'doboz' && ET.fittingById(r.home, from(id).b).kind === 'doboz')); const R = ET.homeCircuits(plan(r.home)); r.home.fittings.forEach(f => assert(R.fits[f.id].reach)); assert.strictEqual(auto(FLAT()).links.length, 0);
+});
+
+// ---- Az egész lakás egyszerre (ET.autoHome) ----
+const BARE = () => { const h = FLAT(); h.fittings.forEach(f => { f.circuit = null; }); return h; }, whole = (home, o = {}, edit) => { const p = plan(home); p.rows = [[], []]; p.wires = []; p.bars = []; p.busbars = []; p.cabinet.rows = 2; p.cabinet.enclosure = null; if (edit) edit(p); const was = copy(p), a = ET.autoHome(p, { rooms: null, spine: null, link: null, branch: null, lamp: 'fodem', wires: true, ...o }, S); assert.deepStrictEqual(p, was, 'a tervhez nem nyúl'); return { p, a, q: a.plan }; };
+t('Egész lakás egyszerre: körök, dobozok, csövek, vezetékek és a legkisebb jó csőméret; szobánként legfeljebb egy világítási és egy dugaljkör', () => {
+  for (const o of [{}, { shared: true }, { shared: true, chain: true }, { each: true }]) {
+    const { a, q } = whole(BARE(), o), cs = ET.circuits(q), room = c => id => ET.fittingById(q.home, id).room; assert(a.any && a.rings > 1 && a.res.boxes.length); assert.strictEqual(cs.length, a.rings); assert.deepStrictEqual(ET.homeSteps(q).map(s => s.done), [true, true, true, false]);
+    q.home.pipes.forEach(c => { assert(c.wires, 'van vezeték'); assert.strictEqual(c.size, ET.pipeFill(null, c.wires).to, 'a legkisebb jó méret'); if (o.shared) assert(c.size <= ET.ROUTE.maxSpine, 'közös gerinc: ' + c.size); });
+    const seen = {}; cs.forEach(c => { const r = new Set(ET.homeCircuits(q).list.find(x => x.id === c.dev.id).fits.map(id => ET.fittingById(q.home, id)).filter(f => /^(dugalj|lampa|kapcsolo)$/.test(f.kind)).map(f => f.room + (f.kind === 'dugalj' ? ' dugalj' : ' világítás'))); r.forEach(k => { assert(!seen[k], k); seen[k] = 1; }); });
+    assert.deepStrictEqual(ET.normalize(copy(q), S).home, q.home); assert.strictEqual(ET.autoHome(q, { rooms: null, spine: null, branch: null, lamp: 'fodem', wires: true, ...o }, S).any, false, 'másodszorra nincs mit tenni');
+  }
+});
+t('Egész lakás egyszerre: a kézzel rajzolt cső, a megadott kör és méret marad; kikapcsolt vezetékkel csak csövez; a háromfázisú és a névtelen kiállásra szól', () => {
+  const first = whole(BARE(), { wires: false }); assert.strictEqual(first.a.rings, 0); assert(first.q.home.pipes.length && first.q.home.pipes.every(c => !c.wires && !c.size)); assert.deepStrictEqual(first.q.rows, first.p.rows);
+  const h = copy(first.q.home); h.pipes[0].size = 40; const { q } = whole(h); assert.strictEqual(q.home.pipes[0].size, 40); q.home.pipes.forEach((c, i) => assert.deepStrictEqual(c.runs, h.pipes[i].runs)); assert.strictEqual(q.home.pipes.length, h.pipes.length);
+  const some = whole(BARE(), { rooms: ['nap'] }); assert(some.q.home.fittings.every(f => !f.circuit || f.room === 'nap'));
+  const k = BARE(); k.fittings.push({ id: 'k3', kind: 'kiallas3', room: 'nap', name: '', circuit: null, on: 'fal', wall: 'nap2', at: 3500, height: 600 }); const say = (home, s) => whole(home, {}, p => { p.meta.supply = s; }).a.res.notes.map(x => x.text).join('|'); assert(/nincs neve/.test(say(k, '3F'))); assert(!/Háromfázisú/.test(say(k, '3F'))); assert(/Háromfázisú/.test(say(k, '1F')));
+  const many = () => Number((/(\d+) kiállásnak nincs neve/.exec(say(k, '3F')) || [0, 0])[1]), was = many(); k.fittings[k.fittings.length - 1].name = 'Tűzhely'; assert.strictEqual(many(), was - 1);
+});
+t('A kapcsoló és a lámpa csövében az erek száma a fajtájából jön', () => {
+  const { q } = whole(BARE()), R = ET.homeCircuits(q); let n = 0; q.home.pipes.forEach(c => { const f = [c.a, c.b].map(id => ET.fittingById(q.home, id)).find(f => f.kind === 'kapcsolo' || f.kind === 'lampa'); if (!f) return; n++; const w = ET.endCores(q, c, R); if (f.id === 'l3') { assert.strictEqual(w, null, 'kapcsoló nélküli lámpánál nem tudja'); return; } assert(w && w.length); assert.strictEqual(c.wires.reduce((s, x) => s + x.n, 0), w.length); }); assert(n > 1);
 });
 
 console.log(n + ' lakásteszt rendben.');

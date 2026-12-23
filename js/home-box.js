@@ -15,7 +15,8 @@
   ET.pipeCores = function (p, c, R) {
     var home = p.home, wires = c.wires || ET.wireOffer(p, c.id, R).wires || [], left = {}, list = [], on = R.pipes[c.id] || [], own = c.cores || {};
     var sw = [c.a, c.b].some(function (id) { var f = ET.fittingById(home, id); return f && ET.FITTINGS[f.kind].tool === 'kapcsolo'; }); // kapcsolóhoz a fázis biztos, a többi ér szerepét a felhasználó mondja meg
-    function add(key, circuit, role, w) { list.push({ key: key, circuit: circuit, role: own[key] || role, cs: w.cs, t: ET.wireTypeOf(home, w) }); }
+    var end = ET.endCores(p, c, R), known = end && wires.length === 1 && wires[0].n === end.length ? end : null; // a kapcsoló és a lámpa ismert erei; ha a darabszám más, a program nem találgat
+    function add(key, circuit, role, w) { list.push({ key: key, circuit: circuit, role: own[key] || (known ? known[list.length] : role) || null, cs: w.cs, t: ET.wireTypeOf(home, w) }); }
     wires.forEach(function (w) { left[w.cs] = w.n; });
     on.forEach(function (id) {
       var dev = R.by[id].dev, cs = Number(dev.circuit.cs), w = wires.filter(function (x) { return x.cs === cs; })[0]; if (!w) return;

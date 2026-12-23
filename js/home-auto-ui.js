@@ -1,19 +1,19 @@
 /* Lakástervező – az „Automatikus csövezés” lapja és halvány előnézete az alaprajzon. A számítás: js/home-auto.js, a rajz és a lapok: js/home-ui.js.
    Minden CSS-osztálya és művelete ha- (ha) kezdetű. A terv csak a Megrajzolás gombra változik, egy lépésben.
 
-   opt: a legutóbbi választás, a böngészőben marad meg (et.auto): { spine, branch: a gerinc és a leágazás mérete, mm vagy null: még nem választott, each: körönként külön gerinccső, shared: közös gerinc több szobának, link: a dobozok közti cső mérete, chain: a dugaljak felfűzve, lamp: 'fodem' | 'fal' }.
-   off: a kihagyott szobák, wires: a vezetékek beírása; ezek csak erre a megnyitásra szólnak. */
+   opt: a legutóbbi választás, a böngészőben marad meg (et.auto): { spine, branch: a gerinc és a leágazás mérete, mm vagy null: a program választja a vezetékekhez (ET.autoHome), each: körönként külön gerinccső, shared: közös gerinc több szobának, link: a dobozok közti cső mérete, chain: a dugaljak felfűzve, lamp: 'fodem' | 'fal' }.
+   off: a kihagyott szobák, wires: a körök, a vezetékek és a csőméretek is; ezek csak erre a megnyitásra szólnak. */
 (function (root) {
   'use strict';
-  var ET = root.ET, H = null, ui = null, opt = null, off = {}, wires = false, last = { key: null };
+  var ET = root.ET, H = null, ui = null, opt = null, off = {}, wires = true, last = { key: null };
 
   function esc(s) { return ui.esc(s); }
   function open() { var s = ui.sheet(); return !!s && s.kind === 'auto'; }
   // Az eredmény a mostani választással; addig nem számol újra, amíg a terv és a választás ugyanaz
   function calc(p) {
-    var R = H.calc(p), rooms = ET.autoRooms(p.home), key = JSON.stringify([opt, off, wires]), res, lay; if (last.R === R && last.key === key) return last;
-    res = ET.autoPipe(p, { rooms: rooms.filter(function (r) { return !off[r.id]; }).map(function (r) { return r.id; }), spine: opt.spine, branch: opt.branch, each: opt.each, shared: opt.shared, link: opt.link, chain: opt.chain, lamp: opt.lamp, wires: wires });
-    lay = ET.homeLayout(res.home.rooms, res.home.links); last = { R: R, key: key, rooms: rooms, res: res, lay: lay, fresh: res.spines.concat(res.branches) };
+    var R = H.calc(p), rooms = ET.autoRooms(p.home), key = JSON.stringify([opt, off, wires, ui.settings().circuitDefaults]), all, res, lay; if (last.R === R && last.key === key) return last;
+    all = ET.autoHome(p, { rooms: rooms.filter(function (r) { return !off[r.id]; }).map(function (r) { return r.id; }), spine: opt.spine, branch: opt.branch, each: opt.each, shared: opt.shared, link: opt.link, chain: opt.chain, lamp: opt.lamp, wires: wires }, ui.settings()); res = all.res;
+    lay = ET.homeLayout(res.home.rooms, res.home.links); last = { R: R, key: key, rooms: rooms, all: all, res: res, lay: lay, fresh: res.spines.concat(res.branches) };
     last.shapes = (res.home.pipes || []).filter(function (c) { return last.fresh.indexOf(c.id) >= 0; }).map(function (c) { return { c: c, shape: ET.pipeShape(res.home, c, lay) }; });
     last.fits = res.boxes.map(function (id) { var f = ET.fittingById(res.home, id), it = lay.rooms.filter(function (x) { return x.room.id === f.room; })[0]; return { f: f, p: ET.fittingPlace(it, f) }; }); return last;
   }
@@ -25,50 +25,60 @@
   }
 
   // ---- A lap ----
-  // Az eszközsávban, a Cső eszköznél, amíg nincs félkész cső
+  // Az eszközsávban: a Cső eszköznél, amíg nincs félkész cső
   function strip(t, laid) {
     return t === 'cso' && !laid && ET.autoRooms(ui.plan().home).length ? '<button type="button" class="ha-open" data-act="haopen" data-key="act:haopen" aria-label="Automatikus csövezés"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v9a3 3 0 003 3h4M4 9h9a3 3 0 013 3v1"/><path d="M17.500 14.500l1.100 2.600 2.600 1.100-2.600 1.100-1.100 2.600-1.100-2.600-2.600-1.100 2.600-1.100z"/></svg><span>Automatikus<i> csövezés</i></span></button>' : '';
   }
   function size(s, name, sub, act, key) {
     var mm = opt[key], full = 'room:ha:' + key, bad = s.bad && s.bad[full];
-    return H.row(name, H.sizeSeg(act, full, mm, bad), { cls: 'hp-sizerow ha-size' + (mm === null ? ' need' : ''), sub: bad !== undefined ? H.SIZE_HELP : mm === null ? 'nincs választva, méret nélkül készül' : sub, warn: mm === null || bad !== undefined });
+    return H.row(name, H.sizeSeg(act, full, mm, bad), { cls: 'hp-sizerow ha-size' + (mm === null && !wires ? ' need' : ''), sub: bad !== undefined ? H.SIZE_HELP : mm === null ? wires ? 'a program választja a vezetékekhez' : 'nincs választva, méret nélkül készül' : sub, warn: mm === null && !wires || bad !== undefined });
   }
   function flag(level, text) { return '<p class="ha-flag ha-' + level + '">' + ui.ic(level === 'error' ? 'xc' : 'alert', 'sm') + '<span>' + text + '</span></p>'; }
   function view(p, s) {
-    if (!p.home) return null; var k = calc(p), r = k.res, some = k.fresh.length + r.boxes.length > 0, on = k.rooms.some(function (x) { return !off[x.id]; }), lamps = ET.fittings(p.home).some(function (f) { return f.on === 'mennyezet'; }), below = String(ET.pipeBelow(p.home) / 10).replace('.', ',');
+    if (!p.home) return null; var k = calc(p), r = k.res, some = k.all.any, on = k.rooms.some(function (x) { return !off[x.id]; }), lamps = ET.fittings(p.home).some(function (f) { return f.on === 'mennyezet'; }), below = String(ET.pipeBelow(p.home) / 10).replace('.', ',');
     return {
-      head: H.head('Automatikus csövezés', ''),
-      body: '<div class="ha-sum" role="status">' + (some ? '<b>' + r.boxes.length + ' új kötődoboz · ' + k.fresh.length + ' cső · ' + (r.unsure ? 'legalább ' : '') + H.about(r.len) + '</b><span>' + r.spines.length + ' gerinc, ' + r.branches.length + ' leágazás; a rajzon halványan látszik</span>'
+      head: H.head(wires ? 'Egész lakás elkészítése' : 'Automatikus csövezés', ''),
+      body: '<div class="ha-sum" role="status">' + (some ? '<b>' + r.boxes.length + ' új kötődoboz · ' + k.fresh.length + ' cső · ' + (r.unsure ? 'legalább ' : '') + H.about(r.len) + '</b><span>' + r.spines.length + ' gerinc, ' + r.branches.length + ' leágazás; a rajzon halványan látszik</span>' + ringText(k.all)
           : '<b>' + (!on ? 'Válassz legalább egy szobát' : r.notes.length ? 'Most nem készül cső' : 'Minden be van kötve') + '</b><span>' + (!on ? '' : r.notes.length ? 'Előbb az alábbiakat kell pótolni.' : 'Nincs mit megrajzolni.') + '</span>') + '</div>' +
         (r.over.length ? flag('error', r.over.length + ' csőben nem férnek el a vezetékek. Válassz nagyobb méretet, vagy külön csövet körönként.') : '') + (r.tight.length ? flag('warn', r.tight.length + ' csőben csak szorosan férnek el a vezetékek.') : '') + (r.bare ? flag('warn', r.bare + ' csőnek nincs mérete, ott nem tudni, elférnek-e a vezetékek.') : '') +
         (r.notes.length ? '<div class="fit-list ha-notes">' + r.notes.map(function (e, i) { var go = e.room || e.tool, tag = go ? 'button' : 'div'; return '<' + tag + (go ? ' type="button" data-act="hago" data-i="' + i + '" data-key="hago:' + i + '"' : '') + ' class="op-row ' + e.level + '">' + ui.ic(e.level === 'error' ? 'xc' : 'alert', 'sm') + '<span class="tx"><span class="why">' + esc(e.text) + '</span></span>' + (go ? ui.ic('right', 'sm') : '') + '</' + tag + '>'; }).join('') + '</div>' : '') +
+        H.row('Körök, vezetékek, csőméretek is', '<button type="button" class="toggle ha-toggle" role="switch" data-act="hawires" data-key="act:hawires" aria-checked="' + wires + '" aria-label="Körök, vezetékek, csőméretek is"><i aria-hidden="true"></i></button>', { sub: wires ? 'a program számolja, utána átírható' : 'csak a dobozok és a csövek' }) +
+        '<button type="button" class="ha-more" data-act="hamore" data-key="act:hamore" aria-expanded="' + !!s.more + '"><span><b>Beállítások</b><small>' + (opt.shared ? 'közös gerinc' : 'szobánként külön gerinc') + ', ' + (opt.chain ? 'felfűzött dugaljak' : 'külön dugaljcsövek') + (skipped() ? ', ' + skipped() + ' szoba kihagyva' : '') + '</small></span>' + ui.ic('right', 'sm') + '</button>' + (s.more ? '' +
         (k.rooms.length > 1 ? H.segR('Gerinc', 'room:ha:shared', opt.shared ? 'kozos' : 'kulon', [{ v: 'kulon', t: 'Külön' }, { v: 'kozos', t: 'Közös' }], { sub: opt.shared ? 'egy cső az első dobozig, onnan tovább' : 'szobánként az elosztótól' }) : '') +
         size(s, 'Gerinccső', opt.shared ? 'az elosztótól az első dobozig' : 'az elosztótól a dobozokig', 'haspine', 'spine') + (opt.shared && k.rooms.length > 1 ? size(s, 'Dobozok között', 'az egyik doboztól a másik szobáéig', 'halink', 'link') : '') + size(s, 'Leágazás', 'a doboztól a szerelvényekig', 'habranch', 'branch') +
         (opt.shared ? '' : H.segR('Egy szoba körei', 'room:ha:each', opt.each ? 'kulon' : 'kozos', [{ v: 'kozos', t: 'Közös cső' }, { v: 'kulon', t: 'Külön cső' }], { sub: 'a gerincen' })) +
         (k.rooms.some(function (x) { return ET.fittings(p.home).filter(function (f) { return f.kind === 'dugalj' && f.room === x.id; }).length > 1; }) ? H.segR('Dugaljak csöve', 'room:ha:chain', opt.chain ? 'lanc' : 'kulon', [{ v: 'kulon', t: 'Mind külön' }, { v: 'lanc', t: 'Felfűzve' }], { sub: opt.chain ? 'körönként, egyik a másik után' : 'a doboztól' }) : '') +
         (lamps ? H.segR('Lámpák csöve', 'room:ha:lamp', opt.lamp, [{ v: 'fodem', t: 'Födémben' }, { v: 'fal', t: 'Falban' }], { sub: opt.lamp === 'fal' ? 'csak a végén a födémben' : 'a dobozig a falban' }) : '') +
-        (ET.hasCircuits(p.home) ? H.row('Vezetékek beírása a körökből', '<button type="button" class="toggle ha-toggle" role="switch" data-act="hawires" data-key="act:hawires" aria-checked="' + wires + '" aria-label="Vezetékek beírása a körökből"><i aria-hidden="true"></i></button>') : '') +
-        '<div class="ha-rooms" role="group" aria-label="Szobák"><b>Szobák</b><div>' + k.rooms.map(function (x) { return '<button type="button" class="ha-room" data-act="haroom" data-id="' + esc(x.id) + '" data-key="haroom:' + esc(x.id) + '" aria-pressed="' + !off[x.id] + '">' + (off[x.id] ? '' : ui.ic('check', 'sm')) + '<span>' + esc(x.name) + '</span></button>'; }).join('') + '</div></div>' +
+        '<div class="ha-rooms" role="group" aria-label="Szobák"><b>Szobák</b><div>' + k.rooms.map(function (x) { return '<button type="button" class="ha-room" data-act="haroom" data-id="' + esc(x.id) + '" data-key="haroom:' + esc(x.id) + '" aria-pressed="' + !off[x.id] + '">' + (off[x.id] ? '' : ui.ic('check', 'sm')) + '<span>' + esc(x.name) + '</span></button>'; }).join('') + '</div></div>' : '') +
         '<p class="note ha-guess"><b>Feltételezés:</b> az új kötődoboz az elosztó felőli ajtó mellé kerül, ' + below + ' cm-rel a mennyezet alá.' + (r.loose ? ' Ahol ott nincs hely, a legközelebbi szabad falra.' : '') + (lamps && opt.lamp === 'fodem' ? ' A lámpák csöve a födémben fut.' : '') + ' Utána minden húzható. A meglévő csövekhez nem nyúl.</p>',
       foot: '<div class="hs-foot"><button type="button" class="btn primary" data-act="hadraw" data-key="act:hadraw"' + (some ? '' : ' disabled') + '>' + ui.ic('check', 'sm') + ' Megrajzolás</button></div>'
     };
   }
 
-  function set(key, v) { opt[key] = v; ui.store.set('et.auto', opt); ui.render(); }
+  function skipped() { return Object.keys(off).length; }
+  // Ami a csöveken kívül készül
+  function ringText(a) {
+    var count = {}, old = ET.circuits(ui.plan()).map(function (c) { return c.dev.id; }); if (!wires) return '';
+    ET.circuits(a.plan).forEach(function (c) { var k = c.dev.params.char + c.dev.params.In; if (old.indexOf(c.dev.id) < 0) count[k] = (count[k] || 0) + 1; });
+    return '<span>' + (a.rings ? a.rings + ' új kör (' + Object.keys(count).map(function (k) { return count[k] + ' × ' + k; }).join(', ') + '), a kismegszakítók a szekrénybe kerülnek. ' : '') + (a.joined ? a.joined + ' szerelvény kap kört. ' : '') + (a.filled ? a.filled + ' korábbi, üres csőbe is kerül vezeték. ' : '') + '</span>' + (a.grew ? '<span>A szekrény nagyobb lesz: ' + esc(a.grew) + '.</span>' : '');
+  }
+  function set(key, v) { opt[key] = v; ui.store.set('et.auto', Object.assign({ v: 2 }, opt)); ui.render(); }
   function sizeTo(key, v) { var s = ui.sheet(); if (s.bad) delete s.bad['room:ha:' + key]; set(key, v); }
   function draw() {
-    var p = ui.plan(), k = calc(p), r = k.res, left = r.notes.filter(function (e) { return e.level === 'error'; }).length; if (!k.fresh.length && !r.boxes.length) return;
-    if (!ui.commitOp(function (p) { p.home = r.home; return { ok: true }; }).ok) return; off = {}; wires = false; H.pickTool('select');
-    ui.toast(k.fresh.length + ' cső' + (r.boxes.length ? ' és ' + r.boxes.length + ' kötődoboz' : '') + ' elkészült. Visszavonható.' + (left ? ' Ami kimaradt, pótlás után ugyanitt, a Cső eszköznél pótolható.' : ''), left ? 7000 : 4000);
+    var p = ui.plan(), k = calc(p), r = k.res, a = k.all, left = r.notes.filter(function (e) { return e.level === 'error'; }).length; if (!a.any) return;
+    if (!ui.commitOp(function (p) { var q = ET.util.clone(a.plan); Object.keys(q).forEach(function (x) { p[x] = q[x]; }); return { ok: true }; }).ok) return; off = {}; wires = true; H.pickTool('select');
+    var done = [k.fresh.length ? k.fresh.length + ' cső' : '', r.boxes.length ? r.boxes.length + ' kötődoboz' : '', a.rings ? a.rings + ' kör' : ''].filter(Boolean);
+    ui.toast((done.length ? done.slice(0, -1).join(', ') + (done.length > 1 ? ' és ' : '') + done[done.length - 1] + ' elkészült.' : 'A körök és a vezetékek elkészültek.') + ' Visszavonható.' + (left ? ' Ami kimaradt, pótlás után ugyanitt, a Cső eszköznél pótolható.' : ''), left ? 7000 : 4000);
   }
   function click(act, el) {
     var id = el.getAttribute('data-id'), v = Number(el.getAttribute('data-v')), e;
-    if (act === 'haopen') { H.leave(); off = {}; wires = false; ui.openSheet({ kind: 'auto' }); return; } if (!open()) return;
+    if (act === 'haopen') { H.leave(); off = {}; wires = true; ui.openSheet({ kind: 'auto' }); return; } if (!open()) return;
     switch (act) {
       case 'haroom': if (off[id]) delete off[id]; else off[id] = 1; ui.render(); break;
       case 'haspine': sizeTo('spine', opt.spine === v ? null : v); break;
       case 'halink': sizeTo('link', opt.link === v ? null : v); break;
       case 'habranch': sizeTo('branch', opt.branch === v ? null : v); break;
+      case 'hamore': ui.sheet().more = !ui.sheet().more; ui.render(); break;
       case 'hawires': wires = !wires; ui.render(); break;
       case 'hago': e = calc(ui.plan()).res.notes[Number(el.getAttribute('data-i'))]; if (!e) break; if (e.tool) H.pickTool(e.tool); else H.go(e); break;
       case 'hadraw': draw(); break;
@@ -80,7 +90,8 @@
   }
 
   root.HomeAuto = {
-    init: function (kit) { H = kit; ui = kit.ui; var o = ui.store.get('et.auto') || {}; opt = { spine: ET.pipeSizeOf(o.spine), branch: ET.pipeSizeOf(o.branch), each: o.each === true, shared: o.shared === true, link: ET.pipeSizeOf(o.link), chain: o.chain === true, lamp: o.lamp === 'fal' ? 'fal' : 'fodem' }; },
+    init: function (kit) { H = kit; ui = kit.ui; var o = ui.store.get('et.auto') || {}; if (o.v !== 2) o.spine = o.link = o.branch = null; opt = { // a 2. változat óta a program választ méretet, a korábbi választás nem ragad benne
+      spine: ET.pipeSizeOf(o.spine), branch: ET.pipeSizeOf(o.branch), each: o.each === true, shared: o.shared === true, link: ET.pipeSizeOf(o.link), chain: o.chain === true, lamp: o.lamp === 'fal' ? 'fal' : 'fodem' }; },
     view: view, ghost: ghost, strip: strip, click: click, field: field
   };
 })(window);

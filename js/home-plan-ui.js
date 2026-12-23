@@ -18,6 +18,7 @@
   // A rajz sarkában: hol tart, és mi a következő
   function pill(p) {
     if (!H.villany() || H.tool() !== 'select') return ''; var l = steps(p), x = now(l);
+    if (easy(p, l)) return '<button type="button" class="ps-pill ps-all" data-act="haopen" data-key="act:haopen" aria-label="Egész lakás elkészítése: körök, dobozok, csövek, vezetékek">' + ui.ic('bolt', 'sm') + '<span><span class="lo">Egész lakás elkészítése</span><span class="sh">Egész lakás</span></span></button>';
     return '<button type="button" class="ps-pill" data-act="psopen" data-key="act:psopen" aria-label="A tervezés lépései: ' + (x ? l.indexOf(x) + 1 + '. ' + NAMES[x.id] : 'mind kész') + '"><b>' + (x ? l.indexOf(x) + 1 + '/4' : ui.ic('check', 'sm')) + '</b><span>' + (x ? NAMES[x.id] : 'Mind kész') + '</span></button>';
   }
   function text(x) {
@@ -37,10 +38,13 @@
   function the(n) { return (n === 1 || n === 5 || n >= 50 && n < 60 ? 'az ' : 'a ') + n; }
   function stepsView(p) {
     var l = steps(p), at = now(l);
-    return { head: H.head('A tervezés lépései', ''), body: '<ol class="ps-steps">' + l.map(function (x, i) {
-      var main = x === at, d = doing(p, x, main); return '<li class="' + (x.done ? 'ps-done' : main ? 'ps-now' : '') + '"' + (main ? ' aria-current="step"' : '') + '><i>' + (x.done ? ui.ic('check', 'sm') : i + 1) + '</i><div><b>' + NAMES[x.id] + (x.done ? '<span class="ps-sr"> (kész)</span>' : '') + '</b><p>' + text(x) + '</p>' + (d ? '<div class="ps-do">' + d + '</div>' : '') + '</div></li>';
+    return { head: H.head('A tervezés lépései', ''), body: whole(p, l) + '<ol class="ps-steps">' + l.map(function (x, i) {
+      var main = x === at && !easy(p, l), d = doing(p, x, main); return '<li class="' + (x.done ? 'ps-done' : x === at ? 'ps-now' : '') + '"' + (x === at ? ' aria-current="step"' : '') + '><i>' + (x.done ? ui.ic('check', 'sm') : i + 1) + '</i><div><b>' + NAMES[x.id] + (x.done ? '<span class="ps-sr"> (kész)</span>' : '') + '</b><p>' + text(x) + '</p>' + (d ? '<div class="ps-do">' + d + '</div>' : '') + '</div></li>';
     }).join('') + '</ol><p class="note">Bármelyik lépéshez bármikor visszatérhetsz.</p>' };
   }
+  // Egy gomb az első három lépésre: amíg több szerelvény is kör vagy cső nélkül van
+  function easy(p, l) { return l[0].board && l[0].off + l[1].far.length > 1 && ET.autoRooms(p.home).length > 0; }
+  function whole(p, l) { return easy(p, l) ? '<div class="ps-whole"><p><b>Az egész lakás egyszerre</b> A program elkészíti a köröket, a kötődobozokat, a csöveket mérettel és a vezetékeket. Neked csak át kell nézni.</p>' + btn('haopen', 'Egész lakás elkészítése', { main: true }) + '</div>' : ''; }
   // A körök lapjára
   function button() { return '<button type="button" class="btn bx-open" data-act="psopen" data-key="act:psopen">' + ui.ic('list', 'sm') + ' A tervezés lépései</button>'; }
 

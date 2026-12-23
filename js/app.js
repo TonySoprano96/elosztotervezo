@@ -63,6 +63,7 @@
     link: '<circle cx="5" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 6h4a3 3 0 013 3v6a3 3 0 003 3"/>',
     fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', help: '<path d="M8.5 9a3.5 3.5 0 116 2.4c-1.3 1-2.5 1.6-2.5 3.1M12 18.5h.01"/>',
     side: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
+    bolt: '<path d="M13 3 5 14h6l-1 7 8-11h-6z"/>',
     more: '<path d="M12 5h.01M12 12h.01M12 19h.01"/>', print: '<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>', open: '<path d="M4 20h16M12 4v12M7 11l5 5 5-5"/>'
   };
   function ic(n, cls) { return '<svg class="i ' + (cls || '') + '" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[n] + '</svg>'; }

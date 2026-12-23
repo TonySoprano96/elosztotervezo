@@ -66,18 +66,32 @@
     var c = pipeAt(home, id), had = c && (c.wires || []).filter(function (w) { return w.cs === cs; })[0]; return !!c && ET.setWires(home, id, cs, Math.max(0, Math.min((had ? had.n : 0) + n, ET.WIRE_MAX)));
   };
 
+  // ---- Kapcsoló és lámpa csöve ----
+  /* Az erek szerepe (ET.END_CORES), ha a cső egy kötődobozból egyetlen kapcsolóhoz vagy lámpához megy, tehát a kapcsolás a dobozban van; különben null.
+     Váltó- és keresztkapcsolónál csak akkor, ha a kör minden váltója, keresztje és lámpája ugyanabból a dobozból kap: különben a szálak a gerincen is mennek. */
+  ET.endCores = function (p, c, R) {
+    var home = p.home, a = ET.fittingById(home, c.a), b = ET.fittingById(home, c.b), box = a && a.kind === 'doboz' ? a : b && b.kind === 'doboz' ? b : null, f = box === a ? b : a, id, mates, kind; if (!box || !f || !(f.kind === 'lampa' || ET.FITTINGS[f.kind].tool === 'kapcsolo')) return null;
+    function pipes(x) { return home.pipes.filter(function (q) { return q.a === x.id || q.b === x.id; }); }
+    id = R.fits[f.id] && R.fits[f.id].circuit; if (!id || pipes(f).length !== 1 || (R.pipes[c.id] || []).length !== 1) return null;
+    mates = R.by[id].fits.map(function (x) { return ET.fittingById(home, x); }).filter(function (x) { return x.kind === 'lampa' || ET.FITTINGS[x.kind].tool === 'kapcsolo'; });
+    function here(x) { return pipes(x).some(function (q) { return q.a === box.id || q.b === box.id; }); }
+    if ((f.kind === 'valto' || f.kind === 'kereszt') && !mates.every(here)) return null; if (f.kind === 'lampa' && !mates.some(function (x) { return x.kind !== 'lampa' && here(x); })) return null;
+    kind = f.kind === 'lampa' && mates.some(function (x) { return x.kind === 'csillar' && here(x); }) ? 'lampa2' : f.kind; return ET.END_CORES[kind];
+  };
+
   // ---- Javaslat a csövön átmenő körökből ----
   /* Körönként fázis, nulla, föld: 3 szál, háromfázisú körnél 5, a kör keresztmetszetével. Nem módosít. R: az ET.homeCircuits eredménye, ha már megvan.
      { wires: a javaslat vagy null, three: van benne háromfázisú kör, skip: [{ no, cs }] a választékban nem szereplő keresztmetszetű körök, ezek nincsenek benne,
        live: kapcsoló vagy lámpa csöve: a kapcsolt és a játszószálakat a javaslat még nem tudja (TERV.md, 14. feladat),
+       end: kapcsoló vagy lámpa csöve, az erek száma az ET.END_CORES szerint,
        state: 'nincs': nincs mit javasolni; 'uj': még nincs vezeték a csőben; 'egyezik'; 'kezi': a felhasználó mást adott meg; 'valtozott': az átvétel óta megváltoztak a körök } */
   ET.wireOffer = function (p, id, R) {
-    var home = p.home, c = pipeAt(home, id), out = { wires: null, three: false, skip: [], live: false, state: 'nincs' }, list = []; if (!c) return out; R = R || ET.homeCircuits(p);
+    var home = p.home, c = pipeAt(home, id), out = { wires: null, three: false, skip: [], live: false, end: false, state: 'nincs' }, list = [], end; if (!c) return out; R = R || ET.homeCircuits(p); end = ET.endCores(p, c, R);
     (R.pipes[id] || []).forEach(function (k) {
       var q = R.by[k], cs = Number(q.dev.circuit.cs) || null, three = ET.is3P(q.dev); if (ET.WIRE_SIZES.indexOf(cs) < 0) { out.skip.push({ no: q.no, cs: cs }); return; }
-      if (three) out.three = true; list.push({ n: three ? 5 : 3, cs: cs });
+      if (three) out.three = true; list.push({ n: end ? end.length : three ? 5 : 3, cs: cs });
     });
-    out.wires = ET.wireList(list); out.live = [c.a, c.b].some(function (n) { var f = ET.fittingById(home, n); return !!f && (f.kind === 'lampa' || ET.FITTINGS[f.kind].tool === 'kapcsolo'); });
+    out.wires = ET.wireList(list); out.end = !!end; out.live = !end && [c.a, c.b].some(function (n) { var f = ET.fittingById(home, n); return !!f && (f.kind === 'lampa' || ET.FITTINGS[f.kind].tool === 'kapcsolo'); });
     out.state = !c.wires ? out.wires ? 'uj' : 'nincs' : same(c.wires, out.wires) ? 'egyezik' : c.offer && !same(c.offer, out.wires) ? 'valtozott' : out.wires ? 'kezi' : 'nincs'; return out;
   };
   // A javaslat átvétele a mostani tételek helyére. R: az ET.homeCircuits eredménye, ha már megvan

@@ -29,7 +29,9 @@ A bekötés kész terve és a korábban jóváhagyott számpéldák: `TERV-bekot
 - Sorrend: kiállások és körök → csövezés (itt nem kérdez vezetéket) → vezetékezés (javaslat minden csőbe egyszerre, ő javít) → szekrény. Egyik lépés sem zárja el a másikat.
 - A szekrény a lakás köreiből áll össze, gombnyomásra: a program kismegszakítókra és FI-kre tesz javaslatot, ő átnézi, és csak jóváhagyás után kerül be. Vezetéket nem köt.
 - Hány kör lehet egy FI alatt, és mi kerül mindig külön FI-re: tőle kérdezi (Beállítások: `rules.maxPerFi`, `rules.fiSet`, `rules.fiOwn`). Kód: `js/home-plan.js`, `js/home-plan-ui.js`.
-- Feltételezés: javaslatban szobánként egy világítási és egy dugaljkör, a kiállások külön; alapból minden kör FI alá kerül.
+- Szobánként egy világítási és egy dugaljkör, a nagyobb fogyasztók (tűzhely, bojler, klíma) külön kört kapnak (jóváhagyva, 2026-12-23). Feltételezés: alapból minden kör FI alá kerül.
+- Az egész lakás egyszerre (a felhasználó kérése, 2026-12-23: egyenként túl sok idő): az első három lépés egy gombnyomásra, `ET.autoHome` (`js/home-auto.js`). A meg nem adott csőméret a legkisebb, amelyikben a vezetékek elférnek. Kézi csőhöz, megadott körhöz, mérethez nem nyúl.
+- Feltételezés: a közös gerinc legfeljebb 32-es, ami abba nem fér, új gerincet kap; kapcsoló és lámpa csövében az erek száma a K5 táblázat szerint. A nyomvonal távolságai egy helyen: `ET.ROUTE` (`js/home-data.js`).
 
 ## Feltételezések
 

@@ -16,6 +16,7 @@ a telefon kezdőképernyőjére tehető, és első megnyitás után térerő né
 - Csövek falban, aljzatban, födémben: a fal mentén, 90 fokban, az aljzatban egyenesen is; méret csövenként (16–50 mm vagy saját), hossz számolva
 - Vezetékek csövenként: darab és keresztmetszet, telítettség a felhasználó táblázata szerint (`js/home-data.js`, `ET.PIPE_FILL`), javaslat a körökből
 - Körök hozzárendelése a szerelvényekhez, körönkénti szín és kiemelés
+- „Egész lakás elkészítése”: a lerakott szerelvényekből egy gombnyomásra körök, kötődobozok, csövek a szükséges mérettel és vezetékek; előbb átnézhető, egy lépésben visszavonható
 - Automatikus csövezés gombra: szobánként egy gerinccső és egy kötődoboz, onnan leágazás minden szerelvényhez; egy lépésben visszavonható, a kézi csövekhez nem nyúl
 - Az automatikus csövezésnél választható a közös gerinc (egy cső az első kötődobozig, onnan a többi szoba) és a felfűzött dugalj
 - Cső és vezeték hossza szakaszonként, a megadott csőméret, érszám és vezetékfajta szerint; átírható ráhagyással az anyagjegyzékbe és a kör kábelhosszába kerül. A kézzel beírt hosszt nem írja felül
