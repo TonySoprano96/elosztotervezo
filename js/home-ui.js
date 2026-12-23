@@ -1148,8 +1148,8 @@
   }
   function newWall() { return { id: ET.util.uid(), len: null, turn: null }; }
   function planClick(svg, e) {
-    if (mode() !== 'select') return; var n = numAt(svg, e.clientX, e.clientY), was = pad; closePad();
-    if (n) { if (!was || (n.op ? n.op !== was.op : sideOf(n, e.clientX, e.clientY).id !== was.wall)) openPad(n, e.clientX, e.clientY); return; } if (was) return; // a nyitott számbillentyűk mellé koppintva: Mégse
+    var n = numAt(svg, e.clientX, e.clientY), was = pad; closePad();
+    if (n) { if (!was || (n.op ? n.op !== was.op : sideOf(n, e.clientX, e.clientY).id !== was.wall)) openPad(n, e.clientX, e.clientY); return; } if (was || mode() !== 'select') return; // a nyitott számbillentyűk mellé koppintva: Mégse
     var at = pick(svg, e.clientX, e.clientY), hit = fitHit(svg, e.clientX, e.clientY, at), pipe = pipeUnder(svg, e.clientX, e.clientY, at, hit), grip = pickGrip(svg, e.clientX, e.clientY);
     if (grip && grip.end && !pipe && !hit && !(at && at.op && at.op.id !== grip.op)) return; // a nyílás pontjára koppintva a nyílás marad kiválasztva
     leaveOpening(); if (pipe) { openPipe(pipe); return; } if (hit) { ui.openSheet({ kind: 'fitting', id: hit.q.f.room, ft: hit.q.f.id }); return; } if (!at) { if (docked()) ui.closeSheet(); else if (kept) letGo(); return; }
@@ -1238,7 +1238,7 @@
   // ---------- Nyílás húzása ----------
   /* Ujjal HOLD_MS nyomva tartás után, egérrel és tollal azonnal. Húzás közben csak a rajz fölé kerül egy másolat, a terv az elengedéskor változik, egy lépésben.
      A megfogott elem a helyén marad (láthatatlanul), különben elveszne az érintés. */
-  var HOLD_MS = 400, SLOP = 10, PEN_SLOP = 6, held = null;
+  var HOLD_MS = 400, SLOP = 10, PEN_SLOP = 6, NUM_SLOP = 14, numSlop = false, held = null; // numSlop: a toll méretszámon ért le; a gyors koppintás közben elcsúszhat
   function hold(svg, x, y, at) {
     // a közös ajtó a helyükön maradó szobák között mozdul: a túloldalon ugyanannyival, ellenkező irányba. Ha a két oldala nem ér össze, csak ez az oldal
     var fit = layout(ui.plan()).doors.some(function (d) { return d.joined && (d.a.opening.id === at.op.id || d.b.opening.id === at.op.id); });
@@ -2413,13 +2413,15 @@
     if (out < 0) { r[i + 2] = b[i + 2] + 3; r[i] = r[i + 2] - 2 * FINGER; } else { r[i] = b[i] - 3; r[i + 2] = r[i] + 2 * FINGER; } return r;
   }
   /* A képernyő (x, y) pontján megnyomható méretszám (labelsOf: sc.nums), vagy null. Magán a számon a koppintás mindig az övé, hogy a pont vagy a nyílás
-     mellett is elérhető legyen; körülötte a megfogható pont, a szerelvény, a cső és a másik nyílás előbbre való. Húzni onnan is a grabAt szerint lehet. */
+     mellett is elérhető legyen; körülötte a megfogható pont, a szerelvény, a cső és a másik nyílás előbbre való. Húzni onnan is a grabAt szerint lehet.
+     Rajzoló eszköznél csak maga a szám nyomható meg, elkezdett falnál és csőnél az sem: ott a koppintás a következő pont. */
+  function halfway() { return pen.length > 0 || !!(laid && laid.back.length); }
   function numAt(svg, x, y) {
-    var S, px, py, best = null, g; if (mode() !== 'select' || !isHome(svg)) return null; S = sizeOf(svg); px = x - S.left; py = y - S.top;
+    var S, px, py, best = null, g, draws = mode() !== 'select'; if (draws && halfway() || !isHome(svg)) return null; S = sizeOf(svg); px = x - S.left; py = y - S.top;
     (sceneAt(svg).nums || []).forEach(function (q) {
       var h = q.hit, d = Math.hypot(Math.max(0, q.b[0] - px, px - q.b[2]), Math.max(0, q.b[1] - py, py - q.b[3])); if (px < h[0] || px > h[2] || py < h[1] || py > h[3] || best && d >= best.d) return; best = { q: q, d: d };
     });
-    if (!best) return null; if (best.d > 3 && (g = grabAt(svg, x, y, true)) && (g.grip || g.fit || g.pipe || g.op && g.op.op.id !== best.q.op)) return null; return best.q;
+    if (!best) return null; if (draws) return best.d <= 6 ? best.q : null; if (best.d > 3 && (g = grabAt(svg, x, y, true)) && (g.grip || g.fit || g.pipe || g.op && g.op.op.id !== best.q.op)) return null; return best.q;
   }
   // Közös méretvonalnál a kijelölt szoba fala, különben a megnyomáshoz közelebbi
   function sideOf(q, x, y) {
@@ -2440,7 +2442,10 @@
       rect = ET.isRect(r) && !(open && open.kind === 'room' && open.id === r.id && open.mode === 'walls'); // falanként megnyitott téglalapnál csak ez az egy fal, mint a lapon
       pad = { key: rect ? i % 2 ? 'room:width' : 'room:length' : 'room:len:' + s.id, kind: 'room', id: r.id, wall: s.id, title: label(p, r) + ', ' + (i + 1) + '. fal', sub: rect ? 'a szemközti ' + ((i + 2) % 4 + 1) + '. fallal együtt' : 'hossza', max: ET.DICT_LIMITS.wall.max, text: num(r.walls[i].len) };
     }
-    pad.fresh = true; pad.why = ''; var el = pad.el = document.createElement('div'); el.className = 'hd-pad'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', pad.title + ', ' + pad.sub);
+    buildPad();
+  }
+  function buildPad() {
+    pad.fresh = true; pad.why = ''; var el = pad.el = document.createElement('div'); el.className = 'hd-pad'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', pad.title + (pad.sub ? ', ' + pad.sub : ''));
     function K(k, text, cls, name) { return '<button type="button" data-act="hdpad" data-k="' + k + '"' + (cls ? ' class="' + cls + '"' : '') + (name ? ' aria-label="' + name + '"' : '') + '>' + text + '</button>'; }
     el.innerHTML = '<p class="to"><b>' + ui.esc(pad.title) + '</b><small>' + ui.esc(pad.sub) + '</small></p><p class="val" aria-live="polite"><b></b><span></span></p><p class="why" role="alert"></p><div class="keys">' +
       ['1', '2', '3'].map(function (k) { return K(k, k); }).join('') + K('del', svgIc('<path d="M8 5h13v14H8l-6-7z"/><path d="M12 9.5l5 5M17 9.5l-5 5"/>'), 'side', 'Utolsó számjegy törlése') + ['4', '5', '6'].map(function (k) { return K(k, k); }).join('') + K('no', 'Mégse', 'side') +
@@ -2448,17 +2453,37 @@
     document.body.appendChild(el); showPad();
   }
   function closePad() { if (!pad) return; var el = pad.el; pad = null; el.remove(); repaint(); }
+  /* Az adatlap és az eszközsáv számmezői. Ha már használtak tollat, a mezőre koppintva is a program számbillentyűi nyílnak: tollal koppintva az iPad
+     a kézírás-felismerést indítja, a rendszer billentyűzete nem jön fel. Ilyenkor a mező csak olvasható, az érték ugyanazon a change eseményen megy, mint a gépelt. */
+  var NUM_INPUT = '.lenf input, .hp-own input, .hp-level input';
+  function numInput(el) { var l = el && el.closest && el.closest('.lenf, .hp-own, .hp-level'); return l && l.querySelector('input'); }
+  function ownKeys() { if (penSeen) document.querySelectorAll(NUM_INPUT).forEach(function (i) { i.readOnly = true; i.setAttribute('inputmode', 'none'); }); }
+  function padInput() { return Array.prototype.filter.call(document.querySelectorAll(NUM_INPUT), function (i) { return i.getAttribute('data-key') === pad.key && i.offsetWidth; })[0]; }
+  function openField(i) {
+    var key = i.getAttribute('data-key'), u = i.parentNode.querySelector('i'); if (pad && pad.unit && pad.key === key) return; closePad();
+    pad = { key: key, unit: u ? u.textContent.trim() : 'm', title: i.getAttribute('aria-label'), sub: '', max: ET.DICT_LIMITS[/^room:op:(width|height)$/.test(key) ? 'width' : 'wall'].max, text: i.value.trim() }; pad.sub = pad.unit === 'm' ? '' : pad.unit + '-ben'; buildPad();
+  }
+  // A mező mellé, a képernyőn belülre. Ha a lap közben kicserélődött vagy bezárult, a mezővel együtt a billentyűk is eltűnnek
+  function placeField() {
+    if (!pad || !pad.unit) return; var i = padInput(), dlg, b, q, at; if (!i) { closePad(); return; } dlg = i.closest('dialog'); dlg = dlg && dlg.matches(':modal') ? dlg : document.body; if (pad.el.parentNode !== dlg) dlg.appendChild(pad.el);
+    b = i.parentNode.getBoundingClientRect(); b = [b.left, b.top, b.right, b.bottom]; q = document.getElementById('sheet'); q = q.open && q.contains(i) ? q.getBoundingClientRect() : null; // lehetőleg a lap mellé, hogy a többi mezője látszódjon
+    at = besides(pad.el.offsetWidth, pad.el.offsetHeight, q ? [q.left - 10, b[1] - 10, q.right + 10, b[3] + 10] : grown(b, 10), [8, 8, innerWidth - 8, innerHeight - 8], [grown(b, 6)], q ? [[[q.left, q.top, q.right, q.bottom], 100]] : []) || { x: Math.max(8, (innerWidth - pad.el.offsetWidth) / 2), y: Math.max(8, innerHeight - pad.el.offsetHeight - 8) };
+    pad.el.style.left = at.x.toFixed(1) + 'px'; pad.el.style.top = at.y.toFixed(1) + 'px';
+  }
+  function fieldDone() {
+    var i = padInput(), v = pad.unit === 'm' ? padText() : pad.text, same = pad.fresh; closePad(); if (!i || same) return; i.blur(); i.value = v; i.dispatchEvent(new Event('change', { bubbles: true }));
+  }
   // Mértékegység nélkül méter, mint a lapon; ha vessző nélkül az hihetetlenül sok lenne, akkor centi, végül milli (4,2 = 420 = 4200)
   function padText() {
     var t = pad.text, n = Number(t); return !t ? '' : t.indexOf(',') >= 0 || n * 1000 <= pad.max ? t + ' m' : n * 10 <= pad.max ? t + ' cm' : t + ' mm';
   }
   function showPad() {
     var el = pad.el, mm = ET.readLength(padText()); el.classList.toggle('fresh', pad.fresh); el.querySelector('.val b').textContent = pad.text || '0'; el.querySelector('.val b').classList.toggle('none', !pad.text);
-    el.querySelector('.val span').textContent = mm ? '= ' + metres(mm) : ''; el.querySelector('.why').textContent = pad.why; repaint();
+    el.querySelector('.val span').textContent = pad.unit && pad.unit !== 'm' ? pad.unit : mm ? '= ' + metres(mm) : ''; el.querySelector('.why').textContent = pad.why; repaint(); placeField();
   }
   // A szám mellé, a képernyőn belülre; ha a nézet miatt a szám épp nem látszik, a helyén marad
   function placePad(svg, sc, c, S) {
-    if (!pad) return; var r = find(ui.plan(), pad.id), q, at, w = pad.el.offsetWidth, h = pad.el.offsetHeight, it, soft = []; if (!r || pad.op && !byId(r.openings, pad.op) || pad.wall && !byId(r.walls, pad.wall) || mode() !== 'select') { closePad(); return; }
+    if (!pad || pad.unit) return; var r = find(ui.plan(), pad.id), q, at, w = pad.el.offsetWidth, h = pad.el.offsetHeight, it, soft = []; if (!r || pad.op && !byId(r.openings, pad.op) || pad.wall && !byId(r.walls, pad.wall) || mode() !== 'select' && halfway()) { closePad(); return; }
     q = sc.nums.filter(function (n) { return pad.op ? n.op === pad.op : n.sides && n.sides.some(function (s) { return s.id === pad.wall; }); })[0]; if (q) pad.b = [q.b[0] + S.left, q.b[1] + S.top, q.b[2] + S.left, q.b[3] + S.top]; if (!pad.b) return;
     it = sc.items.filter(function (i) { return i.room.id === pad.id; })[0]; if (it) soft = [[[(it.box.x0 - c.x) * c.k + S.w / 2 + S.left, (it.box.y0 - c.y) * c.k + S.h / 2 + S.top, (it.box.x1 - c.x) * c.k + S.w / 2 + S.left, (it.box.y1 - c.y) * c.k + S.h / 2 + S.top], 60]];
     // lehetőleg a rajz területén, hogy a menü és az eszközök látszódjanak
@@ -2475,6 +2500,7 @@
   }
   // Ugyanaz az út, mint az adatlap mezőjéé (field). Ha a méret nem jó, a lap és a terv is a régi marad, az ok itt látszik
   function padDone() {
+    if (pad.unit) { fieldDone(); return; }
     var v = padText(), open = padSheet(), s = open || { kind: pad.kind, id: pad.id, op: pad.op }, was, bad, key = pad.key, room = pad.wall && pad.id, r;
     if (pad.fresh) { if (!pad.why) closePad(); return; } if (!ET.readLength(v)) { pad.why = pad.text ? 'Ezt a méretet nem értem. Méterben vagy centiben írd, például 4,2 vagy 420.' : 'Írj be egy méretet, vagy válaszd a Mégsét.'; showPad(); return; }
     was = ET.util.clone({ bad: s.bad || {}, why: s.why || {}, wait: s.wait || {} }); field(key, v, s); bad = s.bad && s.bad[key] !== undefined;
@@ -2483,7 +2509,8 @@
   }
   // Gépen a billentyűzet is írja; máshová közben nem jut el
   function padType(e) {
-    if (!pad || e.ctrlKey || e.metaKey || e.altKey) return; var k = /^[0-9]$/.test(e.key) ? e.key : { ',': ',', '.': ',', Backspace: 'del', Delete: 'del', Enter: 'ok', Escape: 'no' }[e.key]; if (!k) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return; var f = document.activeElement; if (!pad && f && f.readOnly && f.matches(NUM_INPUT) && /^[0-9]$/.test(e.key)) openField(f);
+    if (!pad) return; var k = /^[0-9]$/.test(e.key) ? e.key : { ',': ',', '.': ',', Backspace: 'del', Delete: 'del', Enter: 'ok', Escape: 'no' }[e.key]; if (!k) return;
     e.preventDefault(); e.stopPropagation(); padKey(k);
   }
 
@@ -2557,7 +2584,7 @@
     /* Toll: a mozdulatát a pointer események viszik, ugyanazon az úton, mint az egérét; a touch párját, a kattintását és a tenyeret a js/pen.js szűri ki.
        stroke = { id, x, y: hol ért le, used: elmozdult-e }; csak a rajzon lent lévő tollé, a lebegő toll nem számít. */
     var seen = null, mine = root.Pen.use({
-      active: function () { return !!planSVG(); }, owns: function (el) { return !!el.closest && !!el.closest('#app .home-plan'); },
+      active: function () { return !!planSVG(); }, owns: function (el) { return !!el.closest && !!el.closest('#app .home-plan'); }, holds: function (el) { return !!el.closest && !!el.closest('.hd-pad'); },
       // Két ujjal koppintva visszavonás, hárommal újra; az ujjak apró mozdulata a nézetet sem viszi el
       tapStart: function () { seen = ET.util.clone({ cam: cam, near: near }); },
       tap: function (n) {
@@ -2565,7 +2592,12 @@
         said = n === 2 && backHalf(); if (said) ui.toast(said); else ui.step(n === 2); repaint();
       }
     });
-    function away(e, q) { var d = Math.max(Math.abs(e.clientX - q.x), Math.abs(e.clientY - q.y)); return e.pointerType === 'pen' ? d > PEN_SLOP : d >= 5; }
+    function away(e, q) { var d = Math.max(Math.abs(e.clientX - q.x), Math.abs(e.clientY - q.y)); return e.pointerType === 'pen' ? d > (numSlop ? NUM_SLOP : PEN_SLOP) : d >= 5; }
+    // Rajzoló eszköznél a számról induló érintés csak az első elmozdulásra rajzol: koppintva a szám átírása nyílik. Nyitott számbillentyűk mellett a koppintás azokat zárja be
+    function waitNum(svg, x, y) {
+      if (!pad && !numAt(svg, x, y)) return false;
+      grabWait = { x: x, y: y, timer: null, go: function () { dropWait(); closePad(); if (svg.isConnected) startDraw(svg, x, y); } }; return true;
+    }
     // A félbeszakadt mozdulat eldobása: a terv nem változik
     function abort() { if (act || stroke) ui.release(); touch = slide = drag = stroke = null; drop(); stopDraw(); }
     function plan(e) { return e.target.closest && e.target.closest('#app .home-plan'); }
@@ -2574,7 +2606,7 @@
     function start(e) {
       var svg = plan(e), fs = root.Pen.fingers(e.touches), f = fs[0], one = svg && fs.length === 1, sel = mode() === 'select'; touch = slide = null; drop(); stopDraw();
       if (svg && !sel) freeCam(svg);
-      if (one && !sel && fingerDraws()) { startDraw(svg, f.clientX, f.clientY); return; }
+      if (one && !sel && fingerDraws()) { if (waitNum(svg, f.clientX, f.clientY)) return; startDraw(svg, f.clientX, f.clientY); return; }
       if (one && sel) {
         var q = grabAt(svg, f.clientX, f.clientY) || {}; if (q.grip) { waitGrip(svg, f.clientX, f.clientY, q.grip); return; }
         if (q.fit) { waitFit(svg, f.clientX, f.clientY, q.fit); return; }
@@ -2622,7 +2654,8 @@
       eat = false; drag = null; var svg = e.pointerType !== 'touch' && e.button === 0 && plan(e), tip = e.pointerType === 'pen';
       if (tip) abort(); if (!svg) return; // amit a toll előtt letett tenyér kezdett, az elvész
       if (tip && root.Pen.owned(mine)) { stroke = { id: e.pointerId, x: e.clientX, y: e.clientY, used: false }; if (!penSeen) { penSeen = true; ui.store.set('et.pen', true); } } // a kapcsoló a mozdulat végén jelenik meg
-      if (mode() !== 'select') { freeCam(svg); startDraw(svg, e.clientX, e.clientY); return; }
+      numSlop = !!numAt(svg, e.clientX, e.clientY);
+      if (mode() !== 'select') { freeCam(svg); if (waitNum(svg, e.clientX, e.clientY)) return; startDraw(svg, e.clientX, e.clientY); return; }
       dropWait(); var q = grabAt(svg, e.clientX, e.clientY, tip) || {}; heat(svg, null); if (q.grip) { waitGrip(svg, e.clientX, e.clientY, q.grip); return; }
       if (q.fit) { waitFit(svg, e.clientX, e.clientY, q.fit, true); return; } if (q.pipe) { waitPipe(svg, e.clientX, e.clientY, q.pipe, true); return; }
       if (q.op) { held = hold(svg, e.clientX, e.clientY, q.op); return; }
@@ -2666,7 +2699,7 @@
     document.addEventListener('input', function (e) { if (e.target.id === 'dict-text') dictText(e.target); });
     document.addEventListener('change', function (e) { var k = e.target.getAttribute('data-key') || ''; if (k.indexOf('dict:') === 0) dictField(k.split(':'), e.target.value); });
     var dlg = document.getElementById('sheet'), pull = null;
-    dlg.addEventListener('focusin', function (e) { markWall(); if (docked() && e.target.matches('.hv input')) e.target.select(); }); // koppintás után rögtön az új méret írható
+    dlg.addEventListener('focusin', function (e) { markWall(); if (docked() && e.target.matches('.hv input') && !e.target.readOnly) e.target.select(); }); // koppintás után rögtön az új méret írható
     dlg.addEventListener('focusout', function () { setTimeout(markWall, 0); });
     dlg.addEventListener('input', function (e) { var a = e.target.closest('.auto'); if (a) a.setAttribute('data-v', e.target.value || e.target.placeholder); });
     dlg.addEventListener('close', closed);
@@ -2681,6 +2714,18 @@
     });
     document.addEventListener('pointerdown', function (e) { if (pad && !plan(e) && !(e.target.closest && e.target.closest('.hd-pad'))) closePad(); }); // a rajzon a koppintás zárja be (planClick)
     window.addEventListener('keydown', padType, true);
+    // Tollal a gomb és a mező a felemeléskor szól, akkor is, ha a toll közben elcsúszott annyit, hogy a böngésző már nem küldene kattintást
+    var tipAt = null;
+    document.addEventListener('pointerdown', function (e) {
+      tipAt = null; if (e.pointerType !== 'pen') return; var i = numInput(e.target), k = e.target.closest && e.target.closest('.hd-pad [data-k]');
+      if (i && !penSeen) { penSeen = true; ui.store.set('et.pen', true); } if (i) ownKeys(); if (i || k && root.Pen.owned(mine)) tipAt = { id: e.pointerId, x: e.clientX, y: e.clientY, i: i, k: k };
+    });
+    document.addEventListener('pointerup', function (e) {
+      var q = tipAt; tipAt = null; if (!q || e.pointerId !== q.id || Math.hypot(e.clientX - q.x, e.clientY - q.y) > 2 * NUM_SLOP) return;
+      ui.release(); // a kattintás már nem ér ide, a rajz ne várjon rá
+      if (q.k) padKey(q.k.getAttribute('data-k')); else if (q.i.isConnected) openField(q.i);
+    });
+    document.addEventListener('click', function (e) { if (e.target.readOnly && e.target.matches(NUM_INPUT)) openField(e.target); });
     // A lap a fejlécénél fogva feljebb húzható, lefelé húzva bezárul
     dlg.addEventListener('pointerdown', function (e) { pull = docked() && !sideways() && e.target.closest('.sheet-head') && !e.target.closest('button, input') ? { y: e.clientY } : null; });
     document.addEventListener('pointermove', function (e) { if (pull) dlg.style.transform = e.clientY > pull.y ? 'translateY(' + (e.clientY - pull.y) + 'px)' : ''; });
@@ -2693,7 +2738,7 @@
     var box = document.getElementById('dict-text'); if (box && box.scrollHeight > box.clientHeight) box.style.height = box.scrollHeight + 'px'; // a hosszabb szöveg is látszódjon, a max-height-ig
     drop(); stopDraw(); var sh = ui.sheet(); document.getElementById('sheet').classList.toggle('mini', !!sh && !!sh.mini);
     var p = ui.plan(), hm = document.querySelector('#app .hm'), st = hm && hm.querySelector('.hm-stage'), host = hm && hm.querySelector('.hm-3d');
-    if (ui.sheet() || !planSVG() || curTool() !== 'select') kept = null; if (!planSVG()) closePad();
+    if (ui.sheet() || !planSVG() || curTool() !== 'select') kept = null; if (!planSVG() && !(pad && pad.unit)) closePad(); ownKeys(); placeField();
     if (hm) hm.classList.toggle('side', roomy() && document.getElementById('sheet').open && sideways());
     if (hm) fitItems(hm);
     if (!hm && laid && laid.back.length && !laid.told) { laid.told = true; leavePipe(); }
