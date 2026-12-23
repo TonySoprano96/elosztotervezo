@@ -42,11 +42,12 @@
    Szerkesztés: a mozdulatokat és a kijelölést a Home3D.show edit objektuma kezeli (js/home3d-edit.js); itt csak a kamera mozog, és minden mutató nyilvántartása (ps) itt van:
      down(x, y, fajta) → true: a mozdulat az övé, a kamera áll; utána move(x, y), up(x, y); tap(x, y): koppintás máshol (SLOP képpontnál kisebb elmozdulás); stop(): félbeszakadt (második ujj, megszakítás, bezárás);
      frame(): a képkocka elején, itt kérhet Home3D.move-ot; paint(view, lent van-e ujj): a kirajzolás után; escape() → true: ő kezelte.
-   Home3D.ask(): új képkocka kérése, Home3D.pan(dx, dy): eltolás képpontban, Home3D.keep([x, y, z], sx, sy): úgy tolja el a képet, hogy a hely a most érvényes képméretben az (sx, sy) képpontra essen.
+   snap(átváltja-e) → be van-e kapcsolva az igazodás.
+   Home3D.look() → a nézet { yaw, pit, zoom, pan }, look(nézet): visszaállítja. Home3D.ask(): új képkocka kérése, Home3D.pan(dx, dy): eltolás képpontban, Home3D.keep([x, y, z], sx, sy): úgy tolja el a képet, hogy a hely a most érvényes képméretben az (sx, sy) képpontra essen.
 
    Kamera és találat; a képernyőpont mindig CSS-képpont a kép bal felső sarkától, a hely mindig mm az ET.homeLayout rajzán, kerekítés nélkül.
    ET.home3dCamera(box, { yaw, pit, zoom, pan: [x, y] }, w, h) → kamera { r, u, c: jobbra, fel, a néző felé; T: a nézett pont; d: a távolsága; near: ennél közelebb nincs kép;
-     fo: nagyítás; w, h: a kép mérete; mm: egy képpont mm-ben a T távolságában; sp, dir, flat, L: a nézésirány az eltoláshoz, az ET.home3dAlpha-hoz és a fényhez }
+     fo: nagyítás; w, h: a kép mérete; mm: egy képpont mm-ben a T távolságában; xray: röntgen (a view.xray); sp, dir, flat, L: a nézésirány az eltoláshoz, az ET.home3dAlpha-hoz és a fényhez }
    ET.home3dSpot(kamera, [x, y, z]) → [sx, sy], vagy null, ha a pont a néző mögött van
    ET.home3dRay(kamera, sx, sy) → sugár { o: a szem helye, d: irány (egységvektor), near, far: a sugáron ettől eddig van kép }
    ET.home3dOn(modell, sugár, hol) → hol metszi a sugár a megadott síkot; húzáshoz. A sík a széleinél tovább tart, a kilógást az inside mutatja. null: nem metszi.
@@ -62,7 +63,11 @@
        room, wall, at, height: falban futó résznél a fal, amelyiknek a síkjában van, máshol csak a room, vagy null (két szoba között).
      Sorrend: tömör elem, majd nyílás üvege vagy üres része, majd cső, majd tömör fal és padló, végül áttetsző fal. A cső a takarásban is fogható, mert ott is látszik; a szerelvény a körén belül is megelőzi, a nyílás akkor, ha az ujj rajta áll, vagy közelebb van hozzá. Ami tömör fal, padló vagy másik elem mögött van, az nem találat.
      Szerelvények között az, amelyik fal mögött csak halványan látszik, akkor sem nyer a körön belüli, jól láthatóval szemben, ha az ujj rajta áll.
-     Ha az ujj nem pontosan szerelvényen áll, a körön belüli, látható elemek közül a legközelebbi nyer; nyíláson állva csak az a szerelvény, amelynek a közepe közelebb van, mint a nyílásé. */
+     Ha az ujj nem pontosan szerelvényen áll, a körön belüli, látható elemek közül a legközelebbi nyer; nyíláson állva csak az a szerelvény, amelynek a közepe közelebb van, mint a nyílásé.
+     Röntgennél (kamera.xray) minden fal áttetsző, tehát egyik sem fogja el, ami mögötte van, és semmi sem számít halványnak; a cső mindig látszik (hid: false). A padló ilyenkor is találat, mert mögötte csak cső lehet.
+
+   Röntgen: csak a rajz sorrendje és az áttetszőség más, a modell és a kész háromszögek ugyanazok, ezért ki- és bekapcsolásakor semmi nem készül újra. A rajzolandó részek w jele: 0: nyílás, 1: fal, 2: aljzat és padló, 3: szerelvény.
+     Sorrend: ajtók, ablakok tömören; az aljzat fátyla; élek (a hátsó falaké is); a falak fátyla; a csövek mindenen át, teljes színnel; végül a szerelvények, hogy a cső végén is látsszanak. Mindkét fátyol előbb csak mélységet ír, ezért nem halmozódik, és forgatáskor nem villog. */
 (function (root) {
   'use strict';
   var ET = root.ET;
@@ -374,8 +379,8 @@
 
   // view: csak a képhez, ezért az aljzat alja kimarad, mert a kamera mindig fölötte van
   /* Számgyűjtők: képkockánként újra használhatók, csak akkor nőnek, ha kevés a hely.
-     own: melyik elem számai hol vannak: [{ id: az ownerOf neve, 'fal' vagy 'arnyek', from, to }], sorban, hézag nélkül */
-  function newSink(key) { return { key: key, a: new Float32Array(1024), n: 0, own: [] }; }
+     low: a falak részéből eddig tart az aljzat (a legalsó réteg az első); own: melyik elem számai hol vannak: [{ id: az ownerOf neve, 'fal' vagy 'arnyek', from, to }], sorban, hézag nélkül */
+  function newSink(key) { return { key: key, a: new Float32Array(1024), n: 0, low: 0, own: [] }; }
   function newPool(view) { return { view: !!view, faces: [], lines: [], shade: newSink(''), glass: newSink('') }; }
   // A sorrendjük a rajzolásé is, ettől függ az egy síkba eső élek képe: előbb az egyirányú falak szám szerint, utána a többi, ahogy jön
   function sinkOf(list, key) {
@@ -425,7 +430,8 @@
         var w = V[at + near[d]]; if (w === v || w && (v === 1 || w === 1) || view && v === 1 && d === 5) continue;
         var ax = d >> 1, s = d & 1 ? -1 : 1, up = s > 0 && ax === 2, capped = up && (w || zs[k + 1] === c.h), col = v === 1 ? up ? C.floor : C.slab : capped ? C.cap : C.wall, pair = v * 32768 + w;
         LO[0] = xs[i]; LO[1] = ys[j]; LO[2] = zs[k]; HI[0] = xs[i + 1]; HI[1] = ys[j + 1]; HI[2] = zs[k + 1];
-        face(faces[pair] || (faces[pair] = sinkOf(M.faces, w ? key(v) + '|' + key(w) : key(v))), ax, s, col, v === 1 ? up && c.room ? 1 : 0 : c.temp ? 2 : 0, !!c.room, c.room ? c.room.x : 0, c.room ? c.room.y : 0);
+        var to = faces[pair] || (faces[pair] = sinkOf(M.faces, w ? key(v) + '|' + key(w) : key(v)));
+        face(to, ax, s, col, v === 1 ? up && c.room ? 1 : 0 : c.temp ? 2 : 0, !!c.room, c.room ? c.room.x : 0, c.room ? c.room.y : 0); if (v === 1) to.low = to.n;
       }
     }
     // Élek: ahol a négy szomszédos rácselem nem sík felületet ad. A két legnagyobb különböző rácselem adja a kulcsot, a 3 alattiak egyformák
@@ -523,7 +529,7 @@
   }
 
   function meshInto(M, m, C, change) {
-    eachSink(M, function (k) { k.n = 0; k.own.length = 0; }); A4.fill(1);
+    eachSink(M, function (k) { k.n = k.low = 0; k.own.length = 0; }); A4.fill(1);
     if (!change || change.walls) { meshWalls(M, m, C); M.faces.concat(M.lines).forEach(function (k) { mark(k, 'fal'); }); }
     if (!change || change.shade) { meshShade(M, m); mark(M.shade, 'arnyek'); }
     var parts = change ? change.parts : m.parts; for (var i = 0; i < parts.length; i++) meshPart(M, parts[i], C);
@@ -585,7 +591,7 @@
       d = Math.max(R * 1.2, d * Math.max((X[1] - X[0]) / 2 / mx, (Y[1] - Y[0]) / 2 / my));
     }
     var dist = d / view.zoom; T[0] += view.pan[0]; T[1] += view.pan[1];
-    return { r: r, u: u, c: c, T: T, d: dist, near: Math.max(150, dist - R * 2.6), fo: FO, w: w, h: h, mm: 2 * dist / FO / h, sp: sp, dir: { x: -sy, y: -cy }, flat: cp, L: [-.8 * cy + .45 * sy, .8 * sy + .45 * cy, 0] };
+    return { r: r, u: u, c: c, T: T, d: dist, near: Math.max(150, dist - R * 2.6), fo: FO, w: w, h: h, mm: 2 * dist / FO / h, xray: !!view.xray, sp: sp, dir: { x: -sy, y: -cy }, flat: cp, L: [-.8 * cy + .45 * sy, .8 * sy + .45 * cy, 0] };
   };
   ET.home3dSpot = function (v, p) { var q = [p[0] - v.T[0], p[1] - v.T[1], p[2] - v.T[2]], z = v.d - dot(v.c, q); return z < v.near ? null : [v.w / 2 + dot(v.r, q) * v.fo * v.h / z / 2, v.h / 2 - dot(v.u, q) * v.fo * v.h / z / 2]; };
   ET.home3dRay = function (v, sx, sy) {
@@ -629,8 +635,8 @@
     return best;
   }
 
-  /* Végig a sugáron a falak és az aljzat rácsában. → { hit: az első tömör felület vagy null, clear: az előtte lévő áttetsző falak }, egy felület: { t, ax: erre a tengelyre merőleges, v, cell } */
-  function march(m, ray, alpha) {
+  /* Végig a sugáron a falak és az aljzat rácsában. → { hit: az első tömör felület vagy null, clear: az előtte lévő áttetsző falak }, egy felület: { t, ax: erre a tengelyre merőleges, v, cell }. through: a fal töve is áttetsző */
+  function march(m, ray, alpha, through) {
     var g = m.grid, S = [g.xs, g.ys, g.zs], out = { hit: null, clear: [] }, marks = [[ray.near, -1], [ray.far, -1]], was = 0;
     S.forEach(function (list, ax) { if (Math.abs(ray.d[ax]) > 1e-12) list.forEach(function (at) { var t = (at - ray.o[ax]) / ray.d[ax]; if (t > ray.near && t < ray.far) marks.push([t, ax]); }); });
     marks.sort(function (a, b) { return a[0] - b[0]; });
@@ -638,7 +644,7 @@
     for (var k = 1; k < marks.length; k++) {
       if (marks[k][0] - marks[k - 1][0] < 1e-7) { if (marks[k - 1][1] >= 0) marks[k][1] = marks[k - 1][1]; continue; }
       var p = along(ray, (marks[k][0] + marks[k - 1][0]) / 2), a = index(S[0], p[0]), b = index(S[1], p[1]), c = a < 0 || b < 0 || index(S[2], p[2]) < 0 ? null : g.cells[b * g.nx + a], v = g.cellAt(c, p[2]);
-      if (v && v !== was && k > 1) { var f = { t: marks[k - 1][0], ax: marks[k - 1][1], v: v, cell: c }; if (v < 3 || solid(alpha(g.keys[v - 3]))) { out.hit = f; return out; } out.clear.push(f); }
+      if (v && v !== was && k > 1) { var f = { t: marks[k - 1][0], ax: marks[k - 1][1], v: v, cell: c }; if (v === 1 || (v === 2 ? !through : solid(alpha(g.keys[v - 3])))) { out.hit = f; return out; } out.clear.push(f); }
       was = v;
     }
     return out;
@@ -707,14 +713,14 @@
   function deep(cam, p) { return cam.d - dot(cam.c, [p[0] - cam.T[0], p[1] - cam.T[1], p[2] - cam.T[2]]); }
 
   ET.home3dPick = function (m, cam, sx, sy, o) {
-    var radius = o && o.radius !== undefined ? o.radius : 22, list = targets(m), memo = {};
-    function alpha(key) { return memo[key] === undefined ? memo[key] = ET.home3dAlpha(key, cam.dir, cam.flat) : memo[key]; }
+    var radius = o && o.radius !== undefined ? o.radius : 22, list = targets(m), memo = {}, xray = cam.xray;
+    function alpha(key) { return xray ? 0 : memo[key] === undefined ? memo[key] = ET.home3dAlpha(key, cam.dir, cam.flat) : memo[key]; }
     function gap(p) { return Math.hypot(p[0] - sx, p[1] - sy); }
     // Fal mögött, csak halványan látszik-e: az előtte lévő áttetsző falak többet takarnak belőle, mint amennyit mutatnak
-    function dim(c, h) { return c.clear.reduce(function (k, f) { return f.t < h.t ? k * (1 - alpha(m.grid.keys[f.v - 3])) : k; }, 1) < .5; }
+    function dim(c, h) { return !xray && c.clear.reduce(function (k, f) { return f.t < h.t ? k * (1 - alpha(m.grid.keys[f.v - 3])) : k; }, 1) < .5; }
     // Ami egy képpontban látszik: az első tömör elem, az előtte lévő átlátszó részek és a felületek
     function cast(x, y) {
-      var ray = ET.home3dRay(cam, x, y), out = march(m, ray, alpha), end = out.hit ? out.hit.t : Infinity; out.ray = ray; out.first = null; out.soft = [];
+      var ray = ET.home3dRay(cam, x, y), out = march(m, ray, alpha, xray), end = out.hit ? out.hit.t : Infinity; out.ray = ray; out.first = null; out.soft = [];
       list.forEach(function (e) { e.solids.forEach(function (b) { var t = enter(ray, b); if (t !== null && t < end) { end = t; out.first = { e: e, t: t, part: b.kind }; } }); });
       list.forEach(function (e) { e.soft.forEach(function (b) { var t = enter(ray, b); if (t !== null && t < end) out.soft.push({ e: e, t: t, part: b.kind }); }); });
       out.soft.sort(function (a, b) { return a.t - b.t; }); out.end = end; return out;
@@ -749,7 +755,7 @@
 
     // a szerelvény és a nyílás megelőzi a csövet; a cső a falat, a padlót és azt a nyílást, amelyik az ujjtól távolabb van
     var tube = direct || best && best.h.e.small ? null : nearPipe(m, cam, sx, sy, radius, o && o.hidden, function (x) {
-      var q = ET.home3dSpot(cam, x.p), k = cast(q[0], q[1]), look = PIPES[x.g.on]; return k.end * -dot(k.ray.d, cam.c) < x.w - look.lift - look.deep / Math.max(.2, cam.sp);
+      if (xray) return false; var q = ET.home3dSpot(cam, x.p), k = cast(q[0], q[1]), look = PIPES[x.g.on]; return k.end * -dot(k.ray.d, cam.c) < x.w - look.lift - look.deep / Math.max(.2, cam.sp);
     });
     if (tube && !(best && best.d <= tube.off)) return pipeHit(tube);
     function pipeHit(x) {
@@ -802,6 +808,7 @@
   var PFS = 'precision highp float;uniform vec4 K;uniform float H,D,J,P;varying vec3 F;varying float R;void main(){vec2 f=F.xy/F.z;float x=f.x-clamp(f.x,0.,R);' +
     'if(D>1.5){float m=8.*P,t=mod(f.x+m*.5,m)-m*.5;x=abs(x)>0.&&abs(t)<abs(x)?x:t;}else if(D>.5){float m=16.*J,t=mod(f.x,m),l=9.*J;t=t<l?0.:min(t-l,m-t);x=abs(x)>0.?x:t;}' +
     'float o=K.a*clamp((H-length(vec2(x,f.y)))/J*1.4+.5,0.,1.);if(o<.004)discard;gl_FragColor=vec4(K.rgb*o,o);}';
+  var XRAY = { wall: .2, floor: .5, line: .55, shade: .5 }; // röntgen: a falak, az aljzat, a falak élei és az árnyék erőssége
   var NONE = [0, 0, 0], stat = { contexts: 0, live: 0, draws: 0, ms: 0 }; // méréshez és teszthez; ms: a legutóbbi képkocka programideje
 
   // A rajz színei: az alap (o), a csöveké ugyanabból a CSS-változóból, mint az alaprajzon, és a körök szerinti eltérés (look, vagy null):
@@ -832,14 +839,17 @@
     }
     function newSet() { return { fb: gl.createBuffer(), lb: gl.createBuffer(), pb: gl.createBuffer(), pipes: [], all: null, on: { faces: [], lines: [], shade: [], glass: [] }, whole: true }; }
     function space(t, n) { if (room[t].length < n) room[t] = new Float32Array(Math.ceil(n * 1.25)); return room[t]; }
+    function layer(id) { return id === 'fal' ? 1 : id.charAt(0) === 's' ? 3 : 0; } // a röntgen rétegei: 0: nyílás, 1: fal, 2: aljzat, 3: szerelvény
     // A pool tartalma a két tárolóba; az elemek helye megmarad, így egy elem az álló képből kihagyható
     function fill(set, use) {
       var F = 0, L = 0, all = { faces: [], lines: [], shade: [], glass: [] }, i, j; eachSink(pool, function (k) { F += k.n; }); pool.lines.forEach(function (k) { F -= k.n; L += k.n * 7; }); // egy él 6 szám, kirajzolva 6 csúcs × 7
       gl.bindBuffer(gl.ARRAY_BUFFER, set.fb); gl.bufferData(gl.ARRAY_BUFFER, F * 4, use); F = 0;
-      function add(list, k) { var at = F / STRIDE, key = k.key.split('|'); if (k.n) gl.bufferSubData(gl.ARRAY_BUFFER, F * 4, k.a.subarray(0, k.n)); F += k.n; k.own.forEach(function (o) { list.push({ k: key, id: o.id, from: at + o.from / STRIDE, n: (o.to - o.from) / STRIDE }); }); }
+      function add(list, k) { var at = F / STRIDE, key = k.key.split('|'); if (k.n) gl.bufferSubData(gl.ARRAY_BUFFER, F * 4, k.a.subarray(0, k.n)); F += k.n; k.own.forEach(function (o) {
+        var from = o.from; if (o.id === 'fal' && k.low) { list.push({ k: key, id: o.id, w: 2, from: at, n: k.low / STRIDE }); from = k.low; }
+        list.push({ k: key, id: o.id, w: layer(o.id), from: at + from / STRIDE, n: (o.to - from) / STRIDE }); }); }
       pool.faces.forEach(function (k) { add(all.faces, k); }); add(all.shade, pool.shade); add(all.glass, pool.glass);
       var l = space('l', L); L = 0; pool.lines.forEach(function (k) {
-        var at = L / 7, key = k.key.split('|'), e = k.a; k.own.forEach(function (o) { all.lines.push({ k: key, id: o.id, from: at + o.from, n: o.to - o.from }); });
+        var at = L / 7, key = k.key.split('|'), e = k.a; k.own.forEach(function (o) { all.lines.push({ k: key, id: o.id, w: layer(o.id), from: at + o.from, n: o.to - o.from }); });
         for (i = 0; i < k.n; i += 6) {
           var x = e[i], y = e[i + 1], z = e[i + 2], u = e[i + 3], v = e[i + 4], w = e[i + 5];
           for (j = 0; j < 6; j++, L += 7) { var end = j === 2 || j > 3; l[L] = end ? u : x; l[L + 1] = end ? v : y; l[L + 2] = end ? w : z; l[L + 3] = end ? x : u; l[L + 4] = end ? y : v; l[L + 5] = end ? z : w; l[L + 6] = j === 1 || j === 5 ? -1 : 1; }
@@ -865,11 +875,11 @@
       });
       gl.bindBuffer(gl.ARRAY_BUFFER, set.pb); gl.bufferData(gl.ARRAY_BUFFER, a.subarray(0, n), use); set.pipes = kinds; tubes = set;
     }
-    // Előbb a takart részek halványan, azután a látszók; mindkettő világos (sötét) szegéllyel, hogy a falon és a padlón is elváljon
+    // Előbb a takart részek halványan, azután a látszók; röntgennél mindenen át, teljes színnel; mindkettő világos (sötét) szegéllyel, hogy a falon és a padlón is elváljon
     function pipes(v) {
       var list = tubes.pipes.filter(function (b) { return b.n && !(v.hidden && v.hidden[b.on]); }); if (!list.length) return;
       use(pipe, tubes.pb, [['p', 3, 0], ['q', 3, 3], ['e', 2, 6]], 8, v); gl.uniform2f(pipe.u.S, v.w, v.h); gl.uniform1f(pipe.u.J, v.px);
-      [[gl.GREATER, .5, 0], [gl.LEQUAL, 1, .9]].forEach(function (z) {
+      (v.xray ? [[gl.ALWAYS, 1, .9]] : [[gl.GREATER, .5, 0], [gl.LEQUAL, 1, .9]]).forEach(function (z) {
         gl.depthFunc(z[0]); [0, 1].forEach(function (top) {
           if (!top && !z[2]) return; list.forEach(function (b) {
             var o = PIPES[b.on], c = top ? C[b.color || b.on] : C.edge, al = b.dim ? .22 : 1; gl.uniform1f(pipe.u.D, top ? o.dash : 0); gl.uniform1f(pipe.u.H, (o.half * (top ? b.f : b.f - 1) + (top ? 0 : 4)) * v.px); gl.uniform1f(pipe.u.P, b.f * v.px); gl.uniform1f(pipe.u.G, o.lift + o.deep / Math.max(.2, v.sp));
@@ -884,7 +894,7 @@
       set.whole = !Object.keys(skip).length && !Object.keys(shift).length; ['faces', 'lines', 'shade', 'glass'].forEach(function (t) {
         var list = set.on[t] = [], last = null; set.all[t].forEach(function (b) {
           if (skip[b.id] || !b.n) return; var x = shift[b.id] || NONE;
-          if (last && last.k === b.k && last.from + last.n === b.from && same(last.x, x)) last.n += b.n; else list.push(last = { k: b.k, from: b.from, n: b.n, x: x });
+          if (last && last.k === b.k && last.w === b.w && last.from + last.n === b.from && same(last.x, x)) last.n += b.n; else list.push(last = { k: b.k, w: b.w, from: b.from, n: b.n, x: x });
         });
       });
     }
@@ -905,24 +915,36 @@
       gl.depthMask(true); gl.colorMask(true, true, true, true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       // Mindkét tárolóból, ugyanabban a sorrendben: így a mozgó rész pontosan olyan, mintha az álló képben volna
       function faces(pick, fn) { [still, moving].forEach(function (set) { var list = pick(set); if (!list.length) return; use(face, set.fb, [['p', 3, 0], ['n', 3, 3], ['a', 3, 6], ['m', 4, 9]], STRIDE, v); gl.uniform1f(face.u.W, v.mm); gl.uniform3fv(face.u.L, v.L); gl.uniform3fv(face.u.E, C.temp); list.forEach(fn); }); }
-      function lines(clear) { [still, moving].forEach(function (set) {
-        var list = set.on.lines.map(function (b) { return { b: b, a: Math.max.apply(null, b.k.map(al)) }; }).filter(function (x) { return solid(x.a) !== clear; }); if (!list.length) return;
-        use(line, set.lb, [['p', 3, 0], ['q', 3, 3], ['s', 1, 6]], 7, v); gl.uniform4f(line.u.S, v.w, v.h, 1.1 * v.px, .00035); list.forEach(function (x) { gl.uniform4f(line.u.K, C.line[0], C.line[1], C.line[2], clear ? C.lineA * (.35 + .65 * x.a) : C.lineA); gl.uniform3fv(line.u.X, x.b.x); gl.drawArrays(gl.TRIANGLES, x.b.from, x.b.n); });
+      // look(b): milyen erős az él, vagy null: most nem kell
+      function lines(look, color) { [still, moving].forEach(function (set) {
+        var col = color || C.line, list = set.on.lines.map(function (b) { return { b: b, a: look(b) }; }).filter(function (x) { return x.a !== null; }); if (!list.length) return;
+        use(line, set.lb, [['p', 3, 0], ['q', 3, 3], ['s', 1, 6]], 7, v); gl.uniform4f(line.u.S, v.w, v.h, 1.1 * v.px, .00035); list.forEach(function (x) { gl.uniform4f(line.u.K, col[0], col[1], col[2], C.lineA * x.a); gl.uniform3fv(line.u.X, x.b.x); gl.drawArrays(gl.TRIANGLES, x.b.from, x.b.n); });
       }); }
+      function edges(clear) { return function (b) { var a = Math.max.apply(null, b.k.map(al)); return solid(a) === clear ? null : clear ? .35 + .65 * a : 1; }; }
+      // áttetsző felületek: előbb a mélységük, így egymáson át nem halmozódnak, és a forgatáskor nem villognak
+      function veil(pick, o) {
+        gl.enable(gl.CULL_FACE); gl.depthMask(true); gl.colorMask(false, false, false, false); faces(pick, function (x) { run(x.b || x, 1); });
+        gl.depthMask(false); gl.colorMask(true, true, true, true); faces(pick, function (x) { run(x.b || x, o || x.a); }); gl.disable(gl.CULL_FACE);
+      }
       function run(b, o) { gl.uniform1f(face.u.O, o); gl.uniform3fv(face.u.X, b.x); gl.drawArrays(gl.TRIANGLES, b.from, b.n); }
       // két fal közti lap csak akkor kell, ha az egyik áttetsző: a tömörebbé
       function walls(clear) { return function (set) { return set.on.faces.map(function (b) { var a = al(b.k[0]), o = b.k[1] ? al(b.k[1]) : 0; return { b: b, a: a, on: !b.k[1] || !solid(o) && a > o + .01 }; }).filter(function (x) { return x.on && solid(x.a) !== clear; }); }; }
+      if (v.xray) { through(); return; }
       gl.enable(gl.CULL_FACE); gl.disable(gl.BLEND); faces(walls(false), function (x) { run(x.b, 1); });
       gl.enable(gl.BLEND); gl.depthMask(false); gl.disable(gl.CULL_FACE); faces(function (set) { return set.on.shade; }, function (b) { run(b, C.shade); }); faces(function (set) { return set.on.glass; }, function (b) { run(b, .42); });
-      lines(false);
+      lines(edges(false));
       pipes(v); // az áttetsző falak ezután kerülnek rá, így azokon átlátszik
-      // áttetsző falak: előbb a mélységük, így egymáson át nem halmozódnak, és a forgatáskor nem villognak
-      var ghosts = walls(true); if (ghosts(still).length + ghosts(moving).length) {
-        gl.enable(gl.CULL_FACE); gl.depthMask(true); gl.colorMask(false, false, false, false); faces(ghosts, function (x) { run(x.b, 1); });
-        gl.depthMask(false); gl.colorMask(true, true, true, true); faces(ghosts, function (x) { run(x.b, x.a); });
-        gl.disable(gl.CULL_FACE); lines(true);
-      }
+      var ghosts = walls(true); if (ghosts(still).length + ghosts(moving).length) { veil(ghosts); lines(edges(true)); }
       gl.depthMask(true); stat.draws++;
+      // Röntgen; a két fal közti lapok itt nem kellenek
+      function through() {
+        function kind(w) { return function (set) { return set.on.faces.filter(function (b) { return b.w === w && !b.k[1]; }); }; }
+        gl.enable(gl.CULL_FACE); gl.disable(gl.BLEND); faces(kind(0), function (b) { run(b, 1); });
+        gl.enable(gl.BLEND); veil(kind(2), XRAY.floor); faces(function (set) { return set.on.shade; }, function (b) { run(b, C.shade * XRAY.shade); }); faces(function (set) { return set.on.glass; }, function (b) { run(b, .42); });
+        lines(function (b) { return b.w === 1 ? XRAY.line : null; }, C.cap); lines(function (b) { return b.w ? null : 1; }); veil(kind(1), XRAY.wall); pipes(v);
+        gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.CULL_FACE); gl.disable(gl.BLEND); faces(kind(3), function (b) { run(b, 1); });
+        gl.enable(gl.BLEND); gl.disable(gl.CULL_FACE); lines(function (b) { return b.w === 3 ? 1 : null; }); stat.draws++;
+      }
     }
     var freed = false;
     return { setup: setup, load: load, move: move, settle: settle, draw: draw, lost: function () { return gl.isContextLost(); }, free: function () { if (freed) return; freed = true; stat.live--; var x = gl.getExtension('WEBGL_lose_context'); if (x && !gl.isContextLost()) x.loseContext(); cv.width = cv.height = 1; } };
@@ -930,6 +952,7 @@
 
   // ---------- Az ablak ----------
   var SLOP = 8; // képpont: ennél kisebb mozdulat koppintás
+  var xray = false; // a röntgen állása; nézetváltáskor is megmarad
   var shut = null, now = null, now3 = null, hand = null; // now3: a nyitott kép frissítése, hand: a mozgatás hívásai
   function close() { if (shut) shut(); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -957,19 +980,22 @@
     var box = document.createElement('div'), only = null, was = JSON.stringify(home), model, live = null, next = null, broken = false, meter = null, eng = null, raf = 0, ps = {}, B = null, PIT = [.16, Math.PI / 2], yaw, pit, zm, pan, two = null, dark = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : { matches: false };
     box.className = 'v3-dlg h3-dlg'; box.setAttribute('aria-label', 'A lakás 3D-ben');
     box.setAttribute('role', 'region');
-    box.innerHTML = '<div class="h3-rooms" role="group" aria-label="Mi látszik"></div>' +
+    box.innerHTML = '<div class="h3-top"><div class="h3-rooms" role="group" aria-label="Mi látszik"></div><div class="h3-flips">' + (o.edit ? '<button type="button" class="btn h3-flip" role="switch" data-h3="snap" aria-label="Igazodás a falakhoz és a rácshoz"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v8a6 6 0 0012 0V4h-4v8a2 2 0 01-4 0V4zM6 8h4M14 8h4"/></svg></button>' : '') +
+      '<button type="button" class="btn h3-flip" role="switch" data-h3="xray" aria-label="Röntgen: áttetsző falak"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8" stroke-dasharray="3 2.4"/></svg><span>Röntgen</span></button></div></div>' +
       '<div class="h3-view"><canvas tabindex="0" role="img"></canvas><div class="h3-names" aria-hidden="true"></div><div class="h3-over"></div><div class="h3-off" role="alert" hidden></div>' + (/[?&]meres(&|=|$)/.test(location.search) ? '<div class="h3-meres" aria-hidden="true">Mérés: mozgasd a képet</div>' : '') + '</div><details class="h3-miss"><summary></summary><div></div></details>' +
       '<div class="v3-foot"><button type="button" class="btn" data-h3="out" aria-label="Kicsinyítés">−</button><button type="button" class="btn" data-h3="in" aria-label="Nagyítás">+</button><button type="button" class="btn" data-h3="top">Felülről</button><button type="button" class="btn" data-h3="home">Alapnézet</button></div>';
     function q(s) { return box.querySelector(s); }
     var cv = q('canvas'), names = q('.h3-names'), off = q('.h3-off'), miss = q('.h3-miss'); if (q('.h3-meres')) meter = gauge(q('.h3-meres'));
     q('.h3-view').addEventListener('gesturestart', function (e) { e.preventDefault(); }); // iPhone: az oldal nagyítása
 
+    // A két kapcsoló állása
+    function flips() { [['xray', xray], ['snap', !!o.edit && o.edit.snap()]].forEach(function (k) { var b = q('[data-h3="' + k[0] + '"]'); if (b) b.setAttribute('aria-checked', String(k[1])); }); }
     function fit() {
       var b = o.host.getBoundingClientRect(), sheet = document.querySelector('#sheet.beside[open]'), s = sheet && sheet.getBoundingClientRect(), low = !!s && s.left < b.left + b.width / 2 && s.top > b.top && s.bottom >= b.bottom - 1; // alul nyíló lap: a kép fölötte marad
       box.classList.toggle('h3-low', low); ['left', 'top', 'width', 'height'].forEach(function (k) { box.style[k] = (k === 'height' && low ? s.top - b.top : b[k]) + 'px'; }); var bar = o.host.parentNode.querySelector('.hm-bar'); if (bar) box.style.setProperty('--h3-bar', bar.offsetHeight + 'px'); }
     // Kirajzolás után: a hely és a lakás is változhatott
     function update(h, more) {
-      var text = JSON.stringify(h), key = keyOf(o); o = more; fit();
+      var text = JSON.stringify(h), key = keyOf(o); o = more; fit(); flips();
       if (text === was) { if (key !== keyOf(o) && eng && !eng.lost()) recolor(); ask(); return; } was = text; home = h;
       if (only && !home.rooms.some(function (r) { return r.id === only; })) only = null; list(); if (eng && !eng.lost()) { build(); ask(); }
     }
@@ -1038,7 +1064,7 @@
     function back(e) { if (shut !== end || e.target !== cv || !eng) return; if (!eng.setup()) return; off.hidden = true; names.hidden = false; q('.v3-foot').hidden = false; build(); ask(); }
     function again() { var c = cv.cloneNode(false); if (eng) eng.free(); cv.replaceWith(c); cv = c; bind(); begin(); }
 
-    function camera(w, h) { return ET.home3dCamera(B, { yaw: yaw, pit: pit, zoom: zm, pan: pan }, w, h); }
+    function camera(w, h) { return ET.home3dCamera(B, { yaw: yaw, pit: pit, zoom: zm, pan: pan, xray: xray }, w, h); }
     // A nevek a szobájuk közepén; ha kettő egymásra kerülne, a kisebb szobáé feljebb vagy lejjebb csúszik
     function place(v, w, h) {
       // csak azt írja át, ami változott
@@ -1111,7 +1137,7 @@
       var b = e.target.closest('button'), a = b && b.getAttribute('data-h3'); if (!b) return;
       if (b.hasAttribute('data-room')) { only = b.getAttribute('data-room') || null; zm = 1; pan = [0, 0]; Array.prototype.forEach.call(b.parentNode.children, function (x) { x.setAttribute('aria-pressed', String(x === b)); }); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); if (eng) { build(); ask(); } return; }
       if (b.hasAttribute('data-issue')) { o.fix(model.issues[Number(b.getAttribute('data-issue'))]); return; }
-      if (a === 'close') { o.leave(); return; } if (a === 'again') { again(); return; } if (!eng) return;
+      if (a === 'close') { o.leave(); return; } if (a === 'again') { again(); return; } if (a === 'snap') { o.edit.snap(true); flips(); return; } if (a === 'xray') { xray = !xray; flips(); ask(); return; } if (!eng) return;
       if (a === 'in') zoom(1.4); if (a === 'out') zoom(1 / 1.4); if (a === 'home' || a === 'top') B = model.box; if (a === 'home') reset(); if (a === 'top') { yaw = 0; pit = PIT[1]; zm = 1; pan = [0, 0]; } ask();
     });
     miss.addEventListener('toggle', ask);
@@ -1122,11 +1148,11 @@
       cancelAnimationFrame(raf); if (meter) meter.stop(); if (eng) eng.free(); eng = null; box.remove();
     }
     function move2() { if (o.host.isConnected) fit(); ask(); }
-    document.body.appendChild(box); shut = end; now3 = update; hand = { move: moveTo, drop: drop, cancel: cancel, ask: ask, pan: function (dx, dy) { move(dx, dy); ask(); }, keep: keep }; fit();
+    document.body.appendChild(box); shut = end; now3 = update; hand = { move: moveTo, drop: drop, cancel: cancel, ask: ask, pan: function (dx, dy) { move(dx, dy); ask(); }, keep: keep, look: function (l) { if (l) { yaw = l.yaw; pit = l.pit; zm = l.zoom; pan = l.pan.slice(); ask(); } return { yaw: yaw, pit: pit, zoom: zm, pan: pan.slice() }; } }; fit(); flips();
     window.addEventListener('resize', move2); document.addEventListener('visibilitychange', wake); if (dark.addEventListener) dark.addEventListener('change', theme);
     reset(); list(); bind(); begin(); cv.focus({ preventScroll: true });
   }
 
   root.Home3D = { show: show, close: close, stat: stat, view: function () { return now; },
-    move: function (home, what) { return !!hand && hand.move(home, what); }, drop: function () { return !!hand && hand.drop(); }, cancel: function () { if (hand) hand.cancel(); }, ask: function () { if (hand) hand.ask(); }, pan: function (dx, dy) { if (hand) hand.pan(dx, dy); }, keep: function (at, sx, sy) { if (hand) hand.keep(at, sx, sy); } }; // view: a most látható kép adatai, teszthez
+    move: function (home, what) { return !!hand && hand.move(home, what); }, drop: function () { return !!hand && hand.drop(); }, cancel: function () { if (hand) hand.cancel(); }, ask: function () { if (hand) hand.ask(); }, pan: function (dx, dy) { if (hand) hand.pan(dx, dy); }, keep: function (at, sx, sy) { if (hand) hand.keep(at, sx, sy); }, look: function (l) { return hand && hand.look(l); } }; // view: a most látható kép adatai, teszthez
 })(typeof globalThis !== 'undefined' ? globalThis : this);
