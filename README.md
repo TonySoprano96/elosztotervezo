@@ -124,6 +124,6 @@ A repó Settings → Pages oldalán: Source = „Deploy from a branch”, Branch
 Pár perc múlva elérhető: `https://<felhasználónév>.github.io/elosztotervezo/`.
 
 Új változat kiadásakor az `sw.js` elején a `VERSION` értékét növelni kell, hogy a telepített
-alkalmazások is frissüljenek (most `v8`). Ha új fájl kerül a programba, a `FILES` listába is fel kell venni, különben hálózat
+alkalmazások is frissüljenek (most `v9`). Ha új fájl kerül a programba, a `FILES` listába is fel kell venni, különben hálózat
 nélkül hiányozni fog. A telepített alkalmazás az első megnyitáskor még a régi változatot mutatja, közben letölti az újat;
 a következő megnyitáskor már az új indul.
