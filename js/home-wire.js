@@ -76,8 +76,8 @@
     out.wires = ET.wireList(list); out.live = [c.a, c.b].some(function (n) { var f = ET.fittingById(home, n); return !!f && (f.kind === 'lampa' || ET.FITTINGS[f.kind].tool === 'kapcsolo'); });
     out.state = !c.wires ? out.wires ? 'uj' : 'nincs' : same(c.wires, out.wires) ? 'egyezik' : c.offer && !same(c.offer, out.wires) ? 'valtozott' : out.wires ? 'kezi' : 'nincs'; return out;
   };
-  // A javaslat átvétele a mostani tételek helyére
-  ET.takeOffer = function (p, id) { var c = pipeAt(p.home, id), o = ET.wireOffer(p, id); if (!o.wires) return false; put(c, o.wires); c.offer = ET.util.clone(o.wires); return true; };
+  // A javaslat átvétele a mostani tételek helyére. R: az ET.homeCircuits eredménye, ha már megvan
+  ET.takeOffer = function (p, id, R) { var c = pipeAt(p.home, id), o = ET.wireOffer(p, id, R); if (!o.wires) return false; put(c, o.wires); c.offer = ET.util.clone(o.wires); return true; };
   // Eltérésnél: a mostani tételek maradnak, a program ehhez a változáshoz többet nem szól
   ET.keepWires = function (p, id) { var c = pipeAt(p.home, id), o = ET.wireOffer(p, id); if (o.state !== 'valtozott') return false; if (o.wires) c.offer = ET.util.clone(o.wires); else delete c.offer; return true; };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

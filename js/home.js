@@ -22,6 +22,8 @@
    cső    = { id, a, b: két szerelvény azonosítója (csomópont), runs: [{ on: 'fal' | 'aljzat' | 'fodem', pts: [töréspont] }], size: a cső mérete, egész mm; nincs ilyen mező, ha még nincs megadva,
             wires: [{ n: darab, cs: az ET.WIRE_SIZES egyike }] a benne futó egyerű vezetékek, keresztmetszetenként egy tétel, növekvő sorrendben; offer: ugyanilyen lista, az utoljára átvett
             javaslat, ebből látszik, ha a körök azóta megváltoztak; egyik mező sincs, ha nincs mit tárolni (js/home-wire.js),
+            circuit: egy kör készülékének azonosítója, csak ha a cső az automatikus csövezésnél ennek a körnek külön gerincként készült: más kör csak akkor megy benne, ha
+            másképp nem ér el az elosztóig (js/home-circuit.js),
             way: 'derek' | 'egyenes' az aljzatban; nincs ilyen mező a régi és az aljzatot nem érintő csőnél (ET.pipeWay) }
             – p.home.pipes, csak ha a felhasználó rajzolt csövet; depths: { aljzat, fodem } a tervben átírt mélység; below: a tervben átírt ET.PIPE_BELOW, csak új csőhöz. Elágazni csak csomópontban lehet: ott új cső indul.
             A runs az a-tól a b-ig sorban a felületek, mindegyiken a letett töréspontok; pont nélkül egyenesen megy. A falban:
@@ -147,7 +149,7 @@
      Az ismeretlen felület és hely null marad; az egymás utáni azonos pont, az üres falrész és a kettévágott azonos felület összevonva. */
   ET.fixPipe = function (c, ids, where, nodes) {
     c.a = nodes[text(c.a)]; c.b = nodes[text(c.b)]; if (!c.a || !c.b || c.a === c.b) return false;
-    fixId(c, ids); if (c.size !== undefined && (c.size = ET.pipeSizeOf(c.size)) === null) delete c.size; if (c.wires !== undefined && !(c.wires = ET.wireList(c.wires))) delete c.wires; if (c.offer !== undefined && !(c.offer = c.wires ? ET.wireList(c.offer) : null)) delete c.offer; if (c.way !== undefined && c.way !== 'derek' && c.way !== 'egyenes') delete c.way; var runs = objects(c.runs);
+    fixId(c, ids); if (c.size !== undefined && (c.size = ET.pipeSizeOf(c.size)) === null) delete c.size; if (c.wires !== undefined && !(c.wires = ET.wireList(c.wires))) delete c.wires; if (c.offer !== undefined && !(c.offer = c.wires ? ET.wireList(c.offer) : null)) delete c.offer; if (c.way !== undefined && c.way !== 'derek' && c.way !== 'egyenes') delete c.way; if (c.circuit !== undefined && !(c.circuit = text(c.circuit))) delete c.circuit; var runs = objects(c.runs);
     runs.forEach(function (r) {
       if (r.on !== 'fal' && !has(ET.PIPE_DEPTHS, r.on)) r.on = null;
       r.pts = objects(r.pts); r.pts.forEach(function (q) {
@@ -256,7 +258,7 @@
     });
     (home.pipes || []).slice().forEach(function (c) {
       if (!twin[c.a] || !twin[c.b] || c.runs.some(function (r) { return r.pts.some(function (q) { return q.room !== from.id; }); })) return;
-      c = ET.util.clone(c); delete c.offer; c.id = uid(); c.a = twin[c.a]; c.b = twin[c.b]; c.runs.forEach(function (r) { r.pts.forEach(function (q) { q.id = uid(); q.room = to.id; if ('wall' in q) q.wall = wallTo(q.wall); }); }); home.pipes.push(c);
+      c = ET.util.clone(c); delete c.offer; delete c.circuit; c.id = uid(); c.a = twin[c.a]; c.b = twin[c.b]; c.runs.forEach(function (r) { r.pts.forEach(function (q) { q.id = uid(); q.room = to.id; if ('wall' in q) q.wall = wallTo(q.wall); }); }); home.pipes.push(c);
     });
   };
 

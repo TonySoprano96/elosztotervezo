@@ -173,7 +173,7 @@ A darabszám minden csőszakaszon átírható.
 - [x] 13/f. Vezetékek a csőben: darabszám és telítettség (Szilveszter, 2026-12-23)
   - A vezeték nem külön vonalként látszik, hanem feliratként a csövön, például „32-es, 12 vezeték”; koppintásra a részletek. Csövenként megadható darab és keresztmetszet; ha a cső körhöz van rendelve, a program javasol, ő átírhatja
   - Csőméretek: 16, 20, 25, 32, 40, 50 mm és saját. Telítettség az alábbi, tőle kapott táblázattal: az alsó értékig rendben, a kettő között „szoros”, a felső fölött „nem fér el”, és nagyobb csövet ajánl; vegyesen arányosan összeadva (25-ösben 6 db 1,5-ös és 4 db 2,5-ös kb. 96%, rendben). Csak szól, nem tilt
-- [ ] 13/g. Automatikus csövezés gombnyomásra (Szilveszter szabálya, 2026-12-23)
+- [x] 13/g. Automatikus csövezés gombnyomásra (Szilveszter szabálya, 2026-12-23)
   - Az elosztótól szobánként egy gerinccső megy a szoba kötődobozáig, onnan ágaznak le a csövek a dugaljakhoz, kapcsolókhoz, kiállásokhoz. Egy szoba összes köre alapból egy közös gerinccsőben megy („egy csőbe lesz húzva. De ezt is lehessen változtatni”); ha nem fér el, a program szól
   - Feltételezés, általa még nem kifogásolt, átírható: a lámpa is a kötődobozból kap csövet; a doboz az ajtó közelében, 40 cm-rel a mennyezet alatt; a gerinc és a leágazás a falban
   - Kézi rajzolás mellett, nem helyette: csak gombra indul, a kézzel húzott csőhöz nem nyúl, egy lépésben visszavonható, utána szabadon szerkeszthető
