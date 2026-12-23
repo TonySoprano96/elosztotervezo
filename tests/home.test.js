@@ -973,6 +973,22 @@ t('Nyomvonal: szerelvény, fal és szoba törlésekor megmondja, mely csövek sz
   h = mk(); const c = ET.copyRoom(h.rooms[0]); h.rooms.push(c); ET.copyFittings(h, h.rooms[0], c); assert.strictEqual(h.pipes.length, 7); const [x, y] = h.pipes.slice(5), at = id => ET.fittingById(h, id); assert.deepStrictEqual([x, y].map(p => [at(p.a).room, at(p.b).room]), [[c.id, c.id], [c.id, c.id]]); assert.deepStrictEqual([SH(h, 5).len, SH(h, 6).len], [2000, 1500]); assert.strictEqual(y.runs[0].pts[0].wall, c.walls[0].id); assert.strictEqual(new Set(h.pipes.flatMap(p => [p.id, ...p.runs.flatMap(r => r.pts.map(k => k.id))])).size, 7 + 4); assert.deepStrictEqual(opened(copy(h)).home, h);
 });
 
+t('Csőméret: a lista egy helyen, alapméret nincs; egész mm-ben tárolódik, a hibás érték törlődik, a régi cső változatlan', () => {
+  assert.deepStrictEqual(ET.PIPE_SIZES, [16, 20, 25, 32]); const at = size => opened(PH([PP('p', 'e', 'd1', RN('aljzat'))].map(p => size === undefined ? p : { ...p, size }))).home.pipes[0];
+  assert(!('size' in at(undefined))); for (const [v, want] of [[16, 16], [40, 40], ['25', 25], [20.4, 20], ['32,0', 32]]) assert.strictEqual(at(v).size, want); for (const bad of [null, 0, -20, 'x', '', {}, [], true, NaN, 4, 201, 1e9]) assert(!('size' in at(bad)), String(bad));
+  const h = PH([PP('p', 'e', 'd1', RN('aljzat')), { ...PP('q', 'd1', 'd2', RN('fal')), size: 63 }]); assert.strictEqual(JSON.stringify(opened(copy(h)).home), JSON.stringify(h));
+  const r = ET.addPipe(h, { a: 'e', b: 'd2', runs: [RN('aljzat')], size: 20 }); assert.strictEqual(r.pipe.size, 20); assert(!('size' in ET.addPipe(h, { a: 'e', b: 'd3', runs: [RN('aljzat')] }).pipe)); const len = SH(h, 1).len; ET.addPipePoint(h, 'q', { run: 0, i: 0 }, { room: 'a', wall: 'a1', at: 4900, height: 300 }); ET.setPipeHeight(h, 'q', { height: 2300 }); assert.strictEqual(h.pipes[1].size, 63, 'szerkesztéskor megmarad');
+  assert.strictEqual(ET.setPipeSize(h, ['p', 'q'], 63), 1); assert.strictEqual(ET.setPipeSize(h, ['p', 'q'], 63), 0); assert.strictEqual(ET.setPipeSize(h, ['p'], null), 1); assert(!('size' in h.pipes[0])); assert(len > 0);
+  const m = PH([{ ...PP('p', 'd1', 'd2', RN('fal')), size: 25 }]), c = ET.copyRoom(m.rooms[0]); m.rooms.push(c); ET.copyFittings(m, m.rooms[0], c); assert.strictEqual(m.pipes[1].size, 25, 'szobamásoláskor is');
+  assert(ET.home3dPipes(m).parts.every(p => p.size === 25)); assert.strictEqual(ET.pipeWeight(undefined), 1); assert(ET.pipeWeight(16) < 1 && ET.pipeWeight(32) > ET.pipeWeight(25) && ET.pipeWeight(200) <= 1.8);
+});
+
+t('Csőméret: a kapcsolódó, méret nélküli csövek; az elosztón és a már megadott méretű csövön nem megy át', () => {
+  const h = PH([PP('p', 'e', 'd1', RN('aljzat')), PP('q', 'd1', 'd2', RN('fal')), PP('r', 'd2', 'g', RN('aljzat')), PP('s', 'e', 'd3', RN('aljzat')), PP('t', 'd3', 'l', RN('fodem'))]), of = id => ET.pipesUnsized(h, id).sort().join('');
+  assert.strictEqual(of('p'), 'qr'); assert.strictEqual(of('r'), 'pq'); assert.strictEqual(of('s'), 't', 'a másik kör az elosztónál nem'); h.pipes[1].size = 20; assert.strictEqual(of('p'), ''); assert.strictEqual(of('q'), 'pr'); assert.strictEqual(of('nincs'), '');
+  h.pipes.push(PP('u', 'd1', 'l', RN('fodem'))); assert.strictEqual(of('s'), 'ptu', 'a lámpán át');
+});
+
 // ---- 3D: kamera és találat ----
 const DEG = Math.PI / 180, cam3 = (m, yaw, pit, zoom = 1, pan = [0, 0], w = 810, h = 900) => ET.home3dCamera(m.box, { yaw, pit, zoom, pan }, w, h);
 // ismételhető véletlen
@@ -1094,6 +1110,52 @@ t('3D mozgatás: véletlen lépések egymás után, mindig az eredetihez képest
   }
 });
 
+t('3D mozgatás csövekkel: a mozgó állapot csövei és hibái pontosan a teljes újraszámoláséi; csak az érintett cső készül újra, a szerelvényhez kötött vele megy', () => {
+  const mk = () => { const h = MOVE3(); h.fittings.push(FT('e', 'eloszto', { wall: 'a4', at: 1500, height: 1500 })); h.pipes = [PP('p', 'e', 'd', RN('aljzat', SP('1', 1000, 1500))), PP('q', 'd', 'k', RN('fal', WP('2', 'a1', 3000, 2500), WP('3', 'a1', 4000, 2500))), PP('r', 'e', 'm', RN('fodem')), { ...PP('s', 'm', 'n', RN('aljzat', SP('4', 300, 2000, 'c'))), size: 25 }, PP('v', 'e', 'l', RN('fodem', SP('5', 700, 700)))]; return h; };
+  const full = (h, only) => ET.home3dHome(h, only || null), fit = (g, id) => g.fittings.find(f => f.id === id), pts = (g, i) => g.pipes[i].runs[0].pts;
+  const ok = (base, g, what, only, where) => { const text = JSON.stringify(g), m = ET.home3dMove(base, g, what), want = full(g, only), pure = ET.home3dPipes(g, only || null), pipeIssues = l => l.filter(e => e.what === 'pipe'); assert.deepStrictEqual(m.pipes, pure.parts, where); assert.deepStrictEqual(want.pipes, pure.parts, where); assert.deepStrictEqual(pipeIssues(m.issues), pure.issues, where); assert.strictEqual(JSON.stringify(g), text); return m; };
+  const h = mk(), base = full(h), was = JSON.stringify([h, base.pipes]), fresh = m => h.pipes.map(c => c.id).filter(id => m.tubes.made[id] !== base.tubes.made[id]).join('');
+  const go = (what, change) => { const g = copy(h); change(g); const m = ok(base, g, what, null, JSON.stringify(what)); return [m, ET.home3dChange(base, m)]; };
+  let [m, c] = go({ kind: 'szerelveny', id: 'd' }, g => { fit(g, 'd').at = 3300; pts(g, 1)[0].at = 3300; }); assert.strictEqual(fresh(m), 'pq'); assert.strictEqual(c.pipes, true); assert.strictEqual(m.grid, base.grid); const end = m.pipes.filter(p => p.pipe === 'p').pop().to; assert.deepStrictEqual([end.x, end.y, end.z], [3300, 0, 300]);
+  [m, c] = go({ kind: 'cso', id: 'p' }, g => { pts(g, 0)[0].x = 1444; }); assert.strictEqual(fresh(m), 'p'); assert.deepStrictEqual([c.pipes, c.walls, c.shade, c.skip, c.shift, c.parts], [true, false, false, {}, {}, []]); assert(m.pipes.some(p => p.pipe === 'p' && p.to.x === 1444));
+  [m, c] = go({ kind: 'cso', id: 's' }, g => { g.pipes[3].b = 'k'; }); assert.strictEqual(fresh(m), 's'); // másik szerelvényre kötve
+  [m] = go({ kind: 'cso', id: 'q' }, g => { pts(g, 1).forEach(q => { q.height = 2200; }); }); assert.strictEqual(fresh(m), 'q'); [m] = go({ kind: 'cso', id: 'q' }, g => { pts(g, 1)[0].height = null; }); assert(m.issues.some(e => e.pipe === 'q'));
+  [m, c] = go({ kind: 'nyilas', id: 'bk' }, g => { g.rooms[1].openings.find(o => o.id === 'bk').left = 1700; }); assert.deepStrictEqual([fresh(m), c.pipes, m.pipes === base.pipes], ['', false, true]);
+  [m] = go({ kind: 'fal', id: 'a3', room: 'a' }, g => ET.moveWall(g, 'a', 'a3', 370)); [m] = go({ kind: 'fal', id: 'a2', room: 'a' }, g => ET.moveWall(g, 'a', 'a2', -250)); assert(fresh(m).includes('r')); [, c] = go({ kind: 'cso', id: 'p' }, () => {}); assert.strictEqual(c.pipes, false);
+  assert.strictEqual(JSON.stringify([h, base.pipes]), was, 'az eredeti érintetlen');
+  // ismeretlen falvastagság, egymáshoz nem kötött szobák, hiányzó magasság; szobánként is
+  const R = rnd3(9), odd = [mk(), mk(), mk()]; odd[0].links[0].thick = null; odd[1].rooms[1].at = undefined; delete odd[1].rooms[1].at; odd[1].links = []; odd[1].rooms[2].height = null; odd[2].depths = { aljzat: 120, fodem: 90 }; let moved = 0;
+  for (const a of odd) for (const only of [null, 'a', 'b', 'c']) { const from = full(a, only); for (let i = 0; i < 24; i++) {
+    const g = copy(a), n = i % 4; let what; if (n === 0) { const f = g.fittings[Math.floor(R() * g.fittings.length)]; what = { kind: 'szerelveny', id: f.id }; if (f.on === 'fal') { f.at = Math.round(R() * 3000); f.height = Math.round(R() * 2700); } else f.x = Math.round(R() * 4000); }
+    else if (n === 1) { what = { kind: 'cso', id: 'q' }; pts(g, 1)[i % 2].height = Math.round(R() * 2700); pts(g, 1)[0].at = Math.round(R() * 4000); } else if (n === 2) { what = { kind: 'cso', id: 's' }; Object.assign(pts(g, 3)[0], { x: Math.round(R() * 4000), y: Math.round(R() * 3000), room: R() < .5 ? 'c' : 'b' }); }
+    else { const w = 'a' + (1 + Math.floor(R() * 4)); what = { kind: 'fal', id: w, room: 'a' }; if (ET.moveWall(g, 'a', w, Math.round(R() * 1200 - 400)) === null) continue; } ok(from, g, what, only, only + ' ' + i + JSON.stringify(what)); moved++;
+  } } assert(moved > 200, String(moved));
+});
+
+t('3D találat csövön: a legközelebbi cső, a helye és hogy hányadik része; a takart is fogható, a kikapcsolt nem; szerelvény és nyílás megelőzi', () => {
+  const h = FH([FT('e', 'eloszto', { wall: 'a4', at: 1500, height: 1500 }), FT('d', 'dugalj', { at: 3000 }), FT('k', 'dugalj', { room: 'b', wall: 'b2', at: 1500 })], [{ id: 'o', type: 'ajto', wall: 'a1', left: 1000, width: 900, height: 2100, hinge: 'bal', swing: 'ki' }]);
+  h.pipes = [PP('p', 'e', 'd', RN('fal', WP('1', 'a4', 1500, 2400), WP('2', 'a4', 3000, 2400), WP('3', 'a1', 3000, 2400))), PP('q', 'e', 'k', RN('aljzat')), { ...PP('r', 'd', 'k', RN('fodem')), size: 32 }];
+  const m = ET.home3dHome(h, null), c = cam3(m, .3, .7), legs = id => ET.pipeShape(h, h.pipes.find(x => x.id === id)).legs, say = g => [g.kind, g.id, g.leg, g.part, g.room, g.wall], near = (g, p, d = 2) => assert(Math.hypot(g.x - p[0], g.y - p[1], g.z - p[2]) < d, JSON.stringify([g.x, g.y, g.z, p]));
+  // minden rész három pontja: a hely mm-re a megérintett pont, a leg a pipeShape részének a sorszáma
+  let g; m.pipes.forEach(p => [.3, .5, .7].forEach(k => { const at = ['x', 'y', 'z'].map(q => p.from[q] + (p.to[q] - p.from[q]) * k); g = pick3(m, c, at, 0, 0, { radius: 0 }); if (!g || g.kind !== 'cso' || g.id !== p.pipe) return; near(g, at); assert.strictEqual(g.leg, p.leg); assert.strictEqual(legs(g.id)[g.leg].on, g.part); assert.strictEqual(g.item, p); p.seen = true; })); assert(m.pipes.filter(p => p.seen).length >= m.pipes.length - 2);
+  g = pick3(m, c, [2000, 0, 2400]); assert.deepStrictEqual(say(g), ['cso', 'p', g.leg, 'fal', 'a', 'a1']); near(g, [2000, 0, 2400]); assert(Math.abs(g.at - 2000) < 2 && Math.abs(g.height - 2400) < 2 && !g.hid && g.off === 0);
+  g = pick3(m, c, [2000, 0, 2400], 0, 12); assert.strictEqual(g.id, 'p'); assert(g.off > 5 && g.off < 12.1); assert.notStrictEqual((pick3(m, c, [2000, 0, 2400], 0, -40) || {}).id, 'p'); assert.strictEqual(pick3(m, c, [2000, 0, 2400], 0, 12, { radius: 0 }).kind, 'fal');
+  // az aljzatban: a helye a padló alatt, a szobája az, amelyik fölötte van; kikapcsolva nem fogható
+  const mid = [1500, 1500, -80]; g = pick3(m, c, mid); assert.deepStrictEqual([g.kind, g.id, g.part, g.room, g.wall, g.at], ['cso', 'q', 'aljzat', 'a', null, null]); near(g, mid, 5); assert.strictEqual(g.hid, false, 'a padló alatt futó cső a képen is a padlón látszik'); assert.strictEqual(pick3(m, c, mid, 0, 0, { hidden: { aljzat: true } }).kind, 'padlo'); assert.strictEqual(pick3(m, c, mid, 0, 0, { hidden: { fal: true } }).id, 'q');
+  // takarva: felülről a két szoba közti fal teteje alatt, és hátulról a tömör falon át
+  const top = cam3(m, 0, Math.PI / 2); g = pick3(m, top, [4060, 1500, -80]); assert.deepStrictEqual([g.kind, g.id, g.hid], ['cso', 'q', true]); near(g, [4060, 1500, -80], 5); assert.strictEqual(pick3(m, top, [4060, 1500, -80], 0, 0, { hidden: { aljzat: true } }).kind, 'fal');
+  // áttetsző falon át: a through megmondja, melyiken
+  const back = cam3(m, Math.PI, .4); assert(ET.home3dAlpha('2', back.dir, back.flat) < .2); g = pick3(m, back, [2000, 0, 2400]); assert.deepStrictEqual([g.kind, g.id], ['cso', 'p']); g = pick3(m, cam3(m, 0, .5), [1500, 1500, -80]); assert.deepStrictEqual([g.kind, g.id, g.through.map(x => x.wall)], ['cso', 'q', ['a3']]);
+  // a cső a dugaljban végződik: ott és a köre szélén a dugalj; az ajtón az ajtó; a cső a falat, a padlót előzi meg
+  const D = m.fittings.find(f => f.id === 'd'); for (const [dx, dy] of [[0, 0], [0, -15], [10, 10], [-15, 0]]) assert.strictEqual(pick3(m, c, [D.x, D.y, D.z], dx, dy).id, 'd');
+  const door = copy(h); door.pipes = [PP('x', 'e', 'd', RN('fal', WP('1', 'a4', 1500, 1000), WP('2', 'a4', 3000, 1000), WP('3', 'a1', 3000, 1000)))]; const n = ET.home3dHome(door, null), v = cam3(n, .3, .7); assert(n.pipes.some(p => p.from.z === 1000 && p.to.z === 1000)); assert.deepStrictEqual([pick3(n, v, [1450, 0, 1000]).id, pick3(n, v, [2400, 0, 1000]).id], ['o', 'x']);
+  const far = cam3(m, .3, .7, 1, [0, 0], 200, 200); assert.strictEqual(pick3(m, far, [1450, 0, 2400]).id, 'p', 'az ajtó fölött futó csövön állva a cső, pedig az ajtó is a körben van');
+  // két cső közül a közelebbi; közelről, a kamera mögé nyúló résszel is véges a hely
+  const two = FH([FT('a', 'dugalj', { at: 500 }), FT('b', 'dugalj', { at: 3500 })]); two.pipes = [1500, 1800].map((z, i) => PP('c' + i, 'a', 'b', RN('fal', WP('1' + i, 'a1', 500, z), WP('2' + i, 'a1', 3500, z)))); const w = ET.home3dHome(two, null), u = cam3(w, 0, .5, 1, [0, 0], 390, 600); assert.deepStrictEqual([1560, 1740].map(z => pick3(w, u, [2000, 0, z]).id), ['c0', 'c1']);
+  const R = rnd3(3); let hits = 0; for (let i = 0; i < 1000; i++) { const z = cam3(m, R() * 6.28, .16 + R() * 1.4, 1 + R() * 7, [R() * 4000 - 2000, R() * 2000 - 1000]), sx = R() * z.w, sy = R() * z.h; g = ET.home3dPick(m, z, sx, sy); if (!g || g.kind !== 'cso') continue; hits++; const s = ET.home3dSpot(z, [g.x, g.y, g.z]); assert(s && Math.abs(Math.hypot(s[0] - sx, s[1] - sy) - g.off) < 4.9, JSON.stringify([s, sx, sy, g.off])); assert(g.off <= 22 && g.leg >= 0); } assert(hits > 40, String(hits));
+  assert.strictEqual(ET.home3dPick(ET.home3dHome({ rooms: [], pipes: [] }, null), cam3(ET.home3d([], []), 0, 1), 100, 100), null);
+});
+
 t('3D találat: véletlen képpontokban ugyanazt adja, amit a kirajzolt háromszögek közül legelöl látni', () => {
   const C = Object.fromEntries('wall cap floor slab temp frame leaf metal glass board dark lamp'.split(' ').map((k, i) => [k, [i, i, i]])), S = ET.HOME3D_STRIDE, h = FOUR3(); h.rooms[3].height = 3000;
   h.fittings = [FT('1', 'dugalj', { room: 'n', wall: 'n1', at: 700, count: 3 }), FT('2', 'eloszto', { room: 'e', wall: 'e2', at: 500, height: 1500 }), CL('3', 'lampa', 1500, 1500, { room: 'n' }), CL('4', 'kiallas3', 1200, 1300, { room: 'h' }), FT('5', 'lampa', { room: 'h', wall: 'h2', at: 1500, height: 1900 })];
@@ -1147,6 +1209,78 @@ t('Nyomvonal szerkesztése: húzáskor másik falra kerülve a sarokba is jut po
   r = ET.setPipePointOn(h, 'p', '1', 'fodem', LAY(h)); assert.strictEqual(txt(), 'fodem a@2000,0'); assert.deepStrictEqual(SH(h).issues, []); r = ET.setPipePointOn(h, 'p', '1', 'fal', LAY(h)); assert.strictEqual(txt(), 'fodem  | fal a1@2000/1500 | fodem '); assert.deepStrictEqual(SH(h).issues, []);
   h = PH([PP('p', 'e', 'd1', RN('aljzat', SP('1', 500, 2000), SP('2', 3000, 2000)))]); r = ET.setPipePointOn(h, 'p', '2', 'fodem', LAY(h)); assert(r.whole); assert.strictEqual(txt(), 'fodem a@500,2000 a@3000,2000'); assert.deepStrictEqual(SH(h).issues, []);
   assert(ET.setPipeDepth(h, 'fodem', 70)); assert.deepStrictEqual(h.depths, { fodem: 70 }); assert(!ET.setPipeDepth(h, 'fodem', 70)); assert(ET.setPipeDepth(h, 'aljzat', 0)); assert.strictEqual(ET.pipeDepth(h, 'aljzat'), 0); assert(ET.setPipeDepth(h, 'aljzat', 80) && ET.setPipeDepth(h, 'fodem', null)); assert(!('depths' in h));
+});
+
+t('A fali cső alapmagassága: 40 cm-rel a mennyezet alatt, tervenként átírható; ismeretlen belmagasságnál nem talál ki értéket', () => {
+  assert.strictEqual(ET.PIPE_BELOW, 400); const h = PH([]); assert.strictEqual(ET.pipeBelow(h), 400); assert.deepStrictEqual(ET.pipeUnder(h, ['a'], 400), { height: 2300 }); h.rooms[1].height = 2500; assert.deepStrictEqual(ET.pipeUnder(h, ['a', 'b'], 400), { height: 2100 }, 'az alacsonyabb szerint'); h.rooms[1].height = null; assert.deepStrictEqual([ET.pipeUnder(h, ['a', 'b'], 400).code, ET.pipeUnder(h, ['a', 'b'], 400).room, ET.pipeUnder(h, ['a'], 2700).code], ['belmagassag', 'b', 'alacsony']);
+  assert(ET.setPipeBelow(h, 300)); assert(!ET.setPipeBelow(h, 300)); assert.strictEqual(ET.pipeBelow(h), 300); assert.strictEqual(opened(copy(h)).home.below, 300); assert(ET.setPipeBelow(h, null)); assert(!('below' in h)); assert(!('below' in opened({ rooms: [], below: 'x' }).home));
+  const runs = ET.pipeEnd(h, { a: 'e', runs: [] }, 'fal', ET.fittingById(h, 'd1'), { height: ET.pipeUnder(h, ['a'], 400).height, square: true }); assert.strictEqual(RUNS(runs), 'fal a1@500/2300 a1@4500/2300'); assert(ET.addPipe(h, { a: 'e', b: 'd1', runs }).ok); assert.strictEqual(xyz(SH(h)), '500 0 1500 | 500 0 2300 | 4500 0 2300 | 4500 0 300'); assert.strictEqual(SH(h).len, 800 + 4000 + 2000);
+  h.rooms[0].height = 3000; assert.strictEqual(SH(h).len, 6800, 'a meglévő nem változik'); assert.deepStrictEqual([ET.pipeHeight(h, h.pipes[0]).height, ET.pipeHeight(h, h.pipes[0]).under], [2300, 700]);
+});
+
+t('A cső magassága utólag: a padlótól vagy a mennyezet alatt, a végein függőlegesen; vissza a szerelvény magasságára; elutasítva nem változik', () => {
+  const txt = (h, i = 0) => RUNS(h.pipes[i].runs), H = (h, i = 0) => { const x = ET.pipeHeight(h, h.pipes[i]); return x && [x.height, x.under, x.mixed]; }, set = (h, to, id = 'p') => ET.setPipeHeight(h, id, to);
+  let h = PH([PP('p', 'e', 'd1', RN('fal', WP('1', 'a1', 4500, 1500)))]); assert.deepStrictEqual(H(h), [1500, 1200, false]); assert(set(h, { below: 400 }).ok); assert.strictEqual(txt(h), 'fal a1@500/2300 a1@4500/2300'); assert.strictEqual(h.pipes[0].runs[0].pts[1].id, '1'); assert(set(h, { height: 1500 }).ok); assert.strictEqual(txt(h), 'fal a1@4500/1500'); assert(set(h, { height: 300 }).ok); assert.strictEqual(txt(h), 'fal a1@500/300');
+  h = PH([PP('p', 'e', 'd3', RN('fal', WP('1', 'a1', 5000, 1500), WP('2', 'a2', 1000, 1000)))]); assert.deepStrictEqual(H(h), [null, null, true]); assert(set(h, { height: 2000 }).ok); assert.strictEqual(txt(h), 'fal a1@500/2000 a1@5000/2000 a2@1000/2000'); assert.deepStrictEqual(SH(h).issues, []);
+  // felületváltás után a fali pont magassága változik, a másik rész nem
+  h = PH([PP('p', 'e', 'd1', RN('aljzat', SP('1', 1000, 1000)), RN('fal', WP('2', 'a1', 3000, 500))), PP('q', 'e', 'd1', RN('aljzat'))]); assert(set(h, { below: 400 }).ok); assert.strictEqual(txt(h), 'aljzat a@1000,1000 | fal a1@3000/2300 a1@4500/2300'); assert.strictEqual(H(h, 1), null, 'csak függőleges része van a falban');
+  const was = copy(h); let r = set(h, { below: 2700 }); assert.deepStrictEqual([r.ok, r.code], [false, 'alacsony']); h.rooms[0].height = was.rooms[0].height = null; r = set(h, { below: 400 }); assert.deepStrictEqual([r.ok, r.code], [false, 'belmagassag']); assert.deepStrictEqual(h, was); assert.deepStrictEqual(H(h), [2300, null, false]); assert.strictEqual(set(h, { height: 1 }, 'nincs').ok, false);
+});
+
+t('Csövek 3D-ben: minden rész a számított helyén, tudja, melyik csőé; szobánként levágva; a hiányzó magasságú kimarad és jelez', () => {
+  const h = PH([PP('p', 'e', 'd1', RN('fal', WP('1', 'a1', 500, 2300), WP('2', 'a1', 4500, 2300))), PP('q', 'd2', 'g', RN('aljzat')), PP('r', 'e', 'l', RN('fodem'))]), get = only => ET.home3dPipes(h, only), was = copy(h);
+  let m = get(); assert.deepStrictEqual(m.issues, []); h.pipes.forEach(c => { const legs = ET.pipeShape(h, c).legs; assert.deepStrictEqual(m.parts.filter(x => x.pipe === c.id).map(x => [x.leg, x.on, x.from, x.to]), legs.map((g, i) => [i, g.on, g.from, g.to])); }); assert.deepStrictEqual(m.parts[1], { pipe: 'p', leg: 1, on: 'fal', from: { x: 500, y: 0, z: 2300 }, to: { x: 4500, y: 0, z: 2300 } });
+  m = get('b'); assert(m.parts.length > 0 && m.parts.every(x => x.pipe === 'q' && x.from.x >= 5120 && x.to.x >= 5120)); assert(m.parts.some(x => x.on === 'aljzat' && x.from.x === 5120 && x.from.z === -80)); assert(get('a').parts.every(x => x.from.x <= 5000 && x.to.x <= 5000)); assert.deepStrictEqual(h, was);
+  h.pipes[0].runs[0].pts[0].height = null; m = get(); assert.deepStrictEqual(m.parts.filter(x => x.pipe === 'p').map(x => x.leg), [2]); assert.deepStrictEqual(m.issues.map(e => [e.pipe, e.pt, e.what, e.level]), [['p', '1', 'pipe', 'warn']]); assert.deepStrictEqual(get('b').issues, []);
+  h.rooms[0].height = null; m = get(); assert(m.parts.every(x => [x.from, x.to].every(q => Number.isFinite(q.z)))); assert(!m.parts.some(x => x.pipe === 'r' && x.on === 'fodem')); assert(m.issues.some(e => e.pipe === 'r')); delete h.pipes; assert.deepStrictEqual(get(), { parts: [], issues: [] });
+});
+
+t('Fogópont, nyílás szélessége: a másik vége marad, nem lóg le és nem lóg a szomszédba; a közös ajtó túloldala a helyén nő', () => {
+  const O = { grid: 50, tol: 0 }, r = D('a', 0, 0, 4000, 3000, { openings: [OP('p', 'a1', 1000, 900), OP('q', 'a1', 2500, 600, 'ablak')] }), p = r.openings[0], was = JSON.stringify(r), S = (end, to, o = O, t = null) => { const g = ET.sizeOpening(r, p, end, to, t, o); return g && [g.left, g.width]; };
+  for (const [end, to, want] of [['jobb', 2130, [1000, 1150]], ['jobb', 9000, [1000, 1500]], ['jobb', 1200, [1000, 200]], ['jobb', -500, [1000, 50]], ['jobb', 1890, [1000, 900]], ['bal', 730, [750, 1150]], ['bal', -300, [0, 1900]], ['bal', 3000, [1850, 50]]]) assert.deepStrictEqual(S(end, to), want, end + ' ' + to);
+  assert.deepStrictEqual(S('jobb', 2430, { grid: 10, tol: 100 }), [1000, 1500], 'a szomszéd széléhez tapad'); assert.strictEqual(JSON.stringify(r), was, 'nem módosít');
+  p.width = 1000; r.openings[1].left = 1900; assert.deepStrictEqual(S('jobb', 1990), [1000, 900], 'ami belelógott, kihúzható'); assert.strictEqual(ET.sizeOpening(r, r.openings[1], 'jobb', 2600, null, O), null, 'a maradó vége sincs szabad helyen');
+  // közös ajtó: a túloldal bal széle úgy változik, hogy a szobák a helyükön maradnak
+  const mk = () => { const h = { rooms: [D('a', 0, 0, 4000, 3000, { openings: [OP('x', 'a2', 1000, 900)] }), D('b', 4120, 0, 3000, 3000)] }; ET.linkAcross(h, 'x'); return h; };
+  for (const [end, to, want] of [['jobb', 2200, [1000, 1200, 800]], ['bal', 600, [600, 1300, 1100]]]) {
+    const h = mk(), at = placeOf(h), t = ET.twinOf(h, 'x'), o = h.rooms[0].openings[0], g = ET.sizeOpening(h.rooms[0], o, end, to, t, O); assert.deepStrictEqual([g.left, g.width, g.tleft], want);
+    o.left = g.left; ET.setShared(h, 'x', 'width', g.width); t.opening.left = g.tleft; assert.deepStrictEqual(placeOf(h), at); assert(ET.homeLayout(h.rooms, h.links).doors[0].joined); assert.deepStrictEqual(ET.openingIssues(h.rooms[1], t.opening), []);
+  }
+  const h = mk(), t = ET.twinOf(h, 'x'); h.rooms[1].openings.push(OP('n', 'b4', 500, 300, 'ablak')); let g = ET.sizeOpening(h.rooms[0], h.rooms[0].openings[0], 'jobb', 2900, t, O); assert.deepStrictEqual([g.left, g.width, g.tleft], [1000, 1200, 800], 'a túloldali ablakig');
+  t.opening.width = 700; t.opening.left = 1200; const at = placeOf(h); g = ET.sizeOpening(h.rooms[0], h.rooms[0].openings[0], 'jobb', 2000, t, O); h.rooms[0].openings[0].left = g.left; ET.setShared(h, 'x', 'width', g.width); t.opening.left = g.tleft; assert.deepStrictEqual(placeOf(h), at, 'eltérő szélességről indulva sem mozdul a szoba');
+});
+
+t('Fogópont, a pontok helye: ahol elfér, a fal közepén; ajtóról lecsúszik; kis szobánál is legalább 44 képpontra vannak egymástól', () => {
+  const rect = (w, h, busy = []) => [[w / 2, 0, 1, 0, 0, -1, w], [w, h / 2, 0, 1, 1, 0, h], [w / 2, h, -1, 0, 0, 1, w], [0, h / 2, 0, -1, -1, 0, h]].map(([x, y, a, b, c, d, l], i) => ({ x, y, dir: { x: a, y: b }, out: { x: c, y: d }, half: l / 2, busy: i ? [] : busy }));
+  const xy = l => l.map(p => [p.x, p.y]), least = l => Math.min(...l.flatMap((a, i) => l.slice(i + 1).map(b => Math.hypot(a.x - b.x, a.y - b.y))));
+  assert.deepStrictEqual(xy(ET.spreadGrips(rect(300, 200), 44)), [[150, 0], [300, 100], [150, 200], [0, 100]]); assert.deepStrictEqual(ET.spreadGrips([], 44), []);
+  const [a] = ET.spreadGrips(rect(300, 200, [[-30, 30]]), 44); assert(a.y === 0 && Math.abs(a.x - 150) >= 52 && Math.abs(a.x - 150) <= 56, JSON.stringify(a)); assert.deepStrictEqual(xy(ET.spreadGrips(rect(100, 200, [[-50, 50]]), 44))[0], [50, 0], 'ha nincs szabad hely, középen marad');
+  for (const [w, h] of [[8, 8], [20, 30], [30, 200], [44, 44], [400, 12]]) { const l = ET.spreadGrips(rect(w, h), 44); assert(least(l) >= 44, w + '×' + h + ': ' + JSON.stringify(l)); }
+});
+
+t('Szerelvény húzása: ugyanazon a falon a fali cső függőleges szára vele megy, a vízszintes rész a magasságán marad; máshová tett pont nem mozdul', () => {
+  const txt = (h, i = 0) => RUNS(h.pipes[i].runs), up = () => PH([PP('p', 'e', 'd1', RN('fal', WP('1', 'a1', 500, 2300), WP('2', 'a1', 4500, 2300))), PP('q', 'd1', 'd3', RN('fal', WP('3', 'a1', 4500, 2300), WP('4', 'a1', 5000, 2300), WP('5', 'a2', 1000, 2300)))]);
+  let h = up(), was = copy(h); assert.strictEqual(ET.moveFitting(h, 'd1', { at: 4500 }), false); assert.strictEqual(ET.moveFitting(h, 'nincs', { at: 1 }), false); assert.deepStrictEqual(h, was);
+  assert(ET.moveFitting(h, 'd1', { room: 'a', on: 'fal', wall: 'a1', at: 3000 })); assert.deepStrictEqual([txt(h), txt(h, 1)], ['fal a1@500/2300 a1@3000/2300', 'fal a1@3000/2300 a1@5000/2300 a2@1000/2300'], 'mindkét csövén, a cső elejénél és végénél is'); assert.strictEqual(xyz(SH(h)), '500 0 1500 | 500 0 2300 | 3000 0 2300 | 3000 0 300'); assert.strictEqual(h.pipes[0].runs[0].pts[1].id, '2');
+  assert(ET.moveFitting(h, 'd1', { at: 4500 })); assert.deepStrictEqual(h, was, 'visszahúzva a régi');
+  // a máshová tett pont marad, akkor is, ha csak egy centire van; a szár közbülső pontja is vele megy
+  h = PH([PP('p', 'e', 'd1', RN('fal', WP('1', 'a1', 4490, 2300)))]); ET.moveFitting(h, 'd1', { at: 3000 }); assert.strictEqual(txt(h), 'fal a1@4490/2300'); h = PH([PP('p', 'd1', 'e', RN('fal', WP('1', 'a1', 4500, 1000), WP('2', 'a1', 4500, 2300), WP('3', 'a1', 2000, 2300), WP('4', 'a1', 4500, 2500)))]); ET.moveFitting(h, 'd1', { at: 3000 }); assert.strictEqual(txt(h), 'fal a1@3000/1000 a1@3000/2300 a1@2000/2300 a1@4500/2500');
+  // másik felületre váltó cső: a fali rész megy, az aljzatban lévő pont marad
+  h = PH([PP('p', 'd1', 'e', RN('fal', WP('1', 'a1', 4500, 100)), RN('aljzat', SP('2', 4500, 1000)))]); ET.moveFitting(h, 'd1', { at: 3000 }); assert.strictEqual(txt(h), 'fal a1@3000/100 | aljzat a@4500,1000'); h = PH([PP('p', 'e', 'd1', RN('aljzat', SP('2', 4500, 1000)))]); was = copy(h.pipes); ET.moveFitting(h, 'd1', { at: 3000 }); assert.deepStrictEqual(h.pipes, was);
+  // másik falra, mennyezetre: a cső pontjai maradnak, a hibát jelzi
+  h = up(); was = copy(h.pipes); assert(ET.moveFitting(h, 'd1', { room: 'a', on: 'fal', wall: 'a3', at: 1000 })); assert.deepStrictEqual(h.pipes, was); assert.strictEqual(codesOf(SH(h)), 'sik:error'); h.fittings[4] = FT('l', 'lampa', { at: 4500, height: 2000 }); assert(ET.moveFitting(h, 'l', { room: 'a', on: 'mennyezet', x: 10, y: 20 })); const l = h.fittings[4]; assert.deepStrictEqual([l.on, l.x, l.y, 'wall' in l, 'at' in l, 'height' in l], ['mennyezet', 10, 20, false, false, false]); ET.moveFitting(h, 'l', { room: 'a', on: 'fal', wall: 'a1', at: 700 }); assert.deepStrictEqual([l.at, l.height, 'x' in l], [700, null, false]);
+});
+
+t('Szerelvény húzása: egymás alatti szerelvényeknél és egybeeső pontnál is derékszögű marad, és visszahúzva ugyanaz', () => {
+  const txt = h => RUNS(h.pipes[0].runs); let h = PH([PP('p', 'e', 'd1', RN('fal', WP('1', 'a1', 500, 2300), WP('2', 'a1', 4500, 2300)))]);
+  ET.moveFitting(h, 'd1', { at: 500 }); assert.strictEqual(txt(h), 'fal a1@500/2300', 'a két szár egybeesik, a pont egyszer van meg'); assert.deepStrictEqual(opened(copy(h)).home, h); ET.moveFitting(h, 'd1', { at: 2000 }); assert.strictEqual(txt(h), 'fal a1@500/2300 a1@2000/2300'); assert.strictEqual(new Set(h.pipes[0].runs[0].pts.map(q => q.id)).size, 2);
+  ET.moveFitting(h, 'd1', { at: 500 }); ET.moveFitting(h, 'e', { at: 1000 }); assert.strictEqual(txt(h), 'fal a1@1000/2300 a1@500/2300'); h = PH([PP('p', 'e', 'd1', RN('fal'))]); ET.moveFitting(h, 'd1', { at: 600 }); assert.strictEqual(txt(h), 'fal ', 'pont nélküli csőbe nem tesz pontot');
+});
+
+t('Szoba és fal húzása: mely csövek mennek másképp', () => {
+  const h = PH([PP('p', 'e', 'd1', RN('aljzat')), PP('q', 'g', 'k', RN('aljzat')), PP('r', 'g', 'e', RN('aljzat'))]); h.rooms.push(D('c', 20000, 0, 3000, 3000)); h.fittings.push(FT('k', 'dugalj', { room: 'b', wall: 'b3' }), FT('m', 'dugalj', { room: 'c', wall: 'c1' }), FT('o', 'dugalj', { room: 'c', wall: 'c3' })); h.pipes.push(PP('s', 'm', 'o', RN('aljzat')));
+  const go = fn => { const x = copy(h), own = fn(x), was = ET.homeLayout(h.rooms); return ET.pipesMoved(x, was, ET.homeLayout(x.rooms), own).join(); };
+  assert.strictEqual(go(x => { ET.moveRooms(x, 'c', 100, 0); return 'c'; }), 's', 'a messzi szoba csöve egyedül'); assert.strictEqual(go(x => { ET.moveRooms(x, 'b', 100, 0); return 'b'; }), 'p,q,r', 'a közös fal túloldala is'); assert.strictEqual(go(x => { ET.moveWall(x, 'a', 'a2', 200); return 'a'; }), 'p,q,r');
 });
 
 console.log(n + ' lakásteszt rendben.');

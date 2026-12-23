@@ -9,3 +9,4 @@
 - KÖVETKEZIK: az 1. feladat, amikor a tollas munka 2. lépése és a lakástervező következő köre (12/b, 12/c, 13., 10.) lezárult; akkor ezek ágát előbb be kell olvasztani.
 - 2026-12-22: a lakástervező ága a tollas kezelés 1. lépésével (dffbbe2) beolvasztva; a teszt-ütközésnél mindkét oldal tesztje megmaradt. Teljes teszt rendben: 145 + 105 számítási, 152 lakás- és 188 szekrény-képernyőteszt.
 - 2026-12-22: a felhasználó négy Planimity-képe mintaként a TERV-3d.md döntései közé, a 10. és a 12. feladatba került (értelmezésünk, a megerősítésére vár).
+- 2026-12-23: a tollas szerkesztés 2. lépése és a 3D-s csövek (f00fcc0) beolvasztva; a csövek is részei a gyors mozgatásnak és a találatnak (kind: 'cso'). Medián 48 csővel, 1x / 4x: szerelvény 1,1 / 5,0, ajtó 2,4 / 12,5, külső fal 2,6 / 11,0, közös fal 2,9 / 13,8, cső 1,0 / 4,2 ms. Számítási tesztek 145 + 117, a 234 lakás-képernyőtesztből egy új volt hibás (a cső méretét a szoba neve takarta), javítva és külön újrafuttatva.

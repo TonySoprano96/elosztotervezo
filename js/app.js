@@ -29,6 +29,7 @@
   var aim = null;
   var grab = null; // ujjal vagy tollal megfogott készülék
   var stroke = null; // a toll mostani mozdulata a rajzon
+  var railOn = LS.get('et.rail', null); // a főmenü ikonsávként: true, false, vagy null, amíg a felhasználó nem választott
   var mouseDrag = !(window.matchMedia && matchMedia('(pointer: coarse)').matches);
   var app = document.getElementById('app');
   var dlg = document.getElementById('sheet');
@@ -53,6 +54,7 @@
     sheet: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 3v18"/>', tag: '<path d="M3 12V4h8l10 10-8 8z"/><path d="M7.5 7.5h.01"/>',
     link: '<circle cx="5" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 6h4a3 3 0 013 3v6a3 3 0 003 3"/>',
     fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', help: '<path d="M8.5 9a3.5 3.5 0 116 2.4c-1.3 1-2.5 1.6-2.5 3.1M12 18.5h.01"/>',
+    side: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
     more: '<path d="M12 5h.01M12 12h.01M12 19h.01"/>', print: '<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>', open: '<path d="M4 20h16M12 4v12M7 11l5 5 5-5"/>'
   };
   function ic(n, cls) { return '<svg class="i ' + (cls || '') + '" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[n] + '</svg>'; }
@@ -107,6 +109,11 @@
   }
   function undo() { typingKey = null; if (!hist.length) return; fut.push(JSON.stringify(P)); P = JSON.parse(hist.pop()); saveProject(); if (sel && !ET.find(P, sel)) sel = null; if (sheet && sheet.id && !shown(sheet.id)) closeSheet(); scheduleRender(); toast('Visszavonva'); }
   function redo() { typingKey = null; if (!fut.length) return; hist.push(JSON.stringify(P)); P = JSON.parse(fut.pop()); saveProject(); if (sheet && sheet.id && !shown(sheet.id)) closeSheet(); scheduleRender(); }
+  // Két ujjal koppintva visszavonás, hárommal újra
+  function tapStep(back) {
+    if (!(back ? hist : fut).length) { toast(back ? 'Nincs mit visszavonni.' : 'Nincs mit újra végrehajtani.'); return; }
+    if (back) undo(); else { redo(); toast('Újra végrehajtva'); }
+  }
   function shown(id) { return ET.find(P, id) || ET.findBar(P, id) || ET.findBusbar(P, id) || HomeUI.find(P, id); }
 
   function openProject(id) {
@@ -161,6 +168,7 @@
     if (!wiring.wire) { wiring.linked = false; wiring.tap = null; }
     if (wiring.done && wireIndex(wiring.done) < 0) wiring.done = null;
     document.body.classList.toggle('wiring', barShown()); document.body.classList.toggle('wiring-pick', barShown() && !!(wiring.src || wiring.wire)); document.body.classList.toggle('wiring-src', !!wiring.src);
+    railNow = railed(); document.body.classList.toggle('navrail', railNow); wideNow = HomeUI.wide();
     var html = view.name === 'home' ? homeView() : view.name === 'settings' ? settingsView() : view.name === 'nyomtat' ? docView() : view.name === 'felirat' ? labelsView() : view.name === 'egyvonalas' ? oneLineView() : projView();
     var wrap = app.querySelector('.cab-wrap'), left = wrap ? wrap.scrollLeft : 0;
     app.innerHTML = html; paint3d(); paintPath(); HomeUI.paint();
@@ -241,13 +249,22 @@
   }
 
   // ---------- Terv keret ----------
+  /* Széles képernyőn (gép, fekvő iPad) a bal főmenü ikonsávvá csukható. Amíg a felhasználó nem választott, a Lakás fülön magától ikonsáv, ha a teljes menü,
+     az elemlista és az adatlap mellett (210 + 240 + 390) nem maradna legalább 560 képpont a rajznak. */
+  var RAIL_BELOW = 1400, railNow = false, wideNow = false;
+  function railed() { return view.name === 'proj' && HomeUI.wide() && (typeof railOn === 'boolean' ? railOn : view.tab === 'lakas' && innerWidth < RAIL_BELOW); }
+  // Elforgatáskor, átméretezéskor; amíg egy mezőbe írnak, az elhagyásáig vár
+  function fitFrame() { var f = document.activeElement; if (view.name !== 'proj' || (railNow === railed() && wideNow === HomeUI.wide()) || (f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName))) return; scheduleRender(); }
+  window.addEventListener('resize', fitFrame); document.addEventListener('focusout', function () { setTimeout(fitFrame, 0); });
   function projView() {
     var res = ET.analyze(P, settings);
     var tabs = TABS.map(function (t) {
       var b = '';
       if (t.id === 'ellenorzes') b = res.count.error ? '<span class="badge">' + res.count.error + '</span>' : res.count.warn ? '<span class="badge warn">' + res.count.warn + '</span>' : '';
-      return '<a class="tab" href="#/p/' + P.id + '/' + t.id + '"' + (view.tab === t.id ? ' aria-current="page"' : '') + '><span class="tic">' + ic(t.icon) + b + '</span>' + t.name + '</a>';
+      var n = t.id === 'ellenorzes' ? res.count.error ? ', ' + res.count.error + ' hiba' : res.count.warn ? ', ' + res.count.warn + ' figyelmeztetés' : '' : '';
+      return '<a class="tab" href="#/p/' + P.id + '/' + t.id + '"' + (railNow ? ' aria-label="' + t.name + n + '" title="' + t.name + n + '"' : '') + (view.tab === t.id ? ' aria-current="page"' : '') + '><span class="tic">' + ic(t.icon) + b + '</span>' + t.name + '</a>';
     }).join('');
+    var say = railNow ? 'Menü kinyitása' : 'Menü összecsukása', fold = !wideNow ? '' : '<button type="button" class="nav-fold" data-act="rail" data-key="act:rail" aria-expanded="' + !railNow + '" aria-label="' + say + '" title="' + say + '">' + ic('side') + '<span>Összecsukás</span></button>';
     var body = { adatok: adatokTab, lakas: lakasTab, szekreny: szekrenyTab, korok: korokTab, ellenorzes: ellenorzesTab, anyag: anyagTab }[view.tab](res);
     return '<div class="proj"><header class="topbar">' +
       '<a class="icon-btn" href="#/" aria-label="Vissza a tervekhez">' + ic('back') + '</a>' +
@@ -255,13 +272,14 @@
       '<button class="icon-btn" data-act="undo" aria-label="Visszavonás"' + (hist.length ? '' : ' disabled') + '>' + ic('undo') + '</button>' +
       '<button class="icon-btn" data-act="redo" aria-label="Újra"' + (fut.length ? '' : ' disabled') + '>' + ic('redo') + '</button>' +
       '<button class="icon-btn" data-act="savefile" aria-label="Mentés fájlba">' + ic('save') + '</button></header>' +
-      '<div class="proj-body"><nav class="tabbar" aria-label="Terv részei">' + tabs + '</nav><main class="content' + (view.tab === 'lakas' ? ' fill' : '') + '">' + body + '</main></div></div>';
+      '<div class="proj-body"><nav class="tabbar" aria-label="Terv részei">' + fold + tabs + '</nav><main class="content' + (view.tab === 'lakas' ? ' fill' : '') + '">' + body + '</main></div></div>';
   }
 
   // ---------- Lakás (js/home-ui.js) ----------
   var HomeUI = window.HomeUI;
   HomeUI.init({
     esc: esc, ic: ic, inputF: inputF, selectF: selectF, segF: segF, toast: toast, commitOp: commitOp, openSheet: openSheet, closeSheet: closeSheet, render: scheduleRender,
+    undo: undo, redo: redo, step: tapStep, can: function (back) { return (back ? hist : fut).length > 0; },
     store: LS, pressing: function () { return pressing; },
     release: release, // rajzolás után nem kell a kattintásra várni
     now: flushRender, // azonnali kirajzolás: a kattintás közben kapott fókusztól jelenik meg a telefon billentyűzete
@@ -687,7 +705,7 @@
         '<div class="rail" data-row="' + r + '"' + (wl ? ' style="--up:' + wl.up[r] + 'px;--down:' + wl.down[r] + 'px"' : '') + '>' + devs + empties + (!tap ? '' : bars.filter(function (b) { return b.bar.row === r && b.bar.pos < M; }).map(function (b) {
           // a sín maga a vezetékek rajzán van, itt csak a megnyomható felülete
           var on = sheet && sheet.kind === 'bar' && sheet.id === b.bar.id;
-          return '<button type="button" class="comb ' + b.bar.side + (on ? ' sel' : '') + '" data-bar="' + esc(b.bar.id) + '" data-act="bar" data-id="' + esc(b.bar.id) + '" aria-label="' + esc(barName(b.bar)) + '"' + cell(b.bar.pos, Math.min(b.bar.len, M - b.bar.pos), 0) + '></button>';
+          return '<button type="button" class="comb ' + b.bar.side + (on ? ' sel' : '') + '" data-bar="' + esc(b.bar.id) + '" data-act="bar" data-id="' + esc(b.bar.id) + '" draggable="' + mouseDrag + '" aria-label="' + esc(barName(b.bar)) + '"' + cell(b.bar.pos, Math.min(b.bar.len, M - b.bar.pos), 0) + '></button>';
         }).join('')) + '</div></div>';
     }
     if (part[1] === total - 1) rows += laneHTML(total);
@@ -1379,10 +1397,13 @@
   function phases() { return ET.circuits(P).map(function (c) { return c.dev.circuit.phase; }); }
   function phaseText(was) { var n = phases().filter(function (x, i) { return x !== was[i]; }).length; return n ? ' ' + n + ' kör fázisa a sín szerint átállt.' : ''; }
   function setBarField(id, key, v) {
-    var was = phases(), patch = {}; patch[key] = v;
+    var patch = {}; patch[key] = v; setBar(id, patch);
+    flushRender(); revealSel();
+  }
+  function setBar(id, patch) {
+    var was = phases();
     var res = commitOp(function (p) { return ET.setBar(p, id, patch); });
     if (!res.ok) { toast(res.error, 6000); scheduleRender(); } else { var msg = (skipText(res.skipped) + phaseText(was)).trim(); if (msg) toast(msg, 8000); }
-    flushRender(); revealSel();
   }
   // Készülék vagy villás sín nélküli utolsó sorok elhagyása
   function dropRows(p, n) {
@@ -1396,6 +1417,7 @@
   }
   // t: a dropTarget eredménye
   function moveTo(id, t) {
+    if (t.bar) { if (t.stay) return false; setBar(id, { row: t.r, side: t.side, pos: t.pos }); return ET.findBar(P, id).pos === t.pos; }
     if (t.busbar) return !t.stay && commitOp(function (p) { return ET.moveBusbar(p, id, t.lane, t.pos, t.before); }).ok;
     if (!ET.find(P, id) || t.stay) return false;
     if (commitOp(function (p) { return t.pos === undefined ? ET.moveDevice(p, id, t.r, t.before) : ET.placeDevice(p, id, t.r, t.want, t.at); }).ok) { sel = id; return true; }
@@ -1494,6 +1516,7 @@
       case 'savefile': saveFile(id); break;
       case 'backup': backup(); break;
       case 'clearprices': if (confirm('Törlöd a teljes saját árlistát?')) { settings.prices = {}; saveSettings(); render(); } break;
+      case 'rail': railOn = !railed(); LS.set('et.rail', railOn); render(); break;
       case 'undo': undo(); break;
       case 'redo': redo(); break;
       case 'seg': {
@@ -1550,7 +1573,7 @@
       case 'add': addDevice(el.getAttribute('data-type')); break;
       case 'addmenu': openSheet({ kind: 'add' }); break;
       case 'newcircuit': addDevice('mcb'); break;
-      case 'close': closeSheet(); render(); break;
+      case 'close': if (sheet && HomeUI.docks(sheet)) HomeUI.keep(); closeSheet(); render(); break;
       case 'show': sel = ET.find(P, id) ? id : null; aim = { dev: id, pt: el.getAttribute('data-pt'), jump: true }; if (ET.isCore(aim) && !coresOn) { coresOn = true; LS.set('et.cores', true); } go('#/p/' + P.id + '/szekreny'); break;
       case 'csv': download(safeName(P.meta.customer) + '_anyagjegyzek.csv', ET.bomCsv(P, settings), 'text/csv;charset=utf-8'); break;
       case 'print': window.print(); break;
@@ -1698,6 +1721,18 @@
     t.x = rail.left + 2.5 + t.pos * one; t.w = t.m * one;
     return t;
   }
+  // Hová kerül az x, y pontra ejtett villás sín? A sor a legközelebbi, az oldal az, amelyikhez közelebb van. Eredmény: { bar: true, rail, r, side, pos, m, ok, stay, why }
+  function barTarget(id, x, y, dx) {
+    var b = ET.findBar(P, id), rail = null, best = Infinity, box, t, q, res;
+    app.querySelectorAll('.cab .rail').forEach(function (el) { var k = el.getBoundingClientRect(), d = Math.max(k.top - y, y - k.bottom, 0); if (el.querySelector('.dev, .slot') && d < best) { best = d; rail = el; } }); if (!rail) return null;
+    box = (rail.querySelector('.dev, .slot') || rail).getBoundingClientRect();
+    t = { bar: true, rail: rail, r: parseInt(rail.getAttribute('data-row'), 10), side: y < (box.top + box.bottom) / 2 ? 'top' : 'bottom', m: b.len, box: box };
+    t.pos = Math.min(Math.max(0, P.cabinet.modules - b.len), Math.max(0, Math.round((x - dx - rail.getBoundingClientRect().left - 3) / railPitch(rail))));
+    t.stay = t.r === b.row && t.side === b.side && t.pos === b.pos; if (t.stay) { t.ok = true; return t; }
+    var key = [id, t.r, t.side, t.pos].join(); if (!barSeen || barSeen.key !== key || barSeen.plan !== P) { q = U.clone(P); res = ET.setBar(q, id, { row: t.r, side: t.side, pos: t.pos }); barSeen = { key: key, plan: P, ok: res.ok, why: res.error }; }
+    t.ok = barSeen.ok; t.why = barSeen.why; return t;
+  }
+  var barSeen = null; // a legutóbb kipróbált hely, hogy egy helyen állva ne számoljon újra
   // Egy modul szélessége a közzel együtt (3 px keret, 1 px köz, mint az app.css-ben)
   function railPitch(rail) { return (rail.getBoundingClientRect().width - 5) / P.cabinet.modules; }
   // A célhely jele a rajzon: a készülék leendő helye, túltöltött sorban vonal a készülékek között
@@ -1707,6 +1742,10 @@
       if (t.stay) return;
       var into = app.querySelector('.cab-in'), ib = into.getBoundingClientRect(), k = document.createElement('span');
       k.className = 'drop-mark bus'; k.setAttribute('aria-hidden', 'true'); k.style.left = t.x - ib.left + 'px'; k.style.top = t.y - ib.top + 'px'; k.style.width = t.w + 'px'; into.appendChild(k); return;
+    }
+    if (t.bar) {
+      if (t.stay) return; var rr = t.rail.getBoundingClientRect(), z = document.createElement('span'), w1 = railPitch(t.rail); z.className = 'drop-mark comb-mark' + (t.ok ? '' : ' no'); z.setAttribute('aria-hidden', 'true');
+      z.style.left = 3 + t.pos * w1 + 'px'; z.style.width = t.m * w1 - 1 + 'px'; z.style.top = (t.side === 'top' ? t.box.top - 27 : t.box.bottom) - rr.top + 'px'; t.rail.appendChild(z); return;
     }
     t.rail.classList.add(t.ok ? 'drop' : 'full');
     if (!t.ok || t.stay) return;
@@ -1733,7 +1772,7 @@
   // Az iPhone a draggable elemet hosszú nyomásra maga kezdené húzni, az iPad tollnál is, ezért az csak egérnél él
   function setMouseDrag(on) {
     if (on === mouseDrag) return; mouseDrag = on;
-    app.querySelectorAll('.cab.tap .dev[data-id], .cab.tap .bb').forEach(function (d) { d.setAttribute('draggable', on); });
+    app.querySelectorAll('.cab.tap .dev[data-id], .cab.tap .bb, .cab.tap .comb').forEach(function (d) { d.setAttribute('draggable', on); });
   }
   ['pointerover', 'pointerdown'].forEach(function (n) {
     document.addEventListener(n, function (e) { setMouseDrag(e.pointerType === 'mouse'); }, true);
@@ -1746,6 +1785,10 @@
     app.querySelectorAll('.drop,.full').forEach(function (x) { x.classList.remove('drop', 'full'); });
     app.querySelectorAll('.drop-mark').forEach(function (x) { x.remove(); });
   }
+  // Ami a rajzon húzható: készülék, gyűjtősín, villás sín
+  var GRABS = '.dev[data-id], .bb, .comb[data-bar]';
+  function grabOf(el, g) { var bus = el.getAttribute('data-busbar'), bar = el.getAttribute('data-bar'); g.id = bus || bar || el.getAttribute('data-id'); g.bus = !!bus; g.bar = !!bar; g.el = el; return g; }
+  function besideGrab(x, y) { var el = dlg.open && !dlg.classList.contains('beside') && deviceAt(x, y); return el && el.closest(GRABS); }
   // A mozdulat vége vagy megszakítása: minden jelölés eltűnik, a terv nem változik
   function dropGrab() {
     var g = grab; grab = null; if (!g) return;
@@ -1758,15 +1801,19 @@
   function abortGrab() { var was = grab && grab.on; dropGrab(); if (was) grab = { dead: true }; }
   function pickUp() {
     dropPull(); // hosszan nyomva a készülék mozog, nem kötés indul
-    var g = grab, el = g.el; if (!el.isConnected || dlg.open) { grab = null; return; }
+    var g = grab, el = g.el;
+    if (g.under && dlg.open) { // az éppen írt mező értéke elmentődik, és a rajz újrarajzolása után ugyanazt fogja
+      leaveField(); closeSheet(); render(); el = g.el = Array.prototype.filter.call(app.querySelectorAll('.cab.tap ' + GRABS.split(', ').join(', .cab.tap ')), function (x) { return grabOf(x, {}).id === g.id; })[0]; if (!el) { grab = null; return; }
+    }
+    if (!el.isConnected || dlg.open) { grab = null; return; }
     var box = el.getBoundingClientRect(), rail = el.closest('.rail, .bb-lane'), copy = el.cloneNode(true); V3.copy(el, copy);
     ['data-act', 'data-id', 'id', 'title', 'aria-label'].forEach(function (n) { copy.removeAttribute(n); });
-    copy.classList.remove('sel'); copy.style.width = box.width + 'px'; copy.style.height = box.height + 'px'; if (g.bus) copy.style.left = copy.style.top = 0; copy.tabIndex = -1;
+    copy.classList.remove('sel'); copy.style.width = box.width + 'px'; copy.style.height = box.height + 'px'; if (g.bus || g.bar) copy.style.left = copy.style.top = 0; copy.tabIndex = -1;
     g.layer = document.createElement('div'); g.layer.className = 'grab-layer'; g.layer.setAttribute('aria-hidden', 'true');
     g.layer.innerHTML = '<div class="ghost tap" style="--m:' + P.cabinet.modules + ';width:' + rail.clientWidth + 'px"></div><div class="ghost-tip"></div>';
     g.ghost = g.layer.firstChild; g.tip = g.layer.lastChild; g.ghost.appendChild(copy);
     document.body.appendChild(g.layer); document.body.classList.add('grabbing'); el.classList.add('dragging');
-    g.on = true; g.w = box.width; g.h = box.height; g.dx = g.x - box.left; g.x0 = g.x; g.y0 = g.y; g.rx = g.ry = 0; g.moved = true; g.last = performance.now();
+    g.on = true; g.w = box.width; g.h = box.height; g.dx = Math.min(box.width, Math.max(0, g.x - box.left)); g.x0 = g.x; g.y0 = g.y; g.rx = g.ry = 0; g.moved = true; g.last = performance.now();
     if (navigator.vibrate) { try { navigator.vibrate(15); } catch (e) { /* nem kritikus */ } }
     g.raf = requestAnimationFrame(grabFrame);
   }
@@ -1796,7 +1843,7 @@
   function grabTarget() {
     var g = grab, v = visibleBand(), y = Math.min(Math.max(g.y, v.top), v.bottom), c = app.querySelector('.cab').getBoundingClientRect(), f = shown(g.id), best = null, bd = Infinity;
     if (!f || y < c.top - 16 || y > c.bottom + 16 || g.x < c.left - 40 || g.x > c.right + 40) return null;
-    if (g.bus) return busbarTarget(g.id, g.x, y, g.dx);
+    if (g.bus) return busbarTarget(g.id, g.x, y, g.dx); if (g.bar) return barTarget(g.id, g.x, y, g.dx);
     app.querySelectorAll('.cab-row').forEach(function (row) {
       var b = row.getBoundingClientRect(), d = Math.max(b.top - y, y - b.bottom, 0); if (d < bd) { bd = d; best = row; }
     });
@@ -1804,11 +1851,12 @@
   }
   function showTarget() {
     var g = grab, t = grabTarget(), x = g.x - g.dx, y = g.y - g.h - 44; // az ujj fölött, hogy a célhely jele látszódjon
-    markTarget(t, g.id);
+    // a jelek és a felirat csak új célhelynél változnak: képkockánként cserélve a böngésző az egész szekrényt újraszámolná
+    var key = t ? [t.r, t.ok, t.stay, t.pos, t.before, t.lane, t.side, t.y === undefined ? '' : Math.round(t.y - app.querySelector('.cab-in').getBoundingClientRect().top)].join() : '', fresh = key !== g.key; g.key = key; if (fresh) markTarget(t, g.id);
     g.ghost.style.transform = 'translate(' + x + 'px,' + y + 'px)';
-    g.layer.classList.toggle('bad', !!t && !t.ok);
-    g.tip.textContent = !t || t.stay ? 'Marad a helyén' : t.busbar ? laneName(t.lane).replace(/^a/, 'A') + ', ' + (t.pos + 1) + '. modultól' : (t.r + 1) + '. sor' + (t.ok ? '' : ': nincs elég hely');
-    var half = g.tip.offsetWidth / 2 + 8, tx = Math.min(Math.max(x + g.w / 2, half), innerWidth - half);
+    if (fresh) g.layer.classList.toggle('bad', !!t && !t.ok);
+    if (fresh) g.tip.textContent = !t || t.stay ? 'Marad a helyén' : t.bar ? (t.r + 1) + '. sor ' + (t.side === 'top' ? 'felül' : 'alul') + ', ' + (t.pos + 1) + '. modultól' + (t.ok ? '' : ': nem fér ide') : t.busbar ? laneName(t.lane).replace(/^a/, 'A') + ', ' + (t.pos + 1) + '. modultól' : (t.r + 1) + '. sor' + (t.ok ? '' : ': nincs elég hely');
+    if (fresh) g.half = g.tip.offsetWidth / 2 + 8; var half = g.half, tx = Math.min(Math.max(x + g.w / 2, half), innerWidth - half);
     g.tip.style.transform = 'translate(-50%,-100%) translate(' + tx + 'px,' + Math.max(y - 10, 40) + 'px)';
   }
 
@@ -1817,13 +1865,19 @@
     var on = Pen.fingers(e.touches), t = Pen.fingers(e.changedTouches)[0]; if (!t) return; // a tollat a pointer események viszik
     if (on.length > 1) { if (pull) { var was = pull.on; dropPull(); if (was) { dropGrab(); grab = { dead: true }; return; } } if (grab && !grab.dead) abortGrab(); return; }
     dropGrab(); dropPull();
-    var el = e.target.closest && e.target.closest('.dev[data-id], .bb'), bus = el && el.getAttribute('data-busbar');
+    var el = e.target.closest && e.target.closest(GRABS);
     startPull(e.target, t.clientX, t.clientY, t.identifier, e.timeStamp); if (pull && pull.picked) return; // a kijelölt pontról mindig kötés indul, a készülék marad
     if (!el || dlg.open) return;
-    grab = { id: bus || el.getAttribute('data-id'), bus: !!bus, el: el, touch: t.identifier, x: t.clientX, y: t.clientY, x0: t.clientX, y0: t.clientY, t0: e.timeStamp, timer: setTimeout(pickUp, HOLD_MS) };
+    grab = grabOf(el, { touch: t.identifier, x: t.clientX, y: t.clientY, x0: t.clientX, y0: t.clientY, t0: e.timeStamp, timer: setTimeout(pickUp, HOLD_MS) });
+  }, { passive: true });
+  // Nyitott szerkesztő mellett az érintés az ablaké: ha a rajz egy készülékén tartják, az ablak bezárul, és a készülék megemelkedik
+  dlg.addEventListener('touchstart', function (e) {
+    var t = Pen.fingers(e.changedTouches)[0], el; if (!t) return; if (Pen.fingers(e.touches).length > 1) { if (grab && !grab.dead) abortGrab(); return; }
+    dropGrab(); el = e.target === dlg && besideGrab(t.clientX, t.clientY); if (!el) return;
+    grab = grabOf(el, { under: true, touch: t.identifier, x: t.clientX, y: t.clientY, x0: t.clientX, y0: t.clientY, t0: e.timeStamp, timer: setTimeout(pickUp, HOLD_MS) });
   }, { passive: true });
   // Nem passzív: csak így tartható vissza a görgetés a megemelt készülék húzása közben. Előre kell felvenni, az iPhone a mozdulat közben felvettet nem veszi figyelembe.
-  app.addEventListener('touchmove', function (e) {
+  function onDragMove(e) {
     if (pull && pullMove(e, Array.prototype.filter.call(e.changedTouches, function (t) { return t.identifier === pull.touch; })[0])) return;
     if (!grab) return;
     if (grab.dead) { if (e.cancelable) e.preventDefault(); return; }
@@ -1831,8 +1885,8 @@
     if (grab.on) { if (e.cancelable) e.preventDefault(); if (t) { grab.x = t.clientX; grab.y = t.clientY; grab.moved = true; } return; }
     if (t && Math.max(Math.abs(t.clientX - grab.x0), Math.abs(t.clientY - grab.y0)) > SLOP) dropGrab(); // ez görgetés
     else if (t) { grab.x = t.clientX; grab.y = t.clientY; }
-  }, { passive: false });
-  app.addEventListener('touchend', function (e) {
+  }
+  function onDragEnd(e) {
     if (pull && pullEnd(e)) return;
     if (!grab) return;
     if (grab.dead) { if (e.cancelable) e.preventDefault(); if (!Pen.fingers(e.touches).length) grab = null; return; }
@@ -1842,13 +1896,15 @@
     // Ha a böngésző közben elakadt, a rövid koppintás vége is csak HOLD_MS után ér ide: az érintés valódi hossza dönt, különben elveszne
     if (e.timeStamp - grab.t0 < HOLD_MS && Math.max(Math.abs(t.clientX - grab.x0), Math.abs(t.clientY - grab.y0)) <= SLOP) { dropGrab(); cabTap(e.target, t.clientX, t.clientY); return; }
     grab.x = t.clientX; grab.y = t.clientY; finishGrab();
-  }, { passive: false });
+  }
+  [app, dlg].forEach(function (el) { el.addEventListener('touchmove', onDragMove, { passive: false }); el.addEventListener('touchend', onDragEnd, { passive: false }); el.addEventListener('touchcancel', dropAll); });
   // Letétel: a készülék vagy a sín a célhelyre kerül
   function finishGrab() {
     var id = grab.id, to = grabTarget();
     dropGrab(); if (!to) return;
     if (!moveTo(id, to)) return;
     flushRender();
+    if (to.bar) return;
     if (to.busbar) { [].forEach.call(app.querySelectorAll('.cab .bb'), function (x) { if (x.getAttribute('data-busbar') === id) revealX(x); }); return; }
     // a most letett készülék látszódjon: a sor végére kerülve ne csússzon ki oldalra, és a megjelenő gombsor se takarja el
     var bar = app.querySelector('.selbar'), dev = app.querySelector('.dev.sel'); if (!bar || !dev) return;
@@ -1858,7 +1914,6 @@
   }
   // Minden folyamatban lévő mozdulat megszakítása
   function dropAll() { stroke = null; dropGrab(); dropPull(); }
-  app.addEventListener('touchcancel', dropAll);
   document.addEventListener('visibilitychange', function () { if (document.hidden) dropAll(); });
   // Hosszú nyomásra a rendszer menüje se jelenjen meg
   document.addEventListener('contextmenu', function (e) { if (grab || (/^(touch|pen)$/.test(e.pointerType) && e.target.closest('.cab.tap'))) e.preventDefault(); });
@@ -2036,21 +2091,23 @@
   // used: a mozdulatból már húzás lett, vagy üres helyről indult; megszakítás után sem lesz belőle másik húzás vagy koppintás
   var cabPen = Pen.use({
     active: function () { return view.name === 'proj' && view.tab === 'szekreny'; },
-    owns: function (el) { return !dlg.open && !!el.closest && !!el.closest('#app .cab.tap'); } // nyitott ablak mellett a kattintás dönt: a mező értéke így nem vész el
+    owns: function (el) { return !dlg.open && !!el.closest && !!el.closest('#app .cab.tap'); },
+    holds: function (el) { return el === dlg && dlg.open && isDocked(); }, // nyitott szerkesztő mellett a rajz fölötti érintés az ablaké
+    tap: function (n) { release(); dropAll(); tapStep(n === 2); }
   });
   function penTrack(e) {
     var s = stroke; if (pull && pull.on) s.used = true;
     if (pull && pullMove(e, e)) { if (pull.on) s.used = true; return; }
     if (grab && grab.on) { grab.x = e.clientX; grab.y = e.clientY; grab.moved = true; return; }
     if (s.used || Math.max(Math.abs(e.clientX - s.x), Math.abs(e.clientY - s.y)) <= PEN_SLOP) return;
-    s.used = true; var el = s.target.closest('.dev[data-id], .bb'), bus = el && el.getAttribute('data-busbar'); if (!el) return;
-    grab = { id: bus || el.getAttribute('data-id'), bus: !!bus, el: el, touch: 'pen', x: s.x, y: s.y }; pickUp(); // ott fogja, ahol a toll leért
+    s.used = true; var el = s.beside ? besideGrab(s.x, s.y) : s.target.closest(GRABS); if (!el) return;
+    grab = grabOf(el, { under: s.beside, touch: 'pen', x: s.x, y: s.y }); pickUp(); // ott fogja, ahol a toll leért
     if (grab) { grab.x = e.clientX; grab.y = e.clientY; }
   }
   document.addEventListener('pointerdown', function (e) {
     if (e.pointerType !== 'pen') return;
     dropAll(); if (!Pen.owned(cabPen) || e.button !== 0) return;
-    stroke = { id: e.pointerId, target: e.target, x: e.clientX, y: e.clientY }; startPull(e.target, e.clientX, e.clientY, 'pen', e.timeStamp);
+    stroke = { id: e.pointerId, target: e.target, x: e.clientX, y: e.clientY, beside: e.target === dlg }; if (!stroke.beside) startPull(e.target, e.clientX, e.clientY, 'pen', e.timeStamp);
   });
   document.addEventListener('pointermove', function (e) { if (!stroke || e.pointerId !== stroke.id) return; if (Pen.down()) penTrack(e); else dropAll(); });
   document.addEventListener('pointerup', function (e) {
@@ -2060,6 +2117,7 @@
     dropPull(); if (grab && grab.on) { finishGrab(); return; }
     release(); press = null; if (s.used) return;
     var ae = document.activeElement; if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) ae.blur(); // mint a kattintásnál: az éppen írt érték elmentődik
+    if (s.beside) { besideTap(s.x, s.y); return; }
     cabTap(s.target.isConnected ? s.target : document.elementFromPoint(s.x, s.y) || app, s.x, s.y);
   });
   document.addEventListener('pointercancel', function (e) { if (stroke && e.pointerId === stroke.id) dropAll(); });
@@ -2070,8 +2128,8 @@
     if (Pen.owned(cabPen)) { e.preventDefault(); return; }
     if (pull && (pull.on || pullReady(pull, e.timeStamp))) { e.preventDefault(); return; }
     dropPull();
-    var d = e.target.closest && e.target.closest('.dev[data-id], .bb'); if (!d) return;
-    dragId = d.getAttribute('data-busbar') || d.getAttribute('data-id'); dragDx = e.clientX - d.getBoundingClientRect().left; d.classList.add('dragging');
+    var d = e.target.closest && e.target.closest(GRABS); if (!d) return;
+    dragId = grabOf(d, {}).id; dragDx = e.clientX - d.getBoundingClientRect().left; d.classList.add('dragging');
     try { e.dataTransfer.setData('text/plain', dragId); e.dataTransfer.effectAllowed = 'move'; } catch (er) { /* régi böngésző */ }
     setTimeout(function () { if (dragId) document.body.classList.add('grabbing'); }, 0); // a kijelölt készülék gombsora ne takarja az alsó sorokat
   });
@@ -2079,6 +2137,7 @@
   document.addEventListener('dragend', endDrag);
   function dragTarget(e) {
     if (dragId && P && ET.findBusbar(P, dragId)) return e.target.closest && e.target.closest('.cab.tap') ? busbarTarget(dragId, e.clientX, e.clientY, dragDx) : null;
+    if (dragId && P && ET.findBar(P, dragId)) return e.target.closest && e.target.closest('.cab.tap') ? barTarget(dragId, e.clientX, e.clientY, dragDx) : null;
     var rail = dragId && P && ET.find(P, dragId) && e.target.closest && e.target.closest('.rail'); return rail ? dropTarget(rail, dragId, e.clientX, e.clientY, dragDx) : null;
   }
   document.addEventListener('dragover', function (e) {
@@ -2091,16 +2150,17 @@
     e.preventDefault(); endDrag(); moveTo(id, t); // az újrarajzolás miatt a dragend elmaradhat
   });
 
-  dlg.addEventListener('click', function (e) {
-    if (e.target !== dlg || dlg.classList.contains('beside')) return;
-    var other = deviceAt(e.clientX, e.clientY);
+  dlg.addEventListener('click', function (e) { if (e.target === dlg && !dlg.classList.contains('beside')) besideTap(e.clientX, e.clientY); });
+  // Koppintás a nyitott szerkesztő melletti rajzra
+  function besideTap(x, y) {
+    var other = deviceAt(x, y);
     var bb = other && other.closest('.bb');
-    if (bb) { if (other.classList.contains('bb-h')) editBusbar(bb.getAttribute('data-busbar')); else { closeSheet(); cabTap(other, e.clientX, e.clientY); } }
+    if (bb) { if (other.classList.contains('bb-h')) editBusbar(bb.getAttribute('data-busbar')); else { closeSheet(); cabTap(other, x, y); } }
     else if (other && other.getAttribute('data-bar')) editBar(other.getAttribute('data-bar')); else if (other) {
       // a nyitott ablak mellől is köthető: a pontja sávját megnyomva az ablak bezárul, és a pont kijelölődik
-      if (bandPoint(other, e.clientX, e.clientY)) { closeSheet(); cabTap(other, e.clientX, e.clientY); } else editDevice(other.getAttribute('data-id'));
+      if (bandPoint(other, x, y)) { closeSheet(); cabTap(other, x, y); } else editDevice(other.getAttribute('data-id'));
     } else { closeSheet(); render(); }
-  });
+  }
   // Az éppen írt mező értéke sem veszhet el, ha az ablak a telefon Vissza gombjával vagy Escape-pel záródik
   function leaveField() { var el = document.activeElement; if (el && dlg.contains(el)) el.blur(); }
   dlg.addEventListener('cancel', function () { if (sheet && HomeUI.owns(sheet)) leaveField(); sheet = null; setTimeout(render, 0); });

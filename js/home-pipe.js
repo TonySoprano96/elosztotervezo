@@ -18,6 +18,8 @@
 
   // A cső mélysége ebben a tervben, mm. on: 'aljzat' vagy 'fodem'
   ET.pipeDepth = function (home, on) { var own = home && home.depths && home.depths[on]; return n(own) ? own : ET.PIPE_DEPTHS[on]; };
+  // Ennyivel megy az új fali cső a mennyezet alatt ebben a tervben, mm
+  ET.pipeBelow = function (home) { return home && n(home.below) ? home.below : ET.PIPE_BELOW; };
   // Minden cső minden töréspontja: a tervben lévő objektumok
   ET.pipePoints = function (home) {
     return (home.pipes || []).reduce(function (l, c) { return c.runs.reduce(function (m, r) { return m.concat(r.pts); }, l); }, []);
@@ -296,6 +298,16 @@
   }
   // A félkész cső (d: { a, runs }) magassága a falban ott, ahol tart; null: nem ismert
   ET.pipeLevel = function (home, d) { return ET.pipeStops(home, d).reduce(function (h, s) { return s.on === 'fal' && n(s.height) ? s.height : h; }, null); };
+  /* A mennyezet alatt below mm-rel, a kész padlótól mérve: { height }; több szobánál az alacsonyabb szerint, hogy a cső vízszintes maradjon.
+     Ahol nem számolható: { room: a szoba, code: 'belmagassag' (nem ismert) vagy 'alacsony', text } */
+  ET.pipeUnder = function (home, ids, below) {
+    var low = null, bad = null; home.rooms.forEach(function (r) {
+      if (bad || ids.indexOf(r.id) < 0) return; var name = ET.roomLabel(home.rooms, r);
+      if (r.height === null) bad = { room: r.id, code: 'belmagassag', text: 'Hiányzik a belmagasság: ' + name + '.' };
+      else if (r.height <= below) bad = { room: r.id, code: 'alacsony', text: 'Ez több, mint a belmagasság (' + name + ': ' + centi(r.height) + ').' };
+      else low = low === null ? r.height - below : Math.min(low, r.height - below);
+    }); return bad || { height: low };
+  };
   /* A félkész cső folytatása egy pontig (place: ET.aimPipe) vagy a to szerelvényig: az új runs; null: ott tart most is. on: a felület.
      o: { height: a falban ilyen magasan, null: ahogy eddig ment, square: lásd between } */
   ET.pipeTo = function (home, d, on, place, o) {
@@ -315,6 +327,69 @@
       i += add(stops[k - 1], stops[k], i); add(stops[k], stops[k + 1], i + 1); return q;
     });
   };
+  /* Egy szerelvény új helye. to: a megváltozó mezők: { at }, vagy az egész hely: { room, on, wall, at } vagy { room, on, x, y }. false, ha nem változott.
+     A cső vége követi. Ha a szerelvény ugyanazon a falon marad, a fali cső pontosan fölötte vagy alatta lévő töréspontjai is vele mennek a
+     magasságukon, így a szár függőleges marad; a többi pont nem mozdul. Másik falnál útvonalat nem talál ki: azt az ET.pipeShape jelzi */
+  ET.moveFitting = function (home, id, to) {
+    var f = ET.fittingById(home, id), was = f && Object.assign({}, f), moved = false, k; if (!f) return false;
+    if (to.on && f.on !== to.on) { ['wall', 'at', 'height', 'x', 'y'].forEach(function (x) { delete f[x]; }); if (to.on === 'fal') f.height = ET.defaultHeight(home, f.kind); moved = true; }
+    for (k in to) if (f[k] !== to[k]) { f[k] = to[k]; moved = true; }
+    if (f.on === 'fal' && was.on === 'fal' && f.wall === was.wall && n(was.at) && n(f.at) && f.at !== was.at) (home.pipes || []).forEach(function (c) { if (c.a === id || c.b === id) plumb(home, c, f, was.at); });
+    return moved;
+  };
+  // A c cső f szerelvénynél lévő függőleges szára a régi (at) helyéről a szerelvényhez
+  function plumb(home, c, f, at) {
+    var back = c.b === f.id, r = c.runs[back ? c.runs.length - 1 : 0], l, k = 0, top, twin, end; if (!r || r.on !== 'fal') return;
+    l = back ? r.pts.slice().reverse() : r.pts.slice(); while (k < l.length && l[k].wall === f.wall && l[k].at === at) k++; if (!k) return;
+    top = l[k - 1]; end = k === l.length && c.runs.length === 1 && ET.fittingById(home, back ? c.a : c.b);
+    if (end && end.on === 'fal' && end.wall === f.wall && end.at === at && end.height !== top.height) { twin = Object.assign({}, top); twin.id = uid(); l.push(twin); } // a szár a másik szerelvényé is: ott is marad egy
+    l.slice(0, k).forEach(function (q) { q.at = f.at; });
+    if (l[k] && same(top, l[k])) l.splice(k - 1, 1); // egybeesne a következővel
+    r.pts = back ? l.reverse() : l;
+  }
+  /* Azoknak a csöveknek az azonosítói, amelyek másképp mennek, mint eddig, ha a szobák helye vagy fala változott. was, now: az előtte és utána érvényes
+     ET.homeLayout, own: a módosított szoba. A közös fal túloldalán vezetett cső is ilyen: a másik szoba nyílásán is átmehet */
+  ET.pipesMoved = function (home, was, now, own) {
+    var set = {}, near = {}; set[own] = true;
+    now.rooms.forEach(function (it) { var o = itemOf(was, it.room.id); if (!o || o.x !== it.x || o.y !== it.y || o.rot !== it.rot) set[it.room.id] = true; });
+    [was, now].forEach(function (lay) { ET.wallContacts(lay).forEach(function (c) { var a = c.a.item.room.id, b = c.b.item.room.id; if (set[a]) near[b] = true; if (set[b]) near[a] = true; }); });
+    return ET.pipesLost(home, function (q) { return set[q.room] || near[q.room]; }).map(function (c) { return c.id; });
+  };
+  // A falban futó részek megállói futásonként, a szomszédos fali szerelvénnyel együtt: [[megálló]]
+  function wallRuns(home, c) {
+    var A = ET.fittingById(home, c.a), B = ET.fittingById(home, c.b); return c.runs.map(function (r, k) {
+      return r.on !== 'fal' ? [] : (k || !A || A.on !== 'fal' ? [] : [A]).concat(r.pts.map(function (q) { return Object.assign({}, q, { on: 'fal' }); }), k < c.runs.length - 1 || !B || B.on !== 'fal' ? [] : [B]);
+    });
+  }
+  /* Milyen magasan megy egy cső a falban: { height: a padlótól, under: a mennyezet alatt }; null, ha nem ismert vagy nem mindenhol ugyanannyi (mixed: true).
+     null, ha a falban csak függőleges része van: annak nincs magassága */
+  ET.pipeHeight = function (home, c) {
+    var list = [], can = false, H = {}; home.rooms.forEach(function (r) { H[r.id] = r.height; });
+    wallRuns(home, c).forEach(function (l, k) {
+      var pts = c.runs[k].pts; if (!l.length || l.length > pts.length && l.every(function (q) { return q.wall === l[0].wall && q.at === l[0].at; })) return; // csak függőleges
+      can = true; list = list.concat(pts.length ? pts : l);
+    }); if (!can) return null;
+    function one(f) { var v = f(list[0]); return list.every(function (q) { return f(q) === v; }) ? v : null; }
+    var h = one(function (q) { return q.height; }), u = one(function (q) { return n(H[q.room]) && n(q.height) ? H[q.room] - q.height : null; });
+    return { height: h, under: u, mixed: h === null && u === null && list.every(function (q) { return n(q.height); }), rooms: list.map(function (q) { return q.room; }).filter(function (r, i, l) { return l.indexOf(r) === i; }) };
+  };
+  /* Az egész cső fali részei új magasságra, a szerelvényeknél függőleges fel- vagy leállással. to: { height } a kész padlótól vagy { below } a mennyezet alatt.
+     A töréspontok a helyükön maradnak; ami így egybeesne, az összevonva */
+  ET.setPipeHeight = function (home, id, to) {
+    return edit(home, id, function (c) {
+      var bad = null; function level(ids) { if (n(to.height)) return to.height; var u = ET.pipeUnder(home, ids, to.below); if (u.code) bad = bad || u; return u.code ? null : u.height; }
+      wallRuns(home, c).forEach(function (l, k) {
+        if (!l.length) return; var own = c.runs[k].pts.map(function (q) { return q.id; }), out = [];
+        l.forEach(function (q, i) {
+          var P = l[i - 1], mine = own.indexOf(q.id) >= 0; if (mine) q.height = level([q.room]); if (bad) return;
+          if (P) between(home, P, q, level([P.room, q.room]), true).forEach(function (x) { x.id = uid(); out.push(x); });
+          if (mine && !same(out[out.length - 1] || P || {}, q)) out.push(q);
+        });
+        var end = l[l.length - 1]; if (own.indexOf(end.id) < 0) while (out.length && same(out[out.length - 1], end)) out.pop(); // ami a szerelvénynél van, fölösleges
+        c.runs[k].pts = out.map(function (q) { var b = bare(q); b.id = q.id; return b; });
+      }); return bad ? no(bad.code, bad.text) : undefined;
+    });
+  };
   /* Egy töréspont másik felületre. Aljzatból födémbe (és vissza) csak falban lehet jutni, ezért ilyenkor az egész futás vált: { …, whole: true }.
      lay: a most érvényes ET.homeLayout. A falra kerülő pont magassága a szomszédos fali megállóé, ha van, különben nem ismert */
   ET.setPipePointOn = function (home, id, pt, on, lay) {
@@ -328,10 +403,39 @@
     });
     if (res.ok) res.whole = whole; return res;
   };
-  // A cső mélysége a tervben, mm; null vagy a javasolt érték: a tervben nincs átírva. false, ha nem változott
+  // A cső mélysége a tervben, mm; null vagy az alapérték: a tervben nincs átírva. false, ha nem változott
   ET.setPipeDepth = function (home, on, mm) {
     var d = Object.assign({}, home.depths), to = mm === ET.PIPE_DEPTHS[on] ? null : mm; if ((n(d[on]) ? d[on] : null) === to) return false;
     if (to === null) delete d[on]; else d[on] = to; if (Object.keys(d).length) home.depths = d; else delete home.depths; return true;
+  };
+
+  // Az új fali cső alapmagassága a tervben; null vagy az alapérték: nincs átírva. false, ha nem változott
+  ET.setPipeBelow = function (home, mm) {
+    var to = mm === ET.PIPE_BELOW ? null : mm; if ((n(home.below) ? home.below : null) === to) return false;
+    if (to === null) delete home.below; else home.below = to; return true;
+  };
+
+  // Mennyivel vastagabb vagy vékonyabb a rajzolt vonala a 20-asénál; méret nélkül a szokásos. Csak rajzi érték
+  ET.pipeWeight = function (size) { return size ? Math.min(1.8, Math.max(.7, size / 20)) : 1; };
+  // A csövek mérete, egész mm; null: nincs megadva. A megváltozott csövek számát adja vissza
+  ET.setPipeSize = function (home, ids, mm) {
+    return (home.pipes || []).filter(function (c) {
+      if (ids.indexOf(c.id) < 0 || (c.size === undefined ? null : c.size) === mm) return false; if (mm === null) delete c.size; else c.size = mm; return true;
+    }).length;
+  };
+  /* A csőhöz szerelvényeken, dobozokon át kapcsolódó, méret nélküli csövek azonosítói. Az elosztón és a már megadott méretű csövön nem megy tovább:
+     ott a többi kör csövei találkoznak */
+  ET.pipesUnsized = function (home, id) {
+    var out = [], seen = {}, todo = [id], c;
+    function open(f) { return f && !ET.FITTINGS[f.kind].single; }
+    while (todo.length) {
+      c = pipeAt(home, todo.pop()); if (!c) continue;
+      [c.a, c.b].forEach(function (n) {
+        if (seen[n] || !open(ET.fittingById(home, n))) return; seen[n] = true;
+        home.pipes.forEach(function (x) { if (x.id !== id && x.size === undefined && (x.a === n || x.b === n) && out.indexOf(x.id) < 0) { out.push(x.id); todo.push(x.id); } });
+      });
+    }
+    return out;
   };
 
   // ---- Törlés más miatt ----
