@@ -41,10 +41,10 @@ Szilveszter 2026-12-22-én („Következő lépés”) elindította.
   - Kész, ha: Kijelölésnél a falak és a kijelölt nyílás méretszámára koppintva a szám mellett kis ablak nyílik nagy (legalább 48 képpontos) számbillentyűkkel, vesszővel, törléssel, Mégse és Kész gombbal, iPaden a rendszer billentyűzete nélkül; a 4,2, a 4,20 és a 420 cm-ben is megadható; ugyanazt az utat járja, mint az adatlap mezője (szomszéd szobák, záró hiba, figyelmeztetés); érvénytelen értéknél a terv nem változik, és érthető szöveg jön; az ablak a képernyőn belül marad, a számot nem takarja; gépen billentyűzettel is írható
 - [x] 6. Kis menü a kijelölt elem mellett: adatok, másolás, törlés
   - Kész, ha: szobánál, nyílásnál, szerelvénynél és csőnél a hozzá illő gombok jelennek meg, legalább 44 képponttal, a képernyőn belül, az elem és a megfogható pontok takarása nélkül; húzás közben eltűnik; a törlés visszavonható, és ezt a program kiírja
-- [ ] 7. Két ujjal koppintva visszavonás, hárommal újra
+- [x] 7. Két ujjal koppintva visszavonás, hárommal újra
   - Kész, ha: a Lakás és a Szekrény rajzán is működik; két ujjas nagyítás vagy tolás soha nem von vissza; tenyér és toll nem váltja ki; rövid szöveg jelzi, mi történt; félkész falnál és csőnél az utolsó pontot veszi vissza, mint a gomb
-- [ ] 8. iPaden több hely a rajznak
+- [x] 8. iPaden több hely a rajznak
   - Kész, ha: 900 képponttól szélesebb képernyőn a bal menü egy gombbal ikonsávvá csukható, és ez megmarad; a Lakás fülön visszavonás és újra gomb a rajz mellett, kézközelben is van; a rajz a felszabadult helyet kitölti; a Lakás fülön a rajztól balra lapozható elemlista van (szobák, bennük az ajtók, ablakok, szerelvények, külön a csövek), amelyre koppintva az elem a rajzon kijelölődik és láthatóvá válik; a kijelölt elem adatlapja jobbra nyílik; mindkét oldal becsukható, és a rajznak 1194 képpont szélesen legalább 560 képpont marad; telefonon nincs változás
-- [ ] 9. Próbaverzió iPadre, teljes teszt
+- [x] 9. Próbaverzió iPadre, teljes teszt
 
 **Megálló: a felhasználó az iPadjén kipróbálja a 2. lépést.**

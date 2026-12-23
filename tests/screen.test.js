@@ -2369,6 +2369,18 @@ placed: ends.every(t => pts.some(d => d.key === t.key && t.x > d.b.left && t.x <
     await page.evaluate(async () => { const w = document.querySelector('.cab-wrap'); for (let i = 0; i < 20; i++) { w.scrollLeft += 40; scrollBy(0, 60); await new Promise(requestAnimationFrame); } }); await h.press(page.locator('[data-act="wires"]')); await h.press(page.locator('[data-act="wires"]')); assert.deepStrictEqual(await st(), a);
   });
 
+  // ---- Koppintás két és három ujjal ----
+  for (const [label, device] of [['telefon', PHONE], ['iPad', IPAD], ['fekvő iPad', { viewport: { width: 1194, height: 834 }, hasTouch: true, isMobile: true }]]) await t('ujjas visszavonás, szekrény, ' + label + ': két ujjal koppintva visszavon, hárommal újra; nem köt, nem nyit meg és nem mozdít semmit; nagyítás, toll és tenyér nem váltja ki', device, 'lakas1f', async (h, page) => {
+    const c = await pencil(page), f = await finger(page), ids = await h.ids(), [a, b] = ids[0], said = () => page.locator('#toast').innerText();
+    const tap = async (pts, by = 0, wait = 60, click = true) => { for (const [i, p] of pts.entries()) await c.down('ujj' + i, p); if (by) for (const [i, p] of pts.entries()) await c.to('ujj' + i, [p[0] + (i % 2 ? by : -by), p[1]], 2); await c.wait(wait); for (const i of pts.keys()) await c.up('ujj' + i, click); await h.settle(); };
+    const none = async why => { assert(!await h.open(), why); assert.strictEqual(await page.locator('.wiring-bar, .grab-layer, .pull-wires, .dragging, .pt.src, .armed').count(), 0, why); };
+    await f.hold(await f.at(a)); await f.to(await f.at(b, 0.9)); await f.up(); const moved = await h.ids(); assert.deepStrictEqual(moved[0].slice(0, 2), [b, a]); await page.keyboard.press('Escape'); await h.settle();
+    const two = async () => [await devAt(page, ids[0][2]), await devAt(page, ids[1][0])], P = await two(); await tap(P, 5); assert.deepStrictEqual(await h.ids(), ids); assert.strictEqual(await said(), 'Visszavonva'); await none('visszavonás'); await tap([...P, await devAt(page, ids[1][1])]); assert.deepStrictEqual(await h.ids(), moved); assert.strictEqual(await said(), 'Újra végrehajtva'); await none('újra');
+    /* nem koppintás: kattintást a böngésző sem küld */ await tap(P, 15, 60, false); assert.deepStrictEqual(await h.ids(), moved, 'nagyítás'); await tap(P, 0, 330, false); assert.deepStrictEqual(await h.ids(), moved, 'hosszú'); await c.down('toll', [3, 300]); await c.up('toll', false); await tap(P); assert.deepStrictEqual(await h.ids(), moved, 'toll után'); await c.rest(); await none('kimaradt');
+    // a kijelölt pontról kezdett kötés eldobódik
+    const wires = async () => (await planOf(page)).wires.length, w = await wires(), pt = await page.locator('.dev[data-id="' + ids[1][0] + '"] .pt[data-side="bottom"]').first().boundingBox(), at = [pt.x + pt.width / 2, pt.y + pt.height / 2]; await c.tap('ujj', at); await h.settle(); assert.strictEqual(await page.locator('.pt.src').count() > 0, true); await tap([at, P[0]], 6); assert.strictEqual(await wires(), w); assert.deepStrictEqual(await h.ids(), ids); assert.strictEqual(await page.locator('.grab-layer, .pull-wires, .pull-got').count(), 0); assert(await undoOff(page));
+  });
+
   await browser.close();
   if (only.length && !seen) { console.error('Nincs ilyen nevű teszt: ' + only.join(', ')); process.exit(1); }
   console.log(n + ' képernyőteszt rendben' + (parts > 1 ? ' (' + part + '/' + parts + '. rész, összesen ' + seen + ' teszt).' : '.'));
