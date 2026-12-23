@@ -147,7 +147,7 @@
 
   // ---------- A képernyőn ----------
   if (typeof document === 'undefined') return;
-  var SLOP = 8, api = null, held = null, seen = '', drawn = {}, NS = 'http://www.w3.org/2000/svg';
+  var SLOP = 8, api = null, held = null, seen = '', still = null, drawn = {}, NS = 'http://www.w3.org/2000/svg';
   /* held: a lenyomott toll, ujj vagy egér, amelyik elemet foghat: { x, y: hol ért le, px, py: hol van, id: a szerelvény vagy null, on: már húzza, dirty: mozdult az utolsó képkocka óta, touch, box: a kép helye, g: a fogás, res, to: az utolsó hely, base, home } */
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function metres(mm) { return (mm / 1000).toFixed(mm % 10 ? 3 : 2).replace('.', ',') + ' m'; }
@@ -226,13 +226,20 @@
     // új kijelölés vagy más képméret (kinyílt a lap): a kijelölt elem maradjon a képen
     d = id + ' ' + W + ' ' + H; if (h || busy) return; if (o && seen !== d) { x = clamp(o.mid[0], 48, W - 48) - o.mid[0]; y = clamp(o.mid[1], 48, H - 48) - o.mid[1]; if (Math.abs(x) + Math.abs(y) > 1) root.Home3D.pan(x, y); } seen = d;
   }
+  /* A lap kinyílásakor és bezárásakor változik a kép szélessége: a kijelölt elem ilyenkor is ott marad az ujj alatt, ahol volt, hogy rögtön húzható legyen.
+     A still a legutóbb kijelölt elem azonosítója, mert a bezáráskor a kijelölés már megszűnhetett. Elfordított készüléknél a kép újra középre kerül */
+  function steady() {
+    var c = canvas(), v = root.Home3D.view(), id = api.picked() || still, f, q, W, H; still = id; if (!c || !v || !id || held) return; W = c.clientWidth; H = c.clientHeight;
+    if (Math.abs(W - v.camera.w) < 2 || W > H !== v.camera.w > v.camera.h && Math.abs(H - v.camera.h) > 60) return; f = v.model.fittings.filter(function (x) { return x.id === id; })[0]; q = f && ET.home3dSpot(v.camera, [f.x, f.y, f.z]);
+    if (q && q[0] > 0 && q[0] < v.camera.w && q[1] > 0 && q[1] < v.camera.h) root.Home3D.keep([f.x, f.y, f.z], clamp(q[0], 48, W - 48), clamp(q[1], 48, H - 48));
+  }
   function ext(o, i, fn) { return fn.apply(null, o.hull.map(function (p) { return p[i]; })); }
 
   root.Pen.use({ active: function () { return !!canvas(); }, owns: function (el) { return !!el.closest && !!el.closest('.h3-view canvas'); } });
   document.addEventListener('visibilitychange', function () { if (document.hidden) stop(); }); window.addEventListener('blur', function (e) { if (e.target === window) stop(); });
   root.Home3DEdit = {
     init: function (helpers) { api = helpers; }, down: down, move: move, up: up, tap: tap, stop: stop, paint: paint,
-    frame: function () { if (held && held.on && held.dirty && !step()) stop(); },
+    frame: function () { steady(); if (held && held.on && held.dirty && !step()) stop(); },
     escape: function () { if (held) { stop(); return true; } if (!api.picked()) return false; api.close(); return true; }
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

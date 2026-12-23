@@ -1841,7 +1841,7 @@ const HOME = { rooms: [
     // Tartás nélkül egy nem kijelöltet is
     p = await g.at('k'); await c.down('toll', p); { const [x, y] = await g.go('k', 500); await c.to('toll', [p[0] + x, p[1] + y]); } await c.up('toll'); assert((await g.fit('k')).at > 1230); assert.strictEqual((await g.fit('k')).height, 1100);
     // Üres helyen a toll nem forgat; koppintva a kijelölés szűnik meg
-    const empty = [box.l + 12, box.t + (label === 'telefon' ? 70 : 90)]; await c.down('toll', empty); await c.to('toll', [empty[0] + 60, empty[1] + 30]); await c.up('toll'); if (label !== 'telefon') assert.strictEqual(await g.cam(), cam);
+    const empty = [box.l + 12, box.t + (label === 'telefon' ? 70 : 90)]; await g.settle(); assert.strictEqual((await g.cam()).split(',[')[0], cam.split(',[')[0], 'a lap nyílása nem forgat'); await c.down('toll', empty); await c.to('toll', [empty[0] + 60, empty[1] + 30]); await c.up('toll'); await g.settle(); { const [x, y, z, w] = JSON.parse(await g.cam()), o = JSON.parse(cam); assert.deepStrictEqual([x, y, z], o.slice(0, 3)); if (label !== 'telefon') { near(w[0], o[3][0], 100); near(w[1], o[3][1], 100); } } // a lap bezárult, a kép a kiinduló helyén
     await c.tap('toll', empty); await g.settle(); assert.deepStrictEqual(await g.picked(), [false, false]); if (await h.sheet()) await h.act('close');
     await c.rest(); await h.go('plan'); await h.act('undo'); assert.strictEqual((await g.fit('k')).at, 1200); assert.strictEqual((await g.fit('d')).at, f.at); await h.act('undo'); assert.deepStrictEqual(await h.plan(), was);
   });
@@ -1856,6 +1856,10 @@ const HOME = { rooms: [
     const now = await h.plan(); p = await g.at('k'); await c.down('egy', p); await c.down('ketto', [p[0] + 60, p[1]]); await c.to('ketto', [p[0] + 90, p[1]]); await c.up('ketto', false); await c.to('egy', [p[0] - 30, p[1] + 20]); assert.strictEqual((await g.live('k')).moving, false); await c.up('egy', false); assert.deepStrictEqual(await h.plan(), now); assert.notStrictEqual(await g.cam(), c2);
   });
 
+  await t('3D szerkesztés, fekvő iPad: a lap kinyílásakor és bezárásakor a kijelölt elem a helyén marad, így ugyanott rögtön húzható', PRO3, 'lakas1f', async (h, page) => {
+    const g = await edit3(h, page), c = await pencil(page), p = await g.at('k'), wide = await page.evaluate(() => Home3D.view().camera.w); await c.tap('ujj', p); await g.settle(); assert(await page.evaluate(() => Home3D.view().camera.w) < wide - 100, 'a lap nem nyílt ki a kép mellett');
+    const q = await g.at('k'); near(q[0], p[0], 2); near(q[1], p[1], 2); await c.down('ujj', p); await c.to('ujj', [p[0] + 30, p[1]]); assert.strictEqual((await g.live('k')).moving, true); await c.up('ujj'); await g.settle(); const r = await g.at('k'); await h.act('close'); await g.settle(); const s = await g.at('k'); near(s[0], r[0], 2); near(s[1], r[1], 2);
+  });
   await t('3D szerkesztés, gép: egérrel kattintva kijelöl, a kijelölt húzható, máshol forgat, jobb gombbal tol; Törlés, Másolás; Escape előbb a kijelölést szünteti meg', DESKTOP, 'lakas1f', async (h, page) => {
     const g = await edit3(h, page), was = await h.plan(), drag = async (p, dx, dy, button = 'left') => { await page.mouse.move(...p); await page.mouse.down({ button }); await page.mouse.move(p[0] + dx, p[1] + dy, { steps: 6 }); await page.mouse.up({ button }); await rest(page); }; let cam = await g.cam();
     await drag(await g.at('d'), 60, 0); assert.notStrictEqual(await g.cam(), cam); assert.deepStrictEqual(await h.plan(), was); await drag(await g.at('d'), -60, 0); await page.mouse.click(...await g.at('d')); await g.settle(); assert(await h.sheet()); assert.deepStrictEqual(await g.picked(), [true, true]);

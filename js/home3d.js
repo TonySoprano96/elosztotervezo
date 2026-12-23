@@ -42,7 +42,7 @@
    Szerkesztés: a mozdulatokat és a kijelölést a Home3D.show edit objektuma kezeli (js/home3d-edit.js); itt csak a kamera mozog, és minden mutató nyilvántartása (ps) itt van:
      down(x, y, fajta) → true: a mozdulat az övé, a kamera áll; utána move(x, y), up(x, y); tap(x, y): koppintás máshol (SLOP képpontnál kisebb elmozdulás); stop(): félbeszakadt (második ujj, megszakítás, bezárás);
      frame(): a képkocka elején, itt kérhet Home3D.move-ot; paint(view, lent van-e ujj): a kirajzolás után; escape() → true: ő kezelte.
-   Home3D.ask(): új képkocka kérése, Home3D.pan(dx, dy): eltolás képpontban.
+   Home3D.ask(): új képkocka kérése, Home3D.pan(dx, dy): eltolás képpontban, Home3D.keep([x, y, z], sx, sy): úgy tolja el a képet, hogy a hely a most érvényes képméretben az (sx, sy) képpontra essen.
 
    Kamera és találat; a képernyőpont mindig CSS-képpont a kép bal felső sarkától, a hely mindig mm az ET.homeLayout rajzán, kerekítés nélkül.
    ET.home3dCamera(box, { yaw, pit, zoom, pan: [x, y] }, w, h) → kamera { r, u, c: jobbra, fel, a néző felé; T: a nézett pont; d: a távolsága; near: ennél közelebb nincs kép;
@@ -1071,9 +1071,14 @@
       var t0 = performance.now(); if (o.edit) o.edit.frame(); raf = 0; if (next) advance(); var shown = live ? live.model : model, v = camera(w, h); now = { yaw: yaw, pit: pit, zoom: zm, pan: pan.slice(), only: only, model: shown, moving: !!live, camera: v, hidden: o.hidden || {}, spot: function (x, y, z) { return ET.home3dSpot(v, [x, y, z]); } };
       eng.draw(Object.assign({}, v, { w: Math.round(w * k), h: Math.round(h * k), px: k, hidden: o.hidden })); place(v, w, h); if (o.edit) o.edit.paint(now, Object.keys(ps).length > 0); stat.ms = performance.now() - t0; if (meter) meter.add(t0, stat.ms);
     }
-    function clampPan() { var X = (B.x1 - B.x0) / 2, Y = (B.y1 - B.y0) / 2; pan = [Math.max(-X, Math.min(X, pan[0])), Math.max(-Y, Math.min(Y, pan[1]))]; }
+    function clampPan() { var X = (B.x1 - B.x0) / 2, Y = (B.y1 - B.y0) / 2; X = Math.max(X, slack[0]); Y = Math.max(Y, slack[1]); pan = [Math.max(-X, Math.min(X, pan[0])), Math.max(-Y, Math.min(Y, pan[1]))]; }
     // Eltolás a padló síkjában, dx, dy képernyőpont
-    function move(dx, dy) { var v = camera(cv.clientWidth, cv.clientHeight), a = -dx * v.mm, b = -dy * v.mm / Math.max(.4, v.sp), s = Math.sin(yaw), c = Math.cos(yaw); pan[0] += c * a + s * b; pan[1] += -s * a + c * b; clampPan(); }
+    function move(dx, dy, free) { var v = camera(cv.clientWidth, cv.clientHeight), a = -dx * v.mm, b = -dy * v.mm / Math.max(.4, v.sp), s = Math.sin(yaw), c = Math.cos(yaw); pan[0] += c * a + s * b; pan[1] += -s * a + c * b; if (!free) clampPan(); }
+    // A távlat miatt az eltolás csak közelítő, ezért néhány lépésben ér célba. Ha ehhez a szokásosnál messzebb kell tolni, a határ is odáig enged (slack), hogy utána se ugorjon vissza
+    var slack = [0, 0];
+    function keep(at, sx, sy) {
+      for (var i = 0; i < 6; i++) { var q = ET.home3dSpot(camera(cv.clientWidth, cv.clientHeight), at); if (!q || Math.abs(sx - q[0]) + Math.abs(sy - q[1]) < .2) break; move(sx - q[0], sy - q[1], true); } slack = pan.map(Math.abs); ask();
+    }
     // Nagyítás úgy, hogy az (x, y) képernyőpont a helyén maradjon
     function zoom(f, x, y) { var b = cv.getBoundingClientRect(), was = zm, z = Math.max(1, Math.min(8, zm * f)), dx = x === undefined ? 0 : x - b.left - b.width / 2, dy = x === undefined ? 0 : y - b.top - b.height / 2; zm = z; move(dx * (1 - z / was), dy * (1 - z / was)); if (z === 1) pan = [0, 0]; ask(); }
     function turn(dx, dy) { yaw -= dx * .009; pit = Math.max(PIT[0], Math.min(PIT[1], pit + dy * .007)); ask(); }
@@ -1117,11 +1122,11 @@
       cancelAnimationFrame(raf); if (meter) meter.stop(); if (eng) eng.free(); eng = null; box.remove();
     }
     function move2() { if (o.host.isConnected) fit(); ask(); }
-    document.body.appendChild(box); shut = end; now3 = update; hand = { move: moveTo, drop: drop, cancel: cancel, ask: ask, pan: function (dx, dy) { move(dx, dy); ask(); } }; fit();
+    document.body.appendChild(box); shut = end; now3 = update; hand = { move: moveTo, drop: drop, cancel: cancel, ask: ask, pan: function (dx, dy) { move(dx, dy); ask(); }, keep: keep }; fit();
     window.addEventListener('resize', move2); document.addEventListener('visibilitychange', wake); if (dark.addEventListener) dark.addEventListener('change', theme);
     reset(); list(); bind(); begin(); cv.focus({ preventScroll: true });
   }
 
   root.Home3D = { show: show, close: close, stat: stat, view: function () { return now; },
-    move: function (home, what) { return !!hand && hand.move(home, what); }, drop: function () { return !!hand && hand.drop(); }, cancel: function () { if (hand) hand.cancel(); }, ask: function () { if (hand) hand.ask(); }, pan: function (dx, dy) { if (hand) hand.pan(dx, dy); } }; // view: a most látható kép adatai, teszthez
+    move: function (home, what) { return !!hand && hand.move(home, what); }, drop: function () { return !!hand && hand.drop(); }, cancel: function () { if (hand) hand.cancel(); }, ask: function () { if (hand) hand.ask(); }, pan: function (dx, dy) { if (hand) hand.pan(dx, dy); }, keep: function (at, sx, sy) { if (hand) hand.keep(at, sx, sy); } }; // view: a most látható kép adatai, teszthez
 })(typeof globalThis !== 'undefined' ? globalThis : this);
