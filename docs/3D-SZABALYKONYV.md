@@ -28,7 +28,7 @@ A lakás útja mindig ugyanaz, és egyirányú:
 
 ## 2. Hogyan készül egy 3D elem
 
-A minta: a kismegszakító, `buildMcb` a `js/view3d.js`-ben. Forrása a `claude/project-thread-7n47ug` ág, képe: `/mnt/project-files/kepek/3d-kismegszakito-finom.png`. Új elem előtt nézd meg a képet és a függvényt is.
+A minta: a kismegszakító, `buildSwitch` a `js/view3d.js`-ben; 2026-12-23 óta minden készülék ezekből az építőelemekből áll. Képe: `/mnt/project-files/kepek/3d-kismegszakito-finom.png`. Új elem előtt nézd meg a képet és a függvényt is.
 
 **Sorrend**
 
@@ -44,11 +44,15 @@ A minta: a kismegszakító, `buildMcb` a `js/view3d.js`-ben. Forrása a `claude/
 | --- | --- |
 | Lekerekített körvonal | `outline([[y, z, sugár], …])`, az óramutatóval ellentétesen |
 | Test a körvonalból, legömbölyített oldaléllel, valódi kivágásokkal | `solid(x0, x1, O, szín, élsugár, kivágások)` |
-| Süllyesztett csavar | `well` |
-| Billenőkar | `rocker` |
+| Teljes készülékház vállal, középrésszel, csavarokkal, nevekkel, sínnel | `housing`, lépcsős házhoz `stepped` és `panel` |
+| Süllyesztett csavar, kerek nyílás, vezetéknyílás | `well`, `bore` + `boreCut`, `port` |
+| Billenőkar | `rockerFit` (hely), `rockerCuts` (kivágás), `rocker`, `rockers` (közös fogóval) |
+| Forgatható kapcsoló | `knob` |
+| Süllyesztett ablak, kijelző, rács, szellőzőrés | `windowCut`, `screen`, `grille`, `vents` |
+| Lámpabúra, ovális jelző, nyomógomb | `dome`, `oval`, `button` |
 | Forgatott, eltolt rész | `moved` |
 | Felirat, rajzjel | `text`, `art`, ívelt felületre `curved` |
-| Új típus felvétele | `TYPES`, `fine: true` |
+| Új típus felvétele | `TYPES` |
 
 **Lekerekítés.** Valódi tárgynak nincs késéles sarka.
 
@@ -65,9 +69,10 @@ A minta: a kismegszakító, `buildMcb` a `js/view3d.js`-ben. Forrása a `claude/
 | Ház, matt műanyag | `SHELL` .865 .87 .86 | enyhén szemcsés, lágy fény, nem tiszta fehér |
 | Kar, sötét műanyag | `ARM` .17 .185 .21 | nem tiszta fekete |
 | Csavar, sín | .74–.80 szürke, fém jelző = 1 | a környezetet tükrözi |
+| Kijelző, lámpabúra | fényes jelző = 2 | tükrözi a környezetet, élesen csillan |
 | Jelzések | piros „I”, zöld „O” | a kar állása szerint látszik |
 
-**Fény és árnyék.** Egy főfény van, bal felülről, a készülékhez rögzítve (`KEY`), és két lágy fénypanel. Az árnyék valódi vetett árnyék (`shadowMap`, 1024 képpont). A fényt elemenként ne állítsd: ha egy elem rossznak látszik, a formája vagy az anyaga rossz.
+**Fény és árnyék.** Egy főfény van, bal felülről, a készülékhez rögzítve (`KEY`), és két lágy fénypanel. Az árnyék valódi vetett árnyék (`shadowMap`, 1024 képpont). A szekrényrajzon az árnyék lágyabb, hogy a ráírt jelek olvashatók maradjanak. A fényt elemenként ne állítsd: ha egy elem rossznak látszik, a formája vagy az anyaga rossz.
 
 **Feliratok.** Ami a valóságban rajta van és segít: típus, pólus, áram, csatlakozók neve. Gyártói név és logó soha nem kerül a rajzra. Túl hosszú felirat kisebb lesz, nem lóg le.
 
@@ -100,7 +105,7 @@ Mért kiindulás a fejlesztői gépen, 8 szobás, 80 szerelvényes lakással, 20
 | Modell (`ET.home3d`) | 2,3 ms | 8,7 ms |
 | Háromszögek (`ET.home3dMesh`) | 27 ms | 104 ms |
 
-Ez 19 892 háromszög. **Ezért húzás közben tilos az egész lakást újraszámolni**: egy képkockára 16 ms jut. A finom kismegszakító önmagában legfeljebb 4 290 háromszög.
+Ez 19 892 háromszög. **Ezért húzás közben tilos az egész lakást újraszámolni**: egy képkockára 16 ms jut. Egy készülék a forgatható nézetben 12–31 ezer háromszög. A fejlesztői gépen a teljes felépítése 15–34 ms, a kar mozgatásakor 4–17 ms, mert olyankor a ház és a feliratok nem készülnek újra (`again` a `build`-ben). A szekrényrajzon ebből álló kép lesz, ott a méret nem számít.
 
 Ez volt a kiindulás. A 6. feladat után, 2026-12-22-én, ugyanazon a gépen, ugyanekkora lakással (a kép képpontra ugyanaz):
 
