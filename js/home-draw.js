@@ -86,7 +86,8 @@
   };
 
   /* Egy fal eltolása kifelé d-vel (mínusz: befelé). A szoba többi fala és a rajtuk lévő ajtók, ablakok a helyükön maradnak: csak a két szomszédos fal
-     hossza változik; válaszfalnál a túloldali szoba is (ET.moveSplit). A d-t a lehetséges legnagyobbra rövidíti. A valódi elmozdulást adja vissza, null: ezt a falat nem lehet tolni */
+     hossza változik; válaszfalnál a túloldali szoba is (ET.moveSplit). Ami így a falon túlra kerül, az megmarad, és a hibák közt szerepel. A d-t csak a szomszédos
+     fal elfogyása rövidíti. A valódi elmozdulást adja vissza; null: ezt a falat nem lehet tolni, vagy a szoba falai kereszteznék egymást: ilyenkor nem változik semmi */
   ET.moveWall = function (home, id, wall, d) {
     if (ET.splitOf(home, wall)) return ET.moveSplit(home, wall, d);
     var was = layout(home), it = itemOf(was, id), s = it && it.shape, r = it && it.room, n = r ? r.walls.length : 0, i = r ? r.walls.map(function (w) { return w.id; }).indexOf(wall) : -1; if (i < 0 || s.area === null || !it.fixed) return null;
@@ -95,11 +96,10 @@
     var kp = along(W[p].dir), kq = 0 - along(W[q].dir), min = -Infinity, max = Infinity, G = ET.DRAW_GRID;
     function limit(k, room) { if (k > 0) min = Math.max(min, 0 - room); else max = Math.min(max, room); } // ennyit rövidülhet
     function ops(j) { return r.openings.filter(function (o) { return o.wall === W[j].id && num(o.left); }); }
-    // a szerelvények és a csövek töréspontjai; a sarokban lévő töréspont a sarokkal együtt mozog, ezért az nem akadály
+    // a sarokban lévő töréspont a sarokkal együtt mozog, minden más a helyén marad, akkor is, ha így a falon túlra kerül: azt a hibák jelzik
     var corners = ET.pipeCorners(home), pts = ET.pipePoints(home), fits = ET.fittings(home).concat(pts).filter(function (f) { return f.room === id; });
     function onWall(j) { return fits.filter(function (f) { return f.wall === W[j].id && num(f.at) && !(pts.indexOf(f) >= 0 && (j === p ? f.at === W[p].len : j === q && f.at === 0)); }); }
-    limit(kp, W[p].len - Math.max(G, ops(p).reduce(function (m, o) { return Math.max(m, o.left + (o.width || 0)); }, 0), onWall(p).reduce(function (m, f) { return Math.max(m, Math.min(f.at, W[p].len)); }, 0)));
-    limit(kq, Math.min(W[q].len - G, ops(q).reduce(function (m, o) { return Math.min(m, o.left); }, Infinity), onWall(q).reduce(function (m, f) { return Math.min(m, f.at); }, Infinity)));
+    limit(kp, W[p].len - G); limit(kq, W[q].len - G);
     d = Math.min(Math.max(d, min), max); if (min > max || !d) return 0;
     r.walls[p].len += kp * d; r.walls[q].len += kq * d; ops(q).forEach(function (o) { o.left += kq * d; });
     if (ET.roomShape(r).error) { r.walls[p].len -= kp * d; r.walls[q].len -= kq * d; ops(q).forEach(function (o) { o.left -= kq * d; }); return null; }
@@ -128,13 +128,21 @@
 
   // ---- Szerelvények ----
 
-  /* Egy szerelvény igazított helye a falon. o: { grid: a rács lépése, tol: a többi szerelvény ennyiről vonz (0: nem), except: ez nem számít }
+  /* Falon lévő elem húzásakor: az s fal végén túl jár-e a p pont úgy, hogy még ennek a falnak a vonalához van a legközelebb. Ilyenkor az elem ezen a falon marad,
+     a végén túl, és hibásként látszik. sides: ET.wallSides. A szobán belüli pontra nem való: ott az a szoba falai számítanak */
+  ET.wallBeyond = function (sides, s, p) {
+    var x = s.axis === 'x', u = x ? p.x : p.y, off = Math.abs((x ? p.y : p.x) - s.at); if (u >= s.lo && u <= s.hi) return false;
+    return !sides.some(function (o) { if (o === s || o.item.group !== s.item.group) return false; var f = o.axis === 'x', v = f ? p.x : p.y; return Math.hypot(Math.max(o.lo - v, 0, v - o.hi), (f ? p.y : p.x) - o.at) < off; });
+  };
+
+  /* Egy szerelvény igazított helye a falon. o: { grid: a rács lépése, tol: a többi szerelvény ennyiről vonz (0: nem), except: ez nem számít,
+     past: a fal végén túl is maradhat, a sarok csak közelről vonz; e nélkül a falon belülre kerül }
      → { at, to: amelyik szerelvényhez igazodott, vagy null } */
   ET.snapFitting = function (home, room, wall, at, o) {
     var len = room.walls.filter(function (w) { return w.id === wall; })[0].len, best = null;
-    at = Math.min(Math.max(at, 0), len);
+    var edge = Math.min(Math.max(at, 0), len), out = !!o.past && Math.abs(at - edge) > Math.max(o.tol, 5); if (!out) at = edge;
     ET.fittings(home).forEach(function (f) { if (f.id === o.except || f.on !== 'fal' || f.wall !== wall || f.at === null || f.at > len) return; var d = Math.abs(f.at - at); if (d <= o.tol && (!best || d < best.d)) best = { d: d, f: f }; });
-    return best ? { at: best.f.at, to: best.f } : { at: Math.min(Math.round(at / o.grid) * o.grid, len), to: null };
+    return best ? { at: best.f.at, to: best.f } : { at: Math.min(Math.round(at / o.grid) * o.grid, out ? Infinity : len), to: null };
   };
 
   // ---- Falak sarokról sarokra ----
@@ -205,22 +213,17 @@
   };
 
   /* Az ajtó, ablak egyik végének húzása; a másik vége marad. end: 'bal' | 'jobb', to: ide kerülne a vége a bal saroktól. o: { grid: a szélesség lépése,
-     tol: a sarok és a szomszéd nyílás széle ennyiről vonz (0: nem) }. twin: a közös ajtó túloldala { room, opening }, ott is el kell férnie.
-     → { left, width, tleft: a túloldali helye, ha ismert }, vagy null, ha a maradó vége sincs szabad helyen. Nem módosít. */
+     tol: a fal vége és a szomszéd nyílás széle ennyiről vonz (0: nem) }. twin: a közös ajtó túloldala { room, opening }, annak a szomszédai is vonzanak.
+     Lelóghat a falról és másik nyílásba is lóghat; csak MIN-nél keskenyebb nem lehet. → { left, width, tleft: a túloldali helye, ha ismert }. Nem módosít. */
   ET.sizeOpening = function (room, x, end, to, twin, o) {
-    var MIN = ET.DRAW_GRID, left = end === 'bal', was = left ? x.left : x.left + x.width, fix = left ? x.left + x.width : x.left, lo, hi, t = twin && twin.opening, sum = null;
-    // a szabad szakasznak az a része, ahová a vége kerülhet, ha az f vége marad; down: a kisebb értékek felé nyílik
-    function reach(list, f, down) { var g = list.filter(function (s) { return down ? f > s.from && f <= s.to : f >= s.from && f < s.to; })[0]; return g ? down ? [g.from, f - MIN] : [f + MIN, g.to] : null; }
-    var a = reach(ET.freeSpots(room, x.wall, x.id), fix, left); if (!a) return null; lo = a[0]; hi = a[1];
+    var MIN = ET.DRAW_GRID, left = end === 'bal', way = left ? -1 : 1, was = left ? x.left : x.left + x.width, fix = left ? x.left + x.width : x.left, t = twin && twin.opening, sum = null, best = null;
+    function edges(r, wall, id) { return r.openings.reduce(function (l, q) { return q.id === id || q.wall !== wall || q.left === null || q.width === null ? l : l.concat(q.left, q.left + q.width); }, [0].concat(r.walls.filter(function (w) { return w.id === wall && w.len !== null; }).map(function (w) { return w.len; }))); }
+    var marks = edges(room, x.wall, x.id);
     if (t && t.left !== null && t.wall) { // a túloldalon ugyanaz a pont sum - érték; eltérő szélességnél a közepük van egymás előtt (ET.homeLayout)
-      sum = x.left + t.left + Math.round((x.width + (t.width === null ? x.width : t.width)) / 2); a = reach(ET.freeSpots(twin.room, t.wall, t.id), sum - fix, !left); if (!a) return null;
-      lo = Math.max(lo, sum - a[1]); hi = Math.min(hi, sum - a[0]);
-    } else if (t && t.wall) {
-      var most = ET.freeSpots(twin.room, t.wall, t.id).reduce(function (m, g) { return Math.max(m, g.to - g.from); }, 0); if (left) lo = Math.max(lo, fix - most); else hi = Math.min(hi, fix + most);
+      sum = x.left + t.left + Math.round((x.width + (t.width === null ? x.width : t.width)) / 2); marks = marks.concat(edges(twin.room, t.wall, t.id).map(function (v) { return sum - v; }));
     }
-    if (lo > hi) return null; var end0 = left ? lo : hi, w = Math.max(MIN, Math.round(Math.abs(to - fix) / o.grid) * o.grid);
-    if (left ? to > fix : to < fix) w = MIN;
-    if (was >= lo && was <= hi && Math.abs(to - was) < o.grid / 2) to = was; else if (Math.abs(to - end0) <= o.tol) to = end0; else to = Math.min(Math.max(left ? fix - w : fix + w, lo), hi);
+    marks.forEach(function (v) { if ((v - fix) * way >= MIN && Math.abs(v - to) <= o.tol && (best === null || Math.abs(v - to) < Math.abs(best - to))) best = v; });
+    if (Math.abs(to - was) < o.grid / 2) to = was; else if (best !== null) to = best; else to = fix + way * Math.max(MIN, Math.round((to - fix) * way / o.grid) * o.grid);
     return { left: left ? to : fix, width: Math.abs(to - fix), tleft: sum === null ? null : sum - Math.max(to, fix) };
   };
 

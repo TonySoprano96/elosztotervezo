@@ -15,15 +15,18 @@
               sill: parapetmagasság (csak ablaknál),
               hinge: a pánt oldala, 'bal' vagy 'jobb', swing: 'be' = ebbe a szobába nyílik, 'ki' = innen kifelé (csak ajtónál) }
             A left, a hinge és a swing mindig a nyílás saját szobájából nézve értendő.
+            A program nem tilt, csak szól: a nyílás belelóghat egy másikba, túllóghat a falon (a left mínusz is lehet, vagy nagyobb a falnál), felérhet a
+            belmagasság fölé, a parapetje a padló alá. Ahová a felhasználó tette, ott marad; a hibát az ET.openingIssues mondja meg.
    szerelvény = { id, kind: az ET.FITTINGS egyike, count: sorolás (csak dugaljnál, 1–5), room: a szoba azonosítója, name, circuit: a kör készülékének azonosítója vagy null,
               on: 'fal':       wall: a fal azonosítója, at: a fal bal sarkától a szerelvény közepéig (a szobából nézve), height: a kész padlótól a közepéig
               on: 'mennyezet': x, y: a helye a szobában: x az 1. fal mentén annak bal sarkától, y az 1. faltól befelé (a szoba elforgatásától független) }
-              A szobához és a falhoz képest van megadva, ezért velük együtt mozog és fordul.
+              A szobához és a falhoz képest van megadva, ezért velük együtt mozog és fordul. Az at mínusz is lehet, és nagyobb is a falnál, a height a belmagasságnál (ET.fittingIssues).
    cső    = { id, a, b: két szerelvény azonosítója (csomópont), runs: [{ on: 'fal' | 'aljzat' | 'fodem', pts: [töréspont] }], size: a cső mérete, egész mm; nincs ilyen mező, ha még nincs megadva,
             way: 'derek' | 'egyenes' az aljzatban; nincs ilyen mező a régi és az aljzatot nem érintő csőnél (ET.pipeWay) }
             – p.home.pipes, csak ha a felhasználó rajzolt csövet; depths: { aljzat, fodem } a tervben átírt mélység; below: a tervben átírt ET.PIPE_BELOW, csak új csőhöz. Elágazni csak csomópontban lehet: ott új cső indul.
             A runs az a-tól a b-ig sorban a felületek, mindegyiken a letett töréspontok; pont nélkül egyenesen megy. A falban:
               { id, room, wall, at: a fal bal sarkától, height: a kész padlótól }, az aljzatban és a födémben { id, room, x, y }, mint a mennyezeti szerelvénynél.
+              A falon és a szobán túl is lehet (ET.pipeShape: issues).
             A felületváltás függőleges része és a hossz ezekből számolódik: ET.pipeShape (js/home-pipe.js).
    kötés  = két szobát illeszt egymáshoz. A sorrendjük számít: ellentmondásnál a korábban megadott érvényes.
             { id, type: 'ajto', a, b: a két nyílás azonosítója, thick: falvastagság }
@@ -70,8 +73,8 @@
     fixId(o, ids);
     if (!Object.prototype.hasOwnProperty.call(ET.OPENINGS, o.type)) o.type = null;
     o.wall = walls[text(o.wall)] || null;
-    o.left = whole(o.left, 0); o.width = whole(o.width, 1); o.height = whole(o.height, 1);
-    if (o.type && ET.OPENINGS[o.type].sill) o.sill = whole(o.sill, 0);
+    o.left = whole(o.left, -Infinity); o.width = whole(o.width, 1); o.height = whole(o.height, 1);
+    if (o.type && ET.OPENINGS[o.type].sill) o.sill = whole(o.sill, -Infinity);
     // a korábban mentett ajtóban még nincs ilyen mező: a hiánya is „nem ismert”
     if (o.hinge !== undefined && o.hinge !== 'bal' && o.hinge !== 'jobb') o.hinge = null;
     if (o.swing !== undefined && o.swing !== 'be' && o.swing !== 'ki') o.swing = null;
@@ -109,7 +112,7 @@
     var K = ET.FITTINGS[f.kind];
     if (K.count) { f.count = whole(f.count, 1) || 1; if (f.count > K.count) f.count = K.count; } else delete f.count;
     f.name = text(f.name); f.circuit = text(f.circuit) || null; f.on = f.on === 'mennyezet' && K.ceil ? 'mennyezet' : 'fal';
-    if (f.on === 'fal') { f.wall = w.walls[text(f.wall)] || null; f.at = whole(f.at, 0); f.height = whole(f.height, 0); delete f.x; delete f.y; }
+    if (f.on === 'fal') { f.wall = w.walls[text(f.wall)] || null; f.at = whole(f.at, -Infinity); f.height = whole(f.height, 0); delete f.x; delete f.y; }
     else { f.x = whole(f.x, -Infinity); f.y = whole(f.y, -Infinity); delete f.wall; delete f.at; delete f.height; }
     return true;
   }
@@ -142,7 +145,7 @@
       if (r.on !== 'fal' && !has(ET.PIPE_DEPTHS, r.on)) r.on = null;
       r.pts = objects(r.pts); r.pts.forEach(function (q) {
         var w = where[text(q.room)], wall = r.on ? r.on === 'fal' : 'wall' in q; fixId(q, ids); q.room = w ? w.room.id : null;
-        if (wall) { q.wall = w && w.walls[text(q.wall)] || null; q.at = whole(q.at, 0); q.height = whole(q.height, 0); delete q.x; delete q.y; }
+        if (wall) { q.wall = w && w.walls[text(q.wall)] || null; q.at = whole(q.at, -Infinity); q.height = whole(q.height, 0); delete q.x; delete q.y; }
         else { q.x = whole(q.x, -Infinity); q.y = whole(q.y, -Infinity); delete q.wall; delete q.at; delete q.height; }
       });
     });
@@ -268,6 +271,7 @@
     if (i < 0 || f.at === null) add('hianyos', 'warn', 'hiányzik ' + (i < 0 ? 'a fala' : 'a helye') + '.');
     else {
       if (len !== null && f.at > len) add('lelog', 'error', centi(f.at - len) + '-rel túl van ' + the(i + 1) + ' fal végén.');
+      if (f.at < 0) add('lelog', 'error', centi(0 - f.at) + '-rel túl van ' + the(i + 1) + ' fal elején.');
       r.openings.forEach(function (o) {
         if (o.wall !== f.wall || o.left === null || o.width === null || f.at < o.left || f.at > o.left + o.width) return;
         var low = hasSill(o) ? (o.sill === undefined ? null : o.sill) : 0, top = low === null || o.height === null ? null : low + o.height, h = f.height;
@@ -428,9 +432,10 @@
 
   /* Ami egy nyílással baj van: [{ code, level, text }]. Nem módosít, semmit nem dob el.
        'hianyos' (warn): nem ismert a fajtája, a fala, a helye vagy a szélessége, ezért még nem rajzolható
-       'lelog'   (error): túllóg a falon
+       'lelog'   (error): túllóg a falon, a végén vagy az elején
        'utkozik' (error): egy másik nyílással közös része van. Az egymás mellé érő nyílás nem hiba.
        'magas'   (error): a teteje a belmagasság fölött lenne
+       'alatta'  (error): az ablak alja a padló alatt lenne
      A szöveg kisbetűvel kezdődik, hogy a nyílás neve után állhasson. */
   ET.openingIssues = function (room, o) {
     var out = [], i = wallIndex(room, o.wall), len = i < 0 ? null : room.walls[i].len, w = o.width || 0, over, top;
@@ -440,6 +445,7 @@
     if (len !== null && (over = (o.left || 0) + w - len) > 0) {
       add('lelog', o.left === null ? centi(over) + '-rel szélesebb, mint ' + the(i + 1) + ' fal.' : centi(over) + '-rel lelóg ' + the(i + 1) + ' falról.');
     }
+    if (i >= 0 && o.left < 0) add('lelog', centi(0 - o.left) + '-rel lelóg ' + the(i + 1) + ' fal elejéről.');
     if (i >= 0 && o.left !== null) placed(room, o.wall, o.id).forEach(function (x) {
       if (o.left >= x.left + x.width || x.left >= o.left + w) return;
       var common = Math.min(o.left + w, x.left + x.width) - Math.max(o.left, x.left);
@@ -447,8 +453,17 @@
     });
     top = (hasSill(o) && o.sill || 0) + (o.height || 0);
     if (room.height !== null && top > room.height) add('magas', centi(top - room.height) + '-rel a belmagasság fölé ér.');
+    if (hasSill(o) && o.sill < 0) add('alatta', centi(0 - o.sill) + '-rel a padló alá ér.');
     return out;
   };
+
+  /* A rossz helyen lévő elem rövid felirata a rajzon és a 3D képen. kind: 'nyilas' | 'szerelveny' | 'cso' | 'szobak', code: az ellenőrzések kódja */
+  var SHORT = {
+    nyilas: { lelog: 'lelóg a falról', utkozik: 'egymásba lóg', magas: 'túl magas', alatta: 'a padló alatt' },
+    szerelveny: { lelog: 'túl a falon', nyilas: 'nyílásban', magas: 'mennyezet fölött', kint: 'szobán kívül' },
+    cso: { lelog: 'túl a falon', nyilas: 'nyíláson át', magas: 'mennyezet fölött', kint: 'szobán kívül', nulla: 'nincs hossza' }, szobak: { atfed: 'egymásba lóg' }
+  };
+  ET.shortIssue = function (kind, code) { return SHORT[kind] && SHORT[kind][code] || 'hibás'; };
 
   // A fal szabad szakaszai a bal saroktól: [{ from, to }]. except: ez a nyílás nem számít. Ha a fal hossza nem ismert, üres
   ET.freeSpots = function (room, wall, except) {
@@ -459,9 +474,15 @@
     return out;
   };
 
+  /* Az eltolt nyílás helye: ahová a felhasználó húzza, akkor is, ha ott lelóg a falról vagy másikba lóg. Csak akkor igazodik a legközelebbi szabad
+     helyhez (sarok, a szomszéd nyílás széle), ha az tol-on belül van (0 vagy hiányzik: nem igazodik). twin: mint az ET.clearSpot-nál */
+  ET.slideOpening = function (room, o, left, twin, tol) {
+    var free = tol > 0 ? ET.clearSpot(room, o, left, twin) : null; return free !== null && Math.abs(free - left) <= tol ? free : left;
+  };
+
   /* A left-hez legközelebbi hely, ahol a nyílás elfér a falon, és nem ér bele másikba; null, ha sehol. Hiányzó szélességnél a bal széle számít.
      twin: a közös ajtó túloldala { room, opening }: csak olyan hely jó, ahol az ellenkező irányba ugyanennyit mozdulva az is elfér */
-  ET.slideOpening = function (room, o, left, twin) {
+  ET.clearSpot = function (room, o, left, twin) {
     var w = o.width || 0, best = null;
     function ranges(r, x) { return ET.freeSpots(r, x.wall, x.id).map(function (g) { return { from: g.from, to: g.to - w }; }).filter(function (g) { return g.to >= g.from; }); }
     var other = twin && twin.opening.left !== null && o.left !== null ? ranges(twin.room, twin.opening).map(function (g) {
@@ -478,14 +499,14 @@
 
   /* Egy nyílás rajza. wall: a fal az ET.wallPath / ET.roomShape eredményéből. A pontok a szoba rajzán, mm-ben.
        from, to: a bal és a jobb széle (hiányzó szélességnél ugyanaz)
-       bad:      hibás helyen van; ilyenkor a falon túllógó része rövidítve látszik
+       bad:      lelóg a falról vagy másik nyílásba lóg; a rajza ilyenkor is ott van, ahová tették, csak az ajtólapja marad el
        leaf:     a kinyitott ajtólap { hinge: a pánt, tip: a lap vége, end: idáig csukódik, cw: a tip → end ív az óramutató járása szerinti }, vagy null
      null: még nem rajzolható */
   ET.openingPlace = function (room, wall, o) {
     if (!wall || o.left === null) return null;
-    var OVER = 250, w = o.width || 0, bad = ET.openingIssues(room, o).some(function (x) { return x.code === 'lelog' || x.code === 'utkozik'; });
+    var w = o.width || 0, bad = ET.openingIssues(room, o).some(function (x) { return x.code === 'lelog' || x.code === 'utkozik'; });
     function at(mm) { return { x: wall.from.x + wall.dir.x * mm, y: wall.from.y + wall.dir.y * mm }; }
-    var out = { from: at(Math.min(o.left, wall.len)), to: at(Math.min(o.left + w, wall.len + OVER)), bad: bad, leaf: null };
+    var out = { from: at(o.left), to: at(o.left + w), bad: bad, leaf: null };
     if (o.type === 'ajto' && w && !bad && o.hinge && o.swing) {
       var left = o.hinge === 'bal', hinge = left ? out.from : out.to, k = o.swing === 'be' ? w : -w;
       out.leaf = { hinge: hinge, end: left ? out.to : out.from, tip: { x: hinge.x + wall.inside.x * k, y: hinge.y + wall.inside.y * k }, cw: left !== (o.swing === 'be') };
@@ -493,13 +514,16 @@
     return out;
   };
 
-  // Ekkora helyet foglal a szoba a rajzon, a kifelé nyíló ajtókkal együtt: { l, t, r, b }
+  // Ekkora helyet foglal a szoba a rajzon, a kifelé nyíló ajtókkal együtt: { l, t, r, b }. A falról lelógó nyílás legfeljebb OVER-rel növeli, különben húzás közben arrébb kerülne a rajz
   ET.roomBox = function (room, shape) {
     var b = { l: 0, t: 0, r: 0, b: 0 };
     function add(p) { b.l = Math.min(b.l, p.x); b.t = Math.min(b.t, p.y); b.r = Math.max(b.r, p.x); b.b = Math.max(b.b, p.y); }
     shape.walls.forEach(function (w) {
       add(w.to);
-      room.openings.forEach(function (o) { var p = o.wall === w.id && ET.openingPlace(room, w, o); if (p) [p.from, p.to].concat(p.leaf ? p.leaf.tip : []).forEach(add); });
+      room.openings.forEach(function (o) { 
+        var p = o.wall === w.id && ET.openingPlace(room, w, o), OVER = 250; if (!p) return; if (p.leaf) add(p.leaf.tip);
+        [Math.min(o.left, w.len), Math.min(o.left + (o.width || 0), w.len + OVER)].forEach(function (at) { at = Math.max(at, 0); add({ x: w.from.x + w.dir.x * at, y: w.from.y + w.dir.y * at }); });
+      });
     });
     return b;
   };

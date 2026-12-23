@@ -104,7 +104,7 @@
       lo = Math.min.apply(null, l.map(function (x) { return x.lo; })); hi = Math.max.apply(null, l.map(function (x) { return x.hi; })); function clip(x) { return Math.min(Math.max(x, lo), hi); } // a falról eddig is lelógó rész nem számít
       m = [clip(Math.min(u, v)), clip(Math.max(u, v))]; s = l.filter(function (x) { return m[0] >= x.lo && m[1] <= x.hi; })[0]; if (!s) return null;
       e = edges.filter(function (x) { return x.axis === s.axis && x.at === s.at && x.out === s.out && m[0] >= x.lo && m[1] <= x.hi; }).sort(function (x, y) { return (y.part.room === room) - (x.part.room === room); })[0];
-      return e ? { e: e, at: Math.max(0, (u - e.start) * e.step) } : null;
+      return e ? { e: e, at: (u - e.start) * e.step } : null; // a lelógó rész a helyén marad, ezért mínusz is lehet
     }
     // a szobán belül lévő pont, a rajz p helyén; loose: a falban is maradhat
     function spot(room, p, loose) {
