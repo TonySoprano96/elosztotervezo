@@ -9,6 +9,11 @@
   ET.isSwitch = isSwitch;
   ET.pairable = function (f) { return f.kind === 'lampa' || isSwitch(f); };
   ET.pairLetter = function (n) { var s = ''; for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; };
+  // Melyik szobához tartozik a villanyszerelésben: a kapcsoló a lámpája szobájához, ha a saját szobájában nincs lámpája (például a fürdő kapcsolója az előszobában)
+  ET.loadRoom = function (home, f) {
+    if (!f.pair || !isSwitch(f)) return f.room; var l = ET.fittings(home).filter(function (x) { return x.kind === 'lampa' && x.pair === f.pair; });
+    return !l.length || l.some(function (x) { return x.room === f.room; }) ? f.room : l[0].room;
+  };
   // [{ n, letter, switches, lamps: szerelvények }] betűrendben
   ET.pairs = function (home) {
     var by = {}; ET.fittings(home).forEach(function (f) { if (!f.pair || !ET.pairable(f)) return; var q = by[f.pair] = by[f.pair] || { n: f.pair, letter: ET.pairLetter(f.pair), switches: [], lamps: [] }; (isSwitch(f) ? q.switches : q.lamps).push(f); });

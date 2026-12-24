@@ -1,4 +1,10 @@
-/* Lakástervező – automatikus csövezés felújításhoz, képernyő nélkül (tests/home.test.js). Az ET.autoPipe (js/home-auto.js) hívja, ha o.ring és o.boxes 'ag'; a lap: js/home-auto-ui.js.
+/* Lakástervező – automatikus csövezés a falban, képernyő nélkül (tests/home.test.js). Az ET.autoPipe (js/home-auto.js) hívja, ha o.ring és o.boxes 'szoba' vagy 'ag'; a lap: js/home-auto-ui.js.
+
+   Szilveszter alapterve (2026-12-24, 23:03), o.boxes 'szoba': egy szobába egyetlen cső megy be az elosztótól, a szoba minden körével; a szobában egyetlen kötődoboz van, és onnan ágazik minden cső jobbra, balra, lefelé.
+   A mi választásunk: a doboz valamelyik lemenő ág fölé kerül, ahonnan a legrövidebbek a csövek; minden szerelvényhez külön cső megy, csak a kapcsoló alatti dugalj kap a kapcsolótól; ha egy szobában csak egy szerelvény van, oda doboz nélkül megy a cső;
+   o.apart = { szoba: true }: ott a saját körű kiállás külön csövet kap az elosztóból, mert a közös csőbe nem fér (js/home-auto.js: ET.autoHome).
+
+   A többi az o.boxes 'ag' módé:
 
    Szilveszter 11 fotója szerint (2026-12-24): a vízszintes cső csak a falban fut, a mennyezet alatt, a sarkokon át és az ajtók fölött; minden lemenő ág fölött kötődoboz van, onnan egyenesen megy le a cső
    a kapcsolóhoz és a dugaljhoz. Ami ugyanabban a függőlegesben lejjebb van (kapcsoló alatt a dugalj), az a fölötte lévő szerelvényből folytatódik. Az elosztóból a csövek felfelé indulnak.
@@ -12,10 +18,11 @@
 
   /* K, todo: mint az ET.starPipes-nál (js/home-star.js); K.pipe(a, b, futások, kör): cső akkor is, ha a két vége már össze van kötve */
   ET.ringPipes = function (K, todo) {
-    var S = ET.starNet, G, B, seed = 7, best = null, reach, terms = [], hubs = ET.fittings(K.home).filter(function (f) { return f.kind === 'doboz' && f.on === 'fal' && K.J.same(f.id, K.board.id) && K.knows(f); }), rooms = [], i;
+    var S = ET.starNet, ONE = K.o.boxes === 'szoba', G, B, seed = 7, best = null, reach, terms = [], hubs = ET.fittings(K.home).filter(function (f) { return f.kind === 'doboz' && f.on === 'fal' && K.J.same(f.id, K.board.id) && K.knows(f); }), rooms = [], i;
     G = S.graph(K, [K.board].concat(hubs, todo)); B = G.T[K.board.id]; reach = S.spread(G, [B], 1).D;
     todo = todo.filter(function (f) { if (reach[G.T[f.id]] < Infinity) return true; K.miss(f); return false; }); if (!todo.length) return; hubs = hubs.filter(function (f) { return reach[G.T[f.id]] < Infinity; });
-    todo.forEach(function (f) { if (!has(rooms, f.room)) rooms.push(f.room); }); hubs = hubs.filter(function (f) { return has(rooms, f.room); });
+    function place(f) { return ONE ? ET.loadRoom(K.home, f) : f.room; }
+    todo.forEach(function (f) { if (!has(rooms, place(f))) rooms.push(place(f)); }); hubs = hubs.filter(function (f) { return has(rooms, f.room); });
     todo.concat(hubs).forEach(function (f) { var v = G.T[f.id]; if (v !== B && !has(terms, v)) terms.push(v); }); if (!terms.length) return;
     function rnd() { seed = seed * 16807 % 2147483647; return seed / 2147483647; }
     // Saját körű kiállás (tűzhely, bojler): kötés nélkül, egyenesen az elosztóból
@@ -44,8 +51,8 @@
         if (!b) { b = { id: v === G.T[f.id] ? f.id : 'ag' + boxes.length + '_' + f.id, v: v, fits: [] }; l.push(b); if (b.id !== f.id) boxes.push({ key: b.id, room: q.s.room.id, wall: q.s.id, at: Math.round((q.u - q.s.start) * q.s.step), height: q.z }); }
         if (b.id !== f.id) b.fits.push(f); b.all = (b.all || []).concat(f);
       }
-      todo.forEach(spot);
-      rooms.map(function (r) { var l = (places[r] || []).slice().sort(function (a, b) { return far.get(a.v) - far.get(b.v); }); return { l: l, d: l.length ? far.get(l[0].v) : 0 }; }).filter(function (x) { return x.l.length; }).sort(function (a, b) { return a.d - b.d; }).forEach(function (x) {
+      if (ONE) rooms.forEach(single); else todo.forEach(spot);
+      if (!ONE) rooms.map(function (r) { var l = (places[r] || []).slice().sort(function (a, b) { return far.get(a.v) - far.get(b.v); }); return { l: l, d: l.length ? far.get(l[0].v) : 0 }; }).filter(function (x) { return x.l.length; }).sort(function (a, b) { return a.d - b.d; }).forEach(function (x) {
         var on = x.l.filter(function (b) { return b.old; }), left = x.l.filter(function (b) { return !b.old; }), rings = [], q;
         x.l.forEach(function (b) { (b.all || []).forEach(function (f) { if (f.circuit && !has(rings, f.circuit)) rings.push(f.circuit); }); });
         if (!on.length) {
@@ -59,6 +66,14 @@
       direct.forEach(function (f) { pipe(K.board.id, f.id, walk(B, G.T[f.id])); });
       if (!best || cost < best.cost) best = { cost: cost, boxes: boxes, out: out };
 
+      // Egy szoba: egy cső be, egy doboz, onnan minden
+      function single(r) {
+        var fits = todo.filter(function (f) { if (place(f) !== r) return false; if (K.o.apart && K.o.apart[r] && alone(f)) { direct.push(f); return false; } return true; }), old = hubs.filter(function (h) { return h.room === r; }), cand, b = null;
+        if (!fits.length) return; if (!old.length && fits.length < 2) { direct.push(fits[0]); return; }
+        cand = old.length ? old.map(function (h) { return { id: h.id, v: G.T[h.id], old: true }; }) : fits.map(top).filter(function (v, i, l) { return v >= 0 && l.indexOf(v) === i && G.N[v].s.room.id === r; }).map(function (v) { return { id: 'sz_' + r, v: v }; });
+        cand.forEach(function (c) { var d = c.old ? 0 : D(B, c.v); fits.forEach(function (f) { d += D(c.v, G.T[f.id]); }); if (!b || d < b.d) { b = c; b.d = d; } }); if (!b) { direct = direct.concat(fits); return; }
+        if (!b.old) { var q = G.N[b.v]; boxes.push({ key: b.id, room: r, wall: q.s.id, at: Math.round((q.u - q.s.start) * q.s.step), height: q.z }); pipe(K.board.id, b.id, walk(B, b.v)); } b.fits = fits; drops(b);
+      }
       function near(on, list) { var best = null; list.forEach(function (b) { on.forEach(function (a) { var d = D(a.v, b.v); if (!best || d < best.d) best = { a: a, b: b, d: d }; }); }); return best; }
       // Egy doboz lemenő ágai: a dugalj a fölötte lévő szerelvényből folytatódik, a kapcsoló és a lámpa mindig a dobozból kap csövet
       function drops(b) {

@@ -46,8 +46,8 @@
   ET.circuitGroups = function (p, R) {
     var out = [], by = {}, taken = {}; R = R || ET.homeCircuits(p);
     R.off.forEach(function (id) {
-      var f = ET.fittingById(p.home, id), tool = ET.FITTINGS[f.kind].tool, sort = tool === 'dugalj' ? 'dugalj' : tool === 'lampa' || tool === 'kapcsolo' ? 'feny' : null, key = sort ? f.room + '|' + sort : id;
-      if (!by[key]) out.push(by[key] = { key: key, room: f.room, sort: sort, fits: [] }); by[key].fits.push(id);
+      var f = ET.fittingById(p.home, id), tool = ET.FITTINGS[f.kind].tool, sort = tool === 'dugalj' ? 'dugalj' : tool === 'lampa' || tool === 'kapcsolo' ? 'feny' : null, room = ET.loadRoom(p.home, f), key = sort ? room + '|' + sort : id;
+      if (!by[key]) out.push(by[key] = { key: key, room: room, sort: sort, fits: [] }); by[key].fits.push(id);
     });
     out.forEach(function (g) {
       var plain = g.fits.filter(function (id) { return !(ET.fittingById(p.home, id).name || '').trim(); })[0], h = ET.circuitHint(p, g.sort && plain || g.fits[0], taken);
