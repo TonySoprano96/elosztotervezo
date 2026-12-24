@@ -372,6 +372,7 @@
       reserve: 20, // % tartalékhely
       sameSizes: 'igen', // egy beírt magasság átmegy a többi ugyanolyanra (js/home-same.js); 'nem': kikapcsolva
       underSwitch: 'igen', // minden kapcsoló alá dugalj (js/home-pair.js: ET.socketUnder); 'nem': kikapcsolva
+      doorSwitch: 30, // cm, a kapcsoló közepe az ajtónyílás szélétől (js/home-pair.js: ET.doorSpot); 0 vagy üres: kikapcsolva
       asym: 30, // % fázisaszimmetria
       // nyomvonal-ajánlások, csak jelzés (js/home-route.js, forrással); 0 vagy üres: kikapcsolva. A felhasználó még nem hagyta jóvá
       tipEdge: 10, // cm, függőleges cső saroktól, nyílástól

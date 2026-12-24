@@ -380,9 +380,11 @@
   // ---- Az egész lakás egyszerre ----
   /* Körök a kör nélküli szerelvényekhez (ET.circuitGroups), dobozok, csövek, vezetékek és csőméretek. Nem módosít; o: mint az ET.autoPipe-nál, de az o.wires a köröket is jelenti.
      Ha egy szoba közös gerince a MAX_SPINE-nál nagyobb lenne, ott körönként külön gerinc készül. Amiben már van vezeték vagy méret, ahhoz nem nyúl.
-     { plan: a kiegészített terv, res: az ET.autoPipe eredménye, rings: új körök, joined: kört kapott szerelvények, filled: hány korábbi, üres csőbe került vezeték, split: hány szobában lett külön gerinc, grew: a megnőtt szekrény, under: a kapcsolók alá került új dugaljak (o.under), any: van-e mit megrajzolni } */
+     { plan: a kiegészített terv, res: az ET.autoPipe eredménye, rings: új körök, joined: kört kapott szerelvények, filled: hány korábbi, üres csőbe került vezeték, split: hány szobában lett külön gerinc, grew: a megnőtt szekrény, under: a kapcsolók alá került új dugaljak (o.under), doors: az ajtótól o.door mm-re állított kapcsolók, any: van-e mit megrajzolni } */
+  var NEAR_SWITCH = 600; // mm: az ajtószéltől eddig számít egy már letett kapcsoló az ajtó melletti kapcsolónak; nem szakmai érték
   ET.autoHome = function (p, o, settings) {
     var q = ET.util.clone(p), out = { plan: q, res: null, rings: 0, joined: 0, filled: 0, split: 0, grew: null, any: false }, pick = {}, groups, made, big = {}, weak = [], full = false, under = null;
+    out.doors = o.door ? ET.doorSwitches(q.home, o.rooms, o.door, NEAR_SWITCH, o.under) : [];
     if (o.under) under = ET.addUnder(q.home, o.rooms); out.under = under ? under.made : [];
     if (o.wires) {
       groups = ET.circuitGroups(q); groups.forEach(function (g) { if (o.rooms && o.rooms.indexOf(g.room) < 0) pick[g.key] = ''; else if (g.ctype === 'egyeb' && !g.to) weak.push(g); });
@@ -403,6 +405,6 @@
     if (full) out.res.notes.unshift({ level: 'error', text: 'Az új körök kismegszakítói a legnagyobb szekrényben sem férnek el, ezért kör nem készült.', room: null, fitting: null, focus: null });
     if (weak.length && !full) out.res.notes.push({ level: 'warn', text: weak.length + ' kiállásnak nincs neve, ezért a Beállítások „Egyéb” körét kapja (' + settings.circuitDefaults.egyeb.char + settings.circuitDefaults.egyeb.In + '). Ha tűzhely, bojler, mosógép vagy hasonló, írd be a nevét, és abból tudni fogja.', room: weak[0].room, fitting: weak[0].fits[0], focus: null });
     ET.fittings(q.home).filter(function (f) { return f.kind === 'kiallas3' && (!o.rooms || o.rooms.indexOf(f.room) >= 0); }).slice(0, p.meta.supply === '3F' ? 0 : 1).forEach(function (f) { out.res.notes.push({ level: 'warn', text: 'Háromfázisú kiállás van a rajzon, de a terv betápja egyfázisú, ezért egyfázisú kört kap. A betáp az Adatok fülön állítható.', room: f.room, fitting: f.id, focus: null }); });
-    out.any = out.under.length + out.joined + out.filled + out.res.boxes.length + out.res.spines.length + out.res.branches.length > 0; return out;
+    out.any = out.doors.length + out.under.length + out.joined + out.filled + out.res.boxes.length + out.res.spines.length + out.res.branches.length > 0; return out;
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

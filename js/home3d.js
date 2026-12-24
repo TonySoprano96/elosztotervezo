@@ -20,14 +20,14 @@
 
    Mozgatás húzás közben. A terv (p.home) közben nem változik: a hívó a lakás egy másolatát változtatja, és annak a képét kéri.
    Home3D.move(home, { kind, id, room }) → a másolat képe a következő képkockában; ha közben újabb hívás jön, csak az utolsó készül el, ezért minden ujjmozdulatnál hívható.
-     kind: 'szerelveny' | 'nyilas' | 'fal' | 'cso', id: a mozgatott elemé, room: a szobája (falnál kell, a fal azonosítója csak a szobán belül egyedi). Szerelvénynél csak ez az egy szerelvény, csőnél egyetlen szerelvény sem térhet el
+     kind: 'szerelveny' | 'nyilas' | 'fal' | 'cso', id: a mozgatott elemé, room: a szobája (falnál kell, a fal azonosítója csak a szobán belül egyedi). Szerelvénynél csak ez és a mates listában lévők (a vele mozgó dugalj, kapcsoló), csőnél egyetlen szerelvény sem térhet el
      az eredetitől, de a csövek mindkettőnél bárhogyan; a szoba, a fal és a nyílás ilyenkor a régi. A többinél bármi, ami vele mozog. A home-ot a kirajzolásig nem szabad tovább írni. A kamera és a képkivágás közben nem mozdul. Közben a Home3D.view().model a mozgó állapot modellje, moving: true.
      false: most nem lehet (nincs kép, vagy a mozdulat félbeszakadt); a hívó ilyenkor hagyja abba a mozdulatot, és hívja a cancel-t (vagy a drop-ot); addig minden további move is false.
    Home3D.drop() → elengedés: az utoljára kért állapot teljes képe elkészül, a kamera a helyén marad. true: a hívó most írja a tervbe ugyanezt a lakást (commitOp); az utána jövő Home3D.show(p.home) már nem számol újra.
      false: nem volt mit elengedni, vagy közben elveszett a rajzfelület; ilyenkor az eredeti kép áll, és a terv sem változhat.
    Home3D.cancel() → elvetés: az eredeti kép áll vissza, újraszámolás nélkül. Ugyanez történik webglcontextlost, bezárás, másik szoba választása vagy a terv közbeni megváltozása esetén.
    A két lépés, amelyből a move áll; képernyő nélkül is hívható, és semmit nem módosít:
-   ET.home3dMove(modell, home, mit) → a megváltozott lakás modellje; szerelvénynél csak az az egy készül újra. Az issues-ban más elem új hibája ilyenkor nem szerepel.
+   ET.home3dMove(modell, home, mit) → a megváltozott lakás modellje; szerelvénynél csak az és a vele mozgók készülnek újra. Az issues-ban más elem új hibája ilyenkor nem szerepel.
    ET.home3dChange(régi, új) → { walls: más a falak rácsa, shade: más az árnyék, skip: { név: true } ami a régi képből kimarad,
      shift: { név: [dx, dy, dz] } ami ugyanaz, csak arrébb van: a kész háromszögei eltolva rajzolódnak, parts: a testek, amelyeket újra el kell készíteni, pipes: más valamelyik cső }.
      A név: 's' + szerelvény, 'n' + nyílás, 'fal', 'arnyek'. Új fajta test a parts-ba kerül, és az ownerOf ad neki nevet; a többi magától működik.
@@ -571,9 +571,12 @@
     var kind = what && what.kind, id = what && what.id, m;
     if (kind === 'cso') return addPipes(Object.assign({}, base), pipeSet(home, base.only, base.tubes, base.lay));
     if (kind !== 'szerelveny') { m = ET.home3d(home.rooms, home.links, base.only, home.fittings, base); return addPipes(m, pipeSet(home, base.only, base.tubes, m.lay)); }
-    var f = (home.fittings || []).filter(function (x) { return x.id === id; })[0], own = 's' + id, out = Object.assign({}, base, { made: Object.assign({}, base.made), owners: null }), it = f && shownItem(base, home.rooms, base.shapes, f), e = it && placeFitting(it, f, base);
-    out.fittings = base.fittings.filter(function (x) { return x.id !== id; }); out.parts = base.parts.filter(function (p) { return ownerOf(p) !== own; }); out.issues = base.issues.filter(function (x) { return x.fitting !== id; }); delete out.made[id];
-    if (it) fittingIssue(out, home.rooms, it, f, e); if (e) addFitting(out, e);
+    var out = Object.assign({}, base, { made: Object.assign({}, base.made), owners: null }); out.fittings = base.fittings; out.parts = base.parts; out.issues = base.issues;
+    [id].concat(what.mates || []).forEach(function (one) {
+      var f = (home.fittings || []).filter(function (x) { return x.id === one; })[0], own = 's' + one, it = f && shownItem(base, home.rooms, base.shapes, f), e = it && placeFitting(it, f, base);
+      out.fittings = out.fittings.filter(function (x) { return x.id !== one; }); out.parts = out.parts.filter(function (p) { return ownerOf(p) !== own; }); out.issues = out.issues.filter(function (x) { return x.fitting !== one; }); delete out.made[one];
+      if (it) fittingIssue(out, home.rooms, it, f, e); if (e) addFitting(out, e);
+    });
     return addPipes(out, pipeSet(home, base.only, base.tubes, base.lay));
   };
 

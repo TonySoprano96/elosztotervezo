@@ -25,11 +25,46 @@
       var why = {}, q = ET.socketUnder(home, f, why); if (q) { home.fittings.push(q); out.made.push(q.id); } else if (why.bath) out.bath.push(f); else if (why.fit) out.fit.push(f);
     }); return out;
   };
-  // A kapcsoló (was: a régi adatai) elmozdult: a pontosan alatta lévő dugalj ugyanazon a falon vele megy, ha ott is jó helyen van
-  ET.moveUnder = function (home, was, id) {
-    var f = ET.fittingById(home, id); if (!f || !isSwitch(f) || was.on !== 'fal' || f.on !== 'fal' || f.wall !== was.wall || f.room !== was.room || f.at === was.at) return 0;
-    if (ET.fittings(home).some(function (x) { return x.id !== id && isSwitch(x) && x.wall === was.wall && x.at === was.at; })) return 0; // másik kapcsoló alatt is ott van
-    return ET.fittings(home).filter(function (x) { return x.kind === 'dugalj' && x.room === was.room && x.wall === was.wall && x.at === was.at && !ET.fittingIssues(home, Object.assign({}, x, { at: f.at })).some(function (e) { return e.level === 'error'; }); }).filter(function (x) { return ET.moveFitting(home, x.id, { at: f.at }); }).length;
+  var TOGETHER = 50; // mm: ekkora eltérésig számít a kapcsoló és a dugalj egy függőlegesnek; nem szakmai érték
+  // Ami az f szerelvénnyel egyben mozog: ugyanabban a függőlegesben a kapcsolók és a dugaljak, ha mindkettőből van. Üres, ha nincs párja
+  ET.matesOf = function (home, f) {
+    function part(x) { return x.kind === 'dugalj' || isSwitch(x); } if (!f || !part(f) || f.on !== 'fal' || !f.wall || typeof f.at !== 'number') return [];
+    var l = ET.fittings(home).filter(function (x) { return x.id !== f.id && part(x) && x.on === 'fal' && x.wall === f.wall && x.room === f.room && typeof x.at === 'number' && Math.abs(x.at - f.at) <= TOGETHER; }), all = l.concat(f);
+    return all.some(isSwitch) && all.some(function (x) { return x.kind === 'dugalj'; }) ? l : [];
+  };
+  // Az ajtótól mért hely a kapcsolóé: a dugaljat fogva a vele mozgó kapcsoló, különben maga az f
+  ET.switchOf = function (home, f) { return isSwitch(f) ? f : ET.matesOf(home, f).filter(isSwitch)[0] || f; };
+  /* Mint az ET.moveFitting, de a párja is vele megy, másik falra és szobába is; a magassága mindnek a sajátja marad, a köztük lévő cső függőleges marad.
+     Mennyezetre a pár nem megy vele. Akkor is együtt maradnak, ha az új hely hibás (például ajtónyílás): azt a program jelzi */
+  ET.moveSet = function (home, id, to, lay) {
+    var f = ET.fittingById(home, id), was = f && Object.assign({}, f), mates = ET.matesOf(home, f), ids = mates.map(function (x) { return x.id; }).concat(id), inner, room, len, by;
+    inner = !mates.length ? [] : (home.pipes || []).filter(function (c) { return ids.indexOf(c.a) >= 0 && ids.indexOf(c.b) >= 0 && c.runs.every(function (r) { return r.on === 'fal' && r.pts.every(function (q) { return q.wall === was.wall && Math.abs(q.at - was.at) <= TOGETHER; }); }); }).map(function (c) { return { c: c, runs: ET.util.clone(c.runs) }; });
+    if (!ET.moveFitting(home, id, to, lay)) return false; if (!mates.length || f.on !== 'fal' || typeof f.at !== 'number' || f.wall === was.wall && f.at === was.at) return true;
+    room = home.rooms.filter(function (r) { return r.id === f.room; })[0]; len = (room && room.walls.filter(function (w) { return w.id === f.wall; })[0] || {}).len; by = f.at - was.at;
+    function at(v) { v += by; return v < 0 || typeof len === 'number' && v > len ? f.at : v; }
+    mates.forEach(function (x) { ET.moveFitting(home, x.id, { room: f.room, on: 'fal', wall: f.wall, at: at(x.at) }, lay); });
+    inner.forEach(function (x) { x.runs.forEach(function (r) { r.pts.forEach(function (q) { q.room = f.room; q.wall = f.wall; q.at = at(q.at); }); }); x.c.runs = x.runs; });
+    return true;
+  };
+
+  // ---- Kapcsoló az ajtótól adott távolságra (Szilveszter, 2026-12-24: 30 centire); a nyílás szélétől a doboz közepéig, a Beállításokban átírható ----
+  /* Az f kapcsoló helye a falán, dist mm-re a hozzá közelebbi ajtószéltől, vagy null: nincs ajtó reach mm-en belül, vagy ott nem fér el (sarok, másik nyílás) */
+  ET.doorSpot = function (home, f, dist, reach) {
+    var room = home.rooms.filter(function (r) { return r.id === f.room; })[0], best = null; if (!room || !dist || !isSwitch(f) || f.on !== 'fal' || typeof f.at !== 'number') return null;
+    room.openings.forEach(function (o) {
+      if (o.wall !== f.wall || o.type !== 'ajto' && o.type !== 'atjaro' || typeof o.left !== 'number' || !o.width) return;
+      [[o.left, -1], [o.left + o.width, 1]].forEach(function (e) { var d = Math.abs(f.at - e[0]); if (d <= reach && (!best || d < best.d)) best = { d: d, at: e[0] + e[1] * dist }; });
+    });
+    return best && best.at >= 0 && !ET.fittingIssues(home, Object.assign({}, f, { at: best.at })).some(function (e) { return e.level === 'error'; }) ? best.at : null;
+  };
+  // Minden ajtó melletti kapcsoló a helyére kerül, a párjával együtt; amelyikhez már megy cső, az marad. A mozgatottak azonosítói. pair: a dugalja is megy vele
+  ET.doorSwitches = function (home, rooms, dist, reach, pair) {
+    var done = {}; return ET.fittings(home).filter(function (f) {
+      if (!isSwitch(f) || done[f.id] || rooms && rooms.indexOf(f.room) < 0) return false; var at = ET.doorSpot(home, f, dist, reach), mates = ET.matesOf(home, f), l = mates.concat(f); if (at === null || at === f.at) return false;
+      if ((home.pipes || []).some(function (c) { return l.some(function (x) { return c.a === x.id || c.b === x.id; }); })) return false;
+      if (ET.fittings(home).some(function (x) { return x.id !== f.id && mates.indexOf(x) < 0 && x.room === f.room && x.wall === f.wall && typeof x.at === 'number' && Math.abs(x.at - at) < 80 && Math.abs((x.height || 0) - (f.height || 0)) < 80; })) return false; // ott már van valami
+      if (pair) mates.forEach(function (x) { done[x.id] = true; }); return pair ? ET.moveSet(home, f.id, { at: at }) : ET.moveFitting(home, f.id, { at: at });
+    }).map(function (f) { return f.id; });
   };
 
   // Melyik szobához tartozik a villanyszerelésben: a kapcsoló a lámpája szobájához, ha a saját szobájában nincs lámpája (például a fürdő kapcsolója az előszobában)

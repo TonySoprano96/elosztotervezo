@@ -8,7 +8,7 @@
      Tengelyzár: amíg az ujj LOCK képponton belül van a kiindulási magasság (vagy a kiindulási függőleges) vonalától, a másik méret pontosan a régi. Az ismeretlen magasság csak magasságban húzva lesz szám.
      A szobák közti áttetsző fal közül a mostani szobáé számít az ujj alatt lévőnek.
      Éléről látszó felületen (FLAT) csak a vonala mentén mozog, a nézésirányba eső vonalon (EDGE) sehogy: így nem ugrik.
-   ET.home3dPlace(home, id, to) → a lakás a szerelvénnyel és a csöve végével az új helyen; az eredeti érintetlen.
+   ET.home3dPlace(home, id, to, mates) → a lakás a szerelvénnyel és a csöve végével az új helyen; mates: a vele mozgók azonosítói (ET.matesOf); az eredeti érintetlen.
    ET.home3dSpans(home, to) → a kiírandó távolságok: [[név, mm]]
    ET.snapCeiling(home, szoba, { x, y }, { grid, tol, except }) → { x, y, to: [szerelvények] }: az alaprajz szabálya (js/home-ui.js: stepFit).
 
@@ -47,7 +47,7 @@
     var q = openingOf(m, home, id); if (q) return grabOpening(m, home, cam, q, part || null);
     var row = m.fittings.filter(function (f) { return f.id === id; })[0], f = ET.fittingById(home, id), hold = row && f && ET.home3dSpot(cam, [row.x, row.y, row.z]); if (!hold) return null;
     var from = f.on === 'fal' ? { room: f.room, on: 'fal', wall: f.wall, at: f.at, height: f.height } : { room: f.room, on: 'mennyezet', x: f.x, y: f.y };
-    return { m: m, cam: cam, home: home, id: id, kind: f.kind, from: from, spot: [row.x, row.y, row.z], hold: hold, cur: { room: f.room, on: from.on, wall: f.wall }, lock: null, free: false, open: {} };
+    return { mates: [], door: 0, f: f, m: m, cam: cam, home: home, id: id, kind: f.kind, from: from, spot: [row.x, row.y, row.z], hold: hold, cur: { room: f.room, on: from.on, wall: f.wall }, lock: null, free: false, open: {} };
   };
 
   /* Az A és B vonal (a két tengelyzár) és a felület közül melyik szerint mozog. A, B: { px: az ujj távolsága a vonaltól } vagy null, P: a felület pontja vagy null */
@@ -75,7 +75,7 @@
     p = wallPoint(s, clamp(at, 0, len), clamp(z, 0, H)); t = Math.sqrt(dot(minus(p, ray.o), minus(p, ray.o)));
     var out = { lock: how, room: s.item.room.id, wall: s.id, px: gap(g.cam, p, sx, sy), t: t, to: { room: s.item.room.id, on: 'fal', wall: s.id, at: clamp(at, 0, len), height: clamp(z, 0, H) }, snap: [], p: p }, to = out.to;
     if (how === 'b') to.at = from.at;
-    else { k = tolerance(g.cam, p, dir, snap); v = ET.snapFitting(g.home, s.item.room, s.id, to.at, { grid: grid(snap), tol: k, except: g.id }); to.at = v.at; if (v.to) out.snap.push(v.to); }
+    else { k = tolerance(g.cam, p, dir, snap); v = ET.snapFitting(g.home, s.item.room, s.id, to.at, { grid: grid(snap), tol: k, except: g.mates.concat(g.id), door: g.door, f: ET.switchOf(g.home, g.f) }); to.at = v.at; if (v.to) out.snap.push(v.to); }
     if (how === 'a') to.height = wall ? from.height : ET.defaultHeight(g.home, g.kind);
     else {
       k = tolerance(g.cam, p, [0, 0, 1], snap); v = null; ET.fittings(g.home).forEach(function (f) { if (f.id === g.id || f.on !== 'fal' || f.wall !== s.id || f.height === null || f.height > H) return; var d = Math.abs(f.height - to.height); if (d <= k && (!v || d < v.d)) v = { d: d, f: f }; });
@@ -278,10 +278,10 @@
     return { to: out.to, how: out.lock, snap: out.snap, x: out.p[0], y: out.p[1], z: out.p[2] };
   };
 
-  ET.home3dPlace = function (home, id, to) {
-    var out = Object.assign({}, home); out.fittings = home.fittings.map(function (f) { return f.id === id ? Object.assign({}, f) : f; });
-    if (home.pipes) out.pipes = home.pipes.map(function (c) { return c.a === id || c.b === id ? ET.util.clone(c) : c; });
-    ET.moveFitting(out, id, to); return out;
+  ET.home3dPlace = function (home, id, to, mates) {
+    var out = Object.assign({}, home), l = [id].concat(mates || []); function own(x) { return l.indexOf(x) >= 0; } out.fittings = home.fittings.map(function (f) { return own(f.id) ? Object.assign({}, f) : f; });
+    if (home.pipes) out.pipes = home.pipes.map(function (c) { return own(c.a) || own(c.b) ? ET.util.clone(c) : c; });
+    if (l.length > 1) ET.moveSet(out, id, to); else ET.moveFitting(out, id, to); return out;
   };
   ET.home3dSpans = function (home, to) {
     var r = home.rooms.filter(function (x) { return x.id === to.room; })[0], w = to.on === 'fal' && r.walls.filter(function (x) { return x.id === to.wall; })[0];
@@ -320,15 +320,15 @@
   }
   function begin() {
     var v = root.Home3D.view(), home = api.home(), b = canvas().getBoundingClientRect(); if (!v || v.moving) return false;
-    held.g = ET.home3dGrab(v.model, home, v.camera, held.id, held.part); if (!held.g) return false;
+    held.g = ET.home3dGrab(v.model, home, v.camera, held.id, held.part); if (!held.g) return false; if (!held.g.op) { held.g.mates = api.mates(held.id); held.g.door = api.door(); }
     held.base = home; held.box = b; held.home = null; held.to = held.was = JSON.stringify(held.g.from); held.dx = held.x - b.left - held.g.hold[0]; held.dy = held.y - b.top - held.g.hold[1]; return held.on = true;
   }
   // Képkockánként egyszer, és elengedéskor; ha az elem helye nem változott, új kép sem kell
   function step() {
     var h = held, r, to; h.dirty = false; r = ET.home3dAim(h.g, h.px - h.box.left - h.dx, h.py - h.box.top - h.dy, api.snap()); if (!r) return true; to = JSON.stringify(r.to); h.res = r; if (to === h.to) return true;
-    h.home = h.g.op ? ET.home3dPut(h.base, h.id, r.to) : ET.home3dPlace(h.base, h.id, r.to);
+    h.home = h.g.op ? ET.home3dPut(h.base, h.id, r.to) : ET.home3dPlace(h.base, h.id, r.to, h.g.mates);
     if (h.g.op && h.at !== r.to.wall) { h.at = r.to.wall; h.pair = pairText(ET.home3dPair(h.base, h.id, r.to), true); }
-    if (!root.Home3D.move(h.home, { kind: h.g.kind === 'nyilas' ? 'nyilas' : 'szerelveny', id: h.id, room: r.to.room })) return false; h.to = to; return true;
+    if (!root.Home3D.move(h.home, { kind: h.g.kind === 'nyilas' ? 'nyilas' : 'szerelveny', id: h.id, room: r.to.room, mates: h.g.mates })) return false; h.to = to; return true;
   }
   function stop() { var h = held; held = null; if (h && h.on) { root.Home3D.cancel(); root.Home3D.ask(); } }
   function up(x, y) {

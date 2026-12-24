@@ -1183,6 +1183,9 @@
     }); told(s, same);
   }
   // ---- Átvett méretek (js/home-same.js) ----
+  var DOOR_REACH = 800; // mm: az ajtónak ennyire a közelébe letett kapcsoló áll be a megadott távolságra; húzásnál csak a szokásos vonzás van
+  function doorAt() { return Math.round((ui.settings().rules.doorSwitch || 0) * 10); }
+  function matesOf(a) { return a.mates = a.mates || (underOn() ? ET.matesOf(ui.plan().home, a.fit).map(function (x) { return x.id; }) : []); } // a húzott szerelvénnyel együtt mozgók
   function underOn() { return ui.settings().rules.underSwitch !== 'nem'; } // Beállítások, Kapcsoló és dugalj
   function sameOn() { return ui.settings().rules.sameSizes !== 'nem'; } // Beállítások, Lakás méretei
   var SAME = { height: 'magasság', sill: 'parapet', width: 'szélesség', hinge: 'nyitásirány', swing: 'nyitásirány' };
@@ -1697,7 +1700,7 @@
   function waitFit(svg, x, y, hit, now) {
     function go() {
       dropWait(); if (!svg.isConnected) return; if (!roomy()) freeCam(svg); newAct('fitmove', svg, x, y); var S = sizeOf(svg); act.fit = hit.q.f; act.dx = x - S.left - hit.x; act.dy = y - S.top - hit.y;
-      sheetAway(true); svg.classList.add('hd-on', 'hf-on'); svg.querySelectorAll('.labels [data-ft="' + CSS.escape(hit.q.f.id) + '"], .labels .hf-ring').forEach(function (g) { g.classList.add('hf-gone'); }); if (navigator.vibrate && !now) { try { navigator.vibrate(15); } catch (er) { /* nem kritikus */ } } stepDraw(x, y);
+      sheetAway(true); svg.classList.add('hd-on', 'hf-on'); svg.querySelectorAll(matesOf(act).concat(hit.q.f.id).map(function (id) { return '.labels [data-ft="' + CSS.escape(id) + '"]'; }).join(', ') + ', .labels .hf-ring').forEach(function (g) { g.classList.add('hf-gone'); }); if (navigator.vibrate && !now) { try { navigator.vibrate(15); } catch (er) { /* nem kritikus */ } } stepDraw(x, y);
     }
     grabWait = { x: x, y: y, timer: now ? null : setTimeout(go, HOLD_MS), go: now ? go : null };
   }
@@ -1871,6 +1874,7 @@
     if (k.op) html += '<g class="hd-op" transform="translate(' + (S.w / 2 + (k.op.x - c.x) * c.k) + ' ' + (S.h / 2 + (k.op.y - c.y) * c.k) + ') scale(' + c.k + ')">' + openingSVG(k.op.room, k.op.wall, k.op.o, k.op.deep, true).geo + '</g>';
     if (k.pipes) { var on = sceneAt(svg).on; html += pipesSVG({ pipes: k.pipes, on: { pipe: on.pipe, pt: on.pt } }, c, S); }
     if (k.fits) html += fitSpots({ fits: k.fits }, c, S).map(function (r) { return fitSVG(r.q.f, r.x, r.y, r.q.p.n, r.z, r.off, (r.q.p.wall ? '' : 'hf-top ') + (r.q.bad ? 'bad' : ''), (HC.fitLook(r.q.f) || {}).style); }).join('');
+    if (k.fit && k.fit.mates) fitSpots({ fits: k.fit.mates.concat(k.fit) }, c, S).forEach(function (r) { if (r.q === k.fit) k.fit.off = r.off; else html += fitSVG(r.q.f, r.x, r.y, r.q.p.n, r.z, r.off, 'hf-mate', (HC.fitLook(r.q.f) || {}).style); });
     if (k.fit) html += fitInk(k.fit, c, S); if (k.pipe) html += '<g' + HC.pipeAttr(act && act.grip && act.grip.pipe || null) + '>' + pipeInk(k.pipe, c, S) + '</g>'; if (k.hc) html += HC.ink(k.hc);
     if (k.trial) html += L(k.trial.a, k.trial.b, 'trial'); if (k.band) html += L(k.band.a, k.band.b, 'band');
     (k.dots || []).forEach(function (p, i) { html += '<circle class="dot' + (walls && !i && pen.length > 2 ? ' first' : '') + '" cx="' + X(p.x) + '" cy="' + Y(p.y) + '" r="' + (walls && !i && pen.length > 2 ? 9 : 5) + '"/>'; });
@@ -1971,7 +1975,7 @@
     if (!at || !w && !ceil) { if (a.to) { a.ink = a.lastInk; return; } say(at ? 'Ez falra kerül: koppints egy falra.' : 'Koppints egy szoba falára' + (ceil ? ' vagy a belsejére.' : '.'), true); a.miss = true; return; }
     it = at.item; a.miss = false;
     if (w) {
-      u = (p.x - it.x - w.from.x) * w.dir.x + (p.y - it.y - w.from.y) * w.dir.y; got = ET.snapFitting(home, it.room, w.id, u, { grid: snapOn ? ET.DRAW_GRID : 10, tol: snapOn ? Math.min(60, 8 / k) : -1, except: a.kind === 'fitmove' ? a.fit.id : null });
+      u = (p.x - it.x - w.from.x) * w.dir.x + (p.y - it.y - w.from.y) * w.dir.y; got = ET.snapFitting(home, it.room, w.id, u, { grid: snapOn ? ET.DRAW_GRID : 10, tol: snapOn ? Math.min(60, 8 / k) : -1, except: a.kind === 'fitmove' ? matesOf(a).concat(a.fit.id) : null, door: doorAt(), f: a.kind === 'fitmove' ? ET.switchOf(home, a.fit) : a.fit, reach: a.kind === 'fitmove' ? 0 : DOOR_REACH });
       a.to = { room: it.room.id, on: 'fal', wall: w.id, at: got.at };
     } else {
       var v = ET.roomPoint(it, p), core = ET.roomCore(ET.roomShape(it.room)), near = function (c, val) { // a szoba közepéhez, a többi lámpához és a falak szerelvényeihez igazodik
@@ -1985,6 +1989,9 @@
     var f = Object.assign({ name: '' }, a.fit, { height: null }, a.to), pl = ET.fittingPlace(it, f), bad; if (a.fit.height !== undefined && a.to.on === 'fal') f.height = a.fit.height; else if (w) f.height = ET.defaultHeight(home, f.kind);
     bad = ET.fittingIssues(home, f).filter(function (e) { return e.code === 'nyilas' || e.code === 'kint' || e.code === 'magas'; })[0];
     a.ink.fit = { f: f, p: pl, bad: !!bad && bad.level === 'error' };
+    if (a.kind === 'fitmove' && matesOf(a).length) { // a vele mozgó dugalj, kapcsoló a megszokott helyén: a falhoz közelebb az alsó
+      a.ink.fit.mates = matesOf(a).map(function (id) { var x = ET.fittingById(home, id); return { f: x, p: ET.fittingPlace(it, Object.assign({}, x, w ? { room: a.to.room, wall: a.to.wall, at: Math.max(0, a.to.at + x.at - a.fit.at) } : {})) }; });
+    }
     if (w) {
       var L = { x: it.x + w.from.x, y: it.y + w.from.y }, R = { x: it.x + w.to.x, y: it.y + w.to.y }; a.ink.fit.wall = [L, R]; a.ink.dims = [{ a: L, b: pl, text: num(a.to.at), n: w.inside, min: 58 }, { a: pl, b: R, text: num(w.len - a.to.at), n: w.inside, min: 58 }];
       if (got.to) a.ink.guides.push({ axis: w.dir.x ? 'y' : 'x', at: w.dir.x ? pl.x : pl.y });
@@ -1999,7 +2006,7 @@
   function fitInk(q, c, S) {
     function X(p) { return ((p.x - c.x) * c.k + S.w / 2).toFixed(1); } function Y(p) { return ((p.y - c.y) * c.k + S.h / 2).toFixed(1); }
     function ray(a, b, cls) { return '<line class="' + cls + '" x1="' + X(a) + '" y1="' + Y(a) + '" x2="' + X(b) + '" y2="' + Y(b) + '"/>'; }
-    return (q.wall ? ray(q.wall[0], q.wall[1], 'hf-run') : '') + (q.rays || []).map(function (r) { return ray(r, q.p, 'hf-ray'); }).join('') + fitSVG(q.f, Number(X(q.p)), Number(Y(q.p)), q.p.n, fitZoom(c) * 1.25, 0, (q.p.wall ? '' : 'hf-top ') + 'on' + (q.bad ? ' bad' : ''));
+    return (q.wall ? ray(q.wall[0], q.wall[1], 'hf-run') : '') + (q.rays || []).map(function (r) { return ray(r, q.p, 'hf-ray'); }).join('') + fitSVG(q.f, Number(X(q.p)), Number(Y(q.p)), q.p.n, fitZoom(c) * 1.25, (q.off || 0) / 1.25, (q.p.wall ? '' : 'hf-top ') + 'on' + (q.bad ? ' bad' : ''));
   }
   function placeFit(a) {
     var home = ui.plan().home, board = ET.boardOf(home), made;
@@ -2014,21 +2021,22 @@
   // A 3D szerkesztés (js/home3d-edit.js) ugyanazt a kijelölést, adatlapot, kis menüt és mentést használja
   function init3d() {
     root.Home3DEdit.init({
-      home: function () { return ui.plan().home; }, snap: function (flip) { if (flip) flipSnap(); return snapOn; }, step: function (back) { ui.release(); ui.step(back); }, besides: besides, menu: function () { return menuHTML(ui.plan()); },
+      home: function () { return ui.plan().home; }, snap: function (flip) { if (flip) flipSnap(); return snapOn; }, step: function (back) { ui.release(); ui.step(back); }, besides: besides, door: doorAt, mates: function (id) { return underOn() ? ET.matesOf(ui.plan().home, ET.fittingById(ui.plan().home, id)).map(function (x) { return x.id; }) : []; }, menu: function () { return menuHTML(ui.plan()); },
       picked: function () { var s = picked(ui.plan()); return s && s.kind === 'fitting' ? s.ft : s && s.kind === 'opening' && s.op || null; },
       open: function (id, room, kind) { leaveOpening(); ui.openSheet(kind === 'nyilas' ? { kind: 'opening', id: room, op: id } : { kind: 'fitting', id: room, ft: id }); }, close: function () { leaveOpening(); if (docked()) ui.closeSheet(); else if (kept) letGo(); },
       ready: function () { var f = document.activeElement; if (f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)) { f.blur(); ui.release(); ui.now(); } }, // az éppen írt érték előbb elmentődik
       drop: function (home, id, to, note) { // to: nyílás új helye és mérete (ET.home3dSet), note: mi lett a közös ajtó párjával
         if (to) { var k = picked(ui.plan()); if (note) ui.toast(note, 7000); change(to.room, function (r, p) { return ET.home3dSet(p.home, id, to); }); if (k && k.op === id) { k.id = to.room; k.bad = {}; k.why = {}; k.wait = {}; delete k.tap; near = null; } ui.release(); ui.now(); return; }
-        var s = ui.sheet(), f = ET.fittingById(home, id), e; pipeCommit(function (p) { var was = ET.fittingById(p.home, id); if (was && underOn()) ET.moveUnder(home, was, id); p.home = home; return { ok: true }; }); if (s && s.ft === id) { s.id = f.room; s.bad = {}; s.why = {}; near = null; }
+        var s = ui.sheet(), f = ET.fittingById(home, id), e; pipeCommit(function (p) { p.home = home; return { ok: true }; }); if (s && s.ft === id) { s.id = f.room; s.bad = {}; s.why = {}; near = null; }
         e = ET.fittingIssues(home, f).filter(function (x) { return x.level === 'error'; })[0]; if (e) ui.toast('Figyelem! ' + ET.fittingName(f) + ': ' + e.text, 6000); ui.release(); ui.now();
       }
     });
   }
+  function moveFit(home, id, to, lay) { return (underOn() ? ET.moveSet : ET.moveFitting)(home, id, to, lay); } // a kapcsoló és az alatta lévő dugalj egyben
   function dropFit(a) {
     var to = a.to, s = ui.sheet(); if (!to) return null;
     pipeCommit(function (p) {
-      var was = ET.util.clone(ET.fittingById(p.home, a.fit.id)), ok = ET.moveFitting(p.home, a.fit.id, to); if (ok && underOn()) ET.moveUnder(p.home, was, a.fit.id); return { ok: ok };
+      return { ok: moveFit(p.home, a.fit.id, to) };
     });
     if (s && s.ft === a.fit.id) { s.id = to.room; s.bad = {}; s.why = {}; near = null; } return follow({ kind: 'fitting', id: to.room, ft: a.fit.id, mini: true });
   }
@@ -2090,7 +2098,7 @@
     }).join('') + '<p class="note">A kész padlótól a szerelvény közepéig. Az ezután letett szerelvényekre érvényes, a meglévők nem változnak.</p>' + depthRows(p, s) + fitWhy(s) + '<p class="note">A fali cső magassága az ezután rajzolt csövekre érvényes, a meglévők nem változnak. Az aljzat és a födém mélysége az összes csőre. A mezőt kiürítve az alapérték tér vissza.</p>' };
   }
   function changeFit(s, set) {
-    return change(s.id, function (r, p) { var f = ET.fittingById(p.home, s.ft), n = 0; if (!f) return false; if ('at' in set) return ET.moveFitting(p.home, f.id, set); for (var k in set) if (f[k] !== set[k]) { f[k] = set[k]; n++; } if (n && f.kind !== 'dugalj') delete f.count; return n > 0; });
+    return change(s.id, function (r, p) { var f = ET.fittingById(p.home, s.ft), n = 0; if (!f) return false; if ('at' in set) return moveFit(p.home, f.id, set); for (var k in set) if (f[k] !== set[k]) { f[k] = set[k]; n++; } if (n && f.kind !== 'dugalj') delete f.count; return n > 0; });
   }
   function fittingField(s, key, v) {
     if (!s) return; var full = 'room:ft:' + key, mm, p = ui.plan(), f, r, len, set = {}; s.bad = s.bad || {}; s.why = s.why || {}; ['left', 'right'].concat(key).forEach(function (k) { if (k === key || /^(left|right)$/.test(key)) { delete s.bad['room:ft:' + k]; delete s.why['room:ft:' + k]; } });
@@ -2234,8 +2242,8 @@
     hidePipes(a, ids); lay.home = home; a.ink.pipes = (home.pipes || []).filter(function (c) { return a.live[c.id]; }).map(function (c) { return pipeItem(lay, c); });
   }
   function fitPipes(a) {
-    var id = a.fit.id, home = a.base, ids = ET.pipesLost(home, function (q) { return q.id === id; }).map(function (c) { return c.id; }); if (!ids.length || a.ink.pipes) return; // a szobákon kívül az utolsó jó hely marad
-    if (a.to) { home = ET.util.clone(home); ET.moveFitting(home, id, a.to, a.lay); } livePipes(a, ids, home, a.lay);
+    var id = a.fit.id, home = a.base, all = matesOf(a).concat(id), ids = ET.pipesLost(home, function (q) { return all.indexOf(q.id) >= 0; }).map(function (c) { return c.id; }); if (!ids.length || a.ink.pipes) return; // a szobákon kívül az utolsó jó hely marad
+    if (a.to) { home = ET.util.clone(home); moveFit(home, id, a.to, a.lay); } livePipes(a, ids, home, a.lay);
   }
   // Szoba és fal húzásakor; a mozduló szobák szerelvényei is a csövük végén látszanak
   function roomPipes(a, lay) {
