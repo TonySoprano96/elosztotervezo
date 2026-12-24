@@ -10,7 +10,7 @@
   var HEAD = 46, ROW = 44, KNOT = 44, MID = 84;
 
   function esc(s) { return ui.esc(s); }
-  function color(role) { return role === 'K' ? '#7C3AED' : role === 'J' ? '#C2410C' : role ? (ET.WIRE_LOOK[role] || ET.WIRE_LOOK.L).color : '#94A3B8'; }
+  function color(role) { return role ? ET.coreLook(role).color : '#94A3B8'; }
   function name(x) { return x.role ? ET.CORE_ROLES[x.role] : 'Mi ez?'; }
   function m(mm) { return (Math.round(mm / 10) / 100).toFixed(2).replace('.', ',') + ' m'; }
   function place(p, id, here) { // here: ha ugyanebben a szobában van, a szoba neve elmarad

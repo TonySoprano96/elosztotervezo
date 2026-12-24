@@ -373,7 +373,7 @@
     });
     if (HA.hides()) return html;
     if (isMain(sc)) html += bundleTags(sc, spots, S, X, Y, free, taken);
-    return html + boreTags(sc, c, S, X, Y, pipes, free, taken);
+    return html + boreTags(sc, c, S, X, Y, pipes, free, taken, walls);
   }
 
   var hotWall = null; // a szerkesztett fal: a rajzon is kiemelve
@@ -446,7 +446,7 @@
     });
     HB.todos(p).forEach(function (e) { add(e.level, e.title, e.text, { room: e.room, fitting: e.fitting }); });
     HC.todos(p).forEach(function (e) { add('warn', e.title, e.text, { room: e.room, fitting: e.fitting }); });
-    pipeTodos(h, lay).forEach(function (e) { add(e.level, e.title, e.text, { pipe: e.pipe, pt: e.pt, focus: e.focus }); });
+    pipeTodos(h, lay).forEach(function (e) { add(e.level, e.title, e.text, { pipe: e.pipe, pt: e.pt, focus: e.focus, own: e.own }); });
     lay.issues.forEach(function (e) { if (e.code !== 'hianyos' || !short[e.link]) add(e.level, e.title, e.code === 'vastagsag' ? 'hiányzik a falvastagság.' : e.text, { link: e.link, room: e.rooms[e.walls ? 0 : 1], walls: e.walls, focus: e.code === 'vastagsag' ? 'thick' : null }); });
     lay.rooms.forEach(function (o) { (groups[o.group] = groups[o.group] || []).push(o.room); }); n = Object.keys(groups).length;
     if (n > 1) {
@@ -455,6 +455,8 @@
     }
     return list.filter(function (x) { return x.level === 'error'; }).concat(list.filter(function (x) { return x.level !== 'error'; }));
   }
+  // A 3D hibalistáján a teendők mellett: a hibás kapcsoló–lámpa párok (a Teendők számába nem számítanak bele)
+  function checks(p) { return ET.pairIssues(p.home).map(function (e) { return { level: 'warn', title: 'Kapcsoló–lámpa pár', text: e.text, room: e.room, fitting: e.fitting }; }); }
   function todoText(list) {
     var bad = list.filter(function (x) { return x.level === 'error'; }).length, miss = list.length - bad;
     return [bad ? bad + ' hiba' : '', miss ? miss + ' hiányzó adat' : ''].filter(Boolean).join(' · ');
@@ -559,7 +561,7 @@
   function todoView(p) {
     var list = todos(p); if (!list.length) return null;
     return { head: head('Teendők', todoText(list)), body: '<div class="fit-list">' + list.map(function (e, i) {
-      return '<button type="button" class="op-row ' + e.level + '" data-act="todogo" data-i="' + i + '">' + ui.ic(e.level === 'error' ? 'xc' : 'alert', 'sm') + '<span class="tx"><b>' + ui.esc(e.title) + '</b><span class="why">' + ui.esc(e.text) + '</span></span>' + ui.ic('right', 'sm') + '</button>'; }).join('') + '</div>' };
+      return '<div class="todo-row"><button type="button" class="op-row ' + e.level + '" data-act="todogo" data-i="' + i + '">' + ui.ic(e.level === 'error' ? 'xc' : 'alert', 'sm') + '<span class="tx"><b>' + ui.esc(e.title) + '</b><span class="why">' + ui.esc(e.text) + '</span></span>' + ui.ic('right', 'sm') + '</button>' + (e.pipe || e.fitting || e.opening || e.room ? '<button type="button" class="btn" data-act="todo3d" data-i="' + i + '" aria-label="Megmutatom 3D-ben: ' + ui.esc(e.title) + '">3D</button>' : '') + '</div>'; }).join('') + '</div>' };
   }
   function addView() {
     var svg = function (d) { return '<svg viewBox="0 0 48 40" aria-hidden="true"><path d="' + d + '"/></svg>'; };
@@ -1245,6 +1247,7 @@
       case 'view': show(el.getAttribute('data-v')); break;
       case 'home3d': show('3d'); break;
       case 'todo': case 'help': ui.openSheet({ kind: act }); break;
+      case 'todo3d': { var seen3 = todos(ui.plan())[Number(el.getAttribute('data-i'))]; ui.closeSheet(); show('3d'); if (seen3 && !root.Home3D.aim(seen3)) ui.toast('Ez még nem látszik 3D-ben, mert hiányzik a helye.'); break; }
       case 'todogo': todoGo(todos(ui.plan())[Number(el.getAttribute('data-i'))]); break;
       case 'roomnew': ui.openSheet({ kind: 'newroom' }); break;
       case 'more': s.menu = !s.menu; ui.render(); break;
@@ -2261,7 +2264,7 @@
   }
   /* A csövek mérete és a vezetékeik száma („32 · 12 vez.”) a vonalon, a leghosszabb részeken keresve helyet: a többi felirat, jel és pont már a taken-ben van. Ami nem fér el, nagyítva jelenik meg.
      Előbb mindenki a rövid feliratát kapja meg, a darabszám csak a maradék helyre kerül, így a hosszabb felirat nem szorít ki más csőméretet */
-  function boreTags(sc, c, S, X, Y, segs, free, taken) {
+  function boreTags(sc, c, S, X, Y, segs, free, taken, walls) {
     var html = ''; if (!(sc.pipes || []).some(function (q) { return q.c.size || q.c.wires; }) && !HC.on()) return html; taken = taken.slice();
     sc.pipes.forEach(function (q) {
       q.warns.forEach(function (w) { taken.push(boxAt(Number(X(w.x)), Number(Y(w.y)), 22, 20)); });
@@ -2273,18 +2276,20 @@
     var tagged = sc.pipes.map(function (q) { return { q: q, tags: HC.chips(q.c.id) }; }).filter(function (k) { return k.tags && (k.q.c.size || k.q.c.wires || k.tags.length); }); // a kiemelt körön kívül nincs felirat
     tagged.filter(function (k) { return k.tags.length > 1; }).concat(tagged.filter(function (k) { return k.tags.length < 2; })).forEach(function (k) { k.at = k.q.c.size && put(k.q, k.tags, String(k.q.c.size)) || k.tags.length && put(k.q, k.tags, '') || null; });
     tagged.forEach(function (k) { if (!k.q.c.wires) return; if (k.at) taken.splice(taken.indexOf(k.at.b), 1); var at = put(k.q, k.tags, ET.wireTag(k.q.c)); if (at) k.at = at; else if (k.at) taken.push(k.at.b); });
+    tagged.forEach(function (k) { if (!k.at) k.at = k.q.c.size && put(k.q, k.tags, ET.wireTag(k.q.c), true) || k.q.c.size && put(k.q, k.tags, String(k.q.c.size), true); }); // a vonal mellett, vezetővonallal
     tagged.forEach(function (k) { if (k.at) html += k.at.html; });
     // text: '' csak a körök számai. { b: a doboza, html }, vagy null, ha nincs hely
-    function put(q, tags, text) {
+    function put(q, tags, text, far) {
+      if (!text && !tags.length) return null;
       var got = null, w0 = text ? widthOf(text, '700 10.5px') + 7 : 0, wide = tags.map(function (t) { return Math.max(13, widthOf(t.text, '700 10px') + 6); }), w = w0 + wide.reduce(function (s, v) { return s + v + 1; }, 0) + (tags.length ? text ? 1 : 2 : 0), h = tags.length ? 16 : 14, list = flatSegs(q.shape).filter(function (g) { return !g.gap; }).map(function (g) {
         var l = [Number(X(g.from.x)), Number(Y(g.from.y)), Number(X(g.to.x)), Number(Y(g.to.y))]; return { on: g.on, l: l, len: Math.hypot(l[2] - l[0], l[3] - l[1]) };
-      }).filter(function (g) { return g.len >= w + (text ? 18 : 8); }).sort(function (a, b) { return b.len - a.len; }).slice(0, 3);
-      [true, false].some(function (alone) { return list.some(function (g) { return [.5, .3, .7].some(function (t) { // előbb ott, ahol más cső nem megy át alatta
-        var x = g.l[0] + (g.l[2] - g.l[0]) * t, y = g.l[1] + (g.l[3] - g.l[1]) * t, b = boxAt(x, y, w, h); if (b[0] < 1 || b[1] < 1 || b[2] > S.w - 1 || b[3] > S.h - 1 || !clear(b)) return false;
-        if (alone && segs.filter(function (s) { return crosses(s, b); }).length > 1) return false; taken.push(b);
-        var left = b[0] + (text ? w0 : 1.5), look = HC.pipeLook(q.c.id); got = { b: b, html: '<g class="hp-tag hp-' + g.on + (look.cls ? ' ' + look.cls : '') + '"' + (look.style ? ' style="' + look.style + '"' : '') + ' data-pipe="' + ui.esc(q.c.id) + '"><rect x="' + b[0].toFixed(1) + '" y="' + b[1].toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + h + '" rx="4"/>' + (text ? '<text x="' + (tags.length ? b[0] + w0 / 2 : x).toFixed(1) + '" y="' + y.toFixed(1) + '">' + text + '</text>' : '') + tags.map(function (t, i) {
+      }).filter(function (g) { return g.len >= (far ? 26 : w + (text ? 18 : 8)); }).sort(function (a, b) { return b.len - a.len; }).slice(0, 3);
+      [true, false].some(function (alone) { return list.some(function (g) { return [.5, .3, .7].some(function (t) { return (far ? [12, -12, 24, -24, 38, -38] : [0]).some(function (d) { // előbb ott, ahol más cső nem megy át alatta
+        var x0 = g.l[0] + (g.l[2] - g.l[0]) * t, y0 = g.l[1] + (g.l[3] - g.l[1]) * t, nx = (g.l[3] - g.l[1]) / g.len, ny = (g.l[0] - g.l[2]) / g.len, r = d ? d + Math.sign(d) * (Math.abs(nx) * w / 2 + Math.abs(ny) * h / 2) : 0, x = x0 + nx * r, y = y0 + ny * r, b = boxAt(x, y, w, h); if (far && (!alone || x0 < 0 || y0 < 0 || x0 > S.w || y0 > S.h || walls.some(function (o) { return hits(b, o); }))) return false; if (b[0] < 1 || b[1] < 1 || b[2] > S.w - 1 || b[3] > S.h - 1 || !clear(b)) return false;
+        if (alone && segs.filter(function (s) { return crosses(s, b); }).length > (far ? 0 : 1)) return false; taken.push(b);
+        var left = b[0] + (text ? w0 : 1.5), look = HC.pipeLook(q.c.id); got = { b: b, html: (far ? '<path class="hp-lead" d="M' + Math.max(b[0], Math.min(b[2], x0)).toFixed(1) + ' ' + Math.max(b[1], Math.min(b[3], y0)).toFixed(1) + 'L' + x0.toFixed(1) + ' ' + y0.toFixed(1) + '"/>' : '') + '<g class="hp-tag hp-' + g.on + (text && ET.pipeFill(q.c.size, q.c.wires).state === 'nem' ? ' hp-over' : '') + (look.cls ? ' ' + look.cls : '') + '"' + (look.style ? ' style="' + look.style + '"' : '') + ' data-pipe="' + ui.esc(q.c.id) + '"><rect x="' + b[0].toFixed(1) + '" y="' + b[1].toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + h + '" rx="4"/>' + (text ? '<text x="' + (tags.length ? b[0] + w0 / 2 : x).toFixed(1) + '" y="' + y.toFixed(1) + '">' + text + '</text>' : '') + tags.map(function (t, i) {
           var at = left; left += wide[i] + 1; return '<g class="hc-in-tag"' + (t.c ? ' style="--hc:var(--hc-' + t.c.color + ')"' : '') + '><rect x="' + at.toFixed(1) + '" y="' + (b[1] + 1.5).toFixed(1) + '" width="' + wide[i].toFixed(1) + '" height="13" rx="3"/><text x="' + (at + wide[i] / 2).toFixed(1) + '" y="' + y.toFixed(1) + '">' + t.text + '</text></g>'; }).join('') + '</g>' }; return true;
-      }); }); }); return got;
+      }); }); }); }); return got;
     } return html;
   }
   // A rajzolás közbeni réteg. q: { size, shape, aim: itt az ujj, end: a cél szerelvény helye, from: a kezdő szerelvényé, sel }
@@ -2528,7 +2533,7 @@
   // Egy sor az összes méret nélküli csőre; az elsőre visz
   function sizeTodo(home) {
     var l = (home.pipes || []).filter(function (c) { return c.size === undefined; }); if (!l.length) return [];
-    return [{ level: 'warn', title: l.length > 1 ? 'Csőméret, ' + l.length + ' cső' : 'Cső, ' + ET.pipeName(home, l[0]), text: 'nincs megadva a mérete.' + (l.length > 1 ? ' Az elsőt nyitja meg.' : ''), pipe: l[0].id, pt: null, focus: null }];
+    return [{ level: 'warn', title: l.length > 1 ? 'Csőméret, ' + l.length + ' cső' : 'Cső, ' + ET.pipeName(home, l[0]), text: 'nincs megadva a mérete.' + (l.length > 1 ? ' Az elsőt nyitja meg.' : ''), pipe: l[0].id, pt: null, focus: null, own: true }];
   }
   // Nyomvonal-ajánlások (js/home-route.js): csendes lista, nem hiba és nem teendő
   function tips(home, c, lay, shape) { var l = ET.routeTips(home, c, lay, ui.settings().rules, shape); return l.length ? '<div class="hp-tips"><b>Ajánlás</b>' + l.map(function (t) { return '<p>' + ui.esc(t.text) + '</p>'; }).join('') + '</div>' : ''; }
@@ -2885,7 +2890,7 @@
         ET.fittings(h).filter(function (f) { return f.room === r.id; }).map(function (f) {
           return R('fitting', f.id, r.id, fitTool(ET.FITTINGS[f.kind].tool).icon, ET.fittingName(f) + (f.name && f.kind !== 'egyeb' ? ' – ' + f.name : ''), f.on === 'fal' ? wallText(r, f.wall) + ' · ' + (f.height === null ? '? cm' : cm(f.height)) + ' magasan' : 'mennyezeten', worst(ET.fittingIssues(h, f)), HC.itemBadge(p, f)); }).join('') + '</ul>';
     }).join('') + (pipes.length ? '<ul><li class="hi-cap">Csövek</li>' + pipes.map(function (c) {
-      var s = ET.pipeShape(h, c, lay), f = ET.fittingById(h, c.a); return R('pipe', c.id, f ? f.room : '', PIPE_TOOL.icon, ET.pipeName(h, c), [ET.pipeText(c), s.len === null ? 'hossza ? m' : about(s.len)].filter(Boolean).join(' · '), ET.pipeIssues(h, c, lay, s).some(function (e) { return e.level === 'error'; }) ? 'error' : ''); }).join('') + '</ul>' + HB.sumsButton() : '') + HC.items(p) + '</div></aside>';
+      var s = ET.pipeShape(h, c, lay), f = ET.fittingById(h, c.a); return R('pipe', c.id, f ? f.room : '', PIPE_TOOL.icon, ET.pipeName(h, c), [ET.pipeText(c), s.len === null ? 'hossza ? m' : about(s.len) + ', ráhagyással ' + about(ET.withSpare(h, s.len))].filter(Boolean).join(' · '), ET.pipeIssues(h, c, lay, s).some(function (e) { return e.level === 'error'; }) ? 'error' : ''); }).join('') + '</ul>' + HB.sumsButton() : '') + HC.items(p) + '</div></aside>';
   }
   function itemsOpen(on) {
     if (on && itemsOn && roomy()) { leaveOpening(); keep(); ui.closeSheet(); } // a lap miatt állt félre: a lap csukódik be
@@ -3091,7 +3096,9 @@
     if (hm) { hm.classList.toggle('hd-full', roomy()); fitItems(hm); }
     if (!hm && laid && laid.back.length && !laid.told) { laid.told = true; leavePipe(); }
     if (st && st.firstElementChild.getAttribute('data-on') !== JSON.stringify(onOf(p))) st.firstElementChild.outerHTML = stage(p); // más szoba vagy nyílás lett kiválasztva
-    if (host) root.Home3D.show(p.home, { host: host, hidden: veiled, look: HW.look3d(HC.look3d()), edit: root.Home3DEdit, fix: todoGo, leave: function () { show('plan'); } }); else root.Home3D.close();
+    var pre = host && HA.preview(); // az automatikus csövezés lapja mellett az elkészülő csövek látszanak, szerkeszteni addig nem lehet
+    if (host) root.Home3D.show(pre ? pre.plan.home : p.home, { host: host, hidden: veiled, look: pre ? HW.look3d(HC.look3d(pre.plan, pre.R), pre.plan, pre.R) : HW.look3d(HC.look3d()), edit: pre ? null : root.Home3DEdit, fix: todoGo, leave: function () { show('plan'); },
+      todos: function () { return pre ? [] : todos(p).concat(checks(p)); }, auto: function () { HA.click('haopen', host); }, room: function (id) { openS({ kind: 'room', id: id }); } }); else root.Home3D.close();
     paintTools(); fadeTools(true); document.querySelectorAll('svg.plan').forEach(place); markWall(); if (hm) markItems(hm, p);
   }
 

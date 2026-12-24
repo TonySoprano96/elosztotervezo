@@ -33,6 +33,9 @@
   // Újrahúzásnál a régi csövek az előnézet alatt nem látszanak
   function hides() { return open() && redo; }
 
+  // A 3D kép előnézete: a kiegészített terv a köreivel, vagy null
+  function preview() { var p = ui.plan(), k = open() && p && p.home ? calc(p) : null; if (!k || !k.all.any) return null; k.rings = k.rings || ET.homeCircuits(k.all.plan); return { plan: k.all.plan, R: k.rings }; }
+
   // ---- Előnézet ----
   function ghost(c, S) {
     var p = ui.plan(), k, P, z, lanes; if (!open() || !p || !p.home) return ''; k = calc(p); P = H.screenOf(c, S); lanes = H.lanesOf(k.shapes.map(function (q) { return { id: q.c.id, shape: q.shape }; }), P.X, P.Y).by; z = H.fitZoom(c);
@@ -120,6 +123,6 @@
     init: function (kit) { H = kit; ui = kit.ui; var o = ui.store.get('et.auto') || {}; if (!(o.v >= 4)) o.via = null; // a 4. változat óta a lámpák és a dugaljak útja külön választható
       if (!(o.v >= 2)) o.spine = o.link = o.branch = null; opt = { star: o.star !== false, via: way(o.via, 'aljzat'), light: way(o.light, 'fodem'), way: o.way === 'egyenes' ? 'egyenes' : 'derek', // a 2. változat óta a program választ méretet, a korábbi választás nem ragad benne
       spine: ET.pipeSizeOf(o.spine), branch: ET.pipeSizeOf(o.branch), each: o.each === true, shared: o.shared === true, link: ET.pipeSizeOf(o.link), chain: o.chain === true, lamp: o.lamp === 'fal' ? 'fal' : 'fodem' }; },
-    view: view, ghost: ghost, hides: hides, strip: strip, click: click, field: field
+    view: view, ghost: ghost, hides: hides, preview: preview, strip: strip, click: click, field: field
   };
 })(window);

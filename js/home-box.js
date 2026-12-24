@@ -11,6 +11,8 @@
   function pipesAt(home, id) { return (home.pipes || []).filter(function (c) { return c.a === id || c.b === id; }); }
   function pipeAt(home, id) { return (home.pipes || []).filter(function (c) { return c.id === id; })[0] || null; }
 
+  /* Egy ér színe a rajzon: { color, two: a csík színe }; a fázis, a nulla és a föld az ET.WIRE_LOOK-é. A kapcsolt ér barna, a játszószál szürke, a föld csíkja sárga: Szilveszter, 2026-12-24 */
+  ET.coreLook = function (role) { return role === 'K' ? { color: ET.WIRE_LOOK.L2.color } : role === 'J' ? { color: ET.WIRE_LOOK.L3.color } : role === 'PE' ? { color: ET.WIRE_LOOK.PE.color, two: '#F5D327' } : { color: role ? (ET.WIRE_LOOK[role] || ET.WIRE_LOOK.L).color : '#B7BEC9' }; };
   // A cső erei: { guess: nincs megadva vezeték, a javaslatból, list: [{ key, circuit: a kör vagy null, role: az ET.CORE_ROLES egyike vagy null, cs, t }] }
   ET.pipeCores = function (p, c, R) {
     var home = p.home, wires = c.wires || ET.wireOffer(p, c.id, R).wires || [], left = {}, list = [], on = R.pipes[c.id] || [], own = c.cores || {};

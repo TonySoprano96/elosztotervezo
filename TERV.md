@@ -53,14 +53,14 @@ Az 1. szakaszt egyik sem akadályozza. Az „Előtte” oszlop mutatja, melyik f
 | --- | --- | --- | --- |
 | K1 | A gégecsőbe egyerű vezetéket húzol, vagy kábelt (például NYM-J)? Melyik típust? | Körönként választható legyen, új körnél az, amit többször használsz | 14. |
 | K2 | Milyen magasra teszed a szerelvényeket a kész padlótól, a közepükig mérve? | Dugalj 30 cm, konyhapult fölött 110 cm, kapcsoló 110 cm, elosztó közepe 150 cm | 9. |
-| K3 | Milyen mélyen megy a cső az aljzatban és a födémben? | Aljzatban 8 cm-rel a kész padló alatt, födémben 5 cm-rel a mennyezet fölött | 11. |
+| K3 | Milyen mélyen megy a cső az aljzatban és a födémben? | Aljzatban 5 cm-rel a kész padló alatt (2026-12-24-ig 8 cm volt), födémben 5 cm-rel a mennyezet fölött | 11. |
 | K4 | Melyik csőméreteket használod, és melyikbe mennyi vezeték fér? | A csőméretet te választod szakaszonként. Telítettséget csak a te táblázatod alapján jelez a program | 14. |
 | K5 | Hány vezeték megy a kapcsolókhoz és a lámpákhoz? | Lásd a „Vezetékek száma” táblázatot | 14. |
 | K6 | A feszültségeséshez a 20%-kal növelt hosszal számoljunk? | Igen, ez a biztonságosabb | 17. |
 
 K2 és K3: a felhasználó 2026-12-22-én jóváhagyta a javasolt értékeket (`js/home-data.js`), tervenként átírhatók. A képernyőn a „javaslat” szó „alapérték”-re cserélendő (12/b).
 
-Fali cső alapmagassága: 40 cm-rel a kész mennyezet alatt (a felhasználó döntése, 2026-12-22), csövenként átírható. K1 eldőlt (2026-12-22): a csőbe mindig egyerű vezeték megy, kábel nem.
+Fali cső alapmagassága: 30 cm-rel a kész mennyezet alatt (a felhasználó döntése, 2026-12-24; előtte 40 cm), csövenként átírható. K1 eldőlt (2026-12-22): a csőbe mindig egyerű vezeték megy, kábel nem.
 
 ### Vezetékek száma (K5; az egypólusú kapcsoló 2 erét a felhasználó megerősítette, a többit az ő kérésére leírásokkal egyeztettük, 2026-12-23)
 

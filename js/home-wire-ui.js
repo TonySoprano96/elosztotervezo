@@ -25,7 +25,7 @@
     return '<span class="hw-is hw-' + q.state + '">' + SAY[q.state] + '<small>' + (q.state === 'elfer' ? percent(q.low) : q.state === 'szoros' ? 'a felső határ ' + percent(q.high) + '-a' : '') + '</small></span>';
   }
   function advice(q, c) {
-    var over = q.state === 'nem'; return '<div class="hw-tip' + (over ? ' hw-over' : '') + '"><span>' + (over ? '' : 'Nincs megadva a cső mérete. ') + ET.fillAdvice(q) + '</span>' + (q.to ? '<button type="button" class="btn" data-act="hpsize" data-v="' + q.to + '" data-key="act:hwsize">Legyen ' + ET.sizeWord(q.to) + '</button>' : '') + '</div>';
+    var over = q.state === 'nem'; return '<div class="hw-tip' + (over ? ' hw-over' : '') + '"><span>' + (over ? '' : 'Nincs megadva a cső mérete. ') + ET.fillAdvice(q) + '</span>' + (q.to ? '<button type="button" class="btn" data-act="hpsize" data-v="' + q.to + '" data-key="act:hwsize">Legyen ' + ET.sizeWord(q.to) + '</button>' : '') + (over && (H.calc(ui.plan()).pipes[c.id] || []).length > 1 ? '<button type="button" class="btn" data-act="hwsplit" data-key="act:hwsplit">Második cső mellé</button>' : '') + '</div>';
   }
   function line(s, w, len) {
     var base = ui.plan().home.wtype; function metres(w) { return len === null ? '' : (Math.round(ET.withSpare(ui.plan().home, len * w.n) / 10) / 100).toFixed(2).replace('.', ',') + ' m'; } // ráhagyással
@@ -51,13 +51,16 @@
   }
 
   // ---- 3D: a méret felirata mellett a darabszám; a js/home3d.js a csőfelirat jeleit (chips) írja ki, ezek közé kerül ----
-  function look3d(look) {
-    var p = ui.plan(), list = (p.home.pipes || []).filter(function (c) { return c.wires; }), by = {}; if (!list.length) return look;
-    list.forEach(function (c) { by[c.id] = [{ text: ET.wireTag({ wires: c.wires }), c: { color: 'vez' } }]; }); // a „vez” színű jel sima szöveg, a méret folytatása (css/app.css)
+  // Az erek a csőben, színnel (röntgen); csak amelyik csőben van megadott vezeték
+  // plan, R: még nem elfogadott terv és a körei (az automatikus csövezés előnézete)
+  function look3d(look, plan, R) {
+    var p = plan || ui.plan(), list = (p.home.pipes || []).filter(function (c) { return c.wires; }), by = {}; if (!list.length) return look;
+    list.forEach(function (c) { by[c.id] = [{ text: ET.wireTag({ wires: c.wires }), c: { color: ET.pipeFill(c.size, c.wires).state === 'nem' ? 'over' : 'vez' } }]; }); // a „vez” színű jel sima szöveg, a méret folytatása (css/app.css)
+    function cores(id) { var c = list.filter(function (x) { return x.id === id; })[0]; return c ? ET.pipeCores(p, c, R || H.calc(p)).list.map(function (x) { return ET.coreLook(x.role); }) : []; }
     return {
-      key: JSON.stringify([look && look.key, list.map(function (c) { return [c.id, ET.wireCount(c.wires)]; })]),
+      key: JSON.stringify([look && look.key, list.map(function (c) { return [c.id, c.size, c.wires, c.cores]; })]),
       pipe: function (id) { var k = look ? look.pipe(id) : { color: null, dim: false, chips: [] }; return { color: k.color, dim: k.dim, chips: k.chips && (by[id] || []).concat(k.chips) }; }, // null: a kiemelt körön kívül nincs felirat
-      fit: function (id) { return look ? look.fit(id) : null; }
+      fit: function (id) { return look ? look.fit(id) : null; }, cores: cores
     };
   }
 
@@ -73,6 +76,7 @@
       case 'hwmore': change(s, function (p) { return ET.addWires(p.home, s.pipe, v, 1); }); break;
       case 'hwless': change(s, function (p) { return ET.addWires(p.home, s.pipe, v, -1); }); break;
       case 'hwdel': change(s, function (p) { return ET.setWires(p.home, s.pipe, v, 0); }); break;
+      case 'hwsplit': change(s, function (p) { return ET.splitPipe(p, s.pipe) > 0; }); break;
       case 'hwtake': change(s, function (p) { return ET.takeOffer(p, s.pipe); }); break;
       case 'hwkeep': change(s, function (p) { return ET.keepWires(p, s.pipe); }); break;
     }

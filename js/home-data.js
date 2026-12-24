@@ -53,12 +53,12 @@
   ET.COUNTER_HEIGHT = 1100; // konyhapult fölötti dugalj; jóváhagyva ugyanakkor
 
   /* Milyen mélyen megy a cső, mm: az aljzatban a kész padló alatt, a födémben a mennyezet fölött.
-     Forrás: a felhasználó jóváhagyta, 2026-12-22 (TERV.md, K3). Tervenként átírható (p.home.depths). */
-  ET.PIPE_DEPTHS = { aljzat: 80, fodem: 50 };
+     Forrás: a felhasználó, 2026-12-22 (TERV.md, K3); az aljzat 80-ról 50-re a 2026-12-24-i kérésével. Tervenként átírható (p.home.depths). */
+  ET.PIPE_DEPTHS = { aljzat: 50, fodem: 50 };
 
   /* Az új fali cső ennyivel megy a kész mennyezet alatt, mm.
-     Forrás: a felhasználó jóváhagyta, 2026-12-22 (TERV.md, 12/b). Tervenként (p.home.below) és csövenként is átírható; a meglévő csövek nem változnak tőle. */
-  ET.PIPE_BELOW = 400;
+     Forrás: a felhasználó, 2026-12-24 (előtte 400, 2026-12-22; TERV.md, 12/b). Tervenként (p.home.below) és csövenként is átírható; a meglévő csövek nem változnak tőle. */
+  ET.PIPE_BELOW = 300;
 
   /* Választható gégecsőméretek, mm. Alapméret nincs. Forrás: a felhasználó, 2026-12-22 (TERV.md, 12/d), a 40 és az 50: 2026-12-23 (13/f). Mellettük saját méret is írható. */
   ET.PIPE_SIZES = [16, 20, 25, 32, 40, 50];

@@ -85,6 +85,10 @@ A minta: a kismegszakító, `buildSwitch` a `js/view3d.js`-ben; 2026-12-23 óta 
 - Szerelvény a falon: a hátlapja pontosan a fal síkján van, a teste a szoba felé áll. Lebegés és belesüllyedés hiba.
 - Két felület ne essen egy síkba, mert villog. Rátét legalább 1 mm-rel emelkedjen ki.
 - A cső mindig kiemelt módon is látható, akkor is, ha falban, aljzatban vagy födémben fut. A három felület színben és vonalfajtában is eltér, ugyanúgy, mint az alaprajzon.
+- A csövek szétterítése, íve és az erek helye a `js/home3d-tube.js`-ben van (`ET.tubeLanes`, `ET.tubePath`, `ET.tubeCores`, értékek: `ET.TUBE_DRAW`). Csak a rajz tolódik el: a cső adata, hossza és megfogási pontja a középvonal marad. A találat (`nearPipe`) a rajzolt vonalat keresi, és a valódi helyet adja vissza.
+- A csövet a `PVS`/`PFS` árnyaló rajzolja a képernyőn állandó szélességgel; csúcsonként 16 szám (`TUBE`). A nagyítás csak egy szorzót állít (`ET.tubeScale`), új háromszög nem készül.
+- Felirat csak szabad helyre kerül; ha a csövön vagy a szerelvény mellett nincs hely, távolabb, vezetővonallal (`.h3-lead`). Ha ott sincs, nem látszik.
+- A hibalista egy sorára a kamera odaáll (`ET.home3dFocus`), a javítás külön gomb.
 - A színek a `LIGHT` és `DARK` palettából jönnek. Új színt mindkettőbe vegyél fel.
 
 ## 4. Szerkesztés 3D-ben: közös szabályok

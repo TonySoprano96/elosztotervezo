@@ -11,6 +11,16 @@
   'use strict';
   var ET = root.ET, uid = ET.util.uid;
 
+  // Kapcsoló–lámpa párok, amelyek így nem köthetők be: [{ text, room, fitting: ahol javítható, rooms: a kapcsolók szobái }]
+  ET.pairIssues = function (home) {
+    var out = []; ET.pairs(home).forEach(function (q) {
+      var turn = q.switches.filter(function (f) { return f.kind === 'valto' || f.kind === 'kereszt'; }), ends = turn.filter(function (f) { return f.kind === 'valto'; }).length, one = q.switches[0]; if (!one) return;
+      function add(text) { out.push({ text: q.letter + ' pár: ' + text, room: one.room, fitting: one.id, rooms: q.switches.map(function (f) { return f.room; }) }); }
+      if (turn.length && ends !== 2) add((ends === 1 ? 'csak egy váltókapcsoló van benne.' : ends + ' váltókapcsoló van benne.') + ' Két váltó kell hozzá, közéjük keresztkapcsoló jöhet.');
+      if (!turn.length && q.lamps.length && q.switches.length > 1 && q.switches.length > q.lamps.length) add(q.switches.length + ' kapcsoló és ' + q.lamps.length + ' lámpa. Ha ugyanazt több helyről kapcsolják, oda váltókapcsoló kell.');
+    }); return out;
+  };
+
   // A nyomvonal szabályai egy helyen: ET.ROUTE (js/home-data.js); a mennyezet alatti magasság: ET.PIPE_BELOW, tervenként home.below
   var RULE = ET.ROUTE, EDGE = RULE.opening, BESIDE = RULE.boxDoor, NEAR_DOOR = RULE.boxNear, CORNER = RULE.boxCorner, APART = RULE.boxApart, MAX_SPINE = RULE.maxSpine;
   // Az útkeresés súlyai, nem méretek: ismeretlen magasságú nyíláson vagy vastagságú falon csak akkor megy át, ha nincs más út; nem a mennyezet alatt csak kényszerből fut
@@ -256,11 +266,7 @@
     function star() {
       var todo = [], ids = want.map(function (w) { return w.id; }), pairs = ET.autoPair(home, ids), lost = {}; out.paired = pairs.n;
       pairs.open.forEach(function (g) { note('warn', name(g.room) + ': nem egyértelmű, melyik kapcsoló melyik lámpát kapcsolja. Párosítsd a rajzon.', { room: g.room, pair: true }); });
-      ET.pairs(home).forEach(function (q) {
-        var turn = q.switches.filter(function (f) { return f.kind === 'valto' || f.kind === 'kereszt'; }), ends = turn.filter(function (f) { return f.kind === 'valto'; }).length, one = q.switches[0]; if (!q.switches.some(function (f) { return ids.indexOf(f.room) >= 0; })) return;
-        if (turn.length && ends !== 2) note('warn', q.letter + ' pár: ' + (ends === 1 ? 'csak egy váltókapcsoló van benne.' : ends + ' váltókapcsoló van benne.') + ' Két váltó kell hozzá, közéjük keresztkapcsoló jöhet.', { room: one.room, fitting: one.id });
-        if (!turn.length && q.lamps.length && q.switches.length > 1 && q.switches.length > q.lamps.length) note('warn', q.letter + ' pár: ' + q.switches.length + ' kapcsoló és ' + q.lamps.length + ' lámpa. Ha ugyanazt több helyről kapcsolják, oda váltókapcsoló kell.', { room: one.room, fitting: one.id });
-      });
+      ET.pairIssues(home).forEach(function (e) { if (e.rooms.some(function (id) { return ids.indexOf(id) >= 0; })) note('warn', e.text, { room: e.room, fitting: e.fitting }); });
       if (!B) return; want.forEach(function (w) { if (usable(w.id, ' Ez a szoba kimaradt.')) ET.fittings(home).forEach(function (f) { if (f.room === w.id && consumer(f) && !J.same(f.id, board.id) && ready(f, w)) todo.push(f); }); });
       var boxes = {}, K = {
         p: p, home: home, lay: lay, W: W, J: J, o: Object.assign({ via: 'fal' }, o, { light: o.light || o.via || 'fal' }), board: board, stop: stop, hits: hits, route: route, ceiling: ceiling, boxRules: boxRules, item: item,

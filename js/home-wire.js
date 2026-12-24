@@ -47,6 +47,16 @@
   ET.fillAdvice = function (q) {
     return q.to ? 'Legkisebb, amelyikben ' + (q.tight ? 'szorosan elfér: ' : 'elfér: ') + ET.sizeWord(q.to) + '.' : 'A táblázat egyik csövében sem fér el, oszd el több csőbe.';
   };
+  /* Túl sok ér egy csőben, amelyen több kör megy: a felesleg körönként külön, párhuzamos csőbe kerül, ugyanazon az úton, amíg az eredetiben elfér a többi. Az új csövek száma, vagy 0, ha nem lehet.
+     A kör a saját csövét a pipe.circuit miatt választja (js/home-circuit.js). Az eredeti cső többi, kézzel megadott ere marad */
+  ET.splitPipe = function (p, id, R) {
+    var home = p.home, c = pipeAt(home, id), rings, n = 0; R = R || ET.homeCircuits(p); if (!c || !c.wires || !c.size) return 0; rings = (R.pipes[id] || []).filter(function (k) { return k !== c.circuit; }); if ((R.pipes[id] || []).length < 2) return 0;
+    while (rings.length && (R.pipes[id].length - n > 1) && ET.pipeFill(c.size, c.wires).state === 'nem') {
+      var k = rings.pop(), dev = R.by[k].dev, cs = Number(dev.circuit.cs), w = wireAt(c, cs), many = ET.is3P(dev) ? 5 : 3; if (!w || w.n < many) continue;
+      var add = { a: c.a, b: c.b, size: c.size, runs: ET.util.clone(c.runs), circuit: k, wires: [{ n: many, cs: cs }], offer: [{ n: many, cs: cs }] }; if (c.way) add.way = c.way; if (w.t) add.wires[0].t = w.t; if (!ET.addPipe(home, add).ok) return n;
+      ET.setWires(home, id, cs, w.n - many); if (c.wires) c.offer = c.wires.map(function (x) { return { n: x.n, cs: x.cs }; }); n++;
+    } return n;
+  };
   // Csak a „nem fér el” hiba: az ET.pipeIssues része, így a teendők közt és a rajzon jelként is megjelenik
   ET.fillIssues = function (c) {
     var q = c.wires ? ET.pipeFill(c.size, c.wires) : null; if (!q || q.state !== 'nem') return [];

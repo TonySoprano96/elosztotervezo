@@ -20,6 +20,8 @@ a telefon kezdőképernyőjére tehető, és első megnyitás után térerő né
 - Nyomvonal-ajánlások (sarok, nyílás, aljzat, húzódoboz, vastag cső vízszintes horonyban, fürdő): csak jeleznek, a határuk a Beállításokban átírható vagy kikapcsolható
 - Automatikus csövezés gombra, csillagpontosan: az elosztóból körönként egy cső, a szerelvények felfűzve, körönként legfeljebb egy kötődobozzal. Külön választható a lámpák és külön a dugaljak csövének útja: falban (a legkevesebb marással, faláttöréssel), aljzatban (az ajtókon át, 90 fokban vagy egyenesen) vagy födémben. Alapból a lámpák köre a födémben, a dugaljaké az aljzatban megy, így a falban csak függőlegesen kell marni. Kiírja a marást és a faláttöréseket; egy lépésben visszavonható, a kézi csövekhez nem nyúl, csak ha a „Meglévő csövek újrahúzása” be van kapcsolva
 - Kapcsolók és lámpák párosítása közös betűvel a rajzon: egy betűhöz több kapcsoló és több lámpa is tartozhat; ahol egyértelmű, a program párosít
+- 3D nyomvonal: a csövek egymás mellett, 3×D sugarú ívekkel; „Röntgen” kapcsoló a falak erősségének csúszkájával, a csövekben színes erekkel; „Automatikus nyomvonalépítés” gomb a kép alatt; hibalista, ahol egy sorra koppintva a kamera odaáll
+- Túltöltött cső pirossal, nagyobb cső vagy párhuzamos második cső egy koppintással
 - Az együtt futó csövek a rajzon egymás mellett látszanak, a kötegnél és az elosztónál a darabszámukkal
 - Amit egy ablaknál, ajtónál vagy szobánál magasságnak beírsz, a többi ugyanolyan is megkapja; a külön átírt marad, a „Csak ennél” gomb visszaveszi, a Beállításokban kikapcsolható
 - Az automatikus csövezés dobozos módja is választható: szobánként egy gerinccső és egy kötődoboz; itt választható a közös gerinc (egy cső az első kötődobozig, onnan a többi szoba) és a felfűzött dugalj
@@ -99,6 +101,7 @@ Nincs külső függőség és nincs fordítási lépés, sima HTML/CSS/JavaScrip
 | `js/oneline.js` | az egyvonalas rajz (SVG), képernyőtől független |
 | `js/view3d.js` | a készülékek 3D rajza a szekrényben |
 | `js/home.js`, `js/home-data.js`, `js/home-*.js` | a lakás adatmodellje és számításai (rajz, csövek, válaszfal, körök, vezetékek, mennyiségek, kötődoboz bekötése, kapcsoló–lámpa párok, automatikus csövezés, nyomvonal-ajánlások, a négy lépés és a szekrény összeállítása, diktálás) és a hozzájuk tartozó lapok |
+| `js/home3d-tube.js` | a csövek térbeli rajza képernyő nélkül: szétterítés, ívek, erek |
 | `js/home3d.js`, `js/home3d-edit.js` | a lakás 3D képe és szerkesztése |
 | `js/home-ui.js`, `js/pen.js` | a Lakás fül kezelése, toll és ujj szétválasztása |
 | `js/app.js` | képernyők és kezelés |
