@@ -18,7 +18,7 @@
   var HOLE = 400, HIGH = 2500, SLAB = 1.5, TUBE = .2, SAVE = 3000, WALL = 20000, SOFT = 30000, NEAR = 100, INSET = 150, AWAY = 200, BEND = 600, OPEN = 1.5, SHARE = .8, HUB = 6, TRIES = 48, CALM = 700, DEEP = [0, .1, .2, .3, .5, .8];
 
   function n(v) { return typeof v === 'number'; }
-  function bath(room) { return /fürd|zuhany/i.test(room.name || ''); }
+  function bath(room) { return ET.isBath(room); }
   function asc(a, b) { return a - b; }
   function has(l, x) { return l.indexOf(x) >= 0; }
   function key(a, b) { return a < b ? a + '_' + b : b + '_' + a; }

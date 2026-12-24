@@ -380,9 +380,10 @@
   // ---- Az egész lakás egyszerre ----
   /* Körök a kör nélküli szerelvényekhez (ET.circuitGroups), dobozok, csövek, vezetékek és csőméretek. Nem módosít; o: mint az ET.autoPipe-nál, de az o.wires a köröket is jelenti.
      Ha egy szoba közös gerince a MAX_SPINE-nál nagyobb lenne, ott körönként külön gerinc készül. Amiben már van vezeték vagy méret, ahhoz nem nyúl.
-     { plan: a kiegészített terv, res: az ET.autoPipe eredménye, rings: új körök, joined: kört kapott szerelvények, filled: hány korábbi, üres csőbe került vezeték, split: hány szobában lett külön gerinc, grew: a megnőtt szekrény, any: van-e mit megrajzolni } */
+     { plan: a kiegészített terv, res: az ET.autoPipe eredménye, rings: új körök, joined: kört kapott szerelvények, filled: hány korábbi, üres csőbe került vezeték, split: hány szobában lett külön gerinc, grew: a megnőtt szekrény, under: a kapcsolók alá került új dugaljak (o.under), any: van-e mit megrajzolni } */
   ET.autoHome = function (p, o, settings) {
-    var q = ET.util.clone(p), out = { plan: q, res: null, rings: 0, joined: 0, filled: 0, split: 0, grew: null, any: false }, pick = {}, groups, made, big = {}, weak = [], full = false;
+    var q = ET.util.clone(p), out = { plan: q, res: null, rings: 0, joined: 0, filled: 0, split: 0, grew: null, any: false }, pick = {}, groups, made, big = {}, weak = [], full = false, under = null;
+    if (o.under) under = ET.addUnder(q.home, o.rooms); out.under = under ? under.made : [];
     if (o.wires) {
       groups = ET.circuitGroups(q); groups.forEach(function (g) { if (o.rooms && o.rooms.indexOf(g.room) < 0) pick[g.key] = ''; else if (g.ctype === 'egyeb' && !g.to) weak.push(g); });
       made = ET.addCircuits(q, groups, pick, settings); if (made.ok) { out.rings = made.n; out.joined = made.fits; out.grew = made.grew; } else full = groups.some(function (g) { return pick[g.key] === undefined; });
@@ -397,10 +398,11 @@
       out.res.spines.forEach(function (id) { var c = by(out.res.home.pipes, id), box = ET.fittingById(out.res.home, c.b); if (box.kind === 'doboz' && (c.size > MAX_SPINE || out.res.over.indexOf(id) >= 0)) big[box.room] = true; });
       out.split = Object.keys(big).length; if (out.split) { groups = out.res.spines.length; out.res = ET.autoPipe(q, Object.assign({}, o, { apart: big })); if (out.res.spines.length > groups) out.res.notes.push({ level: 'warn', text: Object.keys(big).map(function (id) { return ET.roomLabel(q.home.rooms, by(q.home.rooms, id)); }).join(', ') + ': minden vezeték nem fér egy csőbe, ezért a saját körű kiállás külön csövet kap az elosztótól.', room: Object.keys(big)[0], fitting: null, focus: null }); }
     }
+    if (under) [['bath', 'fürdőben a kapcsoló alá nem került dugalj, annak a helyét te döntsd el.'], ['fit', 'a kapcsoló alatt nincs hely dugaljnak, oda nem került.']].forEach(function (x) { var l = under[x[0]]; if (l.length) out.res.notes.push({ level: 'warn', text: ET.roomLabel(q.home.rooms, by(q.home.rooms, l[0].room)) + ': ' + x[1], room: l[0].room, fitting: l[0].id, focus: null }); });
     q.home = out.res.home; if (o.wires) out.filled = ET.offerAll(q).n;
     if (full) out.res.notes.unshift({ level: 'error', text: 'Az új körök kismegszakítói a legnagyobb szekrényben sem férnek el, ezért kör nem készült.', room: null, fitting: null, focus: null });
     if (weak.length && !full) out.res.notes.push({ level: 'warn', text: weak.length + ' kiállásnak nincs neve, ezért a Beállítások „Egyéb” körét kapja (' + settings.circuitDefaults.egyeb.char + settings.circuitDefaults.egyeb.In + '). Ha tűzhely, bojler, mosógép vagy hasonló, írd be a nevét, és abból tudni fogja.', room: weak[0].room, fitting: weak[0].fits[0], focus: null });
     ET.fittings(q.home).filter(function (f) { return f.kind === 'kiallas3' && (!o.rooms || o.rooms.indexOf(f.room) >= 0); }).slice(0, p.meta.supply === '3F' ? 0 : 1).forEach(function (f) { out.res.notes.push({ level: 'warn', text: 'Háromfázisú kiállás van a rajzon, de a terv betápja egyfázisú, ezért egyfázisú kört kap. A betáp az Adatok fülön állítható.', room: f.room, fitting: f.id, focus: null }); });
-    out.any = out.joined + out.filled + out.res.boxes.length + out.res.spines.length + out.res.branches.length > 0; return out;
+    out.any = out.under.length + out.joined + out.filled + out.res.boxes.length + out.res.spines.length + out.res.branches.length > 0; return out;
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

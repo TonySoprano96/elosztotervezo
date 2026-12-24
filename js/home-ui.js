@@ -1183,6 +1183,7 @@
     }); told(s, same);
   }
   // ---- Átvett méretek (js/home-same.js) ----
+  function underOn() { return ui.settings().rules.underSwitch !== 'nem'; } // Beállítások, Kapcsoló és dugalj
   function sameOn() { return ui.settings().rules.sameSizes !== 'nem'; } // Beállítások, Lakás méretei
   var SAME = { height: 'magasság', sill: 'parapet', width: 'szélesség', hinge: 'nyitásirány', swing: 'nyitásirány' };
   // A lapon marad, amíg nyitva van, a „Csak ennél” gombbal; a rajzon átírt méretszámnál csak üzenet
@@ -2006,7 +2007,8 @@
     if (a.fit.kind === 'eloszto' && board) {
       ui.toast('Elosztóból csak egy lehet, és már van: ' + label(ui.plan(), byId(home.rooms, board.room)) + '. Fogd meg, és húzd át máshová.', 6000); return { kind: 'fitting', id: board.room, ft: board.id, mini: true };
     }
-    made = ET.newFitting(home, Object.assign({}, a.fit, a.to)); ui.commitOp(function (p) { (p.home.fittings = p.home.fittings || []).push(made); return { ok: true }; });
+    made = ET.newFitting(home, Object.assign({}, a.fit, a.to)); var under = underOn() ? ET.socketUnder(home, made) : null; ui.commitOp(function (p) { p.home.fittings = (p.home.fittings || []).concat(under ? [made, under] : [made]); return { ok: true }; });
+    if (under) ui.toast('Alá egy dugalj is került, ugyanabba a függőlegesbe. A Beállításokban kikapcsolható.', 5000);
     return { kind: 'fitting', id: made.room, ft: made.id, mini: true };
   }
   // A 3D szerkesztés (js/home3d-edit.js) ugyanazt a kijelölést, adatlapot, kis menüt és mentést használja
@@ -2018,7 +2020,7 @@
       ready: function () { var f = document.activeElement; if (f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)) { f.blur(); ui.release(); ui.now(); } }, // az éppen írt érték előbb elmentődik
       drop: function (home, id, to, note) { // to: nyílás új helye és mérete (ET.home3dSet), note: mi lett a közös ajtó párjával
         if (to) { var k = picked(ui.plan()); if (note) ui.toast(note, 7000); change(to.room, function (r, p) { return ET.home3dSet(p.home, id, to); }); if (k && k.op === id) { k.id = to.room; k.bad = {}; k.why = {}; k.wait = {}; delete k.tap; near = null; } ui.release(); ui.now(); return; }
-        var s = ui.sheet(), f = ET.fittingById(home, id), e; pipeCommit(function (p) { p.home = home; return { ok: true }; }); if (s && s.ft === id) { s.id = f.room; s.bad = {}; s.why = {}; near = null; }
+        var s = ui.sheet(), f = ET.fittingById(home, id), e; pipeCommit(function (p) { var was = ET.fittingById(p.home, id); if (was && underOn()) ET.moveUnder(home, was, id); p.home = home; return { ok: true }; }); if (s && s.ft === id) { s.id = f.room; s.bad = {}; s.why = {}; near = null; }
         e = ET.fittingIssues(home, f).filter(function (x) { return x.level === 'error'; })[0]; if (e) ui.toast('Figyelem! ' + ET.fittingName(f) + ': ' + e.text, 6000); ui.release(); ui.now();
       }
     });
@@ -2026,7 +2028,7 @@
   function dropFit(a) {
     var to = a.to, s = ui.sheet(); if (!to) return null;
     pipeCommit(function (p) {
-      return { ok: ET.moveFitting(p.home, a.fit.id, to) };
+      var was = ET.util.clone(ET.fittingById(p.home, a.fit.id)), ok = ET.moveFitting(p.home, a.fit.id, to); if (ok && underOn()) ET.moveUnder(p.home, was, a.fit.id); return { ok: ok };
     });
     if (s && s.ft === a.fit.id) { s.id = to.room; s.bad = {}; s.why = {}; near = null; } return follow({ kind: 'fitting', id: to.room, ft: a.fit.id, mini: true });
   }

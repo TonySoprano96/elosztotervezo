@@ -15,7 +15,7 @@
     szel: { text: function (R) { return 'Függőlegesen ' + num(R.tipEdge) + ' cm-nél közelebb megy a sarokhoz, ajtóhoz vagy ablakhoz.'; }, many: function (n, R) { return n + ' cső függőlegesen ' + num(R.tipEdge) + ' cm-nél közelebb megy a sarokhoz, ajtóhoz vagy ablakhoz.'; } },
     aljzat: { text: function (R) { return 'Az aljzatban ' + num(R.tipFloor) + ' cm-nél közelebb fut a falhoz.'; }, many: function (n, R) { return n + ' cső az aljzatban ' + num(R.tipFloor) + ' cm-nél közelebb fut a falhoz.'; } }
   };
-  function bath(room) { return /fürd|zuhany/i.test(room.name || ''); }
+  function bath(room) { return ET.isBath(room); }
   // Hányszor vált irányt a cső
   function bends(path) {
     var n = 0, last = null; (path || []).forEach(function (p, i, l) {

@@ -242,6 +242,7 @@
   ET.knownHeights = function (home, kind) {
     return ET.fittings(home).filter(function (f) { return f.on === 'fal' && f.height && ET.FITTINGS[f.kind].tool === ET.FITTINGS[kind].tool; }).map(function (f) { return f.height; }).reverse().filter(function (v, i, l) { return l.indexOf(v) === i; });
   };
+  ET.isBath = function (room) { return /fürd|zuhany/i.test(room.name || ''); };
   ET.boardOf = function (home) { return ET.fittings(home).filter(function (f) { return f.kind === 'eloszto'; })[0] || null; };
   // „Mennyezeti lámpa”, „2-es dugalj”, saját névnél a név
   ET.fittingName = function (f) {

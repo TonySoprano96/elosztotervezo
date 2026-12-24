@@ -9,6 +9,29 @@
   ET.isSwitch = isSwitch;
   ET.pairable = function (f) { return f.kind === 'lampa' || isSwitch(f); };
   ET.pairLetter = function (n) { var s = ''; for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; };
+  // ---- Dugalj a kapcsoló alatt (Szilveszter alapterve, 2026-12-24: mindegyik kapcsoló alá megy egy konnektor, egy függőlegesben) ----
+  var BESIDE = 150; // ennél közelebbi dugalj már a kapcsoló alattinak számít, másikat nem tesz mellé; nem szakmai érték
+  /* Az f kapcsoló alá való új dugalj, vagy null; még nincs a tervben. Nem kell, ha már van ott, és nem készül, ha nem ismert a helye, nem fér oda (ablak, alacsony kapcsoló),
+     vagy a kapcsoló fürdőben van: ott a dugalj helyét a felhasználó dönti el. why: { bath: true } vagy { fit: true }, ha emiatt maradt el */
+  ET.socketUnder = function (home, f, why) {
+    var room = home.rooms.filter(function (r) { return r.id === f.room; })[0], q; why = why || {}; if (!room || !isSwitch(f) || f.on !== 'fal' || !f.wall || typeof f.at !== 'number') return null;
+    if (ET.fittings(home).some(function (x) { return x.kind === 'dugalj' && x.wall === f.wall && x.room === f.room && typeof x.at === 'number' && Math.abs(x.at - f.at) < BESIDE; })) return null;
+    if (ET.isBath(room)) { why.bath = true; return null; }
+    q = ET.newFitting(home, { kind: 'dugalj', room: f.room, on: 'fal', wall: f.wall, at: f.at }); if (!q || f.height !== null && q.height >= f.height || ET.fittingIssues(home, q).length) { why.fit = true; return null; } return q;
+  };
+  // Minden kapcsoló alá, a megadott szobákban (null: mind). { made: az új dugaljak azonosítói, bath, fit: kapcsolók, amelyek alá emiatt nem került }
+  ET.addUnder = function (home, rooms) {
+    var out = { made: [], bath: [], fit: [] }; ET.fittings(home).filter(function (f) { return isSwitch(f) && (!rooms || rooms.indexOf(f.room) >= 0); }).forEach(function (f) {
+      var why = {}, q = ET.socketUnder(home, f, why); if (q) { home.fittings.push(q); out.made.push(q.id); } else if (why.bath) out.bath.push(f); else if (why.fit) out.fit.push(f);
+    }); return out;
+  };
+  // A kapcsoló (was: a régi adatai) elmozdult: a pontosan alatta lévő dugalj ugyanazon a falon vele megy, ha ott is jó helyen van
+  ET.moveUnder = function (home, was, id) {
+    var f = ET.fittingById(home, id); if (!f || !isSwitch(f) || was.on !== 'fal' || f.on !== 'fal' || f.wall !== was.wall || f.room !== was.room || f.at === was.at) return 0;
+    if (ET.fittings(home).some(function (x) { return x.id !== id && isSwitch(x) && x.wall === was.wall && x.at === was.at; })) return 0; // másik kapcsoló alatt is ott van
+    return ET.fittings(home).filter(function (x) { return x.kind === 'dugalj' && x.room === was.room && x.wall === was.wall && x.at === was.at && !ET.fittingIssues(home, Object.assign({}, x, { at: f.at })).some(function (e) { return e.level === 'error'; }); }).filter(function (x) { return ET.moveFitting(home, x.id, { at: f.at }); }).length;
+  };
+
   // Melyik szobához tartozik a villanyszerelésben: a kapcsoló a lámpája szobájához, ha a saját szobájában nincs lámpája (például a fürdő kapcsolója az előszobában)
   ET.loadRoom = function (home, f) {
     if (!f.pair || !isSwitch(f)) return f.room; var l = ET.fittings(home).filter(function (x) { return x.kind === 'lampa' && x.pair === f.pair; });
