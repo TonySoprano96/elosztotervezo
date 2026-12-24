@@ -193,6 +193,12 @@ A darabszám minden csőszakaszon átírható.
   - Három út: falban, aljzatban, födémben, mindegyik automatikusan is
   - Kapcsoló és lámpa közös betűt kap; egy betűhöz több kapcsoló és több lámpa is tartozhat („Ez a 3 kapcsoló, ez az 1 lámpa, vagy 2 lámpa, vagy 3 lámpa”)
   - Feltételezés, átírható: elosztó, kapcsoló, lámpa sorrend; doboz csak falban és csak ha legalább 3 m csövet spórol; az aljzatban az ajtókon át; a lámpa csöve ott is a födémben
+- [x] 13/i. Reális nyomvonal (Szilveszter, 2026-12-24: „egyetlen egy gigacső megy be az elosztódobozba? … gondold át … realisztikusan”)
+  - Falban 11 cső futott egy horonyban. Alapból ezért a lámpák köre a födémben, a dugaljaké az aljzatban megy (a mi döntésünk, a képre: „ez oké, de opcionális legyen teljes mértékben”): a két út külön választható, a program megjegyzi
+  - Az aljzatban és a födémben a csövek közös sávban, a faltól 20 cm-re futnak (DIN 18015-3 ajánlás, `js/home-star.js` grid); idegen lámpa helyén nem mennek át
+  - A rajzon az együtt futó csövek egymás mellett, darabszámmal (`js/home-lanes.js`)
+- [x] 13/j. Beírt magasság átvétele a többi ugyanolyanra (Szilveszter, 2026-12-24: „ha megadok egy ablak magasságot … menjen át az összes többire … Meg a fal magasság … Meg az ajtó is”): `js/home-same.js`
+  - Feltételezés: a külön átírt érték marad; a szélesség és az ajtó nyitása csak oda megy, ahol hiányzik; a vízszintes hely soha
 
 Csőtelítettség, vezeték darab (forrás: Szilveszter, 2026-12-23; jelzés és vegyes számítás jóváhagyva: „Igen, ez így jó lesz”):
 

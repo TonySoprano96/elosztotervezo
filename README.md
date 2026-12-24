@@ -18,8 +18,10 @@ a telefon kezdőképernyőjére tehető, és első megnyitás után térerő né
 - Körök hozzárendelése a szerelvényekhez, körönkénti szín és kiemelés
 - „Egész lakás elkészítése”: a lerakott szerelvényekből egy gombnyomásra körök, kötődobozok, csövek a szükséges mérettel és vezetékek; előbb átnézhető, egy lépésben visszavonható
 - Nyomvonal-ajánlások (sarok, nyílás, aljzat, húzódoboz, vastag cső vízszintes horonyban, fürdő): csak jeleznek, a határuk a Beállításokban átírható vagy kikapcsolható
-- Automatikus csövezés gombra, csillagpontosan: az elosztóból körönként egy cső, a szerelvények felfűzve, körönként legfeljebb egy kötődobozzal. Választható, merre menjen: falban (a legkevesebb marással, faláttöréssel), aljzatban (az ajtókon át, 90 fokban vagy egyenesen) vagy födémben. Kiírja a marást és a faláttöréseket; egy lépésben visszavonható, a kézi csövekhez nem nyúl
+- Automatikus csövezés gombra, csillagpontosan: az elosztóból körönként egy cső, a szerelvények felfűzve, körönként legfeljebb egy kötődobozzal. Külön választható a lámpák és külön a dugaljak csövének útja: falban (a legkevesebb marással, faláttöréssel), aljzatban (az ajtókon át, 90 fokban vagy egyenesen) vagy födémben. Alapból a lámpák köre a födémben, a dugaljaké az aljzatban megy, így a falban csak függőlegesen kell marni. Kiírja a marást és a faláttöréseket; egy lépésben visszavonható, a kézi csövekhez nem nyúl
 - Kapcsolók és lámpák párosítása közös betűvel a rajzon: egy betűhöz több kapcsoló és több lámpa is tartozhat; ahol egyértelmű, a program párosít
+- Az együtt futó csövek a rajzon egymás mellett látszanak, a kötegnél és az elosztónál a darabszámukkal
+- Amit egy ablaknál, ajtónál vagy szobánál magasságnak beírsz, a többi ugyanolyan is megkapja; a külön átírt marad, a „Csak ennél” gomb visszaveszi, a Beállításokban kikapcsolható
 - Az automatikus csövezés dobozos módja is választható: szobánként egy gerinccső és egy kötődoboz; itt választható a közös gerinc (egy cső az első kötődobozig, onnan a többi szoba) és a felfűzött dugalj
 - Cső és vezeték hossza szakaszonként, a megadott csőméret, érszám és vezetékfajta szerint; átírható ráhagyással az anyagjegyzékbe és a kör kábelhosszába kerül. A kézzel beírt hosszt nem írja felül
 - A tervezés négy lépése (kiállások és körök, csövezés, vezetékezés, szekrény): a Lakás fülön látszik, hol tartasz, és mi a következő

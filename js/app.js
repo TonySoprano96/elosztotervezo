@@ -1069,6 +1069,7 @@
       '<section class="card"><div class="h2">Csövek nyomvonala, ajánlások</div><div class="rules">' +
       [['Függőleges cső saroktól, ajtótól', 'tipEdge', 'cm'], ['Aljzatban a faltól', 'tipFloor', 'cm'], ['Húzódoboz ennél hosszabb csőnél', 'tipPull', 'm'], ['Húzódoboz ennél több irányváltásnál', 'tipBends', 'db'], ['Hosszú vízszintes horony legfeljebb', 'tipGroove', 'mm'], ['Mélység kád, zuhany mellett', 'tipBath', 'cm']].map(function (x) { return inputF(x[0], 'set:rules.' + x[1], R[x[1]] || '', { mode: 'decimal', ph: 'nem jelez', unit: x[2], attrs: ' data-num="1"' }); }).join('') + '</div>' +
       '<p class="note" style="margin:0">Csak jelzések a cső lapján és az automatikus csövezésnél, semmit nem tiltanak. Üresen hagyva az a jelzés kikapcsol. Többségük német ajánlás, a horony külföldi adat; az érvényes magyar szabvánnyal nincsenek összevetve.</p></section>' +
+      '<section class="card"><div class="h2">Lakás méretei</div>' + segF('Beírt magasság átvétele a többire', 'set:rules.sameSizes', R.sameSizes === 'nem' ? 'nem' : 'igen', [{ v: 'igen', t: 'Igen' }, { v: 'nem', t: 'Nem' }]) + '<p class="note" style="margin:0">Amit egy ablaknál, ajtónál vagy szobánál beírsz, a többi ugyanolyan is megkapja. Amit külön másra állítottál, az marad.</p></section>' +
       '<section class="card"><div class="h2">Új kör alapértékei típusonként</div>' +
       selectF('Kábel típusa minden körnél', 'allcable', oneCable, (oneCable ? [] : [{ v: '', t: 'Típusonként más' }]).concat(ET.CABLES)) + '<div class="scroll-x"><table class="deftable"><thead><tr><th>Típus</th><th>mm²</th><th>Kábel</th><th>Jelleg</th><th>A</th><th>kW</th></tr></thead><tbody>' + defs + '</tbody></table></div>' +
       '<p class="note" style="margin:0">Új kör felvételekor, vagy ha egy kör típusát átállítod, ezekkel tölti ki a kismegszakítót és a kábelt.</p></section>' +
@@ -1601,6 +1602,7 @@
       case 'seg': {
         var key = el.getAttribute('data-key'), val = el.getAttribute('data-val');
         if (key.indexOf('room:') === 0) { HomeUI.field(key, val); break; }
+        if (key.indexOf('set:') === 0) { setp(settings, key.slice(4), val); saveSettings(); scheduleRender(); break; }
         if (key === 'meta.supply') {
           var done = commitOp(function (p) { return ET.setSupply(p, val); }), over = done.over;
           if (over.length || done.cut) toast(cutText(done.cut) + (!over.length ? '' : 'Figyelem: a további fázisok főelosztó kapcsai is bekerültek, a(z) ' + over.map(function (r) { return (r + 1) + '.'; }).join(', ') + ' sorban így nem fér el minden készülék.'), 6000);
