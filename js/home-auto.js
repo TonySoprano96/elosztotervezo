@@ -364,6 +364,11 @@
     }
   };
 
+  // Újrahúzáshoz: a terv másolata csövek és kötődobozok nélkül (a dobozokban lévő kötésekkel együtt). Nem módosít
+  ET.withoutPipes = function (p) {
+    var q = ET.util.clone(p), h = q.home; h.pipes = []; h.fittings = ET.fittings(h).filter(function (f) { return f.kind !== 'doboz'; }); ET.dropPipes(h); return q;
+  };
+
   // ---- Az egész lakás egyszerre ----
   /* Körök a kör nélküli szerelvényekhez (ET.circuitGroups), dobozok, csövek, vezetékek és csőméretek. Nem módosít; o: mint az ET.autoPipe-nál, de az o.wires a köröket is jelenti.
      Ha egy szoba közös gerince a MAX_SPINE-nál nagyobb lenne, ott körönként külön gerinc készül. Amiben már van vezeték vagy méret, ahhoz nem nyúl.

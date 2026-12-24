@@ -371,6 +371,7 @@
       outside(false) || outside(true) ||
         zoomed && sides.some(function (s) { return put(Q(s.at) + (s.out < 0 ? 24 : -9), 0, true); });
     });
+    if (HA.hides()) return html;
     if (isMain(sc)) html += bundleTags(sc, spots, S, X, Y, free, taken);
     return html + boreTags(sc, c, S, X, Y, pipes, free, taken);
   }
@@ -2202,6 +2203,7 @@
   function screenOf(c, S) { return { X: function (mm) { return ((mm - c.x) * c.k + S.w / 2).toFixed(1); }, Y: function (mm) { return ((mm - c.y) * c.k + S.h / 2).toFixed(1); } }; }
   var drawnPipes = []; // az alaprajzon lévő csövek, a rajzolás közbeni rétegnek
   function pipesSVG(sc, c, S) {
+    if (HA.hides()) { drawnPipes = []; return ''; }
     drawnPipes = (sc.pipes || []).map(function (q) { return { id: q.c.id, shape: q.shape }; }); var P = screenOf(c, S), X = P.X, Y = P.Y, lanes = lanesOf(drawnPipes, X, Y).by, top = '', front = '', html = '', seen = {}, signs = [];
     (sc.pipes || []).forEach(function (q) {
       var on = sc.on.pipe === q.c.id, g = '<g data-pipe="' + ui.esc(q.c.id) + '"' + HC.pipeAttr(q.c.id) + '>' + pipeLines(q.shape, X, Y, on, q.c.size, lanes[q.c.id]) + (on ? pipeDots(q.shape.pts, X, Y, sc.on.pt) : '') + '</g>'; if (on) top = g; else if (HC.pipeLook(q.c.id).front) front += g; else html += g; // a kiemelt kör csövei felül
