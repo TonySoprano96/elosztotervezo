@@ -1,0 +1,36 @@
+/* Lakástervező – melyik kapcsoló melyik lámpát kapcsolja, képernyő nélkül (tests/home.test.js). A lap, a jelek és a párosítás a rajzon: js/home-pair-ui.js.
+   Az összetartozó kapcsolók és lámpák pair mezője ugyanaz a szám; a képernyőn betű (1: A, 2: B). Egy párhoz akárhány kapcsoló és lámpa tartozhat, egy szerelvény egyhez.
+   A párosítás a körtől független: egy kör több párt is ellát. */
+(function (root) {
+  'use strict';
+  var ET = root.ET;
+
+  function isSwitch(f) { return ET.FITTINGS[f.kind].tool === 'kapcsolo'; }
+  ET.isSwitch = isSwitch;
+  ET.pairable = function (f) { return f.kind === 'lampa' || isSwitch(f); };
+  ET.pairLetter = function (n) { var s = ''; for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; };
+  // [{ n, letter, switches, lamps: szerelvények }] betűrendben
+  ET.pairs = function (home) {
+    var by = {}; ET.fittings(home).forEach(function (f) { if (!f.pair || !ET.pairable(f)) return; var q = by[f.pair] = by[f.pair] || { n: f.pair, letter: ET.pairLetter(f.pair), switches: [], lamps: [] }; (isSwitch(f) ? q.switches : q.lamps).push(f); });
+    return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return a.n - b.n; });
+  };
+  ET.nextPair = function (home) { var n = 1, used = ET.pairs(home).map(function (q) { return q.n; }); while (used.indexOf(n) >= 0) n++; return n; };
+  // n: a pár száma, vagy null: kikerül belőle. Hány szerelvény változott
+  ET.setPair = function (home, ids, n) {
+    return ET.fittings(home).filter(function (f) { if (ids.indexOf(f.id) < 0 || !ET.pairable(f) || (f.pair || null) === n) return false; if (n) f.pair = n; else delete f.pair; return true; }).length;
+  };
+  /* A még pár nélküli kapcsolók és lámpák szobánként. sure: egyértelmű, mert egyetlen kapcsoló van, vagy mind váltó- és keresztkapcsoló, tehát ugyanazt kapcsolják.
+     join: a szoba egyetlen meglévő párja, ha csak lámpa maradt ki. [{ room, switches, lamps, sure, join }] */
+  ET.pairGaps = function (home, rooms) {
+    return home.rooms.filter(function (r) { return !rooms || rooms.indexOf(r.id) >= 0; }).map(function (r) {
+      var l = ET.fittings(home).filter(function (f) { return f.room === r.id && ET.pairable(f); }), free = l.filter(function (f) { return !f.pair; }), sw = free.filter(isSwitch), had = l.reduce(function (o, f) { if (f.pair && o.indexOf(f.pair) < 0) o.push(f.pair); return o; }, []);
+      return { room: r.id, switches: sw, lamps: free.filter(function (f) { return !isSwitch(f); }), join: !sw.length && had.length === 1 ? had[0] : null, sure: sw.length === 1 || sw.length > 1 && sw.every(function (f) { return f.kind === 'valto' || f.kind === 'kereszt'; }) };
+    }).filter(function (g) { return g.lamps.length && (g.switches.length || g.join); });
+  };
+  // Az egyértelműek párosítása. { n: hány szerelvény kapott betűt, open: ahol a felhasználónak kell megmondania }
+  ET.autoPair = function (home, rooms) {
+    var out = { n: 0, open: [] }; ET.pairGaps(home, rooms).forEach(function (g) {
+      if (!g.join && !g.sure) { out.open.push(g); return; } out.n += ET.setPair(home, g.switches.concat(g.lamps).map(function (f) { return f.id; }), g.join || ET.nextPair(home));
+    }); return out;
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -188,6 +188,11 @@ A darabszám minden csőszakaszon átírható.
   - Az elosztótól szobánként egy gerinccső megy a szoba kötődobozáig, onnan ágaznak le a csövek a dugaljakhoz, kapcsolókhoz, kiállásokhoz. Egy szoba összes köre alapból egy közös gerinccsőben megy („egy csőbe lesz húzva. De ezt is lehessen változtatni”); ha nem fér el, a program szól
   - Feltételezés, általa még nem kifogásolt, átírható: a lámpa is a kötődobozból kap csövet; a doboz az ajtó közelében, 40 cm-rel a mennyezet alatt; a gerinc és a leágazás a falban
   - Kézi rajzolás mellett, nem helyette: csak gombra indul, a kézzel húzott csőhöz nem nyúl, egy lépésben visszavonható, utána szabadon szerkeszthető
+- [x] 13/h. Csillagpontos automatikus csövezés és kapcsoló–lámpa párok (Szilveszter, 2026-12-24); a 13/g dobozos módja választható maradt
+  - „Minél kevesebb marás, minél kevesebb munka, ha kell faláttörés, átfúrás.” Az elosztóból körönként egy cső, körönként legfeljebb egy kötődoboz („ez teljesen jó”), de ne az egész házban
+  - Három út: falban, aljzatban, födémben, mindegyik automatikusan is
+  - Kapcsoló és lámpa közös betűt kap; egy betűhöz több kapcsoló és több lámpa is tartozhat („Ez a 3 kapcsoló, ez az 1 lámpa, vagy 2 lámpa, vagy 3 lámpa”)
+  - Feltételezés, átírható: elosztó, kapcsoló, lámpa sorrend; doboz csak falban és csak ha legalább 3 m csövet spórol; az aljzatban az ajtókon át; a lámpa csöve ott is a födémben
 
 Csőtelítettség, vezeték darab (forrás: Szilveszter, 2026-12-23; jelzés és vegyes számítás jóváhagyva: „Igen, ez így jó lesz”):
 

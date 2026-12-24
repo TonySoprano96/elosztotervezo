@@ -19,6 +19,7 @@
    szerelvény = { id, kind: az ET.FITTINGS egyike, count: sorolás (csak dugaljnál, 1–5), room: a szoba azonosítója, name, circuit: a kör készülékének azonosítója vagy null,
               on: 'fal':       wall: a fal azonosítója, at: a fal bal sarkától a szerelvény közepéig (a szobából nézve), height: a kész padlótól a közepéig
               on: 'mennyezet': x, y: a helye a szobában: x az 1. fal mentén annak bal sarkától, y az 1. faltól befelé (a szoba elforgatásától független) }
+              pair: a kapcsolópár száma (1: A, 2: B), csak kapcsolónál és lámpánál, ha megvan: az azonos számúak tartoznak össze (js/home-pair.js)
               joins: [[vég, …]] csak kötődoboznál, ha a felhasználó összekötött benne vezetékeket; a vég „cső azonosítója|ér kulcsa” (js/home-box.js)
               A szobához és a falhoz képest van megadva, ezért velük együtt mozog és fordul.
    cső    = { id, a, b: két szerelvény azonosítója (csomópont), runs: [{ on: 'fal' | 'aljzat' | 'fodem', pts: [töréspont] }], size: a cső mérete, egész mm; nincs ilyen mező, ha még nincs megadva,
@@ -115,7 +116,7 @@
     if (!has(ET.FITTINGS, f.kind)) { f.name = text(f.name) || text(f.kind); f.kind = 'egyeb'; } // ismeretlen fajta: a neve megmarad
     var K = ET.FITTINGS[f.kind];
     if (K.count) { f.count = whole(f.count, 1) || 1; if (f.count > K.count) f.count = K.count; } else delete f.count;
-    fixJoins(f); f.name = text(f.name); f.circuit = text(f.circuit) || null; f.on = f.on === 'mennyezet' && K.ceil ? 'mennyezet' : 'fal';
+    fixJoins(f); f.name = text(f.name); f.circuit = text(f.circuit) || null; if (f.pair !== undefined && ((f.pair = whole(f.pair, 1)) === null || f.kind !== 'lampa' && K.tool !== 'kapcsolo')) delete f.pair; f.on = f.on === 'mennyezet' && K.ceil ? 'mennyezet' : 'fal';
     if (f.on === 'fal') { f.wall = w.walls[text(f.wall)] || null; f.at = whole(f.at, 0); f.height = whole(f.height, 0); delete f.x; delete f.y; }
     else { f.x = whole(f.x, -Infinity); f.y = whole(f.y, -Infinity); delete f.wall; delete f.at; delete f.height; }
     return true;
@@ -262,12 +263,12 @@
     });
     return gone;
   };
-  // A from szoba szerelvényei a másolatában (to) is; az elosztó nem, és a másolat még egyik körhöz sem tartozik.
+  // A from szoba szerelvényei a másolatában (to) is; az elosztó nem, és a másolat még egyik körhöz sem tartozik; a kapcsolópárjai új betűt kapnak.
   // A cső akkor másolódik, ha mindkét vége másolódott, és végig ebben a szobában megy
   ET.copyFittings = function (home, from, to) {
-    var twin = Object.create(null); function wallTo(id) { var i = wallIndex(from, id); return i < 0 ? null : to.walls[i].id; }
+    var twin = Object.create(null), pair = Object.create(null); function wallTo(id) { var i = wallIndex(from, id); return i < 0 ? null : to.walls[i].id; }
     ET.fittings(home).filter(function (f) { return f.room === from.id && !ET.FITTINGS[f.kind].single; }).forEach(function (f) {
-      var c = ET.util.clone(f); twin[f.id] = c.id = uid(); c.room = to.id; c.circuit = null; delete c.joins; if (f.on === 'fal') c.wall = wallTo(f.wall); home.fittings.push(c);
+      var c = ET.util.clone(f); twin[f.id] = c.id = uid(); c.room = to.id; c.circuit = null; delete c.joins; if (c.pair) c.pair = pair[f.pair] = pair[f.pair] || ET.nextPair(home); if (f.on === 'fal') c.wall = wallTo(f.wall); home.fittings.push(c);
     });
     (home.pipes || []).slice().forEach(function (c) {
       if (!twin[c.a] || !twin[c.b] || c.runs.some(function (r) { return r.pts.some(function (q) { return q.room !== from.id; }); })) return;

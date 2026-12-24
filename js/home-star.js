@@ -1,0 +1,272 @@
+/* Lakástervező – csillagpontos automatikus csövezés, képernyő nélkül (tests/home.test.js). Az ET.autoPipe (js/home-auto.js) hívja, ha o.star; a lap: js/home-auto-ui.js.
+
+   Szilveszter szabálya (2026-12-24): az elosztóból körönként egy cső megy, a kör szerelvényei egymás után vannak felfűzve; minél kevesebb marás és munka, ha kell, faláttöréssel;
+   körönként legfeljebb egy kötődoboz. Három út (o.via):
+     'fal':    a falakban, a mennyezet alatt vagy a dugaljak magasságában, a falakon átfúrva. Az összes szerelvényt egy közös, a lehető legkevesebb marást adó hálózat köti össze
+               (sok véletlen próbából a legolcsóbb, mindig ugyanazzal a kezdőértékkel), és minden cső ennek az ágain megy, ezért egy horonyba több cső kerül;
+     'aljzat': a padlóban szerelvénytől szerelvényig, a szobák közt az ajtókon át (o.way: 'derek' | 'egyenes'); a lámpához a kapcsolótól a födémben;
+     'fodem':  a mennyezet fölött, és csak ott jön le, ahol kell.
+   Világítás: elosztó, kapcsolók, lámpák, a párok szerint (js/home-pair.js); a következő pár az előző első kapcsolójától kap tápot. Ami már az elosztóra van kötve, ahhoz nem nyúl. */
+(function (root) {
+  'use strict';
+  var ET = root.ET;
+  /* Az útkeresés súlyai méter helyett mm-ben: ennyi marással ér fel valami. HOLE: egy faláttörés; SLAB: a mennyezeten vésni ennyivel rosszabb; TUBE: a cső hossza;
+     SAVE: kötődoboz csak akkor kerül be, ha legalább ennyi csövet spórol; WALL: az aljzatban ajtó helyett falon át. TRIES: ennyi véletlen próba, CALM csomópontnál nagyobb hálón arányosan kevesebb. Nem szakmai értékek, csak a sorrendet döntik el */
+  var HOLE = 400, SLAB = 1.5, TUBE = .2, SAVE = 3000, WALL = 20000, SOFT = 30000, NEAR = 100, INSET = 150, TRIES = 48, CALM = 700, DEEP = [0, .1, .2, .3, .5, .8];
+
+  function n(v) { return typeof v === 'number'; }
+  function bath(room) { return /fürd|zuhany/i.test(room.name || ''); }
+  function asc(a, b) { return a - b; }
+  function has(l, x) { return l.indexOf(x) >= 0; }
+  function key(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
+  function other(axis) { return axis === 'x' ? 'y' : 'x'; }
+
+  // ---- Mennyi munka ----
+  /* A megadott csövek (ids; null: mind) munkája: { fal, men: a falban és a mennyezeten marandó hossz (egymáson futó csöveknél egyszer), holes: faláttörések, len: csőhossz, side: legfeljebb ennyi cső fut egy helyen }.
+     A lakáson kívüli és a nem ismert részek kimaradnak */
+  ET.pipeWork = function (home, ids, lay) {
+    lay = lay || ET.homeLayout(home.rooms, home.links); var lines = {}, holes = {}, out = { fal: 0, men: 0, holes: 0, len: 0, side: 0 }, con = ET.wallContacts(lay), sides = {}; ET.wallSides(lay).forEach(function (s) { sides[s.id] = s; });
+    function door(c, u) { return [c.a, c.b].some(function (q) { var s = sides[q.id]; return s && s.item.room.openings.some(function (o) { var v = s.start + s.step * o.left, w = v + s.step * o.width; return o.wall === s.id && o.type !== 'ablak' && o.left !== null && o.width && u >= Math.min(v, w) && u <= Math.max(v, w); }); }); }
+    (home.pipes || []).forEach(function (c) {
+      if (ids && !has(ids, c.id)) return; var s = ET.pipeShape(home, c, lay); out.len += s.known;
+      s.legs.forEach(function (g) {
+        var a = g.from, b = g.to, k = ['x', 'y', 'z'].filter(function (q) { return a[q] !== b[q]; }), m = k[0], id;
+        if (g.on === 'aljzat') con.forEach(function (w) { // a padlóban csak az ajtón kívüli átmenet áttörés
+          var f = other(w.a.axis), t, u; if ((a[f] - w.a.at) * (b[f] - w.a.at) >= 0) return; t = (w.a.at - a[f]) / (b[f] - a[f]); u = a[w.a.axis] + t * (b[w.a.axis] - a[w.a.axis]); if (u > w.lo && u < w.hi && !door(w, u)) holes[[w.a.id, Math.round(u / NEAR)]] = 1;
+        });
+        if (k.length !== 1 || g.len === null || g.on === 'aljzat') return;
+        if (g.on === 'fal' && m !== 'z' && con.some(function (w) { return w.a.axis !== m && Math.min(a[m], b[m]) === Math.min(w.a.at, w.b.at) && Math.max(a[m], b[m]) === Math.max(w.a.at, w.b.at) && a[w.a.axis] >= w.lo && a[w.a.axis] <= w.hi; })) { holes[[Math.round((a.x + b.x) / 2), Math.round((a.y + b.y) / 2), a.z]] = 1; return; }
+        id = g.on + m + ['x', 'y', 'z'].filter(function (q) { return q !== m; }).map(function (q) { return a[q]; }).join(); (lines[id] = lines[id] || []).push([Math.min(a[m], b[m]), Math.max(a[m], b[m]), c.id]);
+      });
+    });
+    Object.keys(lines).forEach(function (id) {
+      var end = -Infinity, t = 0, l = lines[id].sort(function (a, b) { return a[0] - b[0]; }); l.forEach(function (q) { if (q[1] > end) { t += q[1] - Math.max(q[0], end); end = q[1]; } }); out[id.indexOf('fal') === 0 ? 'fal' : 'men'] += t;
+      l.forEach(function (q) { var on = {}; l.forEach(function (r) { if (r[0] <= q[0] && r[1] > q[0]) on[r[2]] = 1; }); out.side = Math.max(out.side, Object.keys(on).length); });
+    });
+    out.holes = Object.keys(holes).length; return out;
+  };
+
+  // ---- Mit mivel kössön össze ----
+  /* A körök szerelvényei: [{ lamp: világítás-e, from: a már az elosztóra kötött társak, fits }]. Kör nélkül szobánként és fajtánként; ugyanazon a körön a világítás és a többi külön cső */
+  function groups(K, miss) {
+    var by = {}, out = []; function sort(f) { return ET.pairable(f) || f.on !== 'fal'; }
+    function id(f) { return (f.circuit || f.room + (sort(f) || f.kind === 'dugalj' ? '' : f.id)) + (sort(f) ? '|v' : '|d'); }
+    miss.forEach(function (f) { var k = id(f), g = by[k]; if (!g) out.push(g = by[k] = { lamp: sort(f), from: [], fits: [] }); g.fits.push(f); });
+    ET.fittings(K.home).forEach(function (f) { var g = f.kind !== 'eloszto' && f.kind !== 'doboz' && by[id(f)]; if (g && !has(g.fits, f) && K.J.same(f.id, K.board.id) && K.knows(f)) g.from.push(f); });
+    return out;
+  }
+  /* A csövek sorrendje: [[honnan, hová]]. D(a, b): mennyire van messze két szerelvény; box(ids, ára, ár(hely)): kötődoboz, ha megéri, különben null */
+  function order(g, start, D, box) {
+    var out = [], used = false, ids = function (l) { return l.map(function (f) { return f.id; }); }, from = g.from.length ? ids(g.from) : [start], x;
+    // mindig a legközelebbit a már meglévőkhöz; az elosztóból csak az első cső indul
+    function chain(at, left, dry) {
+      var cost = 0, best; at = at.slice(); left = left.slice();
+      while (left.length) { best = null; left.forEach(function (i) { at.forEach(function (a) { var d = D(a, i); if (!best || d < best.d) best = { a: a, i: i, d: d }; }); }); cost += best.d; if (!dry) out.push([best.a, best.i]); left.splice(left.indexOf(best.i), 1); if (at[0] === start) at.shift(); at.push(best.i); }
+      return cost;
+    }
+    function near(at, list) { var best = null; list.forEach(function (i) { at.forEach(function (a) { var d = D(a, i); if (!best || d < best.d) best = { a: a, i: i, d: d }; }); }); return best; }
+    if (!g.lamp) {
+      x = !g.from.length && g.fits.length > 1 && g.fits.every(function (f) { return f.kind === 'dugalj'; }) && box(ids(g.fits), chain(from, ids(g.fits), true), function (v) { return chain([v], ids(g.fits), true); });
+      if (x) { out.push([start, x]); chain([x], ids(g.fits)); } else chain(from, ids(g.fits)); return out;
+    }
+    var pairs = [], all = g.from.concat(g.fits); all.forEach(function (f) { var k = f.pair || f.room, q = pairs.filter(function (p) { return p.k === k; })[0]; if (!q) pairs.push(q = { k: k, sw: [], on: [], lamps: [], live: [] }); if (ET.isSwitch(f)) (has(g.from, f) ? q.on : q.sw).push(f); else (has(g.from, f) ? q.live : q.lamps).push(f); });
+    if (g.from.length) from = ids(g.from.filter(ET.isSwitch)).concat(ids(g.from.filter(function (f) { return !ET.isSwitch(f); }))).slice(0, 1);
+    var one = pairs.length === 1 && !g.from.length && pairs[0].sw.length === 1 && pairs[0].lamps.length && pairs[0];
+    if (one) {
+      x = box(ids(one.sw.concat(one.lamps)), D(start, one.sw[0].id) + chain([one.sw[0].id], ids(one.lamps), true), function (v) { return D(v, one.sw[0].id) + chain([v], ids(one.lamps), true); });
+      if (x) { out.push([start, x], [x, one.sw[0].id]); chain([x], ids(one.lamps)); return out; }
+    }
+    pairs.sort(function (a, b) { return !a.on.length - !b.on.length; });
+    while (pairs.length) {
+      var best = null; pairs.forEach(function (q) { var d = q.on.length ? { d: -1 } : near(from, ids(q.sw.length ? q.sw : q.lamps)); if (d && (!best || d.d < best.d)) best = { q: q, d: d.d }; });
+      var p = best && best.q; if (!p) break; pairs.splice(pairs.indexOf(p), 1); lead(p);
+    }
+    return out;
+    function lead(p) {
+      var cross = p.sw.filter(function (f) { return f.kind === 'kereszt'; }), ends = p.sw.filter(function (f) { return f.kind !== 'kereszt'; }), at, q;
+      if (!p.on.length && !p.sw.length) { chain(p.live.length ? ids(p.live) : from, ids(p.lamps)); q = p.lamps.concat(p.live)[0]; if (from[0] === start && q) from = [q.id]; return; }
+      if (p.on.length) at = p.on[p.on.length - 1].id; else { q = near(from, ids(ends.length ? ends : cross)); out.push([q.a, q.i]); at = q.i; if (from[0] === start) from = []; from.push(at); cut(at); }
+      function cut(id) { cross = cross.filter(function (f) { return f.id !== id; }); ends = ends.filter(function (f) { return f.id !== id; }); }
+      while (cross.length || ends.length) { q = near([at], ids(cross.length ? cross : ends)); out.push([at, q.i]); at = q.i; cut(at); } // váltó, keresztek, váltó
+      chain(p.live.length ? ids(p.live) : [at], ids(p.lamps));
+    }
+  }
+
+  // ---- Falban ----
+  // Kupac a legrövidebb útkereséshez
+  function Heap() { this.l = []; }
+  Heap.prototype.push = function (c, v) { var H = this.l, i = H.length, u; H.push(null); while (i && H[u = (i - 1) >> 1][0] > c) { H[i] = H[u]; i = u; } H[i] = [c, v]; };
+  Heap.prototype.pop = function () { var H = this.l, t = H[0], x = H.pop(), m = H.length, i = 0, k; if (!m) return t; while ((k = 2 * i + 1) < m) { if (k + 1 < m && H[k + 1][0] < H[k][0]) k++; if (H[k][0] >= x[0]) break; H[i] = H[k]; i = k; } H[i] = x; return t; };
+
+  /* A falak hálója: N: csomópontok { s: fal, u: hely, z: magasság } vagy { lamp }, E: élek { to, c: ár, len: hossz, t: 'fal' | 'sarok' | 'at' | 'men' }, T: szerelvény → csomópont */
+  function graph(K, fits) {
+    var W = K.W, N = [], E = [], id = {}, T = {}, us = {}, zs = {}, fix = {}, flat = {}, levels = [], open = W.sides.filter(function (s) { return W.H[s.room.id] !== null; }), at = {};
+    open.forEach(function (s) { us[s.id] = s.us.slice(); zs[s.id] = [W.H[s.room.id]]; fix[s.id] = []; if (!has(levels, W.H[s.room.id])) levels.push(W.H[s.room.id]); flat[s.room.id] = flat[s.room.id] || {}; });
+    fits.forEach(function (f) { // vízszintesen a mennyezet alatt és a dugaljak magasságában mehet; fürdőben csak fent
+      var it, p; if (f.on === 'fal') { p = at[f.id] = K.stop(W, f); us[p.s.id].push(p.u); fix[p.s.id].push(p.u); zs[p.s.id].push(p.z); if (f.kind === 'dugalj' && !bath(p.s.room)) { flat[p.s.room.id][p.z] = true; open.forEach(function (s) { if (s.room === p.s.room) zs[s.id].push(p.z); }); } return; }
+      it = K.item(f.room); p = ET.fittingPlace(it, f); at[f.id] = { it: it, x: p.x, y: p.y }; open.forEach(function (s) { if (s.item === it && p[s.axis] >= s.lo && p[s.axis] <= s.hi) us[s.id].push(p[s.axis]); });
+    });
+    var con = W.contacts.filter(function (c) { return us[c.a.id] && us[c.b.id]; });
+    function tidy(o) { Object.keys(o).forEach(function (k) { o[k] = o[k].sort(asc).filter(function (v, i, l) { return !i || v !== l[i - 1]; }); }); }
+    [0, 1].forEach(function () { con.forEach(function (c) {
+      var a = us[c.a.id].slice(), b = us[c.b.id].slice(), ha = c.a.room.height, hb = c.b.room.height, za = zs[c.a.id].slice(), zb = zs[c.b.id].slice(); function mid(u) { return u > c.lo && u < c.hi; }
+      us[c.b.id] = us[c.b.id].concat(a.filter(mid)); us[c.a.id] = us[c.a.id].concat(b.filter(mid)); zs[c.b.id] = zs[c.b.id].concat(za.filter(function (z) { return z < hb; })); zs[c.a.id] = zs[c.a.id].concat(zb.filter(function (z) { return z < ha; }));
+    }); tidy(us); tidy(zs); }); // a dugaljmagasság a szoba minden falán ugyanaz a csomópont, ezért a sarkokban is folytatódik
+    function node(s, u, z) { var k = s.id + '|' + u + '|' + z; if (id[k] === undefined) { id[k] = N.length; N.push({ s: s, u: u, z: z }); E.push([]); } return id[k]; }
+    function link(a, b, c, len, t) { E[a].push({ to: b, c: c, len: len, t: t }); E[b].push({ to: a, c: c, len: len, t: t }); }
+    open.forEach(function (s) {
+      var U = us[s.id], Z = zs[s.id], F = flat[s.room.id], top = W.H[s.room.id];
+      U.forEach(function (u, i) { Z.forEach(function (z, j) {
+        var v = node(s, u, z), h, d; if (i && (z === top || has(levels, z) && z < top || F[z]) && (h = K.hits(s, U[i - 1], u, z, z)) < 2) link(node(s, U[i - 1], z), v, u - U[i - 1] + (h ? SOFT : 0), u - U[i - 1], 'fal');
+        if (!j) return; d = z - Z[j - 1]; if (!has(fix[s.id], u) && (u - s.lo < INSET || s.hi - u < INSET || s.holes.some(function (o) { return u > o.lo - ET.ROUTE.opening && u < o.hi + ET.ROUTE.opening && Z[j - 1] < o.z1 && z > o.z0; }))) return;
+        if ((h = K.hits(s, u, u, Z[j - 1], z)) < 2) link(node(s, u, Z[j - 1]), v, d + (h ? SOFT : 0), d, 'fal');
+      }); });
+    });
+    K.lay.rooms.forEach(function (it) { it.shape.walls.forEach(function (w, i, l) { var a = W.side[w.id], b = W.side[l[(i + 1) % l.length].id]; if (!a || !b || !us[a.id] || !us[b.id]) return; zs[a.id].forEach(function (z) { if (has(zs[b.id], z)) link(node(a, a.start + a.step * w.len, z), node(b, b.start, z), .01, 0, 'sarok'); }); }); });
+    con.forEach(function (c) { us[c.a.id].forEach(function (u) { if (u < c.lo + NEAR || u > c.hi - NEAR || !has(us[c.b.id], u)) return; zs[c.a.id].forEach(function (z) {
+      if (!has(zs[c.b.id], z) || [c.a, c.b].some(function (s) { return s.holes.some(function (o) { return o.sure && u > o.lo - NEAR && u < o.hi + NEAR && z > o.z0 && z < o.z1; }); })) return; link(node(c.a, u, z), node(c.b, u, z), HOLE + (c.thin || K.hits(c.a, u, u, z, z) ? SOFT : 0), c.gap || 0, 'at');
+    }); }); });
+    // Lámpák: a falra merőlegesen a födémben; és keresztben a mennyezeten, ha a falakon körbe hosszabb
+    var lamps = fits.filter(function (f) { return f.on !== 'fal'; });
+    lamps.forEach(function (f) {
+      var p = at[f.id], me = T[f.id] = N.length; N.push({ lamp: f.id }); E.push([]);
+      open.forEach(function (s) { var u = p[s.axis], foot = {}, far, r, h; if (s.item !== p.it || u < s.lo || u > s.hi || (h = K.hits(s, u, u, W.H[s.room.id], s.room.height)) > 1) return; foot[s.axis] = u; foot[other(s.axis)] = s.at; r = K.ceiling(p.it, foot, p, other(s.axis)); if (!r || r.length) return; far = Math.abs(p[other(s.axis)] - s.at) + W.below; link(node(s, u, W.H[s.room.id]), me, far * SLAB + (h ? SOFT : 0), far, 'men'); });
+    });
+    open.forEach(function (a, i) { open.slice(i + 1).forEach(function (b) {
+      if (a.item !== b.item || a.axis !== b.axis || a.at === b.at) return; us[a.id].forEach(function (u) {
+        var z = W.H[a.room.id], p = {}, q = {}, r, far; if (!has(us[b.id], u) || u < Math.max(a.lo, b.lo) + INSET || u > Math.min(a.hi, b.hi) - INSET || lamps.some(function (f) { return at[f.id].it === a.item && at[f.id][a.axis] === u; }) || K.hits(a, u, u, z, a.room.height) || K.hits(b, u, u, z, a.room.height)) return;
+        p[a.axis] = q[a.axis] = u; p[other(a.axis)] = a.at; q[other(a.axis)] = b.at; r = a.item.shape.corners.length > 4 ? K.ceiling(a.item, p, q, other(a.axis)) : []; if (!r || r.length) return; far = Math.abs(a.at - b.at) + 2 * W.below; link(node(a, u, z), node(b, u, z), far * SLAB, far, 'men');
+      });
+    }); });
+    fits.forEach(function (f) { if (f.on === 'fal') T[f.id] = node(at[f.id].s, at[f.id].u, at[f.id].z); }); return { N: N, E: E, T: T };
+  }
+  // Legolcsóbb utak a src csomópontokból; extra: a kezdő költség, k: az élek ára ennyiszeres; stop: ennél megáll
+  function spread(G, src, k, extra, stop) {
+    var D = new Float64Array(G.N.length).fill(Infinity), P = new Int32Array(G.N.length).fill(-1), H = new Heap(), q, v, E, i, c; src.forEach(function (v) { D[v] = extra ? extra(v) : 0; H.push(D[v], v); });
+    while (H.l.length) { q = H.pop(); v = q[1]; if (q[0] > D[v]) continue; if (stop && stop(v)) return { D: D, P: P, v: v }; for (E = G.E[v], i = 0; i < E.length; i++) { c = q[0] + E[i].c * k + .001; if (c < D[E[i].to] - 1e-9) { D[E[i].to] = c; P[E[i].to] = v; H.push(c, E[i].to); } } }
+    return { D: D, P: P, v: -1 };
+  }
+  function edge(G, a, b) { var best = null; G.E[a].forEach(function (e) { if (e.to === b && (!best || e.c < best.c)) best = e; }); return best; }
+  /* Az összes helyet (terms) összekötő hálózat az elosztótól (board): a csomópontok szomszédai. deep: mennyire számít az elosztótól mért távolság is; minél nagyobb, annál rövidebbek a csövek és annál több a marás */
+  function tree(G, terms, board, rnd, deep) {
+    var depth = new Map([[board, 0]]), edges = new Map(), inside = new Set([board]), left = terms.slice(), keep = new Set(terms.concat(board)), round;
+    function off(v) { return deep * depth.get(v); }
+    while (left.length) {
+      var r = spread(G, Array.from(inside), 1 + deep, off), l = left.slice().sort(function (a, b) { return r.D[a] - r.D[b]; }), t = l[Math.min(l.length - 1, Math.floor(rnd() * rnd() * 4))], ch = [t], v = t, i; left.splice(left.indexOf(t), 1);
+      while (r.P[v] >= 0) ch.push(v = r.P[v]); for (i = ch.length - 2; i >= 0; i--) { depth.set(ch[i], depth.get(ch[i + 1]) + edge(G, ch[i], ch[i + 1]).c); edges.set(key(ch[i], ch[i + 1]), [ch[i], ch[i + 1]]); inside.add(ch[i]); }
+    }
+    function around() { var m = new Map(); function put(a, b) { var l = m.get(a); if (l) l.push(b); else m.set(a, [b]); } put(board, board); m.set(board, []); edges.forEach(function (e) { put(e[0], e[1]); put(e[1], e[0]); }); return m; }
+    function part(m, v) { var s = new Set([v]), l = [v]; while (l.length) (m.get(l.pop()) || []).forEach(function (x) { if (!s.has(x)) { s.add(x); l.push(x); } }); return s; }
+    // Javítás: egy elágazás nélküli szakaszt kivesz, és a két felet a legolcsóbban köti össze újra
+    for (round = 0; round < (deep > .15 ? 0 : 2); round++) Array.from(edges.keys()).map(function (k) { return [rnd(), k]; }).sort(function (a, b) { return a[0] - b[0]; }).forEach(function (x) {
+      var e = edges.get(x[1]), m, path, old = 0, gone = [], i, A, B, r, v; if (!e) return; m = around(); path = [e[0], e[1]];
+      [0, 1].forEach(function (d) { for (;;) { var v = d ? path[path.length - 1] : path[0], w = d ? path[path.length - 2] : path[1], y; if (keep.has(v) || m.get(v).length !== 2) break; y = m.get(v)[0] === w ? m.get(v)[1] : m.get(v)[0]; if (d) path.push(y); else path.unshift(y); } });
+      for (i = 1; i < path.length; i++) { old += edge(G, path[i - 1], path[i]).c + .001; gone.push([key(path[i - 1], path[i]), [path[i - 1], path[i]]]); edges.delete(gone[i - 1][0]); }
+      m = around(); A = part(m, path[0]); B = part(m, path[path.length - 1]); r = spread(G, Array.from(A), 1, null, function (v) { return B.has(v); });
+      if (r.v >= 0 && r.D[r.v] < old - 1) for (v = r.v; r.P[v] >= 0; v = r.P[v]) edges.set(key(v, r.P[v]), [v, r.P[v]]); else gone.forEach(function (g) { edges.set(g[0], g[1]); });
+    });
+    return around();
+  }
+  function walls(K, list, miss) {
+    var fits = [K.board], G, B, seed = 7, best = null, reach, i; list.forEach(function (g) { fits = fits.concat(g.from, g.fits); }); G = graph(K, fits); B = G.T[K.board.id];
+    reach = spread(G, [B], 1).D; list.forEach(function (g) { g.from = g.from.filter(ok); g.fits = g.fits.filter(function (f) { if (ok(f)) return true; miss(f); return false; }); }); list = list.filter(function (g) { return g.fits.length; }); if (!list.length) return;
+    function ok(f) { return reach[G.T[f.id]] < Infinity; }
+    function rnd() { seed = seed * 16807 % 2147483647; return seed / 2147483647; }
+    var terms = []; list.forEach(function (g) { g.from.concat(g.fits).forEach(function (f) { var v = G.T[f.id]; if (v !== B && !has(terms, v)) terms.push(v); }); });
+    var rules = {}, rooms = {}; list.forEach(function (g) { g.fits.forEach(function (f) { rooms[f.room] = true; }); }); Object.keys(rooms).forEach(function (r) { rules[r] = K.boxRules(K.W, K.home, K.item(r)).good; });
+    var tries = Math.max(12, Math.min(TRIES, Math.round(TRIES * CALM / G.N.length))); for (i = 0; i < tries; i++) attempt(tree(G, terms, B, rnd, DEEP[i % DEEP.length]));
+    best.boxes.forEach(function (b) { K.box(b); }); best.runs.forEach(function (r) { K.add(r[0], r[1], runs(r[2])); });
+
+    // Egy hálózaton a csövek sorrendje, a dobozok és az összes munka ára
+    function attempt(tr) {
+      var up = new Map([[B, -1]]), far = new Map([[B, 0]]), l = [B], at = {}, boxes = [], out = [], used = new Set(), cost = 0;
+      while (l.length) { var v = l.pop(); tr.get(v).forEach(function (x) { if (up.has(x)) return; up.set(x, v); far.set(x, far.get(v) + edge(G, v, x).len); l.push(x); }); }
+      function spot(k) { return n(k) ? k : at[k] !== undefined ? at[k] : G.T[k]; }
+      function walk(a, b) { var A = [spot(a)], C = [spot(b)], seen = new Map(), v, i = 0; for (v = A[0], A = []; v >= 0; v = up.get(v)) { seen.set(v, i++); A.push(v); } for (v = C[0], C = []; !seen.has(v); v = up.get(v)) C.push(v); return A.slice(0, seen.get(v) + 1).concat(C.reverse()); }
+      function D(a, b) { var x = spot(a), y = spot(b), s = new Set(), v; for (v = x; v >= 0; v = up.get(v)) s.add(v); for (v = y; !s.has(v); v = up.get(v)); return far.get(x) + far.get(y) - 2 * far.get(v); }
+      list.forEach(function (g, i) {
+        order(g, K.board.id, D, function (ids, now, price) {
+          var top = null, seen = {}; ids.forEach(function (f) { for (var v = spot(f); v >= 0; v = up.get(v)) {
+            var q = G.N[v], c; if (seen[v]) break; seen[v] = true; if (q.lamp || !rooms[q.s.room.id] || !g.fits.some(function (f) { return f.room === q.s.room.id; }) || q.z !== K.W.H[q.s.room.id]) continue; c = far.get(v) + price(v); if (now - c <= SAVE || top && c >= top.c) continue;
+            if (!rules[q.s.room.id](q.s, (q.u - q.s.start) * q.s.step, 150) || boxes.some(function (b) { return b.s === q.s && Math.abs(b.u - q.u) < 150; })) continue; top = { v: v, c: c, q: q };
+          } }); if (!top) return null; var id = 'box' + i; at[id] = top.v; boxes.push({ key: id, s: top.q.s, u: top.q.u, room: top.q.s.room.id, wall: top.q.s.id, at: Math.round((top.q.u - top.q.s.start) * top.q.s.step), height: top.q.z }); return id;
+        }).forEach(function (e) { var w = walk(e[0], e[1]), j, x; for (j = 1; j < w.length; j++) { x = edge(G, w[j - 1], w[j]); cost += x.len * TUBE; if (!used.has(key(w[j - 1], w[j]))) { used.add(key(w[j - 1], w[j])); cost += x.c; } } out.push([e[0], e[1], w]); });
+      });
+      if (!best || cost < best.cost) best = { cost: cost, boxes: boxes, runs: out };
+    }
+    function point(q) { return { room: q.s.room.id, wall: q.s.id, at: Math.round((q.u - q.s.start) * q.s.step), height: q.z }; }
+    // Az út futásai: a falban a törések, a mennyezeten a lámpák felé és a falak közt külön födémfutás
+    function runs(w) {
+      var out = [{ on: G.N[w[0]].lamp ? 'fodem' : 'fal', pts: [] }], last = out[0];
+      w.forEach(function (v, i) {
+        var q = G.N[v], A = G.N[w[i - 1]], C = G.N[w[i + 1]], back = i && edge(G, w[i - 1], v).t === 'men', on = !!C && edge(G, v, w[i + 1]).t === 'men'; if (q.lamp) return;
+        if (back) { if (last.on === 'fal') out.push({ on: 'fodem', pts: [] }); out.push(last = { on: 'fal', pts: [] }); }
+        if (i && C && (back || on || A.s !== q.s || C.s !== q.s || (A.u === q.u) !== (q.u === C.u))) last.pts.push(point(q)); if (on) out.push(last = { on: 'fodem', pts: [] });
+      });
+      return out.filter(function (r, i) { return !(i && out[i - 1].on === r.on && !r.pts.length); });
+    }
+  }
+
+  // ---- Aljzatban, födémben ----
+  function plane(K, list, miss) {
+    var W = K.W, floor = K.o.via === 'aljzat', free = floor && K.o.way === 'egyenes', foots = {}, ways = {}, gates = {}, lanes = {};
+    // Hol éri el a szerelvény a felületet: egyenesen le vagy fel, nyílásnál előbb oldalra. { it, x, y, first: merre induljon, cut: marás a falban, pre: törés a falban }
+    function foot(f, on) {
+      var k = f.id + on, it = K.item(f.room), S, end, best = null, q; if (foots[k] !== undefined) return foots[k]; if (f.on !== 'fal') { q = ET.fittingPlace(it, f); return foots[k] = { it: it, x: q.x, y: q.y, first: 'x', cut: 0, pre: null }; }
+      S = K.stop(W, f); end = on === 'aljzat' ? 0 : f_height(it); [S.u].concat(S.s.us).forEach(function (u) { var h = K.hits(S.s, u, u, S.z, end), c = Math.abs(u - S.u); if (h > 1 || c && (u - S.s.lo < INSET || S.s.hi - u < INSET || K.hits(S.s, S.u, u, S.z, S.z))) return; c += h ? SOFT : 0; if (!best || c < best.c) best = { u: u, c: c }; });
+      if (!best) return foots[k] = null; q = { it: it, first: other(S.s.axis), cut: Math.abs(end - S.z) + best.c, pre: best.u === S.u ? null : { room: f.room, wall: f.wall, at: Math.round((best.u - S.s.start) * S.s.step), height: S.z } }; q[S.s.axis] = best.u; q[other(S.s.axis)] = S.s.at; return foots[k] = q;
+    }
+    function f_height(it) { return it.room.height; }
+    function abs(it, p) { var q = ET.fittingPlace(it, { on: 'mennyezet', x: p.x, y: p.y }); return { x: q.x, y: q.y }; }
+    // Egy szobán belül: { len, pts }, null, ha nem megy
+    function inside(it, a, b, first, on) {
+      var r, p, len = 0, at = a, i, ok = true; if (free && on === 'aljzat') { if (it.shape.corners.length > 4) for (i = 1; i < 20; i++) if (!ET.insideRoom(it.shape, a.x + (b.x - a.x) * i / 20 - it.x, a.y + (b.y - a.y) * i / 20 - it.y)) ok = false; if (ok) return { len: Math.hypot(a.x - b.x, a.y - b.y), pts: [] }; }
+      r = K.ceiling(it, a, b, first); if (!r) return null; r.forEach(function (q) { p = abs(it, q); len += Math.abs(p.x - at.x) + Math.abs(p.y - at.y); at = p; }); return { len: len + Math.abs(b.x - at.x) + Math.abs(b.y - at.y), pts: r };
+    }
+    function rough(it, a, b, on) { return free && on === 'aljzat' ? Math.hypot(a.x - b.x, a.y - b.y) : Math.abs(a.x - b.x) + Math.abs(a.y - b.y); }
+    // Átjutás a szomszéd szobába: az aljzatban az ajtóknál, máshol és a födémben bárhol a közös fal mentén
+    function doors(on, A, C) {
+      var out = []; W.contacts.forEach(function (c, i) {
+        var ax = c.a.axis, us = []; if (c.hi - c.lo < 2 * NEAR) return;
+        if (on === 'aljzat') c.a.holes.forEach(function (o) { if (o.o.type !== 'ablak' && o.hi > c.lo && o.lo < c.hi) us.push({ u: Math.round((Math.max(o.lo, c.lo) + Math.min(o.hi, c.hi)) / 2), w: Math.min(o.hi, c.hi) - Math.max(o.lo, c.lo), c: 0 }); });
+        [A[ax], C[ax], c.lo + NEAR, c.hi - NEAR].forEach(function (u) { u = Math.round(Math.max(c.lo + NEAR, Math.min(c.hi - NEAR, u))); if (!us.some(function (x) { return x.u === u; })) us.push({ u: u, w: 0, c: on === 'aljzat' ? WALL : 0 }); });
+        us.forEach(function (x) { out.push({ c: c, no: i + '|' + x.u, u: x.u, w: x.w, cost: x.c + (c.thin ? 1 : 0) }); });
+      }); return out;
+    }
+    function gate(g, s, u) { var p = {}; p[s.axis] = u; p[other(s.axis)] = s.at - s.out * INSET; return p; }
+    // Az út két hely közt a szobákon át; costs: csak az ára kell
+    function route(a, b, on) {
+      var k = a.id + '|' + b.id + '|' + on, A, C, L, D, prev, done, i, best, q; if (ways[k] !== undefined) return ways[k]; A = foot(a, on); C = foot(b, on); if (!A || !C || A.it.group !== C.it.group) return ways[k] = null;
+      if (A.it === C.it) return ways[k] = { cost: rough(A.it, A, C, on), via: [] };
+      L = doors(on, A, C); D = L.map(function () { return Infinity; }); D = { a: D, b: D.slice() }; prev = { a: [], b: [] }; done = {}; best = { cost: Infinity };
+      // egy állapot: az átjáró melyik oldalán lép be; onnan a túloldalra jut
+      function relax(it, p, base, from) { L.forEach(function (g, i) { ['a', 'b'].forEach(function (e) { if (g.c[e].item !== it) return; var c = base + rough(it, p, gate(g, g.c[e], g.u), on) + g.cost + 2 * INSET; if (c < D[e][i]) { D[e][i] = c; prev[e][i] = from; } }); }); if (it === C.it) { var c = base + rough(it, p, C, on); if (c < best.cost) best = { cost: c, from: from }; } }
+      relax(A.it, A, 0, null);
+      for (;;) { q = null; ['a', 'b'].forEach(function (e) { for (i = 0; i < L.length; i++) if (!done[e + i] && D[e][i] < (q ? D[q.e][q.i] : best.cost)) q = { e: e, i: i }; }); if (!q) break; done[q.e + q.i] = true; var f = q.e === 'a' ? 'b' : 'a', g = L[q.i]; relax(g.c[f].item, gate(g, g.c[f], g.u), D[q.e][q.i], q); }
+      if (best.cost === Infinity) return ways[k] = null; best.via = []; for (q = best.from; q; q = prev[q.e][q.i]) best.via.unshift({ g: L[q.i], e: q.e }); return ways[k] = best;
+    }
+    function side(a, b) { return a.on !== 'fal' || b.on !== 'fal' ? 'fodem' : K.o.via; }
+    // Falban közvetlenül, ha úgy kevesebbet kell marni, mint kétszer le és fel
+    function direct(a, b) { var r = a.on === 'fal' && b.on === 'fal' && a.room === b.room && a !== K.board && K.route(W, K.stop(W, a), K.stop(W, b), true); return r && r.len + 1 < cuts(a, b, K.o.via) ? r : null; }
+    function cuts(a, b, on) { var A = foot(a, on), C = foot(b, on); return A && C ? A.cut + C.cut : Infinity; }
+    function fit(id) { return ET.fittingById(K.home, id); }
+    function D(x, y) { var a = fit(x), b = fit(y), on = side(a, b), r = route(a, b, on), d = direct(a, b), C = foot(b, on); return d ? d.len : r && C ? C.cut + r.cost * (1 + TUBE) : 1e9; }
+    list.forEach(function (g) {
+      g.fits = g.fits.filter(function (f) { if (D(K.board.id, f.id) < 1e9) return true; miss(f); return false; }); if (!g.fits.length) return;
+      order(g, K.board.id, D, function () { return null; }).forEach(function (e) {
+        var a = fit(e[0]), b = fit(e[1]), on = side(a, b), d = direct(a, b), r, A, C, at, it, first, pts = [], runs = [], bad = false; if (d) { K.add(a.id, b.id, [{ on: 'fal', pts: d.pts }]); return; }
+        r = route(a, b, on); A = foot(a, on); C = foot(b, on); if (!r || !A || !C) { miss(b); return; } at = A; it = A.it; first = A.first;
+        function leg(to) { var s = inside(it, at, to, first, on); if (s) pts = pts.concat(s.pts); else bad = true; }
+        r.via.forEach(function (v) {
+          var g = v.g, s = g.c[v.e], t = g.c[v.e === 'a' ? 'b' : 'a'], no = lanes[g.no] = (lanes[g.no] || 0) + 1, room = Math.max(0, g.w / 2 - INSET), u = g.w ? g.u + Math.max(-room, Math.min(room, (no % 2 ? 1 : -1) * (no >> 1) * 50)) : g.u, p = gate(g, s, u), q = gate(g, t, u); // az ajtóban egymás mellett
+          leg(p); pts.push(place(s.item, p), place(t.item, q)); at = q; it = t.item; first = other(s.axis);
+        }); leg(C);
+        if (A.pre) runs.push({ on: 'fal', pts: [A.pre] }); runs.push({ on: on, pts: pts }); if (C.pre) runs.push({ on: 'fal', pts: [C.pre] }); if (bad || !K.add(a.id, b.id, runs, on === 'aljzat' ? free ? 'egyenes' : 'derek' : null)) miss(b);
+      });
+    });
+    function place(it, p) { var q = ET.roomPoint(it, p); return { room: it.room.id, x: Math.round(q.x), y: Math.round(q.y) }; }
+  }
+
+  /* K: { p, home, lay, W, J, o, board, stop, hits, route, ceiling, boxRules, item, add(a, b, futások, irány), box(hely), knows(f): ismert-e a helye, miss(f): nem vezethető oda cső }, miss: a bekötendő szerelvények */
+  ET.starPipes = function (K, miss) { var list = groups(K, miss); if (list.length) (K.o.via === 'fal' ? walls : plane)(K, list, K.miss); };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
