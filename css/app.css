@@ -34,7 +34,7 @@ svg.i.sm { width: 18px; height: 18px; }
 .btn.big { min-height: 56px; font-size: 16px; border-radius: var(--radius); width: 100%; }
 .btn.danger { color: var(--err); }
 .btn.ghost { border-color: transparent; background: transparent; }
-.btn:disabled { opacity: .4; cursor: default; }
+.btn:disabled, .btn.ha-no { opacity: .4; cursor: default; }
 .icon-btn { width: 44px; height: 44px; border: 0; background: transparent; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); }
 .icon-btn:hover:not(:disabled) { background: var(--surface2); }
 .icon-btn:disabled { opacity: .35; }

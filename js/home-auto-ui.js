@@ -59,12 +59,12 @@
   }
   function flag(level, text) { return '<p class="ha-flag ha-' + level + '">' + ui.ic(level === 'error' ? 'xc' : 'alert', 'sm') + '<span>' + text + '</span></p>'; }
   function view(p, s) {
-    if (!p.home) return null; var k = calc(p), r = k.res, some = k.all.any, on = k.rooms.some(function (x) { return !off[x.id]; }), lamps = ET.fittings(p.home).some(function (f) { return f.on === 'mennyezet'; }), below = String(ET.pipeBelow(p.home) / 10).replace('.', ',');
+    if (!p.home) return null; var k = calc(p), r = k.res, some = k.all.any, lack = r.notes.some(function (e) { return e.level === 'error'; }), on = k.rooms.some(function (x) { return !off[x.id]; }), lamps = ET.fittings(p.home).some(function (f) { return f.on === 'mennyezet'; }), below = String(ET.pipeBelow(p.home) / 10).replace('.', ',');
     return {
       head: H.head(wires ? 'Egész lakás elkészítése' : 'Automatikus csövezés', ''),
       body: (opt.star ? H.segR('Lámpák csöve', 'room:ha:light', opt.light, WAYS, { sub: opt.light === 'aljzat' ? 'a kapcsolóig az aljzatban, onnan a födémben' : 'az elosztótól a kapcsolókig és a lámpákig' }) + H.segR('Dugaljak csöve', 'room:ha:via', opt.via, WAYS, { sub: 'a kiállásoké is' }) : '') +
-        '<div class="ha-sum" role="status">' + (some ? '<b>' + (opt.star && !r.boxes.length ? '' : r.boxes.length + ' új kötődoboz · ') + k.fresh.length + ' cső · ' + (r.unsure ? 'legalább ' : '') + H.about(r.len) + '</b><span>' + (opt.star ? r.spines.length + ' cső indul az elosztóból' : r.spines.length + ' gerinc, ' + r.branches.length + ' leágazás; a rajzon halványan látszik') + '</span>' + (k.fresh.length ? workText(k) : '') + (r.paired ? '<span>' + r.paired + ' kapcsoló és lámpa kap betűjelet a párosításhoz</span>' : '') + ringText(k.all)
-          : '<b>' + (!on ? 'Válassz legalább egy szobát' : r.notes.length ? 'Most nem készül cső' : 'Minden be van kötve') + '</b><span>' + (!on ? '' : r.notes.length ? 'Előbb az alábbiakat kell pótolni.' : 'Nincs mit megrajzolni.') + '</span>') + '</div>' +
+        '<div class="ha-sum" role="status">' + (some ? '<b>' + (opt.star && !r.boxes.length ? '' : r.boxes.length + ' új kötődoboz · ') + k.fresh.length + ' cső · ' + (r.unsure ? 'legalább ' : '') + H.about(r.len) + '</b>' + (redo && (p.home.pipes || []).length ? '<span>A mostani ' + p.home.pipes.length + ' cső helyett; visszavonható</span>' : '') + '<span>' + (opt.star ? r.spines.length + ' cső indul az elosztóból' : r.spines.length + ' gerinc, ' + r.branches.length + ' leágazás; a rajzon halványan látszik') + '</span>' + (k.fresh.length ? workText(k) : '') + (r.paired ? '<span>' + r.paired + ' kapcsoló és lámpa kap betűjelet a párosításhoz</span>' : '') + ringText(k.all)
+          : '<b>' + (!on ? 'Válassz legalább egy szobát' : lack ? 'Most nem készül cső' : 'Minden be van kötve') + '</b><span>' + (!on ? '' : lack ? 'Előbb az alábbiakat kell pótolni.' : 'Nincs mit megrajzolni.') + '</span>') + '</div>' +
         (r.over.length ? flag('error', r.over.length + ' csőben nem férnek el a vezetékek. Válassz nagyobb méretet' + (opt.star ? '.' : ', vagy külön csövet körönként.')) : '') + (r.tight.length ? flag('warn', r.tight.length + ' csőben csak szorosan férnek el a vezetékek.') : '') + (r.bare ? flag('warn', r.bare + ' csőnek nincs mérete, ott nem tudni, elférnek-e a vezetékek.') : '') +
         (r.notes.length ? '<div class="fit-list ha-notes">' + r.notes.map(function (e, i) { var go = e.room || e.tool, tag = go ? 'button' : 'div'; return '<' + tag + (go ? ' type="button" data-act="hago" data-i="' + i + '" data-key="hago:' + i + '"' : '') + ' class="op-row ' + e.level + '">' + ui.ic(e.level === 'error' ? 'xc' : 'alert', 'sm') + '<span class="tx"><span class="why">' + esc(e.text) + '</span></span>' + (go ? ui.ic('right', 'sm') : '') + '</' + tag + '>'; }).join('') + '</div>' : '') +
         (k.tips.length ? '<button type="button" class="ha-more" data-act="hatips" data-key="act:hatips" aria-expanded="' + !!s.tips + '"><span><b>Ajánlások a nyomvonalhoz</b><small>' + k.tips.length + ' megjegyzés, nem akadály</small></span>' + ui.ic('right', 'sm') + '</button>' + (s.tips ? '<div class="hp-tips">' + k.tips.map(function (t) { return '<p>' + esc(t.text) + '</p>'; }).join('') + '<p class="note">A határok a Beállításokban átírhatók vagy kikapcsolhatók.</p></div>' : '') : '') +
@@ -79,11 +79,18 @@
         (lamps ? H.segR('Lámpák csöve', 'room:ha:lamp', opt.lamp, [{ v: 'fodem', t: 'Födémben' }, { v: 'fal', t: 'Falban' }], { sub: opt.lamp === 'fal' ? 'csak a végén a födémben' : 'a dobozig a falban' }) : '')) +
         '<div class="ha-rooms" role="group" aria-label="Szobák"><b>Szobák</b><div>' + k.rooms.map(function (x) { return '<button type="button" class="ha-room" data-act="haroom" data-id="' + esc(x.id) + '" data-key="haroom:' + esc(x.id) + '" aria-pressed="' + !off[x.id] + '">' + (off[x.id] ? '' : ui.ic('check', 'sm')) + '<span>' + esc(x.name) + '</span></button>'; }).join('') + '</div></div>' : '') +
         '<p class="note ha-guess"><b>Feltételezés:</b> ' + (opt.star ? guess(below, r) : 'az új kötődoboz az elosztó felőli ajtó mellé kerül, ' + below + ' cm-rel a mennyezet alá.' + (r.loose ? ' Ahol ott nincs hely, a legközelebbi szabad falra.' : '') + (lamps && opt.lamp === 'fodem' ? ' A lámpák csöve a födémben fut.' : '')) + ' Utána minden húzható.' + (redo ? '' : ' A meglévő csövekhez nem nyúl.') + '</p>',
-      foot: '<div class="hs-foot"><button type="button" class="btn primary" data-act="hadraw" data-key="act:hadraw"' + (some ? '' : ' disabled') + '>' + ui.ic('check', 'sm') + ' Megrajzolás</button></div>'
+      foot: '<div class="hs-foot"><button type="button" class="btn primary' + (some ? '' : ' ha-no') + '" data-act="hadraw" data-key="act:hadraw">' + ui.ic('check', 'sm') + (redo ? ' Újrarajzolás' : ' Megrajzolás') + '</button></div>'
     };
   }
 
   function skipped() { return Object.keys(off).length; }
+  // Ha már vannak csövek, és nem hiányzik egy sem, a gomb csak az újrahúzást jelentheti; különben a Megrajzolás nem csinálna semmit (Szilveszter, 2026-12-24)
+  function again(p) { if (!p.home || !(p.home.pipes || []).length || calc(p).fresh.length) return false; redo = true; return calc(p).fresh.length > 0; }
+  // Miért nem lehet most rajzolni
+  function why(k) {
+    var e = k.res.notes.filter(function (x) { return x.level === 'error'; })[0]; if (!k.rooms.some(function (x) { return !off[x.id]; })) return 'Válassz legalább egy szobát.';
+    return e ? 'Most nem készül cső. ' + e.text : 'Minden be van kötve. Ha újra akarod húzni, kapcsold be a „Meglévő csövek újrahúzása” kapcsolót.';
+  }
   // Ami a csöveken kívül készül
   function ringText(a) {
     var count = {}, old = ET.circuits(ui.plan()).map(function (c) { return c.dev.id; }); if (!wires) return '';
@@ -93,14 +100,14 @@
   function set(key, v) { opt[key] = v; ui.store.set('et.auto', Object.assign({ v: 4 }, opt)); ui.render(); }
   function sizeTo(key, v) { var s = ui.sheet(); if (s.bad) delete s.bad['room:ha:' + key]; set(key, v); }
   function draw() {
-    var p = ui.plan(), k = calc(p), r = k.res, a = k.all, left = r.notes.filter(function (e) { return e.level === 'error'; }).length; if (!a.any) return;
-    if (!ui.commitOp(function (p) { var q = ET.util.clone(a.plan); Object.keys(q).forEach(function (x) { p[x] = q[x]; }); return { ok: true }; }).ok) return; off = {}; wires = true; redo = false; H.pickTool('select');
+    var p = ui.plan(), k = calc(p), r = k.res, a = k.all, left = r.notes.filter(function (e) { return e.level === 'error'; }).length; if (!a.any) { ui.toast(why(k), 7000); return; }
+    if (!ui.commitOp(function (p) { var q = ET.util.clone(a.plan); Object.keys(q).forEach(function (x) { p[x] = q[x]; }); return { ok: true }; }).ok) { ui.toast('A csöveket nem sikerült a tervbe tenni.', 7000); return; } off = {}; wires = true; redo = false; H.pickTool('select');
     var done = [k.fresh.length ? k.fresh.length + ' cső' : '', r.boxes.length ? r.boxes.length + ' kötődoboz' : '', a.rings ? a.rings + ' kör' : ''].filter(Boolean);
     ui.toast((done.length ? done.slice(0, -1).join(', ') + (done.length > 1 ? ' és ' : '') + done[done.length - 1] + ' elkészült.' : 'A körök és a vezetékek elkészültek.') + ' Visszavonható.' + (left ? ' Ami kimaradt, pótlás után ugyanitt, a Cső eszköznél pótolható.' : ''), left ? 7000 : 4000);
   }
   function click(act, el) {
     var id = el.getAttribute('data-id'), v = Number(el.getAttribute('data-v')), e;
-    if (act === 'haopen') { H.leave(); off = {}; wires = true; redo = false; ui.openSheet({ kind: 'auto' }); return; } if (!open()) return;
+    if (act === 'haopen') { H.leave(); off = {}; wires = true; redo = false; redo = again(ui.plan()); ui.openSheet({ kind: 'auto' }); return; } if (!open()) return;
     switch (act) {
       case 'haroom': if (off[id]) delete off[id]; else off[id] = 1; ui.render(); break;
       case 'haspine': sizeTo('spine', opt.spine === v ? null : v); break;
