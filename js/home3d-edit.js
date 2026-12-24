@@ -214,7 +214,7 @@
     var core = ET.roomCore(ET.roomShape(room)), out = { to: [] };
     ['x', 'y'].forEach(function (c) {
       var best = null, who = null;
-      if (o.tol >= 0) [{ v: core[c] + core[c === 'x' ? 'w' : 'h'] / 2, f: null }].concat(ET.fittings(home).filter(function (f) { return f.room === room.id && f.on !== 'fal' && f.id !== o.except && f[c] !== null; }).map(function (f) { return { v: f[c], f: f }; })).forEach(function (q) {
+      if (o.tol >= 0) [{ v: core[c] + core[c === 'x' ? 'w' : 'h'] / 2, f: null }].concat(ET.lineUps(home, room, c, o.except)).forEach(function (q) {
         var d = Math.abs(q.v - v[c]); if (d <= o.tol && (best === null || d < Math.abs(best - v[c]))) { best = q.v; who = q.f; }
       });
       out[c] = best === null ? Math.round(v[c] / o.grid) * o.grid : Math.round(best); if (who) out.to.push(who);

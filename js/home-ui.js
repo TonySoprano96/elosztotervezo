@@ -1974,8 +1974,8 @@
       u = (p.x - it.x - w.from.x) * w.dir.x + (p.y - it.y - w.from.y) * w.dir.y; got = ET.snapFitting(home, it.room, w.id, u, { grid: snapOn ? ET.DRAW_GRID : 10, tol: snapOn ? Math.min(60, 8 / k) : -1, except: a.kind === 'fitmove' ? a.fit.id : null });
       a.to = { room: it.room.id, on: 'fal', wall: w.id, at: got.at };
     } else {
-      var v = ET.roomPoint(it, p), core = ET.roomCore(ET.roomShape(it.room)), near = function (c, val) { // a szoba közepéhez és a többi mennyezeti szerelvényhez igazodik
-        var list = !snapOn ? [] : [core[c] + core[c === 'x' ? 'w' : 'h'] / 2].concat(ET.fittings(home).filter(function (f) { return f.room === it.room.id && f.on !== 'fal' && f.id !== a.fit.id && f[c] !== null; }).map(function (f) { return f[c]; })), best = null;
+      var v = ET.roomPoint(it, p), core = ET.roomCore(ET.roomShape(it.room)), near = function (c, val) { // a szoba közepéhez, a többi lámpához és a falak szerelvényeihez igazodik
+        var list = !snapOn ? [] : [core[c] + core[c === 'x' ? 'w' : 'h'] / 2].concat(ET.lineUps(home, it.room, c, a.fit.id).map(function (q) { return q.v; })), best = null;
         list.forEach(function (n) { var d = Math.abs(n - val); if (d <= a.tol && (best === null || d < Math.abs(best - val))) best = n; });
         if (best === null) return snapOn ? Math.round(val / ET.DRAW_GRID) * ET.DRAW_GRID : Math.round(val / 10) * 10; var g = {}; g[c] = best; g.c = c; snaps.push(g); return Math.round(best);
       }, snaps = [];

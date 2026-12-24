@@ -129,11 +129,20 @@
   // ---- Szerelvények ----
 
   /* Egy szerelvény igazított helye a falon. o: { grid: a rács lépése, tol: a többi szerelvény ennyiről vonz (0: nem), except: ez nem számít }
+     Ha a falon nincs a közelben másik, a szoba lámpáival és a szemközti fal szerelvényeivel kerül egy vonalba (ET.lineUps), hogy a cső törés nélkül menjen.
      → { at, to: amelyik szerelvényhez igazodott, vagy null } */
+  // Amihez a szobában a c irányban ('x' | 'y', a szoba saját rajzán) igazodni lehet: a mennyezeti szerelvények és a c-vel párhuzamos falakon lévők. [{ f, v }]
+  ET.lineUps = function (home, room, c, except) {
+    var walls = ET.roomShape(room).walls, out = []; ET.fittings(home).forEach(function (f) {
+      if (f.id === except || f.room !== room.id || f.kind === 'doboz') return; if (f.on !== 'fal') { if (typeof f[c] === 'number') out.push({ f: f, v: f[c] }); return; }
+      var w = walls.filter(function (q) { return q.id === f.wall; })[0]; if (w && w.dir[c] && typeof f.at === 'number' && f.at <= w.len) out.push({ f: f, v: w.from[c] + w.dir[c] * f.at });
+    }); return out;
+  };
   ET.snapFitting = function (home, room, wall, at, o) {
     var len = room.walls.filter(function (w) { return w.id === wall; })[0].len, best = null;
     at = Math.min(Math.max(at, 0), len);
     ET.fittings(home).forEach(function (f) { if (f.id === o.except || f.on !== 'fal' || f.wall !== wall || f.at === null || f.at > len) return; var d = Math.abs(f.at - at); if (d <= o.tol && (!best || d < best.d)) best = { d: d, f: f }; });
+    if (!best && o.tol > 0) { var w = ET.roomShape(room).walls.filter(function (q) { return q.id === wall; })[0], c = w && w.dir.x ? 'x' : 'y'; if (w) ET.lineUps(home, room, c, o.except).forEach(function (q) { var u = Math.round((q.v - w.from[c]) * w.dir[c]), d = Math.abs(u - at); if (q.f.wall !== wall && u >= 0 && u <= len && d <= o.tol && (!best || d < best.d)) best = { d: d, f: q.f, at: u }; }); if (best) return { at: best.at, to: best.f }; }
     return best ? { at: best.f.at, to: best.f } : { at: Math.min(Math.round(at / o.grid) * o.grid, len), to: null };
   };
 
