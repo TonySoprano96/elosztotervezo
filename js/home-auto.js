@@ -233,7 +233,8 @@
     function add(c) { var a = top(c.a), b = top(c.b); if (a !== b) up[a] = b; } (home.pipes || []).forEach(add); return { add: add, same: function (a, b) { return !!a && !!b && top(a) === top(b); } };
   }
   /* A hiányzó dobozok és csövek. Nem módosítja a tervet: a home a kiegészített lakás, azt a hívó teszi a tervbe.
-     o: { star: csillagpontosan, via: a dugaljak és a kiállások köre 'fal' | 'aljzat' | 'fodem', light: a világításé ugyanígy, híján a via, way: 'derek' | 'egyenes'; ilyenkor csak a rooms, a branch és a wires számít még; rooms: a szobák azonosítói vagy null (mind), spine, branch: a gerinc és a leágazás mérete, mm vagy null, each: körönként külön gerinccső, shared: egy közös gerinc az első dobozig, onnan a többi szoba doboza (ilyenkor az each nem számít), link: a dobozok közti cső mérete, chain: a dugaljak körönként felfűzve, lamp: 'fodem' | 'fal', wires: a vezetékek is a körökből; ilyenkor a meg nem adott méret a legkisebb, amelyikben elférnek (ET.PIPE_FILL), each lehet { szoba: true } is }
+     o: { ring: felújítás, csak falban, a mennyezet alatt (a star mellett; ilyenkor a via és a light nem számít), boxes: 'ag': minden lemenő ág fölött doboz (js/home-ring.js) | 'kor': körönként legfeljebb egy, trunk: az elosztótól a szobáig 'kor': körönként egy cső | 'szoba': egy közös;
+     star: csillagpontosan, via: a dugaljak és a kiállások köre 'fal' | 'aljzat' | 'fodem', light: a világításé ugyanígy, híján a via, way: 'derek' | 'egyenes'; ilyenkor csak a rooms, a branch és a wires számít még; rooms: a szobák azonosítói vagy null (mind), spine, branch: a gerinc és a leágazás mérete, mm vagy null, each: körönként külön gerinccső, shared: egy közös gerinc az első dobozig, onnan a többi szoba doboza (ilyenkor az each nem számít), link: a dobozok közti cső mérete, chain: a dugaljak körönként felfűzve, lamp: 'fodem' | 'fal', wires: a vezetékek is a körökből; ilyenkor a meg nem adott méret a legkisebb, amelyikben elférnek (ET.PIPE_FILL), each lehet { szoba: true } is }
      { home, paired: hány kapcsoló és lámpa kapott párt, boxes, spines, branches: az új elemek azonosítói, links: a spines közül a két doboz köztiek, len: az új csövek hossza, unsure: van köztük nem teljesen ismert hosszú, loose: van új doboz, amelyik nem ajtó mellé került,
        lamps: mennyezeti szerelvényhez is készült cső, over, tight: az új csövek, amelyekbe a vezetékek nem férnek, illetve szorosan, bare: hány vezetékes csőnek nincs mérete,
        notes: [{ level: 'error': kimaradt valami, 'warn', text, room, fitting, focus }] } */
@@ -273,9 +274,10 @@
         knows: function (f) { return W.H[f.room] !== null && W.H[f.room] !== undefined && !ET.fittingIssues(home, f).some(function (e) { return e.level === 'error'; }); },
         box: function (q) { var f = ET.newFitting(home, { kind: 'doboz', room: q.room, on: 'fal', wall: q.wall, at: q.at, height: q.height }); (home.fittings = home.fittings || []).push(f); out.boxes.push(f.id); boxes[q.key] = f.id; },
         add: function (a, b, runs, way) { a = boxes[a] || a; b = boxes[b] || b; if (J.same(b, board.id) && J.same(a, board.id)) return true; if (ET.fittingById(home, b).on !== 'fal') out.lamps = true; return add(a === board.id ? out.spines : out.branches, a, b, runs, o.branch, null, way); },
+        pipe: function (a, b, runs, circuit) { a = boxes[a] || a; b = boxes[b] || b; if (ET.fittingById(home, b).on !== 'fal') out.lamps = true; return add(a === board.id ? out.spines : out.branches, a, b, runs, o.branch, circuit); },
         miss: function (f) { var x = lost[f.room] = lost[f.room] || []; if (x.indexOf(f) < 0) x.push(f); }
       };
-      ET.starPipes(K, todo);
+      if (o.ring) { K.o.via = K.o.light = 'fal'; K.o.high = true; } if (o.ring && o.boxes !== 'kor') ET.ringPipes(K, todo); else ET.starPipes(K, todo); // felújítás: js/home-ring.js
       Object.keys(lost).forEach(function (id) { if (lost[id].length === todo.filter(function (f) { return f.room === id; }).length) { why({ id: id }); return; } lost[id].forEach(function (f) { note('error', name(id) + ': ' + ET.fittingName(f).toLowerCase() + ': csak ajtón vagy ablakon át lehetne odavezetni. Rajzold be kézzel.', { room: id, fitting: f.id }); }); });
     }
 

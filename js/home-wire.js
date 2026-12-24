@@ -78,18 +78,44 @@
 
   // ---- Kapcsoló és lámpa csöve ----
   /* Az erek szerepe, ha a cső kapcsolóhoz vagy lámpához megy, és a kapcsolás ismert; különben null. Ami egy párban van (js/home-pair.js), az tartozik össze; pár nélkül az egész kör.
-     Kötődobozból (ET.END_CORES) a kapcsolás a dobozban van. Váltó- és keresztkapcsolónál csak akkor, ha a kör minden váltója, keresztje és lámpája ugyanabból a dobozból kap: különben a szálak a gerincen is mennek.
+     Kötődobozból (ET.END_CORES) a kapcsolás a dobozban van. Váltó- és keresztkapcsolónál csak akkor, ha a kör minden váltója, keresztje és lámpája ugyanabból a dobozból, vagy csővel összekötött dobozokból kap; ilyenkor a dobozok közt is mennek szálak.
      Ha a kapcsolók a párjuk lámpájáról lógnak, a lámpa a kötés helye, ugyanezekkel az erekkel. Doboz nélkül, egymás után felfűzve, csak párban: kapcsolóig a táp; váltók és keresztek közt a két váltószál; a lámpákig annyi kapcsolt ér, ahányat a pár kapcsol; a nulla és a föld mindig végigmegy. */
-  ET.endCores = function (p, c, R) {
-    var home = p.home, a = ET.fittingById(home, c.a), b = ET.fittingById(home, c.b), box = a && a.kind === 'doboz' ? a : b && b.kind === 'doboz' ? b : null, f = box === a ? b : a, id, mates, kind; if (!a || !b || (R.pipes[c.id] || []).length !== 1) return null;
+  ET.endCores = function (p, c, R) { var l = R.pipes[c.id] || []; return l.length === 1 ? ET.ringCores(p, c, R, l[0]) : null; };
+  // Ugyanez a csövön átmenő körök egyikére (ring); más kör szerelvényének a csövében null, ott a kör táplálása megy
+  ET.ringCores = function (p, c, R, ring) {
+    var home = p.home, a = ET.fittingById(home, c.a), b = ET.fittingById(home, c.b), box = a && a.kind === 'doboz' ? a : b && b.kind === 'doboz' ? b : null, f = box === a ? b : a, id, mates, kind, N; if (!a || !b) return null; if (a.kind === 'doboz' && b.kind === 'doboz') return between(c); if ((R.pipes[c.id] || []).length !== 1 && !box) return null;
     function pipes(x) { return home.pipes.filter(function (q) { return q.a === x.id || q.b === x.id; }); }
     if (!box) return hung(a, b) || hung(b, a) || chained(a, b); if (!f || !ET.pairable(f)) return null;
-    id = R.fits[f.id] && R.fits[f.id].circuit; if (!id || pipes(f).some(function (q) { var x = q === c ? null : ET.fittingById(home, q.a === f.id ? q.b : q.a); return x && !(f.kind === 'lampa' && x.kind === 'lampa'); })) return null;
+    id = R.fits[f.id] && R.fits[f.id].circuit; if (!id || id !== ring || pipes(f).some(function (q) { var x = q === c ? null : ET.fittingById(home, q.a === f.id ? q.b : q.a); return x && (ET.pairable(x) || x.kind === 'doboz' || x.kind === 'eloszto') && !(f.kind === 'lampa' && x.kind === 'lampa'); })) return null; N = nets();
     mates = R.by[id].fits.map(function (x) { return ET.fittingById(home, x); }).filter(function (x) { return ET.pairable(x) && (!f.pair || x.pair === f.pair); });
-    function here(x) { return pipes(x).some(function (q) { return q.a === box.id || q.b === box.id; }); }
+    function here(x) { return !!N.at[x.id] && N.net[N.at[x.id]] === N.net[box.id]; } // ugyanabból a dobozból, vagy a vele csővel összekötött dobozok egyikéből
     if ((f.kind === 'valto' || f.kind === 'kereszt') && !mates.every(here)) return null; if (f.kind === 'lampa' && !mates.some(function (x) { return x.kind !== 'lampa' && here(x); })) return null;
     kind = f.kind === 'lampa' && mates.some(function (x) { return x.kind === 'csillar' && here(x); }) ? 'lampa2' : f.kind; return ET.END_CORES[kind];
 
+    // A csővel összekötött dobozok hálózatai: { net: { doboz: hálózat }, at: { kapcsoló vagy lámpa: a doboza }, links: { doboz: [{ to, id }] } }
+    function nets() {
+      if (R.nets) return R.nets; var o = R.nets = { net: {}, at: {}, links: {} }; function fit(x) { return ET.fittingById(home, x); }
+      home.pipes.forEach(function (q) { var x = fit(q.a), y = fit(q.b); if (!x || !y) return; if (x.kind === 'doboz' && y.kind === 'doboz') { (o.links[x.id] = o.links[x.id] || []).push({ to: y.id, id: q.id }); (o.links[y.id] = o.links[y.id] || []).push({ to: x.id, id: q.id }); } else if (x.kind === 'doboz' && ET.pairable(y)) o.at[y.id] = o.at[y.id] || x.id; else if (y.kind === 'doboz' && ET.pairable(x)) o.at[x.id] = o.at[x.id] || y.id; });
+      ET.fittings(home).forEach(function (x) { if (x.kind !== 'doboz' || o.net[x.id]) return; var l = [x.id]; o.net[x.id] = x.id; while (l.length) (o.links[l.pop()] || []).forEach(function (e) { if (!o.net[e.to]) { o.net[e.to] = x.id; l.push(e.to); } }); }); return o;
+    }
+    // Hány dobozköznyire van a többi doboz
+    function steps(N, from) { var d = {}, l = [from]; d[from] = 0; while (l.length) { var v = l.shift(); (N.links[v] || []).forEach(function (e) { if (d[e.to] === undefined) { d[e.to] = d[v] + 1; l.push(e.to); } }); } return d; }
+    /* Két doboz közt: a fázis, ha a túloldalon kapcsoló kapja, nulla és föld, ha lámpa is van ott, és a pár szálai, ha a kapcsoló és a lámpa a cső két oldalán van: egypólusúnál 1, csillárnál 2 kapcsolt ér,
+       váltó és kereszt közt 2 váltószál, az utolsó váltótól a lámpához 1 kapcsolt. Ha egyik pár sem válik szét, null: a kör szokásos erei */
+    function between(c) {
+      var N = nets(), up = R.ups[c.id], down = up === c.a ? c.b : c.a, over = {}, l = [down], fits = R.by[ring] ? R.by[ring].fits.map(function (x) { return ET.fittingById(home, x); }) : [], groups = {}, more = [], live = false, rest = false, seen = {}, start, d; if (!up || ET.is3P(R.by[ring].dev)) return null;
+      over[down] = true; while (l.length) { var v = l.pop(); home.pipes.forEach(function (q) { var x = q === c ? null : q.a === v ? q.b : q.b === v ? q.a : null, y = x && ET.fittingById(home, x); if (y && y.kind !== 'eloszto' && !over[x] && (R.pipes[q.id] || []).indexOf(ring) >= 0) { over[x] = true; l.push(x); } }); }
+      if (over[up]) return null; fits.forEach(function (x) { if (!ET.isSwitch(x) && over[x.id]) { rest = true; if (x.kind !== 'lampa') live = true; } if (ET.pairable(x) && N.at[x.id] && N.net[N.at[x.id]] === N.net[c.a]) (groups[x.pair || 0] = groups[x.pair || 0] || []).push(x); });
+      for (start = up; !seen[start]; ) { seen[start] = true; (N.links[start] || []).some(function (e) { if (R.ups[e.id] === e.to && !seen[e.to] && (R.pipes[e.id] || []).indexOf(ring) >= 0) { start = e.to; return true; } return false; }); } d = steps(N, start);
+      Object.keys(groups).forEach(function (g) {
+        var sw = groups[g].filter(ET.isSwitch), lamps = groups[g].filter(function (x) { return !ET.isSwitch(x); }), ends = sw.filter(function (x) { return x.kind === 'valto'; }).sort(function (x, y) { return d[N.at[x.id]] - d[N.at[y.id]]; }), cross = sw.filter(function (x) { return x.kind === 'kereszt'; }), row = [], q, near;
+        function apart(x) { return lamps.some(function (y) { return !!over[y.id] !== !!over[x.id]; }); }
+        sw.forEach(function (x) { if (turn(x)) return; if (over[x.id]) live = true; if (apart(x)) { more.push('K'); if (x.kind === 'csillar') more.push('K'); } });
+        if (ends.length) row.push(ends.shift()); while (row.length && cross.length) { near = steps(N, N.at[row[row.length - 1].id]); cross.sort(function (x, y) { return near[N.at[x.id]] - near[N.at[y.id]]; }); row.push(cross.shift()); } row = row.concat(ends); if (!row.length) return;
+        if (over[row[0].id]) live = true; for (q = 1; q < row.length; q++) if (!!over[row[q].id] !== !!over[row[q - 1].id]) more.push('J', 'J'); if (apart(row[row.length - 1])) more.push('K');
+      });
+      if (!more.length) return null; return (live ? ['L'] : []).concat(rest ? ['N', 'PE'] : []).concat(more);
+    }
     // A lámpánál van a kötés: minden kapcsolója egyetlen csővel innen lóg (js/home-star.js), ezért ugyanannyi ér kell, mint kötődobozból. A lámpák közt továbbmenő táp: fázis, nulla, föld
     function leaves(l) { return l.kind === 'lampa' && l.pair ? pipes(l).map(function (q) { return ET.fittingById(home, q.a === l.id ? q.b : q.a); }).filter(function (x) { return x && ET.isSwitch(x) && x.pair === l.pair && pipes(x).length === 1; }) : []; }
     function hung(l, x) {
@@ -113,10 +139,10 @@
        end: kapcsoló vagy lámpa csöve, az erek száma az ET.END_CORES szerint,
        state: 'nincs': nincs mit javasolni; 'uj': még nincs vezeték a csőben; 'egyezik'; 'kezi': a felhasználó mást adott meg; 'valtozott': az átvétel óta megváltoztak a körök } */
   ET.wireOffer = function (p, id, R) {
-    var home = p.home, c = pipeAt(home, id), out = { wires: null, three: false, skip: [], live: false, end: false, state: 'nincs' }, list = [], end; if (!c) return out; R = R || ET.homeCircuits(p); end = ET.endCores(p, c, R);
+    var home = p.home, c = pipeAt(home, id), out = { wires: null, three: false, skip: [], live: false, end: false, state: 'nincs' }, list = [], end = false; if (!c) return out; R = R || ET.homeCircuits(p);
     (R.pipes[id] || []).forEach(function (k) {
       var q = R.by[k], cs = Number(q.dev.circuit.cs) || null, three = ET.is3P(q.dev); if (ET.WIRE_SIZES.indexOf(cs) < 0) { out.skip.push({ no: q.no, cs: cs }); return; }
-      if (three) out.three = true; list.push({ n: end ? end.length : three ? 5 : 3, cs: cs });
+      var own = ET.ringCores(p, c, R, k); if (own) end = true; if (three) out.three = true; list.push({ n: own ? own.length : three ? 5 : 3, cs: cs });
     });
     out.wires = ET.wireList(list); out.end = !!end; out.live = !end && [c.a, c.b].some(function (n) { var f = ET.fittingById(home, n); return !!f && (f.kind === 'lampa' || ET.FITTINGS[f.kind].tool === 'kapcsolo'); });
     out.state = !c.wires ? out.wires ? 'uj' : 'nincs' : same(c.wires, out.wires) ? 'egyezik' : c.offer && !same(c.offer, out.wires) ? 'valtozott' : out.wires ? 'kezi' : 'nincs'; return out;

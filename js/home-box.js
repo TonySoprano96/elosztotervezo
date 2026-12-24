@@ -18,7 +18,13 @@
     var home = p.home, wires = c.wires || ET.wireOffer(p, c.id, R).wires || [], left = {}, list = [], on = R.pipes[c.id] || [], own = c.cores || {};
     var sw = [c.a, c.b].some(function (id) { var f = ET.fittingById(home, id); return f && ET.FITTINGS[f.kind].tool === 'kapcsolo'; }); // kapcsolóhoz a fázis biztos, a többi ér szerepét a felhasználó mondja meg
     var end = ET.endCores(p, c, R), known = end && wires.length === 1 && wires[0].n === end.length ? end : null; // a kapcsoló és a lámpa ismert erei; ha a darabszám más, a program nem találgat
-    function add(key, circuit, role, w) { list.push({ key: key, circuit: circuit, role: own[key] || (known ? known[list.length] : role) || null, cs: w.cs, t: ET.wireTypeOf(home, w) }); }
+    function add(key, circuit, role, w) { list.push({ key: key, circuit: circuit, role: own[key] || (known && on.length === 1 ? known[list.length] : role) || null, cs: w.cs, t: ET.wireTypeOf(home, w) }); }
+    // Több kör egy csőben: ha a darabszám körönként kiadja a kapcsolásból adódó ereket, mindegyiknek ismert a szerepe
+    var roles = on.length > 1 && on.map(function (id) { return ET.ringCores(p, c, R, id); });
+    if (roles && roles.some(Boolean)) {
+      var sum = {}; roles = roles.map(function (l, i) { var dev = R.by[on[i]].dev, cs = Number(dev.circuit.cs); l = l || (ET.is3P(dev) ? ['L1', 'L2', 'L3', 'N', 'PE'] : ['L', 'N', 'PE']); sum[cs] = (sum[cs] || 0) + l.length; return { id: on[i], cs: cs, l: l }; });
+      if (wires.length === Object.keys(sum).length && wires.every(function (w) { return sum[w.cs] === w.n; })) { roles.forEach(function (q) { var w = wires.filter(function (x) { return x.cs === q.cs; })[0], had = {}; q.l.forEach(function (r) { r = r || 'V'; had[r] = (had[r] || 0) + 1; add(q.id + '.' + r + (had[r] > 1 ? had[r] : ''), q.id, r === 'V' ? null : r, w); }); }); return { guess: !c.wires, list: list }; }
+    }
     wires.forEach(function (w) { left[w.cs] = w.n; });
     on.forEach(function (id) {
       var dev = R.by[id].dev, cs = Number(dev.circuit.cs), w = wires.filter(function (x) { return x.cs === cs; })[0]; if (!w) return;
