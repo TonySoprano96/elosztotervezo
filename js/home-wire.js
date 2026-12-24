@@ -79,6 +79,7 @@
   // ---- Kapcsoló és lámpa csöve ----
   /* Az erek szerepe, ha a cső kapcsolóhoz vagy lámpához megy, és a kapcsolás ismert; különben null. Ami egy párban van (js/home-pair.js), az tartozik össze; pár nélkül az egész kör.
      Kötődobozból (ET.END_CORES) a kapcsolás a dobozban van. Váltó- és keresztkapcsolónál csak akkor, ha a kör minden váltója, keresztje és lámpája ugyanabból a dobozból, vagy csővel összekötött dobozokból kap; ilyenkor a dobozok közt is mennek szálak.
+     Ha a táplálás a kapcsoló felől jön a dobozba (js/home-ring.js, o.pass), a fázist a kapcsoló útközben veszi le: a dobozig a fázis, a nulla, a föld és a kapcsolt vagy váltószálak mennek.
      Ha a kapcsolók a párjuk lámpájáról lógnak, a lámpa a kötés helye, ugyanezekkel az erekkel. Doboz nélkül, egymás után felfűzve, csak párban: kapcsolóig a táp; váltók és keresztek közt a két váltószál; a lámpákig annyi kapcsolt ér, ahányat a pár kapcsol; a nulla és a föld mindig végigmegy. */
   ET.endCores = function (p, c, R) { var l = R.pipes[c.id] || []; return l.length === 1 ? ET.ringCores(p, c, R, l[0]) : null; };
   // Ugyanez a csövön átmenő körök egyikére (ring); más kör szerelvényének a csövében null, ott a kör táplálása megy
@@ -90,7 +91,7 @@
     mates = R.by[id].fits.map(function (x) { return ET.fittingById(home, x); }).filter(function (x) { return ET.pairable(x) && (!f.pair || x.pair === f.pair); });
     function here(x) { return !!N.at[x.id] && N.net[N.at[x.id]] === N.net[box.id]; } // ugyanabból a dobozból, vagy a vele csővel összekötött dobozok egyikéből
     if ((f.kind === 'valto' || f.kind === 'kereszt') && !mates.every(here)) return null; if (f.kind === 'lampa' && !mates.some(function (x) { return x.kind !== 'lampa' && here(x); })) return null;
-    kind = f.kind === 'lampa' && mates.some(function (x) { return x.kind === 'csillar' && here(x); }) ? 'lampa2' : f.kind; return ET.END_CORES[kind];
+    kind = f.kind === 'lampa' && mates.some(function (x) { return x.kind === 'csillar' && here(x); }) ? 'lampa2' : f.kind; return R.ups[c.id] === f.id && f.kind !== 'lampa' ? ['L', 'N', 'PE'].concat(ET.END_CORES[kind].filter(function (x) { return x && x !== 'L'; })) : ET.END_CORES[kind];
 
     // A csővel összekötött dobozok hálózatai: { net: { doboz: hálózat }, at: { kapcsoló vagy lámpa: a doboza }, links: { doboz: [{ to, id }] } }
     function nets() {

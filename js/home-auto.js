@@ -84,9 +84,10 @@
   // ---- A legrövidebb út a falakban ----
   /* P, Q: { s: fal, u: helye a rajzon a fal tengelyén, z: magassága }. { cost, len, pts: a közbülső pontok, level }, vagy null, ha a falakban nem jut el oda.
      A vízszintes rész egy csőnél végig egy magasságban van: a bejárt szobák közül a legalacsonyabb mennyezete alatt */
-  // near: a szerelvények magasságában is szabadon futhat vízszintesen, nem csak a mennyezet alatt (felfűzött dugaljak)
+  // near: a szerelvények magasságában is szabadon futhat vízszintesen, nem csak a mennyezet alatt (felfűzött dugaljak); szám: csak ebben a magasságban fut és megy át a falon, a mennyezet alá nem megy fel
   function route(W, P, Q, near) {
     var best = null, max = Math.min(W.H[P.s.room.id], W.H[Q.s.room.id]); if (W.H[P.s.room.id] === null || W.H[Q.s.room.id] === null || P.s.item.group !== Q.s.item.group) return null;
+    if (n(near)) return search(W, P, Q, near, 1);
     tidy(Object.keys(W.H).map(function (id) { return W.H[id]; }).filter(function (h) { return h !== null && h <= max; })).reverse().forEach(function (L) {
       if (best && best.bare) return; var r = search(W, P, Q, L, near ? 1 : LOW); if (r && (!best || r.cost < best.cost - .5)) best = r;
     });
@@ -233,14 +234,14 @@
     function add(c) { var a = top(c.a), b = top(c.b); if (a !== b) up[a] = b; } (home.pipes || []).forEach(add); return { add: add, same: function (a, b) { return !!a && !!b && top(a) === top(b); } };
   }
   /* A hiányzó dobozok és csövek. Nem módosítja a tervet: a home a kiegészített lakás, azt a hívó teszi a tervbe.
-     o: { ring: felújítás, csak falban, a mennyezet alatt (a star mellett; ilyenkor a via és a light nem számít), boxes: 'szoba': szobánként egy cső és egy doboz (js/home-ring.js), apart: { szoba: true }: ott a saját körű kiállás külön csövön | 'ag': minden lemenő ág fölött doboz | 'kor': körönként legfeljebb egy, trunk: az elosztótól a szobáig 'kor': körönként egy cső | 'szoba': egy közös;
+     o: { ring: felújítás, csak falban, a mennyezet alatt (a star mellett; ilyenkor a via és a light nem számít), boxes: 'szoba': szobánként egy cső és egy doboz (js/home-ring.js), apart: { szoba: true }: ott a saját körű kiállás külön csövön | 'ag': minden lemenő ág fölött doboz | 'kor': körönként legfeljebb egy, pass: a szomszéd szoba a kapcsoló alatti dugaljnál átfúrva kap, solo: { szoba: true }: ez mégis az elosztótól | trunk: az elosztótól a szobáig 'kor': körönként egy cső | 'szoba': egy közös;
      star: csillagpontosan, via: a dugaljak és a kiállások köre 'fal' | 'aljzat' | 'fodem', light: a világításé ugyanígy, híján a via, way: 'derek' | 'egyenes'; ilyenkor csak a rooms, a branch és a wires számít még; rooms: a szobák azonosítói vagy null (mind), spine, branch: a gerinc és a leágazás mérete, mm vagy null, each: körönként külön gerinccső, shared: egy közös gerinc az első dobozig, onnan a többi szoba doboza (ilyenkor az each nem számít), link: a dobozok közti cső mérete, chain: a dugaljak körönként felfűzve, lamp: 'fodem' | 'fal', wires: a vezetékek is a körökből; ilyenkor a meg nem adott méret a legkisebb, amelyikben elférnek (ET.PIPE_FILL), each lehet { szoba: true } is }
-     { home, paired: hány kapcsoló és lámpa kapott párt, boxes, spines, branches: az új elemek azonosítói, links: a spines közül a két doboz köztiek, len: az új csövek hossza, unsure: van köztük nem teljesen ismert hosszú, loose: van új doboz, amelyik nem ajtó mellé került,
+     { home, passes: [{ room, from }]: melyik szoba melyikből kap a dugaljaknál átfúrva, a bekötés sorrendjében (o.pass), paired: hány kapcsoló és lámpa kapott párt, boxes, spines, branches: az új elemek azonosítói, links: a spines közül a két doboz köztiek, len: az új csövek hossza, unsure: van köztük nem teljesen ismert hosszú, loose: van új doboz, amelyik nem ajtó mellé került,
        lamps: mennyezeti szerelvényhez is készült cső, over, tight: az új csövek, amelyekbe a vezetékek nem férnek, illetve szorosan, bare: hány vezetékes csőnek nincs mérete,
        notes: [{ level: 'error': kimaradt valami, 'warn', text, room, fitting, focus }] } */
   ET.autoPipe = function (p, o) {
     var home = ET.util.clone(p.home), lay = ET.homeLayout(home.rooms, home.links), W = world(home, lay), J = joints(home), board = ET.boardOf(home), B = board && stop(W, board), spot = null, todo = [];
-    var out = { home: home, paired: 0, boxes: [], spines: [], links: [], branches: [], len: 0, unsure: false, loose: false, lamps: false, over: [], tight: [], bare: 0, notes: [] }, want = ET.autoRooms(home).filter(function (r) { return !o.rooms || o.rooms.indexOf(r.id) >= 0; });
+    var out = { home: home, passes: [], paired: 0, boxes: [], spines: [], links: [], branches: [], len: 0, unsure: false, loose: false, lamps: false, over: [], tight: [], bare: 0, notes: [] }, want = ET.autoRooms(home).filter(function (r) { return !o.rooms || o.rooms.indexOf(r.id) >= 0; });
     function item(id) { return lay.rooms.filter(function (it) { return it.room.id === id; })[0] || null; }
     function name(id) { return ET.roomLabel(home.rooms, by(home.rooms, id)); }
     function note(level, text, more) { if (out.notes.some(function (x) { return x.text === text; })) return; out.notes.push(Object.assign({ level: level, text: text, room: null, fitting: null, focus: null }, more)); }
@@ -275,6 +276,7 @@
         box: function (q) { var f = ET.newFitting(home, { kind: 'doboz', room: q.room, on: 'fal', wall: q.wall, at: q.at, height: q.height }); (home.fittings = home.fittings || []).push(f); out.boxes.push(f.id); boxes[q.key] = f.id; },
         add: function (a, b, runs, way) { a = boxes[a] || a; b = boxes[b] || b; if (J.same(b, board.id) && J.same(a, board.id)) return true; if (ET.fittingById(home, b).on !== 'fal') out.lamps = true; return add(a === board.id ? out.spines : out.branches, a, b, runs, o.branch, null, way); },
         pipe: function (a, b, runs, circuit) { a = boxes[a] || a; b = boxes[b] || b; if (ET.fittingById(home, b).on !== 'fal') out.lamps = true; return add(a === board.id ? out.spines : out.branches, a, b, runs, o.branch, circuit); },
+        passed: function (l) { out.passes = l; },
         miss: function (f) { var x = lost[f.room] = lost[f.room] || []; if (x.indexOf(f) < 0) x.push(f); }
       };
       if (o.ring) { K.o.via = K.o.light = 'fal'; K.o.high = true; } if (o.ring && o.boxes !== 'kor') ET.ringPipes(K, todo); else ET.starPipes(K, todo); // felújítás: js/home-ring.js
@@ -381,6 +383,12 @@
   /* Körök a kör nélküli szerelvényekhez (ET.circuitGroups), dobozok, csövek, vezetékek és csőméretek. Nem módosít; o: mint az ET.autoPipe-nál, de az o.wires a köröket is jelenti.
      Ha egy szoba közös gerince a MAX_SPINE-nál nagyobb lenne, ott körönként külön gerinc készül. Amiben már van vezeték vagy méret, ahhoz nem nyúl.
      { plan: a kiegészített terv, res: az ET.autoPipe eredménye, rings: új körök, joined: kört kapott szerelvények, filled: hány korábbi, üres csőbe került vezeték, split: hány szobában lett külön gerinc, grew: a megnőtt szekrény, under: a kapcsolók alá került új dugaljak (o.under), doors: az ajtótól o.door mm-re állított kapcsolók, any: van-e mit megrajzolni } */
+  // Az a szoba, amelyiket le kell venni a többi mögül, mert a sorukban egy cső a MAX_SPINE-nál vastagabb lenne, vagy nem fér bele minden; null: nincs ilyen
+  function full32(res) {
+    var from = {}, bad = {}; res.passes.forEach(function (x) { from[x.room] = x.from; }); function first(r) { while (from[r]) r = from[r]; return r; }
+    res.spines.concat(res.branches).forEach(function (id) { var c = by(res.home.pipes, id); if (c.size > MAX_SPINE || res.over.indexOf(id) >= 0) bad[first(ET.fittingById(res.home, c.b).room)] = true; });
+    var l = res.passes.filter(function (x) { return bad[first(x.room)]; }); return l.length ? l[l.length - 1].room : null;
+  }
   var NEAR_SWITCH = 600; // mm: az ajtószéltől eddig számít egy már letett kapcsoló az ajtó melletti kapcsolónak; nem szakmai érték
   ET.autoHome = function (p, o, settings) {
     var q = ET.util.clone(p), out = { plan: q, res: null, rings: 0, joined: 0, filled: 0, split: 0, grew: null, any: false }, pick = {}, groups, made, big = {}, weak = [], full = false, under = null;
@@ -397,6 +405,8 @@
     }
     // Szobánként egy cső: ahol a MAX_SPINE-ban, illetve a választott méretben nem fér el minden, ott a saját körű kiállás külön csövet kap
     if (o.wires && o.ring && o.boxes === 'szoba') {
+      // Ahol a szomszédból továbbmenő körök miatt egy cső megtelne, ott az utoljára ráfűzött szoba inkább külön csövet kap az elosztótól
+      var solo = {}, last; while ((last = full32(out.res))) { solo[last] = true; out.res = ET.autoPipe(q, Object.assign({}, o, { solo: solo })); } if (Object.keys(solo).length) o = Object.assign({}, o, { solo: solo });
       out.res.spines.forEach(function (id) { var c = by(out.res.home.pipes, id), box = ET.fittingById(out.res.home, c.b); if (box.kind === 'doboz' && (c.size > MAX_SPINE || out.res.over.indexOf(id) >= 0)) big[box.room] = true; });
       out.split = Object.keys(big).length; if (out.split) { groups = out.res.spines.length; out.res = ET.autoPipe(q, Object.assign({}, o, { apart: big })); if (out.res.spines.length > groups) out.res.notes.push({ level: 'warn', text: Object.keys(big).map(function (id) { return ET.roomLabel(q.home.rooms, by(q.home.rooms, id)); }).join(', ') + ': minden vezeték nem fér egy csőbe, ezért a saját körű kiállás külön csövet kap az elosztótól.', room: Object.keys(big)[0], fitting: null, focus: null }); }
     }

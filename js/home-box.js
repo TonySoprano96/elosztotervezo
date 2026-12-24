@@ -26,9 +26,10 @@
       if (wires.length === Object.keys(sum).length && wires.every(function (w) { return sum[w.cs] === w.n; })) { roles.forEach(function (q) { var w = wires.filter(function (x) { return x.cs === q.cs; })[0], had = {}; q.l.forEach(function (r) { r = r || 'V'; had[r] = (had[r] || 0) + 1; add(q.id + '.' + r + (had[r] > 1 ? had[r] : ''), q.id, r === 'V' ? null : r, w); }); }); return { guess: !c.wires, list: list }; }
     }
     wires.forEach(function (w) { left[w.cs] = w.n; });
+    function whole(cs, n) { return on.length > 1 && 3 * on.filter(function (id) { return Number(R.by[id].dev.circuit.cs) === cs && !ET.is3P(R.by[id].dev); }).length === n; } // a kapcsoló alatti dugaljon átmenő körök: mindegyiknek megvan a három ere
     on.forEach(function (id) {
       var dev = R.by[id].dev, cs = Number(dev.circuit.cs), w = wires.filter(function (x) { return x.cs === cs; })[0]; if (!w) return;
-      (ET.is3P(dev) ? ['L1', 'L2', 'L3', 'N', 'PE'] : sw ? ['L'] : ['L', 'N', 'PE']).forEach(function (r) { if (left[cs] > 0) { left[cs]--; add(id + '.' + r, id, r, w); } });
+      (ET.is3P(dev) ? ['L1', 'L2', 'L3', 'N', 'PE'] : sw && !whole(cs, w.n) ? ['L'] : ['L', 'N', 'PE']).forEach(function (r) { if (left[cs] > 0) { left[cs]--; add(id + '.' + r, id, r, w); } });
     });
     wires.forEach(function (w) { for (var i = 0; i < left[w.cs]; i++) add('x' + w.cs + '.' + i, on.length === 1 ? on[0] : null, null, w); });
     return { guess: !c.wires, list: list };

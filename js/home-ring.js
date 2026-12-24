@@ -1,7 +1,9 @@
 /* Lakástervező – automatikus csövezés a falban, képernyő nélkül (tests/home.test.js). Az ET.autoPipe (js/home-auto.js) hívja, ha o.ring és o.boxes 'szoba' vagy 'ag'; a lap: js/home-auto-ui.js.
 
    Szilveszter alapterve (2026-12-24, 23:03), o.boxes 'szoba': egy szobába egyetlen cső megy be az elosztótól, a szoba minden körével; a szobában egyetlen kötődoboz van, és onnan ágazik minden cső jobbra, balra, lefelé.
-   A mi választásunk: a doboz valamelyik lemenő ág fölé kerül, ahonnan a legrövidebbek a csövek; minden szerelvényhez külön cső megy, csak a kapcsoló alatti dugalj kap a kapcsolótól; ha egy szobában csak egy szerelvény van, oda doboz nélkül megy a cső;
+   A doboz az ajtó melletti kapcsoló fölött van. o.pass (2026-12-24, 23:59, 00:01): a szomszéd szoba a már bekötött szoba kapcsoló alatti dugaljától kap, a falon átfúrva: ott a túloldali dugalj, onnan fel a kapcsoló, onnan fel a doboz; a szoba
+   saját körei mennek át, a dobozban nincs leágazás. Ahol így hosszabb lenne, vagy ajtó, másik szerelvény állja el, az elosztótól jön a cső; o.solo = { szoba: true }: ott mindenképp, mert a vezetékek nem fértek el (js/home-auto.js: ET.autoHome).
+   A mi választásunk: kapcsoló nélküli szobában a doboz oda kerül, ahonnan a legrövidebbek a csövek; o.chain: az azonos körű dugaljak egymás után felfűzve, különben mindhez külön cső a dobozból; a kapcsoló alatti dugalj a kapcsolótól kap; ha egy szobában csak egy szerelvény van, oda doboz nélkül megy a cső;
    o.apart = { szoba: true }: ott a saját körű kiállás külön csövet kap az elosztóból, mert a közös csőbe nem fér (js/home-auto.js: ET.autoHome).
 
    A többi az o.boxes 'ag' módé:
@@ -12,7 +14,7 @@
    a lámpához a falon a vonalába eső dobozból a födémben megy a cső; a saját körű kiállás doboz nélkül, külön csövet kap. */
 (function (root) {
   'use strict';
-  var ET = root.ET, NEAR = 150, TUBE = .2, TRIES = 36, DEEP = [0, .1, .2, .3, .5, .8]; // NEAR: ennél közelebb nem kerül két doboz; a többi az útkeresés súlya, nem szakmai érték
+  var ET = root.ET, NEAR = 150, TUBE = .2, TRIES = 36, BOX = 40, DEEP = [0, .1, .2, .3, .5, .8]; // NEAR: ennél közelebb nem kerül két doboz; BOX: ennyire közel egy másik szerelvény már útban van; a többi az útkeresés súlya, nem szakmai érték
 
   function has(l, x) { return l.indexOf(x) >= 0; }
 
@@ -27,12 +29,35 @@
     function rnd() { seed = seed * 16807 % 2147483647; return seed / 2147483647; }
     // Saját körű kiállás (tűzhely, bojler): kötés nélkül, egyenesen az elosztóból
     function alone(f) { return /^kiallas/.test(f.kind) && (!f.circuit || !ET.fittings(K.home).some(function (x) { return x !== f && x.circuit === f.circuit; })); }
+    // A szoba ajtó melletti kapcsolója: e fölé kerül a doboz. Ajtó nélkül az első
+    var mains = {}, ways = {}; if (ONE) rooms.forEach(function (r) {
+      var best = null, room = K.home.rooms.filter(function (x) { return x.id === r; })[0]; todo.forEach(function (f) {
+        if (!ET.isSwitch(f) || f.room !== r || place(f) !== r) return; var d = 1e6; room.openings.forEach(function (o) { if (o.wall === f.wall && (o.type === 'ajto' || o.type === 'atjaro') && typeof o.left === 'number' && o.width) d = Math.min(d, Math.abs(f.at - o.left), Math.abs(f.at - o.left - o.width)); }); if (!best || d < best.d) best = { f: f, d: d };
+      }); if (best) mains[r] = best.f;
+    });
+    // A kapcsoló alatti, pontosan egy függőlegesben lévő dugalj
+    function under(f) { return todo.filter(function (x) { return x.kind === 'dugalj' && x.room === f.room && x.wall === f.wall && x.at === f.at && x.height < f.height; })[0] || null; }
+    // Az útjába esik-e egy másik szerelvény doboza
+    function blocked(l) {
+      return l.some(function (q, i) { var p = l[i - 1]; return !!p && p.wall === q.wall && ET.fittings(K.home).some(function (f) { return f !== l[0] && f !== l[l.length - 1] && f.wall === q.wall && typeof f.at === 'number' && typeof f.height === 'number' && f.at > Math.min(p.at, q.at) - BOX && f.at < Math.max(p.at, q.at) + BOX && f.height > Math.min(p.height, q.height) - BOX && f.height < Math.max(p.height, q.height) + BOX; }); });
+    }
+    // Két dugalj közt a dugaljak magasságában, a két szoba falán, a közös falon átfúrva; null, ha ajtó vagy másik szerelvény állja el, vagy nem szomszédok
+    function passage(a, b) {
+      var k = a.id + '|' + b.id, r; if (ways[k] !== undefined) return ways[k]; r = K.route(K.W, K.stop(K.W, a), K.stop(K.W, b), a.height);
+      return ways[k] = r && r.pts.every(function (q) { return (q.room === a.room || q.room === b.room) && q.height <= Math.max(a.height, b.height); }) && !blocked([a].concat(r.pts, b)) ? r : null;
+    }
+    // Elfér-e ezeknek a szobáknak minden köre egy csőben, a legnagyobb megengedettben; a kapcsolók szálaira kettő ráhagyva. A kész csöveket az ET.autoHome is ellenőrzi
+    var devs = {}, room1 = {}; ET.circuits(K.p).forEach(function (c) { devs[c.dev.id] = c.dev; });
+    function together(l) {
+      var k = l.slice().sort().join('|'), sum = {}, seen = {}, w; if (room1[k] !== undefined) return room1[k]; todo.forEach(function (f) { var d = devs[f.circuit], cs = d && Number(d.circuit.cs); if (!d || seen[f.circuit] || !has(l, place(f)) || ET.WIRE_SIZES.indexOf(cs) < 0) return; seen[f.circuit] = true; sum[cs] = (sum[cs] || (cs === 1.5 ? 2 : 0)) + (ET.is3P(d) ? 5 : 3); });
+      w = ET.wireList(Object.keys(sum).map(function (cs) { return { n: sum[cs], cs: Number(cs) }; })); return room1[k] = !w || ET.pipeFill(K.o.branch || ET.ROUTE.maxSpine, w).state !== 'nem';
+    }
     var tries = Math.max(12, Math.min(TRIES, Math.round(TRIES * 700 / G.N.length))); for (i = 0; i < tries; i++) attempt(S.tree(G, terms, B, rnd, DEEP[i % DEEP.length]));
-    best.boxes.forEach(function (b) { K.box(b); }); best.out.forEach(function (c) { K.pipe(c.a, c.b, S.runs(G, c.w), c.circuit); });
+    best.boxes.forEach(function (b) { K.box(b); }); best.out.forEach(function (c) { K.pipe(c.a, c.b, c.runs || S.runs(G, c.w), c.circuit); }); if (ONE && K.passed) K.passed(best.passes);
 
     // Egy hálózaton a dobozok és a csövek; a legolcsóbb marad meg
     function attempt(tr) {
-      var up = new Map([[B, -1]]), far = new Map([[B, 0]]), l = [B], boxes = [], out = [], used = new Set(), cost = 0, served = {}, direct = [], places = {};
+      var up = new Map([[B, -1]]), far = new Map([[B, 0]]), l = [B], boxes = [], out = [], used = new Set(), cost = 0, served = {}, direct = [], places = {}, passes = [];
       while (l.length) { var v = l.pop(); tr.get(v).forEach(function (x) { if (up.has(x)) return; up.set(x, v); far.set(x, far.get(v) + S.edge(G, v, x).len); l.push(x); }); }
       function walk(a, b) { var A = [], C = [], seen = new Map(), v, i = 0; for (v = a; v >= 0; v = up.get(v)) { seen.set(v, i++); A.push(v); } for (v = b; !seen.has(v); v = up.get(v)) C.push(v); return A.slice(0, seen.get(v) + 1).concat(C.reverse()); }
       function D(a, b) { var s = new Set(), v; for (v = a; v >= 0; v = up.get(v)) s.add(v); for (v = b; !s.has(v); v = up.get(v)); return far.get(a) + far.get(b) - 2 * far.get(v); }
@@ -51,7 +76,7 @@
         if (!b) { b = { id: v === G.T[f.id] ? f.id : 'ag' + boxes.length + '_' + f.id, v: v, fits: [] }; l.push(b); if (b.id !== f.id) boxes.push({ key: b.id, room: q.s.room.id, wall: q.s.id, at: Math.round((q.u - q.s.start) * q.s.step), height: q.z }); }
         if (b.id !== f.id) b.fits.push(f); b.all = (b.all || []).concat(f);
       }
-      if (ONE) rooms.forEach(single); else todo.forEach(spot);
+      if (ONE) connect(rooms.map(single).filter(Boolean)); else todo.forEach(spot);
       if (!ONE) rooms.map(function (r) { var l = (places[r] || []).slice().sort(function (a, b) { return far.get(a.v) - far.get(b.v); }); return { l: l, d: l.length ? far.get(l[0].v) : 0 }; }).filter(function (x) { return x.l.length; }).sort(function (a, b) { return a.d - b.d; }).forEach(function (x) {
         var on = x.l.filter(function (b) { return b.old; }), left = x.l.filter(function (b) { return !b.old; }), rings = [], q;
         x.l.forEach(function (b) { (b.all || []).forEach(function (f) { if (f.circuit && !has(rings, f.circuit)) rings.push(f.circuit); }); });
@@ -61,25 +86,43 @@
           else own.forEach(function (c) { var from = served[c] && near(served[c], [q]); if (from) pipe(from.a.id, q.id, walk(from.a.v, q.v), c); else pipe(K.board.id, q.id, walk(B, q.v), c); });
         }
         while (left.length) { q = near(on, left); pipe(q.a.id, q.b.id, walk(q.a.v, q.b.v)); on.push(q.b); left.splice(left.indexOf(q.b), 1); }
-        rings.forEach(function (c) { served[c] = (served[c] || []).concat(x.l); }); x.l.forEach(drops);
+        rings.forEach(function (c) { served[c] = (served[c] || []).concat(x.l); }); x.l.forEach(function (b) { drops(b); });
       });
       direct.forEach(function (f) { pipe(K.board.id, f.id, walk(B, G.T[f.id])); });
-      if (!best || cost < best.cost) best = { cost: cost, boxes: boxes, out: out };
+      if (!best || cost < best.cost) best = { cost: cost, boxes: boxes, out: out, passes: passes };
 
-      // Egy szoba: egy cső be, egy doboz, onnan minden
+      // Egy szoba terve: a szerelvényei és a doboza; null: doboz nélkül is megvan
       function single(r) {
-        var fits = todo.filter(function (f) { if (place(f) !== r) return false; if (K.o.apart && K.o.apart[r] && alone(f)) { direct.push(f); return false; } return true; }), old = hubs.filter(function (h) { return h.room === r; }), cand, b = null;
-        if (!fits.length) return; if (!old.length && fits.length < 2) { direct.push(fits[0]); return; }
-        cand = old.length ? old.map(function (h) { return { id: h.id, v: G.T[h.id], old: true }; }) : fits.map(top).filter(function (v, i, l) { return v >= 0 && l.indexOf(v) === i && G.N[v].s.room.id === r; }).map(function (v) { return { id: 'sz_' + r, v: v }; });
-        cand.forEach(function (c) { var d = c.old ? 0 : D(B, c.v); fits.forEach(function (f) { d += D(c.v, G.T[f.id]); }); if (!b || d < b.d) { b = c; b.d = d; } }); if (!b) { direct = direct.concat(fits); return; }
-        if (!b.old) { var q = G.N[b.v]; boxes.push({ key: b.id, room: r, wall: q.s.id, at: Math.round((q.u - q.s.start) * q.s.step), height: q.z }); pipe(K.board.id, b.id, walk(B, b.v)); } b.fits = fits; drops(b);
+        var fits = todo.filter(function (f) { if (place(f) !== r) return false; if (K.o.apart && K.o.apart[r] && alone(f)) { direct.push(f); return false; } return true; }), old = hubs.filter(function (h) { return h.room === r; }), main = mains[r], cand, b = null, u, over;
+        if (!fits.length) return null; if (!old.length && fits.length < 2) { direct.push(fits[0]); return null; }
+        cand = old.length ? old.map(function (h) { return { id: h.id, v: G.T[h.id], old: true }; }) : (main && top(main) >= 0 ? [main] : fits).map(top).filter(function (v, i, l) { return v >= 0 && l.indexOf(v) === i && G.N[v].s.room.id === r; }).map(function (v) { return { id: 'sz_' + r, v: v }; });
+        cand.forEach(function (c) { var d = c.old ? 0 : D(B, c.v); fits.forEach(function (f) { d += D(c.v, G.T[f.id]); }); if (!b || d < b.d) { b = c; b.d = d; } }); if (!b) { direct = direct.concat(fits); return null; }
+        b.room = r; b.fits = fits; if (b.old || !main || !has(fits, main)) return b;
+        u = under(main); if (u && has(fits, u) && has(over = walk(b.v, G.T[u.id]), G.T[main.id]) && over[over.length - 1] === G.T[u.id]) b.gate = { s: main, u: u }; return b;
+      }
+      /* A szobák a bekötésük sorrendjében: mindig az jön, amelyikhez a legkevesebb cső kell, vagy az elosztótól a dobozáig, vagy egy már bekötött szoba kapcsoló alatti dugaljától a sajátjáig (K.o.pass).
+         Az átmenetnél a cső: túloldali dugalj, innenső dugalj, fel a kapcsolóig, onnan fel a dobozig */
+      function connect(plans) {
+        var line = {}, left = plans.slice(), gates = [], q; while (left.length) {
+          q = null; left.forEach(function (b) { var d = b.old ? 0 : D(B, b.v); if (!q || d < q.d) q = { b: b, d: d }; if (!K.o.pass || !b.gate || K.o.solo && K.o.solo[b.room] || b.room === K.board.room) return; gates.forEach(function (g) { if (!together(line[g.room].concat(b.room))) return; var r = passage(g.u, b.gate.u); if (r && r.len < q.d) q = { b: b, d: r.len, r: r, g: g }; }); });
+          var b = q.b, m = b.gate; left.splice(left.indexOf(b), 1); if (q.r) (line[b.room] = line[q.g.room]).push(b.room); else line[b.room] = [b.room]; // line: akik egy, az elosztótól jövő csövön osztoznak
+          if (!b.old) { var c = G.N[b.v]; boxes.push({ key: b.id, room: b.room, wall: c.s.id, at: Math.round((c.u - c.s.start) * c.s.step), height: c.z }); }
+          if (q.r) { out.push({ a: q.g.u.id, b: m.u.id, runs: [{ on: 'fal', pts: q.r.pts }], circuit: null }); cost += q.r.len * (1 + TUBE); passes.push({ room: b.room, from: q.g.room }); pipe(m.u.id, m.s.id, walk(G.T[m.u.id], G.T[m.s.id])); pipe(m.s.id, b.id, walk(G.T[m.s.id], b.v)); }
+          else if (!b.old) pipe(K.board.id, b.id, walk(B, b.v));
+          drops(b, q.r ? [m.s, m.u] : []); b.fits.forEach(function (f) { var u = ET.isSwitch(f) && f.room === b.room && under(f); if (u && has(b.fits, u)) gates.push({ u: u, room: b.room }); });
+        }
       }
       function near(on, list) { var best = null; list.forEach(function (b) { on.forEach(function (a) { var d = D(a.v, b.v); if (!best || d < best.d) best = { a: a, b: b, d: d }; }); }); return best; }
-      // Egy doboz lemenő ágai: a dugalj a fölötte lévő szerelvényből folytatódik, a kapcsoló és a lámpa mindig a dobozból kap csövet
-      function drops(b) {
-        b.fits.map(function (f) { return { f: f, w: walk(b.v, G.T[f.id]) }; }).sort(function (x, y) { return x.w.length - y.w.length; }).forEach(function (x, i, l) {
-          var over = ET.pairable(x.f) || x.f.on !== 'fal' ? null : l.slice(0, i).filter(function (y) { return y.f.on === 'fal' && has(x.w.slice(1, -1), G.T[y.f.id]); }).pop(); pipe(over ? over.f.id : b.id, x.f.id, over ? walk(G.T[over.f.id], G.T[x.f.id]) : x.w);
+      // Egy doboz lemenő ágai: a dugalj a fölötte lévő szerelvényből folytatódik, a kapcsoló és a lámpa mindig a dobozból kap csövet. done: ami már be van kötve
+      function drops(b, done) {
+        var l = b.fits.map(function (f) { return { f: f, w: walk(b.v, G.T[f.id]) }; }).sort(function (x, y) { return x.w.length - y.w.length; }); l.forEach(function (x, i) {
+          if (done && has(done, x.f)) return; var v = G.T[x.f.id], over = ET.pairable(x.f) || x.f.on !== 'fal' ? null : l.slice(0, i).filter(function (y) { return y.f.on === 'fal' && has(x.w.slice(1, -1), G.T[y.f.id]); }).pop() || chained(b, l, x, i);
+          pipe(over ? over.f.id : b.id, x.f.id, over ? walk(G.T[over.f.id], v) : x.w);
         });
+      }
+      // Felfűzve (K.o.chain): a dugalj csöve az útjába eső utolsó, azonos körű dugalj fölött halad el, ezért onnan megy tovább; így egy irányba egy cső fut
+      function chained(b, l, x, i) {
+        if (!K.o.chain || x.f.kind !== 'dugalj') return null; return l.slice(0, i).filter(function (y) { var t; return y.f.kind === 'dugalj' && (y.f.circuit || null) === (x.f.circuit || null) && (t = top(y.f)) >= 0 && t !== b.v && has(x.w, t); }).pop() || null;
       }
     }
   };
