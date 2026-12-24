@@ -3,7 +3,8 @@
    Szilveszter alapterve (2026-12-24, 23:03), o.boxes 'szoba': egy szobába egyetlen cső megy be az elosztótól, a szoba minden körével; a szobában egyetlen kötődoboz van, és onnan ágazik minden cső jobbra, balra, lefelé.
    A doboz az ajtó melletti kapcsoló fölött van. o.pass (2026-12-24, 23:59, 00:01): a szomszéd szoba a már bekötött szoba kapcsoló alatti dugaljától kap, a falon átfúrva: ott a túloldali dugalj, onnan fel a kapcsoló, onnan fel a doboz; a szoba
    saját körei mennek át, a dobozban nincs leágazás. Ahol így hosszabb lenne, vagy ajtó, másik szerelvény állja el, az elosztótól jön a cső; o.solo = { szoba: true }: ott mindenképp, mert a vezetékek nem fértek el (js/home-auto.js: ET.autoHome).
-   A mi választásunk: kapcsoló nélküli szobában a doboz oda kerül, ahonnan a legrövidebbek a csövek; o.chain: az azonos körű dugaljak egymás után felfűzve, különben mindhez külön cső a dobozból; a kapcsoló alatti dugalj a kapcsolótól kap; ha egy szobában csak egy szerelvény van, oda doboz nélkül megy a cső;
+   A mi választásunk: kapcsoló nélküli szobában a doboz oda kerül, ahonnan a legrövidebbek a csövek; a dugaljak közt a cső mindig fent, a mennyezet alatt megy (Szilveszter, 2026-12-25 00:19: lent felfűzve „úgy nem dolgozunk”), és választható, hogyan:
+   o.chain 'lanc': az azonos körű dugaljak egymás után, az egyiktől vissza fel, arrébb, majd le a következőhöz; 'doboz': fent végig, minden dugalj fölött egy dobozzal, mint a fotóin; különben mindhez külön cső a szoba dobozából; a kapcsoló alatti dugalj a kapcsolótól kap; ha egy szobában csak egy szerelvény van, oda doboz nélkül megy a cső;
    o.apart = { szoba: true }: ott a saját körű kiállás külön csövet kap az elosztóból, mert a közös csőbe nem fér (js/home-auto.js: ET.autoHome).
 
    A többi az o.boxes 'ag' módé:
@@ -14,7 +15,7 @@
    a lámpához a falon a vonalába eső dobozból a födémben megy a cső; a saját körű kiállás doboz nélkül, külön csövet kap. */
 (function (root) {
   'use strict';
-  var ET = root.ET, NEAR = 150, TUBE = .2, TRIES = 36, BOX = 40, DEEP = [0, .1, .2, .3, .5, .8]; // NEAR: ennél közelebb nem kerül két doboz; BOX: ennyire közel egy másik szerelvény már útban van; a többi az útkeresés súlya, nem szakmai érték
+  var ET = root.ET, NEAR = 150, TUBE = .2, TRIES = 36, BOX = 40, NEXT = 2000, DEEP = [0, .1, .2, .3, .5, .8]; // NEAR: ennél közelebb nem kerül két doboz; BOX: ennyire közel egy másik szerelvény már útban van; NEXT: a falon átmenő cső a dugaljak magasságában legfeljebb ennyit megy (mm): Szilveszter lent nem fűz fel dugaljakat, ott csak átmegy; a többi az útkeresés súlya, nem szakmai érték
 
   function has(l, x) { return l.indexOf(x) >= 0; }
 
@@ -44,7 +45,7 @@
     // Két dugalj közt a dugaljak magasságában, a két szoba falán, a közös falon átfúrva; null, ha ajtó vagy másik szerelvény állja el, vagy nem szomszédok
     function passage(a, b) {
       var k = a.id + '|' + b.id, r; if (ways[k] !== undefined) return ways[k]; r = K.route(K.W, K.stop(K.W, a), K.stop(K.W, b), a.height);
-      return ways[k] = r && r.pts.every(function (q) { return (q.room === a.room || q.room === b.room) && q.height <= Math.max(a.height, b.height); }) && !blocked([a].concat(r.pts, b)) ? r : null;
+      return ways[k] = r && r.len <= NEXT && r.pts.every(function (q) { return (q.room === a.room || q.room === b.room) && q.height <= Math.max(a.height, b.height); }) && !blocked([a].concat(r.pts, b)) ? r : null;
     }
     // Elfér-e ezeknek a szobáknak minden köre egy csőben, a legnagyobb megengedettben; a kapcsolók szálaira kettő ráhagyva. A kész csöveket az ET.autoHome is ellenőrzi
     var devs = {}, room1 = {}; ET.circuits(K.p).forEach(function (c) { devs[c.dev.id] = c.dev; });
@@ -117,12 +118,20 @@
       function drops(b, done) {
         var l = b.fits.map(function (f) { return { f: f, w: walk(b.v, G.T[f.id]) }; }).sort(function (x, y) { return x.w.length - y.w.length; }); l.forEach(function (x, i) {
           if (done && has(done, x.f)) return; var v = G.T[x.f.id], over = ET.pairable(x.f) || x.f.on !== 'fal' ? null : l.slice(0, i).filter(function (y) { return y.f.on === 'fal' && has(x.w.slice(1, -1), G.T[y.f.id]); }).pop() || chained(b, l, x, i);
+          if (!over && K.o.chain === 'doboz' && x.f.kind === 'dugalj') { boxed(b, l, x, i); return; }
           pipe(over ? over.f.id : b.id, x.f.id, over ? walk(G.T[over.f.id], v) : x.w);
         });
       }
-      // Felfűzve (K.o.chain): a dugalj csöve az útjába eső utolsó, azonos körű dugalj fölött halad el, ezért onnan megy tovább; így egy irányba egy cső fut
+      // Fent végig, minden dugalj fölött dobozzal: a doboza az útjába eső előzőtől kap, onnan egyenesen le. Ami a szoba doboza alatt van, ahhoz nem kell másik
+      function boxed(b, l, x, i) {
+        var t = top(x.f), q = G.N[t], w, prev; if (t < 0 || t === b.v || !has(x.w, t) || t === G.T[x.f.id]) { pipe(b.id, x.f.id, x.w); return; }
+        prev = l.slice(0, i).filter(function (y) { return y.box && has(x.w, y.box.v); }).pop(); prev = prev ? prev.box : b; w = walk(prev.v, t);
+        if (prev.v === t) x.box = prev; else { x.box = { id: 'du_' + x.f.id, v: t }; boxes.push({ key: x.box.id, room: q.s.room.id, wall: q.s.id, at: Math.round((q.u - q.s.start) * q.s.step), height: q.z }); pipe(prev.id, x.box.id, w); }
+        pipe(x.box.id, x.f.id, walk(t, G.T[x.f.id]));
+      }
+      // Egymás után (K.o.chain 'lanc'): a dugalj csöve az útjába eső utolsó, azonos körű dugalj fölött halad el, ezért onnan megy tovább; így egy irányba egy cső fut
       function chained(b, l, x, i) {
-        if (!K.o.chain || x.f.kind !== 'dugalj') return null; return l.slice(0, i).filter(function (y) { var t; return y.f.kind === 'dugalj' && (y.f.circuit || null) === (x.f.circuit || null) && (t = top(y.f)) >= 0 && t !== b.v && has(x.w, t); }).pop() || null;
+        if (K.o.chain !== 'lanc' || x.f.kind !== 'dugalj') return null; return l.slice(0, i).filter(function (y) { var t; return y.f.kind === 'dugalj' && (y.f.circuit || null) === (x.f.circuit || null) && (t = top(y.f)) >= 0 && t !== b.v && has(x.w, t); }).pop() || null;
       }
     }
   };
