@@ -4,16 +4,18 @@
    körönként legfeljebb egy kötődoboz. Három út, külön a világítás köreinek (o.light) és külön a többinek (o.via); a kettő vegyíthető, a program alapja a lámpáknak a födém, a dugaljaknak az aljzat:
      'fal':    a falakban, a mennyezet alatt vagy a dugaljak magasságában, a falakon átfúrva. Az összes szerelvényt egy közös, a lehető legkevesebb marást adó hálózat köti össze
                (sok véletlen próbából a legolcsóbb, mindig ugyanazzal a kezdőértékkel), és minden cső ennek az ágain megy, ezért egy horonyba több cső kerül;
-     'aljzat': a padlóban szerelvénytől szerelvényig, a szobák közt az ajtókon át (o.way: 'derek' | 'egyenes'); a lámpához a kapcsolótól a födémben;
+     'aljzat': a padlóban szerelvénytől szerelvényig, a szobák közt az ajtókon át (o.way: 'derek' | 'egyenes'); a lámpákhoz a födémben;
      'fodem':  a mennyezet fölött, és csak ott jön le, ahol kell.
-   Világítás: elosztó, kapcsolók, lámpák, a párok szerint (js/home-pair.js); a következő pár az előző első kapcsolójától kap tápot. Ami már az elosztóra van kötve, ahhoz nem nyúl. */
+   Világítás a párok szerint (js/home-pair.js). A födémben: elosztó, lámpa, és onnan minden kapcsolóhoz egyetlen cső megy le (a kötés a lámpánál van, a kapcsolónál nincs le- és felmenő cső);
+   ez a cső a kapcsoló fölött a falban fut a lámpa vonaláig, onnan a falra merőlegesen a födémben a lámpáig. A falban: elosztó, kapcsolók, lámpák. A következő pár az előző első lámpájától, illetve kapcsolójától kap tápot. Ami már az elosztóra van kötve, ahhoz nem nyúl. */
 (function (root) {
   'use strict';
   var ET = root.ET;
   /* Az útkeresés súlyai méter helyett mm-ben: ennyi marással ér fel valami. HOLE: egy faláttörés; SLAB: a mennyezeten vésni ennyivel rosszabb; TUBE: a cső hossza;
-     SAVE: kötődoboz csak akkor kerül be, ha legalább ennyi csövet spórol; WALL: az aljzatban ajtó helyett falon át. TRIES: ennyi véletlen próba, CALM csomópontnál nagyobb hálón arányosan kevesebb. Nem szakmai értékek, csak a sorrendet döntik el.
-     AWAY: az aljzatban és a födémben ennyire futnak a fal mellett (a DIN 18015-3 ajánlása, ET.ROUTE nélkül is); BEND: egy kanyar ára; SHARE: egy már kijelölt nyomvonalon ennyiszeres a hossz ára, így a csövek egy sávba kerülnek */
-  var HOLE = 400, SLAB = 1.5, TUBE = .2, SAVE = 3000, WALL = 20000, SOFT = 30000, NEAR = 100, INSET = 150, AWAY = 200, BEND = 600, SHARE = .8, TRIES = 48, CALM = 700, DEEP = [0, .1, .2, .3, .5, .8];
+     SAVE: kötődoboz csak akkor kerül be, ha legalább ennyi csövet spórol; WALL: az aljzatban ajtó helyett falon át. HUB: ennyi csőnél több lehetőleg ne fusson egy lámpához; TRIES: ennyi véletlen próba, CALM csomópontnál nagyobb hálón arányosan kevesebb. Nem szakmai értékek, csak a sorrendet döntik el.
+     AWAY: az aljzatban és a födémben ennyire futnak a fal mellett (a DIN 18015-3 ajánlása, ET.ROUTE nélkül is); BEND: egy kanyar ára; OPEN: a szoba belsején át ennyiszeres a hossz ára a fal mentihez képest, ezért a cső a fal mentén, a sarkon át megy, és csak akkor vág át, ha a kerülő sokkal hosszabb;
+     SHARE: egy már kijelölt nyomvonalon ennyiszeres a hossz ára, így a csövek egy sávba kerülnek */
+  var HOLE = 400, SLAB = 1.5, TUBE = .2, SAVE = 3000, WALL = 20000, SOFT = 30000, NEAR = 100, INSET = 150, AWAY = 200, BEND = 600, OPEN = 1.5, SHARE = .8, HUB = 6, TRIES = 48, CALM = 700, DEEP = [0, .1, .2, .3, .5, .8];
 
   function n(v) { return typeof v === 'number'; }
   function bath(room) { return /fürd|zuhany/i.test(room.name || ''); }
@@ -56,8 +58,9 @@
     ET.fittings(K.home).forEach(function (f) { var g = f.kind !== 'eloszto' && f.kind !== 'doboz' && by[id(f)]; if (g && !has(g.fits, f) && K.J.same(f.id, K.board.id) && K.knows(f)) g.from.push(f); });
     return out;
   }
-  /* A csövek sorrendje: [[honnan, hová]]. D(a, b): mennyire van messze két szerelvény; box(ids, ára, ár(hely)): kötődoboz, ha megéri, különben null */
-  function order(g, start, D, box) {
+  /* A csövek sorrendje: [[honnan, hová]]. D(a, b): mennyire van messze két szerelvény; box(ids, ára, ár(hely)): kötődoboz, ha megéri, különben null;
+     hub: a kapcsolók a párjuk egyik lámpájáról kapnak csövet */
+  function order(g, start, D, box, hub) {
     var out = [], used = false, ids = function (l) { return l.map(function (f) { return f.id; }); }, from = g.from.length ? ids(g.from) : [start], x;
     // mindig a legközelebbit a már meglévőkhöz; az elosztóból csak az első cső indul
     function chain(at, left, dry) {
@@ -79,11 +82,19 @@
     }
     pairs.sort(function (a, b) { return !a.on.length - !b.on.length; });
     while (pairs.length) {
-      var best = null; pairs.forEach(function (q) { var d = q.on.length ? { d: -1 } : near(from, ids(q.sw.length ? q.sw : q.lamps)); if (d && (!best || d.d < best.d)) best = { q: q, d: d.d }; });
+      var best = null; pairs.forEach(function (q) { var d = q.on.length ? { d: -1 } : near(from, ids(q.sw.length && !(hub && q.lamps.length) ? q.sw : q.lamps)); if (d && (!best || d.d < best.d)) best = { q: q, d: d.d }; });
       var p = best && best.q; if (!p) break; pairs.splice(pairs.indexOf(p), 1); lead(p);
     }
     return out;
+    // A pár lámpái közül az, amelyikhez és amelyiktől a kapcsolókig a legrövidebb: ide jön a táp, innen megy egy-egy cső a kapcsolókhoz, és tovább a többi lámpához
+    function star(p) {
+      var best = null, sw = ids(p.sw), h; (p.live.length ? p.live : p.lamps).forEach(function (f) { var q = p.live.length ? { d: 0 } : near(from, [f.id]), c = sw.reduce(function (s, i) { return s + D(f.id, i); }, q.d); if (!best || c < best.c) best = { c: c, a: q.a, i: f.id }; });
+      h = best.i; if (best.a) out.push([best.a, h]); sw.forEach(function (i) { out.push([h, i]); }); if (from[0] === start) from = []; if (!has(from, h)) from.push(h);
+      var at = [h], left = ids(p.lamps).filter(function (i) { return i !== h; }), load = {}, q; load[h] = 1 + sw.length; // egy lámpához ne fusson túl sok cső: a többi lámpa a következőtől megy tovább
+      while (left.length) { q = near(at.filter(function (a) { return load[a] < HUB; }), left) || near(at, left); out.push([q.a, q.i]); load[q.a]++; load[q.i] = 1; at.push(q.i); left.splice(left.indexOf(q.i), 1); }
+    }
     function lead(p) {
+      if (hub && !p.on.length && p.sw.length && p.lamps.concat(p.live).length) { star(p); return; }
       var cross = p.sw.filter(function (f) { return f.kind === 'kereszt'; }), ends = p.sw.filter(function (f) { return f.kind !== 'kereszt'; }), at, q;
       if (!p.on.length && !p.sw.length) { chain(p.live.length ? ids(p.live) : from, ids(p.lamps)); q = p.lamps.concat(p.live)[0]; if (from[0] === start && q) from = [q.id]; return; }
       if (p.on.length) at = p.on[p.on.length - 1].id; else { q = near(from, ids(ends.length ? ends : cross)); out.push([q.a, q.i]); at = q.i; if (from[0] === start) from = []; from.push(at); cut(at); }
@@ -252,20 +263,35 @@
     function direct(a, b) { var r = a.on === 'fal' && b.on === 'fal' && a.room === b.room && a !== K.board && K.route(W, K.stop(W, a), K.stop(W, b), true); return r && r.len + 1 < cuts(a, b, main) ? r : null; }
     function cuts(a, b, on) { var A = foot(a, on), C = foot(b, on); return A && C ? A.cut + C.cut : Infinity; }
     function fit(id) { return ET.fittingById(K.home, id); }
-    function D(x, y) { var a = fit(x), b = fit(y), on = side(a, b), r = route(a, b, on), d = direct(a, b), C = foot(b, on); return d ? d.len : r && C ? C.cut + r.cost * (1 + TUBE) : 1e9; }
-    var jobs = [], used = {};
+    // Idegen lámpán megy-e át a lámpától a falig (a falfutás utolsó pontja) tartó rész
+    function crossed(a, pts) {
+      var e = pts[pts.length - 1], s = W.side[e.wall], ax = other(s.axis), it = K.item(a.room), p = ET.fittingPlace(it, a); return ET.fittings(K.home).some(function (f) { if (f === a || f.on === 'fal' || f.room !== a.room || !K.knows(f)) return false; var q = ET.fittingPlace(it, f); return q[s.axis] === p[s.axis] && (q[ax] - p[ax]) * (q[ax] - s.at) <= 0; });
+    }
+    /* A lámpa és a kapcsolója közt (a lámpa az első): a kapcsolótól fel, a falban a lámpa vonaláig, onnan merőlegesen a lámpához; null, ha nem lehet, vagy a falban aránytalanul nagy a kerülő.
+       { cost: a falban futó rész kétszer számít, runs: a lámpától a kapcsolóig } */
+    function drop(a, b) {
+      var k = a.id + '|' + b.id, r, q, C; if (drops[k] !== undefined) return drops[k]; if (a.on === 'fal' || !ET.isSwitch(b) || a.room !== b.room) return drops[k] = null;
+      r = K.toCeiling(K.stop(W, b), K.item(a.room), a); q = route(a, b, 'fodem'); C = foot(b, 'fodem'); if (r && q && C && r.cost > (q.cost + C.cut) * 1.2 + BEND || crossed(a, r.runs[0].pts)) r = null;
+      return drops[k] = r && { cost: r.cost + r.wall, runs: r.runs.slice().reverse().map(function (x) { return { on: x.on, pts: x.pts.slice().reverse() }; }) };
+    }
+    function D(x, y) {
+      var a = fit(x), b = fit(y), on = side(a, b), r = route(a, b, on), d = direct(a, b) || null, C = foot(b, on), w = drop(a, b), far; if (d) return d.len; if (w) return w.cost; if (!r || !C) return 1e9;
+      far = free && on === 'aljzat' ? null : (nets[on] = nets[on] || grid(on)).far(a, b); return C.cut + (n(far) ? far : r.cost) * (1 + TUBE);
+    }
+    var jobs = [], used = {}, nets = {}, drops = {};
     list.forEach(function (g) {
       main = g.lamp ? K.o.light : K.o.via;
       g.fits = g.fits.filter(function (f) { if (D(K.board.id, f.id) < 1e9) return true; miss(f); return false; }); if (!g.fits.length) return;
-      order(g, K.board.id, D, function () { return null; }).forEach(function (e) {
-        var a = fit(e[0]), b = fit(e[1]), on = side(a, b), d = direct(a, b), r = d || route(a, b, on); if (!r || !d && (!foot(a, on) || !foot(b, on))) { miss(b); return; }
-        jobs.push({ a: a, b: b, on: on, r: r, runs: d ? [{ on: 'fal', pts: d.pts }] : null });
+      order(g, K.board.id, D, function () { return null; }, true).forEach(function (e) {
+        var a = fit(e[0]), b = fit(e[1]), on = side(a, b), d = direct(a, b), w = drop(a, b), r = d || w || route(a, b, on); if (!r || !d && !w && (!foot(a, on) || !foot(b, on))) { miss(b); return; }
+        jobs.push({ a: a, b: b, on: on, r: r, runs: d ? [{ on: 'fal', pts: d.pts }] : w ? w.runs : null, drop: !d && w ? w.runs[1].pts[0] : null });
       });
     });
     // A közös nyomvonal: előbb a hosszú csövek, a többi, ha nem kerülő, melléjük; még kétszer mindegyik újra, a többi ismeretében
     ['aljzat', 'fodem'].forEach(function (on) {
-      if (free && on === 'aljzat') return; var l = jobs.filter(function (q) { return !q.runs && q.on === on; }).sort(function (x, y) { return y.r.cost - x.r.cost; }), G, round; if (!l.length) return; G = grid(on);
-      for (round = 0; round < 3; round++) l.forEach(function (q) { var w; if (q.way) count(q.way, -1); w = G(q); q.way = w || q.way; if (q.way) count(q.way, 1); }); used = {};
+      if (free && on === 'aljzat') return; var l = jobs.filter(function (q) { return !q.runs && q.on === on; }).sort(function (x, y) { return y.r.cost - x.r.cost; }), G, round; if (!l.length) return; G = nets[on] = nets[on] || grid(on); if (on === 'fodem') jobs.forEach(function (q) { if (q.drop) count({ keys: G.beam(q.a, q.drop) }, 1); }); // a táp a kapcsoló csöve mellett menjen a lámpához
+     
+      for (round = 0; round < 3; round++) l.forEach(function (q) { var w; if (q.way) count(q.way, -1); w = G.way(q); q.way = w || q.way; if (q.way) count(q.way, 1); }); used = {};
     });
     function count(w, d) { w.keys.forEach(function (k) { used[k] = (used[k] || 0) + d; }); }
     jobs.forEach(function (q) {
@@ -282,11 +308,12 @@
         leg(p); pts.push(place(s.item, p), place(t.item, z)); at = z; it = t.item; first = other(s.axis);
       }); leg(C); return bad ? null : pts;
     }
-    /* Derékszögű rács a lakás alatt vagy fölött: a szerelvények, az ajtók és a falaktól AWAY-re futó sávok vonalai. A visszaadott függvény egy cső útja:
+    /* Derékszögű rács a lakás alatt vagy fölött: a szerelvények, az ajtók és a falaktól AWAY-re futó sávok vonalai. way(job): egy cső útja:
        { pts: a kanyarok és a falátmenetek, keys: a rács érintett szakaszai } vagy null. Ahol már fut cső (used), ott olcsóbb; idegen lámpa helyén nem megy át */
     function grid(on) {
       var X = [], Y = [], ends = {}, at = {}, N = [], lamps = {}, ix = {}, iy = {}, E;
-      jobs.forEach(function (q) { if (q.on === on && !q.runs) [q.a, q.b].forEach(function (f) { ends[f.id] = foot(f, on); }); });
+      function end(f) { var q = foot(f, on); if (q) ends[f.id] = q; }
+      end(K.board); list.forEach(function (g) { var m = g.lamp ? K.o.light : K.o.via; g.from.concat(g.fits).forEach(function (f) { if (on === 'fodem' ? g.lamp || f.on !== 'fal' || m === on : f.on === 'fal' && m === on) end(f); }); });
       Object.keys(ends).forEach(function (k) { X.push(ends[k].x); Y.push(ends[k].y); }); ET.fittings(K.home).forEach(function (f) { if (f.on === 'fal' || !K.knows(f)) return; var q = ET.fittingPlace(K.item(f.room), f); lamps[q.x + '_' + q.y] = f.id; });
       W.sides.forEach(function (s) { (s.axis === 'x' ? Y : X).push(s.at - s.out * AWAY); if (on === 'aljzat') s.holes.forEach(function (o) { if (o.o.type !== 'ablak') (s.axis === 'x' ? X : Y).push(Math.round((o.lo + o.hi) / 2)); }); });
       function tidy(l) { return l.sort(asc).filter(function (v, i) { return !i || v !== l[i - 1]; }); } X = tidy(X); Y = tidy(Y); X.forEach(function (v, i) { ix[v] = i; }); Y.forEach(function (v, i) { iy[v] = i; });
@@ -296,10 +323,12 @@
         X.forEach(function (x, i) { if (x <= x0 || x >= x1) return; Y.forEach(function (y, j) { if (y <= y0 || y >= y1 || [[-1, -1], [1, -1], [-1, 1], [1, 1]].some(function (d) { return !ET.insideRoom(it.shape, x - it.x + d[0], y - it.y + d[1]); })) return; at[i + '_' + j] = N.length; N.push({ x: x, y: y, i: i, j: j, it: it, lamp: lamps[x + '_' + y] }); }); });
       });
       E = N.map(function () { return []; });
-      function link(a, b, ax, more) { var c = Math.abs(N[a][ax] - N[b][ax]); E[a].push({ to: b, ax: ax, c: c, more: more }); E[b].push({ to: a, ax: ax, c: c, more: more }); }
+      // Fal mellett fut-e a szakasz
+      function beside(q, hit, ax) { var f = other(ax), u = (q[ax] + hit[ax]) / 2; return W.sides.some(function (s) { return s.item === q.it && s.axis === ax && Math.abs(s.at - q[f]) <= AWAY * 1.5 && u > s.lo && u < s.hi; }); }
+      function link(a, b, ax, more, by) { var c = Math.abs(N[a][ax] - N[b][ax]) * (by || 1); E[a].push({ to: b, ax: ax, c: c, more: more }); E[b].push({ to: a, ax: ax, c: c, more: more }); }
       N.forEach(function (q, v) { ['x', 'y'].forEach(function (ax) {
         var L = ax === 'x' ? X : Y, k = (ax === 'x' ? q.i : q.j) + 1, w, f = other(ax), hit; while (k < L.length && (w = ax === 'x' ? spot(k, q.j) : spot(q.i, k)) === undefined) k++; if (w === undefined) return; hit = N[w];
-        if (hit.it === q.it && ET.insideRoom(q.it.shape, (q.x + hit.x) / 2 - q.it.x, (q.y + hit.y) / 2 - q.it.y) && k === (ax === 'x' ? q.i : q.j) + 1) { link(v, w, ax, 0); return; }
+        if (hit.it === q.it && ET.insideRoom(q.it.shape, (q.x + hit.x) / 2 - q.it.x, (q.y + hit.y) / 2 - q.it.y) && k === (ax === 'x' ? q.i : q.j) + 1) { link(v, w, ax, 0, beside(q, hit, ax) ? 1 : OPEN); return; }
         W.contacts.some(function (c) { // a közös falon át
           var s = c.a.item === q.it ? c.a : c.b, t = s === c.a ? c.b : c.a; if (s.item !== q.it || t.item !== hit.it || s.axis !== f || q[f] < c.lo + NEAR || q[f] > c.hi - NEAR || s.at < q[ax] || t.at > hit[ax] || s.at > t.at) return false;
           link(v, w, ax, on === 'aljzat' && !s.holes.concat(t.holes).some(function (o) { return o.o.type !== 'ablak' && q[f] > o.lo + NEAR && q[f] < o.hi - NEAR; }) ? WALL : c.thin ? 1 : 0); return true;
@@ -307,20 +336,35 @@
       }); });
       // A szerelvény talppontja: a mennyezeten maga a pont, a falon a merőlegesen legközelebbi rácspont
       function door(f) { var p = ends[f.id], v = spot(ix[p.x], iy[p.y]), ax = p.first, best = null; if (f.on !== 'fal') return v === undefined ? null : { v: v, ax: null, c: 0 }; N.forEach(function (q, k) { if (q.it === p.it && q[other(ax)] === p[other(ax)]) { var c = Math.abs(q[ax] - p[ax]); if (!best || c < best.c) best = { v: k, ax: ax, c: c }; } }); return best; }
-      return function (job) {
-        var S = door(job.a), T = door(job.b), D = new Float64Array(2 * N.length).fill(Infinity), P = new Int32Array(2 * N.length).fill(-1), H = new Heap(), q, v, d, goal = -1, w = [], keys = [], pts = []; if (!S || !T) return null;
-        [0, 1].forEach(function (d) { var k = 2 * S.v + d; D[k] = S.ax && (S.ax === 'y') !== !!d ? BEND : 0; H.push(D[k], k); });
-        while (H.l.length) {
-          q = H.pop(); if (q[0] > D[q[1]]) continue; v = q[1] >> 1; d = q[1] & 1; if (v === T.v && (!T.ax || (T.ax === 'y') === !!d)) { goal = q[1]; break; }
-          turn(q[1] ^ 1, q[0] + BEND, q[1]); if (v !== S.v && N[v].lamp && v !== T.v) continue;
-          E[v].forEach(function (e) { if ((e.ax === 'y') !== !!d) return; var k = key(v, e.to); turn(2 * e.to + d, q[0] + e.c * (used[k] ? SHARE : 1) + e.more, q[1]); });
-        }
+      // Legolcsóbb utak S-től; T: ennél megáll; only: csak ebben a szobában. A fal melletti sávra érve a csonk utáni kanyar nem számít. at(v): a csomópont legkisebb ára
+      function walk(S, T, only) {
+        var D = new Float64Array(2 * N.length).fill(Infinity), P = new Int32Array(2 * N.length).fill(-1), H = new Heap(), q, v, d;
         function turn(k, c, from) { if (c < D[k] - 1e-6) { D[k] = c; P[k] = from; H.push(c, k); } }
-        if (goal < 0) return null; for (v = goal; v >= 0; v = P[v]) if (w[0] !== v >> 1) w.unshift(v >> 1);
-        w.forEach(function (v, i) {
-          var a = N[w[i - 1]], q = N[v], b = N[w[i + 1]], pa = a || (S.ax ? ends[job.a.id] : null), pb = b || (T.ax ? ends[job.b.id] : null); if (i) keys.push(key(w[i - 1], v)); if (!pa || !pb) return;
-          if (a && a.it !== q.it || b && b.it !== q.it || (pa.x === q.x) !== (q.x === pb.x)) pts.push(place(q.it, q));
-        }); return { pts: pts, keys: keys };
+        turn(2 * S.v, 0, -1); turn(2 * S.v + 1, 0, -1);
+        while (H.l.length) {
+          q = H.pop(); if (q[0] > D[q[1]]) continue; v = q[1] >> 1; d = q[1] & 1; if (T && v === T.v) return { P: P, goal: q[1] };
+          turn(q[1] ^ 1, q[0] + BEND, q[1]); if (v !== S.v && N[v].lamp) continue;
+          E[v].forEach(function (e) { if ((e.ax === 'y') !== !!d || only && N[e.to].it !== only) return; turn(2 * e.to + d, q[0] + e.c * (T && used[key(v, e.to)] ? SHARE : 1) + e.more, q[1]); });
+        }
+        return { P: P, goal: -1, at: function (v) { return Math.min(D[2 * v], D[2 * v + 1]); } };
+      }
+      var known = {};
+      return {
+        // A mennyezeti rész rácsszakaszai a lámpától (f) a fal at pontjáig
+        beam: function (f, at) {
+          var s = W.side[at.wall], ax = other(s.axis), p = ends[f.id], l = N.map(function (q, v) { return v; }).filter(function (v) { var q = N[v]; return q.it === s.item && q[s.axis] === p[s.axis] && (q[ax] - p[ax]) * (q[ax] - s.at) <= 0; }).sort(function (a, b) { return N[a][ax] - N[b][ax]; });
+          return l.slice(1).map(function (v, i) { return key(l[i], v); });
+        },
+        // Milyen messze van a két szerelvény ezen a rácson; null, ha nincs út
+        far: function (a, b) { var S = ends[a.id] && door(a), T = ends[b.id] && door(b), c; if (!S || !T) return null; c = (known[a.id] = known[a.id] || walk(S, null)).at(T.v); return c < Infinity ? c + S.c + T.c : null; },
+        way: function (job) {
+          var S = door(job.a), T = door(job.b), r, v, w = [], keys = [], pts = []; if (!S || !T) return null; r = job.a.room === job.b.room ? walk(S, T, N[S.v].it) : null; if (!r || r.goal < 0) r = walk(S, T); // egy szobán belül nem megy ki a szobából
+          if (r.goal < 0) return null; for (v = r.goal; v >= 0; v = r.P[v]) if (w[0] !== v >> 1) w.unshift(v >> 1);
+          w.forEach(function (v, i) {
+            var a = N[w[i - 1]], q = N[v], b = N[w[i + 1]], pa = a || (S.ax ? ends[job.a.id] : null), pb = b || (T.ax ? ends[job.b.id] : null); if (i) keys.push(key(w[i - 1], v)); if (!pa || !pb) return;
+            if (a && a.it !== q.it || b && b.it !== q.it || (pa.x === q.x) !== (q.x === pb.x)) pts.push(place(q.it, q));
+          }); return { pts: pts, keys: keys };
+        }
       };
     }
     function place(it, p) { var q = ET.roomPoint(it, p); return { room: it.room.id, x: Math.round(q.x), y: Math.round(q.y) }; }

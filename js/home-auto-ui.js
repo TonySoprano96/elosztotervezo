@@ -26,7 +26,7 @@
   function guess(below, r) {
     var on = [opt.light, opt.via], t = []; function any(v) { return on.indexOf(v) >= 0; }
     if (any('aljzat')) t.push('az aljzat még nyitott, a cső ott az ajtókon megy át.'); if (any('fodem') || opt.light === 'aljzat') t.push('a födémben vagy a mennyezet fölött van hely a csőnek.');
-    if (any('fal')) t.push('a falban a cső ' + below + ' cm-rel a mennyezet alatt vagy a dugaljak magasságában fut, a szomszéd szobába átfúrva.' + (r.boxes.length ? ' Kötődoboz csak ott van, ahol legalább 3 m csövet spórol, körönként legfeljebb egy.' : '')); else t.push('a falban csak függőlegesen kell marni.');
+    if (any('fal')) t.push('a falban a cső ' + below + ' cm-rel a mennyezet alatt vagy a dugaljak magasságában fut, a szomszéd szobába átfúrva.' + (r.boxes.length ? ' Kötődoboz csak ott van, ahol legalább 3 m csövet spórol, körönként legfeljebb egy.' : '')); else t.push('a falban csak függőlegesen kell marni' + (opt.light === 'fodem' || opt.light === 'aljzat' ? ', és a kapcsolók fölött vízszintesen, a lámpa vonaláig. A kapcsoló csöve a lámpánál csatlakozik, ott van a kötés.' : '.'));
     return t.map(function (x, i) { return i ? x.charAt(0).toUpperCase() + x.slice(1) : x; }).join(' ');
   }
 
