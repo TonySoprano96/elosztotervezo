@@ -21,7 +21,7 @@
   };
 
   var settings = ET.mergeSettings(LS.get('et.settings'));
-  var index = LS.get('et.index', []);
+  var index = LS.get('et.index', []), lastTab = LS.get('et.tabs', {}) || {}; // lastTab: tervenként az utoljára nyitott lap, a kezdőoldalról ott folytatódik
   var P = null, hist = [], fut = [], sel = null, sheet = null, view = { name: 'home' };
   var wiresOn = LS.get('et.wires', true) !== false; // vezetékek a rajzon: a nézet beállítása, nem a tervé
   var fi3d = LS.get('et.fi3d', true) !== false; // a készülékek 3D képe a rajzon; ez is csak nézet
@@ -120,7 +120,7 @@
     var res = ET.analyze(p, settings);
     return {
       id: p.id, title: p.meta.customer || 'Névtelen terv', addr: p.meta.address || '',
-      sub: p.meta.supply + ' · ' + p.cabinet.rows + '×' + p.cabinet.modules + ' modul · ' + ET.circuits(p).length + ' kör', mini: miniOf(p),
+      sub: p.meta.supply + ' · ' + p.cabinet.rows + '×' + p.cabinet.modules + ' modul · ' + ET.circuits(p).length + ' kör' + (p.home && p.home.rooms.length ? ' · ' + p.home.rooms.length + ' helyiség' : ''), mini: miniOf(p),
       updated: p.updated, err: res.count.error, warn: res.count.warn
     };
   }
@@ -181,7 +181,7 @@
       if (!P || P.id !== h[1]) { if (!openProject(h[1])) { toast('A terv nem található.'); go('#/'); return; } }
       var tab = h[2] || 'szekreny';
       if (tab === 'nyomtat' || tab === 'felirat' || tab === 'egyvonalas') view = { name: tab };
-      else view = { name: 'proj', tab: TABS.some(function (t) { return t.id === tab; }) ? tab : 'szekreny' };
+      else { view = { name: 'proj', tab: TABS.some(function (t) { return t.id === tab; }) ? tab : 'szekreny' }; if (lastTab[P.id] !== view.tab) { lastTab[P.id] = view.tab; LS.set('et.tabs', lastTab); } }
     } else if (h[0] === 'beallitasok') view = { name: 'settings' };
     else { view = { name: 'home' }; P = null; }
     setPageStyle(view.name === 'felirat' ? 'A4 landscape' : 'A4 portrait');
@@ -272,23 +272,25 @@
   }
 
   // ---------- Kezdőlap ----------
+  // Megnyitáskor a felhasználó választ, mit csinál: házat tervez, szekrényt, vagy egy korábbi tervet folytat (Szilveszter, 2026-12-25)
   function homeView() {
-    var tpls = ET.TEMPLATES.map(function (t) {
-      return '<button class="tpl" data-act="new" data-tpl="' + t.id + '"><span style="color:var(--accent)">' + ic('grid') + '</span><b>' + esc(t.name) + '</b><span>' + esc(t.desc) + '</span></button>';
-    }).join('');
+    function pick(attr, name, desc) { return '<button type="button" class="start-go" data-act="new" ' + attr + '><b>' + esc(name) + '</b><span>' + esc(desc) + '</span></button>'; }
+    function start(icon, title, text, list) { return '<section class="start"><div class="start-top"><span class="start-ic">' + ic(icon) + '</span><div><h2>' + title + '</h2><p>' + text + '</p></div></div><div class="start-list">' + list.join('') + '</div></section>'; }
+    var begin = '<div class="starts">' +
+      start('home', 'Ház, lakás tervezése', 'Alaprajz, dugaljak, lámpák, csövek, 3D', ET.HOUSES.map(function (t) { return pick('data-house="' + t.id + '"', t.name, t.desc); }).concat(pick('data-house="ures"', 'Üres alaprajz', 'te rajzolod vagy diktálod a szobákat'))) +
+      start('grid', 'Elosztószekrény tervezése', 'Készülékek, bekötés, anyagjegyzék', [pick('', 'Üres szekrény', 'az adatokkal kezdődik')].concat(ET.TEMPLATES.map(function (t) { return pick('data-tpl="' + t.id + '"', t.name, t.desc); }))) + '</div>';
     var list = index.length ? index.map(function (p) {
       var st = p.err ? '<span class="pill err">' + p.err + ' hiba</span>' : p.warn ? '<span class="pill warn">' + p.warn + ' figyelm.</span>' : '<span class="pill ok">Rendben</span>';
       var d = new Date(p.updated);
-      return '<div class="pitem"><a href="#/p/' + p.id + '/szekreny"><span class="pic">' + miniFor(p) + '</span><span class="tx"><b>' + esc(p.title) + '</b><span>' + esc(p.addr ? p.addr + ' · ' : '') + esc(p.sub) + '</span><span>' +
+      return '<div class="pitem"><a href="#/p/' + p.id + '/' + (lastTab[p.id] || 'szekreny') + '"><span class="pic">' + miniFor(p) + '</span><span class="tx"><b>' + esc(p.title) + '</b><span>' + esc(p.addr ? p.addr + ' · ' : '') + esc(p.sub) + '</span><span>' +
         d.toLocaleDateString('hu-HU') + ' ' + d.toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' }) + '</span>' + hostHtml('badge', p.id) + '</span></a>' + st +
         '<button class="icon-btn" data-act="pmenu" data-id="' + p.id + '" aria-label="További műveletek: ' + esc(p.title) + '">' + ic('more') + '</button></div>';
-    }).join('') : '<div class="empty-state">Még nincs terved. Kezdj egy újat vagy egy sablonból.</div>';
+    }).join('') : '<div class="empty-state">Még nincs terved. Amit elkezdesz, itt folytathatod.</div>';
     return '<div class="page">' + hostHtml('head') +
-      '<header class="home-head"><div style="flex:1"><div class="muted small" style="font-weight:500">Elosztószekrény-tervező</div><h1>Tervek</h1></div>' +
+      '<header class="home-head"><div style="flex:1"><div class="muted small" style="font-weight:500">Elosztószekrény-tervező</div><h1>Mit szeretnél csinálni?</h1></div>' +
       '<a class="icon-btn" href="#/beallitasok" aria-label="Beállítások és saját szabályok" style="border:1px solid var(--border);background:var(--surface)">' + ic('gear') + '</a></header>' +
-      '<button class="btn primary big" data-act="new">' + ic('plus') + ' Új terv</button>' +
-      '<div style="display:flex;flex-direction:column;gap:8px"><div class="h2">Indítás sablonból</div><div class="tpls">' + tpls + '</div></div>' +
-      '<section class="card"><div class="h2">' + (HOST ? 'Tervek' : 'Tervek ezen a készüléken') + '</div><div class="plist">' + list + '</div></section>' +
+      begin +
+      '<section class="card"><div class="h2">Korábbi terv folytatása</div><div class="plist">' + list + '</div></section>' +
       '<button class="btn big" data-act="openfile">' + ic('file') + ' Terv megnyitása fájlból</button>' +
       '<p class="note" style="text-align:center;margin:0">' + (HOST ? hostHtml('note') : 'A tervek ebben a böngészőben vannak mentve. A biztonság kedvéért mentsd őket fájlba is (iCloud, Drive),<br>így másik készüléken is megnyithatod.') + '</p></div>';
   }
@@ -1579,9 +1581,9 @@
     var a = el.getAttribute('data-act'), id = el.getAttribute('data-id');
     switch (a) {
       case 'new': {
-        var tpl = ET.TEMPLATES.filter(function (t) { return t.id === el.getAttribute('data-tpl'); })[0];
-        P = ET.newProject(settings, tpl || ET.NEW_PLAN); if (HOST) HOST.created(P); hist = []; fut = []; sel = null; saveProject();
-        go('#/p/' + P.id + '/' + (tpl ? 'szekreny' : 'adatok')); break;
+        var tpl = ET.TEMPLATES.filter(function (t) { return t.id === el.getAttribute('data-tpl'); })[0], house = ET.HOUSES.filter(function (t) { return t.id === el.getAttribute('data-house'); })[0];
+        P = ET.newProject(settings, tpl || ET.NEW_PLAN); if (house) P.home = house.home(); house = house || el.getAttribute('data-house'); if (HOST) HOST.created(P); hist = []; fut = []; sel = null; saveProject();
+        go('#/p/' + P.id + '/' + (house ? 'lakas' : tpl ? 'szekreny' : 'adatok')); break;
       }
       case 'openfile': document.getElementById('file').click(); break;
       case 'navmap': jumpNav(e, el); break;
@@ -1593,7 +1595,7 @@
       }
       case 'pdel':
         if (!confirm(HOST ? HOST.removeText : 'Biztosan törlöd ezt a tervet erről a készülékről? Ha fájlba mentetted, onnan visszanyitható.')) break;
-        LS.del('et.p.' + id); HomeUI.forget(id); index = index.filter(function (x) { return x.id !== id; }); LS.set('et.index', index); if (HOST) HOST.removed(id); closeSheet(); render(); break;
+        LS.del('et.p.' + id); delete lastTab[id]; LS.set('et.tabs', lastTab); HomeUI.forget(id); index = index.filter(function (x) { return x.id !== id; }); LS.set('et.index', index); if (HOST) HOST.removed(id); closeSheet(); render(); break;
       case 'savefile': saveFile(id); break;
       case 'backup': backup(); break;
       case 'clearprices': if (confirm('Törlöd a teljes saját árlistát?')) { settings.prices = {}; saveSettings(); render(); } break;

@@ -1244,7 +1244,7 @@ const takesFeed = d => d.type !== 'vakfedel' && d.type !== 'npeblokk' && !(d.typ
       assert.deepStrictEqual(await feeds(h), Object.assign({}, start, { [k]: 'main', [fis[0]]: k, [fis[1]]: k })); await checkWires(h, page);
       await h.tap(fis[0]); assert(/Főelosztó kapocs/.test(await page.locator('#sheet .wires-card').innerText())); await h.close();
       // új, üres terv
-      await page.evaluate(() => { location.hash = '#/'; }); await h.press(page.getByRole('button', { name: 'Új terv' })); await h.settle();
+      await page.evaluate(() => { location.hash = '#/'; }); await h.press(page.getByRole('button', { name: 'Üres szekrény' })); await h.settle();
       await h.press(page.getByRole('button', { name: '3F', exact: true })); await h.settle(); await goTab(h, page, 'szekreny');
       assert.deepStrictEqual(await poles(page), L3F);
       await h.press(page.locator('.chip[data-type="fi"]')); await h.settle();
@@ -1548,7 +1548,7 @@ placed: ends.every(t => pts.some(d => d.key === t.key && t.x > d.b.left && t.x <
 
     // 1. új üres terv, projektadatok és betáp
     assert.strictEqual(await page.locator('.pitem').count(), 0);
-    await h.press(page.getByRole('button', { name: 'Új terv' })); await h.settle();
+    await h.press(page.getByRole('button', { name: 'Üres szekrény' })); await h.settle();
     await type(page.locator('[data-key="meta.customer"]'), 'Próba Péter'); await type(page.locator('[data-key="meta.address"]'), 'Minta utca 1.');
     await h.press(page.getByRole('button', { name: '3F', exact: true })); await h.settle();
     await type(page.locator('[data-key="meta.mainFuse"]'), '25'); await type(page.locator('[data-key="meta.simultaneity"]'), '0,5');
@@ -1875,7 +1875,7 @@ placed: ends.every(t => pts.some(d => d.key === t.key && t.x > d.b.left && t.x <
       page.on('dialog', d => d.accept());
 
       // 1. üres terv, a betáp fázisszáma és módja
-      await h.press(page.getByRole('button', { name: 'Új terv' })); await h.settle(); await type(page.locator('[data-key="meta.customer"]'), 'Próba Péter');
+      await h.press(page.getByRole('button', { name: 'Üres szekrény' })); await h.settle(); await type(page.locator('[data-key="meta.customer"]'), 'Próba Péter');
       await h.press(page.getByRole('button', { name: supply, exact: true })); await h.settle(); await h.press(page.locator('[data-key="meta.earthing"][data-val="' + mode + '"]')); await h.settle();
       await page.selectOption('[data-key="cab.rows"]', '4'); await h.settle(); let p = await plan();
       assert.deepStrictEqual([p.meta.customer, p.meta.supply, p.meta.earthing, p.cabinet.rows, p.cabinet.modules, p.wires, p.bars || []], ['Próba Péter', supply, mode, 4, 12, [], []]);
