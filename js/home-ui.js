@@ -1183,7 +1183,6 @@
     }); told(s, same);
   }
   // ---- Átvett méretek (js/home-same.js) ----
-  var DOOR_REACH = 800; // mm: az ajtónak ennyire a közelébe letett kapcsoló áll be a megadott távolságra; húzásnál csak a szokásos vonzás van
   function doorAt() { return Math.round((ui.settings().rules.doorSwitch || 0) * 10); }
   function matesOf(a) { return a.mates = a.mates || (underOn() ? ET.matesOf(ui.plan().home, a.fit).map(function (x) { return x.id; }) : []); } // a húzott szerelvénnyel együtt mozgók
   function underOn() { return ui.settings().rules.underSwitch !== 'nem'; } // Beállítások, Kapcsoló és dugalj
@@ -1974,17 +1973,13 @@
     }
     if (!at || !w && !ceil) { if (a.to) { a.ink = a.lastInk; return; } say(at ? 'Ez falra kerül: koppints egy falra.' : 'Koppints egy szoba falára' + (ceil ? ' vagy a belsejére.' : '.'), true); a.miss = true; return; }
     it = at.item; a.miss = false;
+    if (w && ceil && at.inside && snapOn) { var hall = ET.roomCore(it.shape), thin = Math.min(hall.w, hall.h); if (thin <= ET.NARROW && at.d > thin * k / 8) w = null; } // keskeny folyosón a lámpa a mennyezeté, nem csúszik a falra
     if (w) {
-      u = (p.x - it.x - w.from.x) * w.dir.x + (p.y - it.y - w.from.y) * w.dir.y; got = ET.snapFitting(home, it.room, w.id, u, { grid: snapOn ? ET.DRAW_GRID : 10, tol: snapOn ? Math.min(60, 8 / k) : -1, except: a.kind === 'fitmove' ? matesOf(a).concat(a.fit.id) : null, door: doorAt(), f: a.kind === 'fitmove' ? ET.switchOf(home, a.fit) : a.fit, reach: a.kind === 'fitmove' ? 0 : DOOR_REACH });
+      u = (p.x - it.x - w.from.x) * w.dir.x + (p.y - it.y - w.from.y) * w.dir.y; got = ET.snapFitting(home, it.room, w.id, u, { grid: snapOn ? ET.DRAW_GRID : 10, tol: snapOn ? Math.min(60, 8 / k) : -1, except: a.kind === 'fitmove' ? matesOf(a).concat(a.fit.id) : null, door: doorAt(), f: a.kind === 'fitmove' ? ET.switchOf(home, a.fit) : a.fit, reach: ET.DOOR_REACH });
       a.to = { room: it.room.id, on: 'fal', wall: w.id, at: got.at };
     } else {
-      var v = ET.roomPoint(it, p), core = ET.roomCore(ET.roomShape(it.room)), near = function (c, val) { // a szoba közepéhez, a többi lámpához és a falak szerelvényeihez igazodik
-        var list = !snapOn ? [] : [core[c] + core[c === 'x' ? 'w' : 'h'] / 2].concat(ET.lineUps(home, it.room, c, a.fit.id).map(function (q) { return q.v; })), best = null;
-        list.forEach(function (n) { var d = Math.abs(n - val); if (d <= a.tol && (best === null || d < Math.abs(best - val))) best = n; });
-        if (best === null) return snapOn ? Math.round(val / ET.DRAW_GRID) * ET.DRAW_GRID : Math.round(val / 10) * 10; var g = {}; g[c] = best; g.c = c; snaps.push(g); return Math.round(best);
-      }, snaps = [];
-      a.to = { room: it.room.id, on: 'mennyezet', x: near('x', v.x), y: near('y', v.y) };
-      snaps.forEach(function (g) { var flat = ((it.rot || 0) % 2 === 1) !== (g.c === 'x'), at0 = ET.fittingPlace(it, { on: 'mennyezet', x: a.to.x, y: a.to.y }); a.ink.guides.push(flat ? { axis: 'y', at: at0.x } : { axis: 'x', at: at0.y }); });
+      got = ET.snapCeiling(home, it.room, ET.roomPoint(it, p), { grid: snapOn ? ET.DRAW_GRID : 10, tol: snapOn ? a.tol : -1, except: a.fit.id }); a.to = { room: it.room.id, on: 'mennyezet', x: got.x, y: got.y }; // js/home-draw.js
+      ['x', 'y'].forEach(function (c) { if (!got.on[c]) return; var flat = ((it.rot || 0) % 2 === 1) !== (c === 'x'), at0 = ET.fittingPlace(it, { on: 'mennyezet', x: a.to.x, y: a.to.y }); a.ink.guides.push(flat ? { axis: 'y', at: at0.x } : { axis: 'x', at: at0.y }); });
     }
     var f = Object.assign({ name: '' }, a.fit, { height: null }, a.to), pl = ET.fittingPlace(it, f), bad; if (a.fit.height !== undefined && a.to.on === 'fal') f.height = a.fit.height; else if (w) f.height = ET.defaultHeight(home, f.kind);
     bad = ET.fittingIssues(home, f).filter(function (e) { return e.code === 'nyilas' || e.code === 'kint' || e.code === 'magas'; })[0];
@@ -1995,11 +1990,11 @@
     if (w) {
       var L = { x: it.x + w.from.x, y: it.y + w.from.y }, R = { x: it.x + w.to.x, y: it.y + w.to.y }; a.ink.fit.wall = [L, R]; a.ink.dims = [{ a: L, b: pl, text: num(a.to.at), n: w.inside, min: 58 }, { a: pl, b: R, text: num(w.len - a.to.at), n: w.inside, min: 58 }];
       if (got.to) a.ink.guides.push({ axis: w.dir.x ? 'y' : 'x', at: w.dir.x ? pl.x : pl.y });
-      say(bad ? name + '<small class="over">' + ui.esc(upper(bad.text.split('. ')[0].replace(/\.$/, ''))) + '</small>' : '<span>bal saroktól <b>' + metres(a.to.at) + '</b></span><span>jobb saroktól <b>' + metres(w.len - a.to.at) + '</b></span>');
+      say(bad ? name + '<small class="over">' + ui.esc(upper(bad.text.split('. ')[0].replace(/\.$/, ''))) + '</small>' : (got.door ? '<span><b>' + metres(doorAt()) + '</b> az ajtótól</span>' : '') + '<span>bal saroktól <b>' + metres(a.to.at) + '</b></span><span>jobb saroktól <b>' + metres(w.len - a.to.at) + '</b></span>');
     } else {
       var O = function (x, y) { return ET.fittingPlace(it, { on: 'mennyezet', x: x, y: y }); }, A = O(0, a.to.y), B = O(a.to.x, 0), side = function (p, q) { return Math.abs(p.x - q.x) > Math.abs(p.y - q.y) ? { x: 0, y: -1 } : { x: -1, y: 0 }; };
       a.ink.dims = [{ a: A, b: pl, text: num(Math.abs(a.to.x)), n: side(A, pl), min: 40 }, { a: B, b: pl, text: num(Math.abs(a.to.y)), n: side(B, pl), min: 40 }]; a.ink.fit.rays = [A, B];
-      say('<span>' + the(it.room.walls.length) + ' faltól <b>' + metres(Math.abs(a.to.x)) + '</b></span><span>' + the(1) + ' faltól <b>' + metres(Math.abs(a.to.y)) + '</b></span>' + (bad ? '<small class="over">' + ui.esc(upper(bad.text)) + '</small>' : ''));
+      say('<span>' + the(it.room.walls.length) + ' faltól <b>' + metres(Math.abs(a.to.x)) + '</b></span><span>' + the(1) + ' faltól <b>' + metres(Math.abs(a.to.y)) + '</b></span>' + (got.mid.x || got.mid.y ? '<span><b>' + (got.mid.x && got.mid.y ? 'a helyiség közepén' : 'a középvonalon') + '</b></span>' : '') + (bad ? '<small class="over">' + ui.esc(upper(bad.text)) + '</small>' : ''));
     }
     a.lastInk = a.ink;
   }

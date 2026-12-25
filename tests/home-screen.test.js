@@ -2396,6 +2396,37 @@ const HOME = { rooms: [
     const p = await h.plan(); assert.strictEqual(p.home.fittings.filter(f => f.kind === 'doboz').length, many); assert(p.home.pipes.every(c => c.size && c.wires && c.runs.every(r => r.on !== 'aljzat'))); await tidy(page, 'kész'); await h.act('undo'); await h.settle(); assert.deepStrictEqual(await h.plan(), start, 'egy visszavonás'); await h.act('redo'); await h.settle(); assert.deepStrictEqual(await h.plan(), p);
     await page.reload(); await page.waitForSelector('.tabbar'); if (!await page.locator('.home-plan').count()) await h.tab('Lakás'); await villany(h, page); await open(); assert(await on('ring', 'fel')); assert(await on('boxes', 'ag')); await tap(seg('ring', 'uj')); assert(await on('via', 'aljzat')); assert(await on('light', 'fodem')); await tap('[data-act="hadraw"]'); assert(!(await h.plan()).home.fittings.some(f => f.kind === 'doboz'), 'az új építés szerint doboz nélkül');
   });
+  // Szilveszter, 2026-12-25: „Nem működik az ajtótól a 30 centis sáv, hogy … ha húzom a kurzort, akkor oda rakja le.” A kész házon, ott, ahol az ajtótól messzebb engedi el
+  for (const [label, device] of [['fekvő iPad', PRO3], ['gép', DESKTOP]]) for (const mode of ['alaprajz', '3D']) await t('kapcsoló az ajtónál, ' + label + ', ' + mode + ': a közelébe húzva magától 30 cm-re áll, a dugaljával együtt, már húzás közben; messzebb szabadon tehető', device, 'lakas1f', async (h, page) => {
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('et.settings')) || {}; s.rules = { ...s.rules, underSwitch: 'igen', doorSwitch: 30 }; localStorage.setItem('et.settings', JSON.stringify(s)); });
+    await page.reload(); await page.waitForSelector('.tabbar'); const x = await page.evaluate(() => ET.HOUSES[0].home()), n = x.rooms.find(r => r.name === 'Háló'), o = n.openings.find(q => q.type === 'ajto'); // az ajtó a fal 2,00–2,90 m-én; jobbra a sarok miatt nincs hely
+    x.fittings = [['k', 'kapcsolo', 1100], ['d', 'dugalj', 300]].map(([id, kind, height]) => ({ id, kind, room: n.id, name: '', circuit: null, on: 'fal', wall: o.wall, at: 400, height }));
+    const at = async () => (await h.plan()).home.fittings.map(f => f.at), kind = label === 'gép' ? null : 'toll'; let c = null;
+    const drag = async (p, q, mid) => { if (c) { await c.down(kind, p); await c.to(kind, q, 10); await rest(page); if (mid) await mid(); await c.up(kind); await c.rest(); } else { await page.mouse.move(...p); await page.mouse.down(); await page.waitForTimeout(500); await page.mouse.move(...q, { steps: 10 }); await rest(page); if (mid) await mid(); await page.mouse.up(); } await h.settle(); };
+    if (mode === '3D') {
+      const g = await edit3(h, page, true, x), go = async (v, mid) => { const p = await g.at('k'), now = (await at())[0], [dx, dy] = await g.go('k', now - v); await drag(p, [p[0] + dx, p[1] + dy], mid); await g.settle(); };
+      if (kind) c = await pencil(page); else { await page.mouse.click(...await g.at('k')); await g.settle(); }
+      await go(1400); assert.deepStrictEqual(await at(), [1700, 1700]); await go(700); assert((await at())[0] < 1200, JSON.stringify(await at())); return;
+    }
+    await h.put(x); await h.tab('Lakás'); await villany(h, page); const g = await pen(h, page, device), w = await page.evaluate(([r, id, q]) => { const l = ET.homeLayout(q.rooms, q.links), i = l.rooms.find(q => q.room.id === r), v = i.shape.walls.find(q => q.id === id); return [i.x + v.from.x, i.y + v.from.y, v.dir.x, v.dir.y, v.inside.x, v.inside.y]; }, [n.id, o.wall, x]); if (kind) c = await pencil(page);
+    const spot = (v, k = 20) => g.at(w[0] + w[2] * v + w[4] * k, w[1] + w[3] * v + w[5] * k), hold = async (a, b) => { await drag(await spot(a), await spot(b)); };
+    await hold(400, 1400); assert.deepStrictEqual(await at(), [1700, 1700]); await hold(1700, 2800); assert.deepStrictEqual(await at(), [1700, 1700], 'a sarok felé is az ajtó jó oldalán marad'); await hold(1700, 700); assert((await at())[0] < 1200, JSON.stringify(await at()));
+    // új kapcsoló ugyanígy
+    await g.tool('kapcsolo'); const p = await spot(3060); if (c) { await c.tap('toll', p); await h.settle(); } else await g.tap(p); const l = (await fits(h)).filter(f => f.kind === 'kapcsolo'); assert.deepStrictEqual([l.length, l[1].at], [2, 1700]);
+  });
+  // Szilveszter, 2026-12-25: „ha adott egy keskeny folyosó, akkor is jelezze, meg húzzon a folyosónak a közepére a kurzor, hogy oda rakjam a lámpát”
+  for (const [label, device] of ALL) await t('lámpa a folyosón, ' + label + ': letéve és húzva is a középvonalra áll, húzás közben jelzi, a hosszának a közepén is', device, 'lakas1f', async (h, page) => {
+    const x = await page.evaluate(() => ET.HOUSES[0].home()), n = x.rooms.find(r => r.name === 'Közlekedő'); await h.put(x); await h.tab('Lakás'); await villany(h, page); const g = await pen(h, page, device), lamp = async () => { const f = (await fits(h)).pop(); return [f.room, f.on, f.y]; };
+    const c = await page.evaluate(([id, q]) => { const i = ET.homeLayout(q.rooms, q.links).rooms.find(z => z.room.id === id); return [i.x, i.y]; }, [n.id, x]), spot = (u, v) => g.at(c[0] + u, c[1] + v);
+    await g.tool('lampa'); await g.tap(await spot(1500, 400)); assert.deepStrictEqual(await lamp(), [n.id, 'mennyezet', 700]); if (await h.sheet()) await g.close(); await g.tool('select');
+    let said = '', lines = 0; const f = (await fits(h)).pop(); await g.drag(await spot(f.x, 700), await spot(3230, 1000), async () => { await rest(page); said = await g.say(); lines = await page.locator('.hd-ink .snap').count(); }, 480);
+    assert.deepStrictEqual(await lamp(), [n.id, 'mennyezet', 700]); assert.strictEqual((await fits(h)).pop().x, 3250); assert(/a helyiség közepén/.test(said), said); assert(lines >= 2, String(lines));
+  });
+  await t('lámpa a folyosón, fekvő iPad, 3D: húzva a középvonalra áll, és jelzi', PRO3, 'lakas1f', async (h, page) => {
+    const x = await page.evaluate(() => ET.HOUSES[0].home()), n = x.rooms.find(r => r.name === 'Közlekedő'); x.fittings = [{ id: 'l', kind: 'lampa', room: n.id, on: 'mennyezet', x: 1500, y: 400, name: '', circuit: null }];
+    const g = await edit3(h, page, true, x), c = await pencil(page), p = await g.at('l'), [dx, dy] = await g.go('l', 1000); await c.down('toll', p); await c.to('toll', [p[0] + dx, p[1] + dy], 10); await rest(page); const tip = await g.tip(), line = await page.locator('.h3-snap').first().getAttribute('d').catch(() => null); await c.up('toll'); await g.settle();
+    const f = await g.fit('l'); assert.deepStrictEqual([f.on, f.y], ['mennyezet', 700]); assert(/középvonalon/.test(tip.text), JSON.stringify(tip)); assert(line === null || line);
+  });
   // Szilveszter, 2026-12-25: megnyitáskor választható, mit csinál; van egy kész ház, amibe csak a villanyt kell berajzolni
   for (const [label, device] of ALL) await t('kezdőoldal, ' + label + ': ház, szekrény vagy korábbi terv; a kész házba rögtön rajzolható a villany; a terv ott folytatódik, ahol abbamaradt', device, 'lakas1f', async (h, page) => {
     const home = async () => { await page.evaluate(() => { location.hash = '#/'; }); await page.waitForSelector('.starts'); await h.settle(); }, go = async s => { const b = page.locator(s); await b.scrollIntoViewIfNeeded(); assert((await b.boundingBox()).height >= 43.9); await h.press(b); await h.settle(); };

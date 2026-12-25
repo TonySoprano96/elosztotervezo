@@ -130,7 +130,7 @@
 
   function skips(except, id) { return Array.isArray(except) ? except.indexOf(id) >= 0 : except === id; }
   /* Egy szerelvény igazított helye a falon. o: { grid: a rács lépése, tol: a többi szerelvény ennyiről vonz (0: nem), except: ez nem számít (azonosító vagy lista),
-     door, f, reach: az f kapcsoló az ajtó szélétől door mm-re áll be, ha onnan legfeljebb reach (híján tol) mm-re van }
+     door, f, reach: az f kapcsoló az ajtó szélétől door mm-re áll be, ha az ajtószéltől legfeljebb reach mm-re van (reach nélkül: ha a helyétől legfeljebb tol mm-re) }
      Ha a falon nincs a közelben másik, a szoba lámpáival és a szemközti fal szerelvényeivel kerül egy vonalba (ET.lineUps), hogy a cső törés nélkül menjen.
      → { at, to: amelyik szerelvényhez igazodott, vagy null, door: az ajtóhoz állt be } */
   // Amihez a szobában a c irányban ('x' | 'y', a szoba saját rajzán) igazodni lehet: a mennyezeti szerelvények és a c-vel párhuzamos falakon lévők. [{ f, v }]
@@ -140,10 +140,30 @@
       var w = walls.filter(function (q) { return q.id === f.wall; })[0]; if (w && w.dir[c] && typeof f.at === 'number' && f.at <= w.len) out.push({ f: f, v: w.from[c] + w.dir[c] * f.at });
     }); return out;
   };
+  // A helyiség szemközti falai a v pontból a c irányban: { lo, hi }, vagy null (a ponton kívül, vagy az alak nem ismert)
+  ET.spanAt = function (shape, v, c) {
+    var k = c === 'x' ? 'y' : 'x', lo = null, hi = null; shape.walls.forEach(function (w) {
+      if (w.dir[c]) return; var a = Math.min(w.from[k], w.to[k]), b = Math.max(w.from[k], w.to[k]), q = w.from[c]; if (v[k] < a || v[k] > b) return; if (q <= v[c] && (lo === null || q > lo)) lo = q; if (q >= v[c] && (hi === null || q < hi)) hi = q;
+    }); return lo === null || hi === null || hi <= lo ? null : { lo: lo, hi: hi };
+  };
+  ET.NARROW = 2000; // mm: ennél nem szélesebb helyiségben (folyosó) a mennyezeti szerelvény mindig a két fal közé, középre áll. Nem szakmai érték
+  /* A mennyezeti szerelvény igazított helye a szoba saját rajzán: a két fal közepére, a szoba közepére, a többi lámpához, a falak szerelvényeihez.
+     o: { grid, tol (−1: nem igazodik), except } → { x, y, to: [amelyik szerelvényhez igazodott], on: { x, y: igazodott-e }, mid: { x, y: középen van-e }, narrow: { x, y } } */
+  ET.snapCeiling = function (home, room, v, o) {
+    var shape = ET.roomShape(room), core = ET.roomCore(shape), out = { to: [], on: {}, mid: {}, narrow: {} };
+    ['x', 'y'].forEach(function (c) {
+      var best = null, who = null, s = o.tol >= 0 && ET.spanAt(shape, v, c), l = s ? [{ v: (s.lo + s.hi) / 2, f: null }] : [];
+      if (s && s.hi - s.lo <= ET.NARROW) { out.narrow[c] = true; best = l[0].v; } // folyosón nem vonzza el semmi a középvonalról
+      else if (o.tol >= 0) l.concat({ v: core[c] + core[c === 'x' ? 'w' : 'h'] / 2, f: null }, ET.lineUps(home, room, c, o.except)).forEach(function (q) {
+        var d = Math.abs(q.v - v[c]); if (d <= o.tol && (best === null || d < Math.abs(best - v[c]))) { best = q.v; who = q.f; }
+      });
+      out.on[c] = best !== null; out.mid[c] = best !== null && !who; out[c] = best === null ? Math.round(v[c] / o.grid) * o.grid : Math.round(best); if (who) out.to.push(who);
+    }); return out;
+  };
   ET.snapFitting = function (home, room, wall, at, o) {
     var len = room.walls.filter(function (w) { return w.id === wall; })[0].len, best = null;
     at = Math.min(Math.max(at, 0), len);
-    if (o.door && o.tol > 0) { var beside = ET.doorSpot(home, Object.assign({}, o.f, { room: room.id, on: 'fal', wall: wall, at: at }), o.door, len); if (beside !== null && Math.abs(beside - at) <= (o.reach || o.tol)) return { at: beside, to: null, door: true }; } // js/home-pair.js
+    if (o.door && o.tol > 0) { var beside = ET.doorSpot(home, Object.assign({}, o.f, { room: room.id, on: 'fal', wall: wall, at: at }), o.door, o.reach || len, !!o.reach, [].concat(o.except || [])); if (beside !== null && (o.reach || Math.abs(beside - at) <= o.tol)) return { at: beside, to: null, door: true }; } // js/home-pair.js
     ET.fittings(home).forEach(function (f) { if (skips(o.except, f.id) || f.on !== 'fal' || f.wall !== wall || f.at === null || f.at > len) return; var d = Math.abs(f.at - at); if (d <= o.tol && (!best || d < best.d)) best = { d: d, f: f }; });
     if (!best && o.tol > 0) { var w = ET.roomShape(room).walls.filter(function (q) { return q.id === wall; })[0], c = w && w.dir.x ? 'x' : 'y'; if (w) ET.lineUps(home, room, c, o.except).forEach(function (q) { var u = Math.round((q.v - w.from[c]) * w.dir[c]), d = Math.abs(u - at); if (q.f.wall !== wall && u >= 0 && u <= len && d <= o.tol && (!best || d < best.d)) best = { d: d, f: q.f, at: u }; }); if (best) return { at: best.at, to: best.f }; }
     return best ? { at: best.f.at, to: best.f } : { at: Math.min(Math.round(at / o.grid) * o.grid, len), to: null };

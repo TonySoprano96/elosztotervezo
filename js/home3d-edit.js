@@ -10,7 +10,7 @@
      Éléről látszó felületen (FLAT) csak a vonala mentén mozog, a nézésirányba eső vonalon (EDGE) sehogy: így nem ugrik.
    ET.home3dPlace(home, id, to, mates) → a lakás a szerelvénnyel és a csöve végével az új helyen; mates: a vele mozgók azonosítói (ET.matesOf); az eredeti érintetlen.
    ET.home3dSpans(home, to) → a kiírandó távolságok: [[név, mm]]
-   ET.snapCeiling(home, szoba, { x, y }, { grid, tol, except }) → { x, y, to: [szerelvények] }: az alaprajz szabálya (js/home-ui.js: stepFit).
+   ET.snapCeiling(home, szoba, { x, y }, { grid, tol, except }) → { x, y, to: [szerelvények], mid, narrow }: az alaprajz szabálya is (js/home-draw.js).
 
    Nyílás (ajtó, ablak, átjáró): ugyanaz a fogás és ugyanaz az ET.home3dAim. A közös ajtó bármelyik oldalának azonosítójával megfogható, a helyek annak a szobának a felől értendők.
    ET.home3dGrab(modell, home, kamera, id, rész): rész: üres (az egész), vagy a húzott éle: 'bal' | 'jobb' (szélesség), 'teteje' (magasság), 'alja' (az ablak parapete).
@@ -75,7 +75,7 @@
     p = wallPoint(s, clamp(at, 0, len), clamp(z, 0, H)); t = Math.sqrt(dot(minus(p, ray.o), minus(p, ray.o)));
     var out = { lock: how, room: s.item.room.id, wall: s.id, px: gap(g.cam, p, sx, sy), t: t, to: { room: s.item.room.id, on: 'fal', wall: s.id, at: clamp(at, 0, len), height: clamp(z, 0, H) }, snap: [], p: p }, to = out.to;
     if (how === 'b') to.at = from.at;
-    else { k = tolerance(g.cam, p, dir, snap); v = ET.snapFitting(g.home, s.item.room, s.id, to.at, { grid: grid(snap), tol: k, except: g.mates.concat(g.id), door: g.door, f: ET.switchOf(g.home, g.f) }); to.at = v.at; if (v.to) out.snap.push(v.to); }
+    else { k = tolerance(g.cam, p, dir, snap); v = ET.snapFitting(g.home, s.item.room, s.id, to.at, { grid: grid(snap), tol: k, except: g.mates.concat(g.id), door: g.door, reach: ET.DOOR_REACH, f: ET.switchOf(g.home, g.f) }); to.at = v.at; if (v.door) out.door = g.door; if (v.to) out.snap.push(v.to); }
     if (how === 'a') to.height = wall ? from.height : ET.defaultHeight(g.home, g.kind);
     else {
       k = tolerance(g.cam, p, [0, 0, 1], snap); v = null; ET.fittings(g.home).forEach(function (f) { if (f.id === g.id || f.on !== 'fal' || f.wall !== s.id || f.height === null || f.height > H) return; var d = Math.abs(f.height - to.height); if (d <= k && (!v || d < v.d)) v = { d: d, f: f }; });
@@ -210,16 +210,6 @@
     if (!snap) return -1; var a = ET.home3dSpot(cam, p), b = ET.home3dSpot(cam, [p[0] + v[0] * 50, p[1] + v[1] * 50, p[2] + v[2] * 50]), px = a && b ? Math.hypot(a[0] - b[0], a[1] - b[1]) : 0; return px ? Math.min(60, 400 / px) : 60;
   }
 
-  ET.snapCeiling = function (home, room, v, o) {
-    var core = ET.roomCore(ET.roomShape(room)), out = { to: [] };
-    ['x', 'y'].forEach(function (c) {
-      var best = null, who = null;
-      if (o.tol >= 0) [{ v: core[c] + core[c === 'x' ? 'w' : 'h'] / 2, f: null }].concat(ET.lineUps(home, room, c, o.except)).forEach(function (q) {
-        var d = Math.abs(q.v - v[c]); if (d <= o.tol && (best === null || d < Math.abs(best - v[c]))) { best = q.v; who = q.f; }
-      });
-      out[c] = best === null ? Math.round(v[c] / o.grid) * o.grid : Math.round(best); if (who) out.to.push(who);
-    }); return out;
-  };
   function inRoom(r, p) { return ET.insideRoom(r.shape, p.x - r.x, p.y - r.y); }
   function onCeil(g, r, ray, sx, sy, snap) {
     var H = r.height, from = g.from, same = from.on !== 'fal' && from.room === r.room.id, S = g.spot, A = null, B = null, P = null, v, how, q, w, s; if (r.shape.area === null) return null;
@@ -228,8 +218,8 @@
     how = choose(g, A, B, P, Math.hypot(sx - g.hold[0], sy - g.hold[1]), Math.abs(ray.d[2])); if (!how) return null;
     q = how === 'a' ? A : how === 'b' ? B : P; if (!inRoom(r, q)) return null; w = ET.roomPoint(r.src, q);
     s = ET.snapCeiling(g.home, r.room, w, { grid: grid(snap), tol: tolerance(g.cam, [q.x, q.y, H], g.cam.r, snap), except: g.id });
-    if (how !== 'p') ['x', 'y'].forEach(function (c) { if (Math.abs(w[c] - from[c]) < .5) s[c] = from[c]; }); // a zárt irány mérete pontosan a régi
-    var to = { room: r.room.id, on: 'mennyezet', x: s.x, y: s.y }, at = ET.fittingPlace(r.src, to); return { lock: how, room: r.room.id, wall: null, to: to, snap: s.to, p: [at.x, at.y, H], raw: q };
+    if (how !== 'p') ['x', 'y'].forEach(function (c) { if (Math.abs(w[c] - from[c]) < .5 && !s.narrow[c]) s[c] = from[c]; }); // a zárt irány mérete pontosan a régi; keskeny helyiségben a középvonalra áll
+    var to = { room: r.room.id, on: 'mennyezet', x: s.x, y: s.y }, at = ET.fittingPlace(r.src, to); return { lock: how, room: r.room.id, wall: null, to: to, snap: s.to, mid: s.mid, p: [at.x, at.y, H], raw: q };
   }
   // A szoba legközelebbi fala; a mostani előnyben. skip: ez a fal nem jöhet szóba
   function nearWall(r, p, cur, skip) {
@@ -275,7 +265,7 @@
     }
     if (!out) return null;
     g.lock = out.lock; g.cur = { room: out.room, on: out.to.on, wall: out.wall }; if (out.to.on === 'fal') g.free = true;
-    return { to: out.to, how: out.lock, snap: out.snap, x: out.p[0], y: out.p[1], z: out.p[2] };
+    return { to: out.to, how: out.lock, snap: out.snap, mid: out.mid || {}, door: out.door || 0, x: out.p[0], y: out.p[1], z: out.p[2] };
   };
 
   ET.home3dPlace = function (home, id, to, mates) {
@@ -369,6 +359,9 @@
     }
     if (s) aid = line(v.camera, wallPoint(s, 0, r.z), wallPoint(s, lengthOf(s), r.z)) + line(v.camera, p, [r.x, r.y, 0]);
     else if ((q = shapeOf(v.model, to.room))) [{ x: 0, y: to.y }, { x: to.x, y: 0 }].forEach(function (c) { var a = ET.fittingPlace(q.src, { on: 'mennyezet', x: c.x, y: c.y }); aid += line(v.camera, p, [a.x, a.y, r.z]); });
+    if (q && !s && r.mid) ['x', 'y'].forEach(function (c) { // a középvonal, faltól falig
+      var k = c === 'x' ? 'y' : 'x', b = r.mid[c] && ET.spanAt(ET.roomShape(q.room), to, k); if (!b) return; var e = [b.lo, b.hi].map(function (u) { var z = { on: 'mennyezet' }; z[c] = to[c]; z[k] = u; var a = ET.fittingPlace(q.src, z); return [a.x, a.y, r.z]; }); snap += line(v.camera, e[0], e[1]);
+    });
     r.snap.forEach(function (f) { var row = v.model.fittings.filter(function (x) { return x.id === f.id; })[0]; if (row) snap += line(v.camera, p, [row.x, row.y, row.z]); }); return [aid, snap];
   }
   // Nyílásnál elöl, amit húznak; a hiányzó méret „?”
@@ -379,8 +372,9 @@
   }
   function tipHTML(h, bad) {
     if (h.g.op) return openingTip(h, bad); var to = h.res.to, r = h.home || h.base, room = r.rooms.filter(function (x) { return x.id === to.room; })[0], from = h.g.from, moved = to.room !== from.room || to.on !== from.on || to.wall !== from.wall;
+    var mid = h.res.mid || {}, note = h.res.door ? '<span><b>' + metres(h.res.door) + '</b> az ajtótól</span>' : mid.x || mid.y ? '<span><b>' + (mid.x && mid.y ? 'a helyiség közepén' : 'a középvonalon') + '</b></span>' : '';
     return (moved ? '<i>' + esc(ET.roomLabel(r.rooms, room)) + (to.on === 'fal' ? ', ' + (room.walls.map(function (w) { return w.id; }).indexOf(to.wall) + 1) + '. fal' : ', mennyezet') + '</i>' : '') +
-      ET.home3dSpans(r, to).map(function (q) { return '<span>' + q[0] + ' <b>' + (q[1] === null ? '?' : q[0] === 'padlótól' ? String(q[1] / 10).replace('.', ',') + ' cm' : metres(q[1])) + '</b></span>'; }).join('') + (bad ? '<em>' + esc(upper(bad.text)) + '</em>' : '');
+      note + ET.home3dSpans(r, to).map(function (q) { return '<span>' + q[0] + ' <b>' + (q[1] === null ? '?' : q[0] === 'padlótól' ? String(q[1] / 10).replace('.', ',') + ' cm' : metres(q[1])) + '</b></span>'; }).join('') + (bad ? '<em>' + esc(upper(bad.text)) + '</em>' : '');
   }
   function paint(v, busy) {
     var host = document.querySelector('.h3-over'); if (!host) return; var L = layer(host), h = held && held.on && held.res ? held : null, id = h ? h.id : api.picked(), o = id && ET.home3dOutline(v.model, v.camera, id), W = v.camera.w, H = v.camera.h, home = h ? h.home || h.base : id && api.home(), f = id && ET.fittingById(home, id), op = o && !f && openingOf(v.model, home, id), bad = f ? badOf(home, f) : op ? badOpening(op) : null, grips = op ? ET.home3dGrips(v.model, home, v.camera, id) : [], hard, g, d, x, y, s, html, at;

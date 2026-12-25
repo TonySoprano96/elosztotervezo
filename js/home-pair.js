@@ -48,14 +48,24 @@
   };
 
   // ---- Kapcsoló az ajtótól adott távolságra (Szilveszter, 2026-12-24: 30 centire); a nyílás szélétől a doboz közepéig, a Beállításokban átírható ----
-  /* Az f kapcsoló helye a falán, dist mm-re a hozzá közelebbi ajtószéltől, vagy null: nincs ajtó reach mm-en belül, vagy ott nem fér el (sarok, másik nyílás) */
-  ET.doorSpot = function (home, f, dist, reach) {
-    var room = home.rooms.filter(function (r) { return r.id === f.room; })[0], best = null; if (!room || !dist || !isSwitch(f) || f.on !== 'fal' || typeof f.at !== 'number') return null;
+  ET.DOOR_REACH = 800; // mm: letételnél és húzásnál az ajtó szélétől ennyin belül a kapcsoló beáll a megadott távolságra; távolabb szabadon tehető. Nem szakmai érték
+  var HALF = 40; // mm: egy szerelvénydoboz fele, ennél közelebb a sarokhoz nem áll be
+  /* Az f kapcsoló helye a falán, dist mm-re a hozzá közelebbi ajtószéltől, vagy null: nincs ajtó reach mm-en belül, vagy ott nem fér el (sarok, másik nyílás).
+     across: ha azon az oldalon nem fér el, vagy már áll ott másik kapcsoló, az ajtó másik oldala is jó (letételnél és húzásnál). except: ezek a szerelvények nem foglalnak helyet */
+  ET.doorSpot = function (home, f, dist, reach, across, except) {
+    var room = home.rooms.filter(function (r) { return r.id === f.room; })[0], l = [], len; if (!room || !dist || !isSwitch(f) || f.on !== 'fal' || typeof f.at !== 'number') return null;
+    len = room.walls.filter(function (w) { return w.id === f.wall; })[0].len;
     room.openings.forEach(function (o) {
       if (o.wall !== f.wall || o.type !== 'ajto' && o.type !== 'atjaro' || typeof o.left !== 'number' || !o.width) return;
-      [[o.left, -1], [o.left + o.width, 1]].forEach(function (e) { var d = Math.abs(f.at - e[0]); if (d <= reach && (!best || d < best.d)) best = { d: d, at: e[0] + e[1] * dist }; });
+      var e = [[o.left, -1], [o.left + o.width, 1]].map(function (q) { return { d: Math.abs(f.at - q[0]), at: q[0] + q[1] * dist }; }); if (Math.min(e[0].d, e[1].d) > reach) return;
+      e.forEach(function (q) { if (across || q.d <= reach) l.push(q); });
     });
-    return best && best.at >= 0 && !ET.fittingIssues(home, Object.assign({}, f, { at: best.at })).some(function (e) { return e.level === 'error'; }) ? best.at : null;
+    l.sort(function (a, b) { return a.d - b.d; }); if (!across) l = l.slice(0, 1);
+    l = l.filter(function (q) {
+      if (q.at < HALF || typeof len === 'number' && q.at > len - HALF || ET.fittingIssues(home, Object.assign({}, f, { at: q.at })).some(function (e) { return e.level === 'error'; })) return false;
+      return !across || !ET.fittings(home).some(function (x) { return x.id !== f.id && (except || []).indexOf(x.id) < 0 && isSwitch(x) && x.room === f.room && x.wall === f.wall && typeof x.at === 'number' && Math.abs(x.at - q.at) < 2 * HALF && !(f.height && x.height && Math.abs(x.height - f.height) >= 2 * HALF); });
+    });
+    return l.length ? l[0].at : null;
   };
   // Minden ajtó melletti kapcsoló a helyére kerül, a párjával együtt; amelyikhez már megy cső, az marad. A mozgatottak azonosítói. pair: a dugalja is megy vele
   ET.doorSwitches = function (home, rooms, dist, reach, pair) {

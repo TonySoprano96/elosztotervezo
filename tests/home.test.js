@@ -2160,11 +2160,18 @@ t('Kapcsoló az ajtótól: letéve és kérésre a nyílás szélétől 30 centi
   const S = (at, o) => { const s = ET.snapFitting(h, r, 'r1', at, { grid: 50, tol: 60, except: ['k', 'd'], door: 300, f: h.fittings[0], ...o }); return [s.at, !!s.door]; };
   assert.deepStrictEqual([S(2150), S(2600, { reach: 800 }), S(700, { reach: 800 }), S(2600), S(2150, { door: 0 }), S(2150, { f: { kind: 'dugalj' } })], [[2200, true], [2200, true], [700, true], [2600, false], [2150, false], [2150, false]]);
   assert.strictEqual(ET.doorSpot({ rooms: [{ ...r, openings: [DO('o', 'r1', 200, 900)] }] }, AF('x', 'kapcsolo', 'r', 'r1', 100, 1100), 300, 600), null, 'a sarokban nincs hely');
+  // húzás a kész ház szűk helyein is: a sarokba nem kerül doboz; ahol az egyik oldalon nem fér el, a nyílásból és a sarokból az ajtó másik oldalára áll
+  const c = { rooms: [{ ...AR('c', 0, 0, 3000, 3000), openings: [DO('s', 'c1', 300, 900)] }], fittings: [] }, C = at => { const s = ET.snapFitting(c, c.rooms[0], 'c1', at, { grid: 50, tol: 60, door: 300, reach: 800, f: { kind: 'kapcsolo' } }); return [s.at, !!s.door]; };
+  assert.deepStrictEqual([C(100), C(500), C(1300), C(1950), C(2300)], [[1500, true], [1500, true], [1500, true], [1500, true], [2300, false]]);
   assert.deepStrictEqual(ET.doorSwitches(h, null, 300, 600, true), ['k', 'm']); assert.deepStrictEqual(h.fittings.map(f => f.at), [2200, 2200, 1100]); assert.deepStrictEqual(ET.doorSwitches(h, null, 300, 600, true), []);
 });
 t('Egy vonalba igazodás: a fali szerelvény a lámpához és a szemközti falhoz, a lámpa a kapcsolóhoz', () => {
   const h = { rooms: [AR('r', 0, 0, 5000, 4000)], fittings: [AL('l', 'r', 1730, 2110), AF('d', 'dugalj', 'r', 'r3', 1000, 300)] }, r = h.rooms[0], go = (w, at, tol = 60) => { const s = ET.snapFitting(h, r, w, at, { grid: 50, tol }); return [s.at, s.to && s.to.id]; };
   assert.deepStrictEqual([go('r1', 1700), go('r1', 4030), go('r2', 2080), go('r1', 1700, -1), go('r1', 1500)], [[1730, 'l'], [4000, 'd'], [2110, 'l'], [1700, null], [1500, null]]); const c = ET.snapCeiling(h, r, { x: 3980, y: 1000 }, { grid: 50, tol: 60 }); assert.deepStrictEqual([c.x, c.to.map(f => f.id)], [4000, ['d']]);
+  // keskeny folyosó: keresztben mindig a középvonal, hosszában szabad, a közepénél az is fog; kikapcsolva semmi. L alakúnál a saját szárának a közepe
+  const f = { rooms: [AR('f', 0, 0, 6500, 1400)], fittings: [AF('k', 'kapcsolo', 'f', 'f2', 500, 1100)] }, F = (x, y, tol = 60) => { const s = ET.snapCeiling(f, f.rooms[0], { x, y }, { grid: 50, tol }); return [s.x, s.y, !!s.mid.x, !!s.mid.y]; };
+  assert.deepStrictEqual([F(1010, 380), F(3230, 1100), F(1010, 520), F(1012, 384, -1)], [[1000, 700, false, true], [3250, 700, true, true], [1000, 700, false, true], [1000, 400, false, false]]);
+  assert.deepStrictEqual(ET.spanAt(ET.roomShape(r), { x: 100, y: 900 }, 'x'), { lo: 0, hi: 5000 }); assert.strictEqual(ET.spanAt(ET.roomShape(r), { x: 100, y: 9000 }, 'x'), null);
 });
 t('Együtt futó csövek a rajzon: egymás mellé kerülnek, a köteg tudja, hány cső; a cső vége a helyén marad', () => {
   const r = ET.pipeLanes([{ id: 'a', segs: [[0, 10, 100, 10], [100, 10, 100, 60]] }, { id: 'b', segs: [[0, 10, 80, 10]] }, { id: 'c', segs: [[0, 10, 100, 10]] }, { id: 'd', segs: [[0, 50, 60, 50]] }]);
