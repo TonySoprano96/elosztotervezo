@@ -7,6 +7,8 @@
    o.chain 'lanc': az azonos körű dugaljak egymás után, az egyiktől vissza fel, arrébb, majd le a következőhöz; 'doboz': fent végig, minden dugalj fölött egy dobozzal, mint a fotóin; különben mindhez külön cső a szoba dobozából; a kapcsoló alatti dugalj a kapcsolótól kap; ha egy szobában csak egy szerelvény van, oda doboz nélkül megy a cső;
    o.apart = { szoba: true }: ott a saját körű kiállás külön csövet kap az elosztóból, mert a közös csőbe nem fér (js/home-auto.js: ET.autoHome).
 
+   o.join (Szilveszter, 2026-12-25: „az egy csövön mehet az egész”): ami egy irányba megy, az egy cső. A szoba csöve egy már bekötött szoba dobozából megy tovább, ha az közelebb van, mint az elosztó, és a vezetékek elférnek.
+
    A többi az o.boxes 'ag' módé:
 
    Szilveszter 11 fotója szerint (2026-12-24): a vízszintes cső csak a falban fut, a mennyezet alatt, a sarkokon át és az ajtók fölött; minden lemenő ág fölött kötődoboz van, onnan egyenesen megy le a cső
@@ -58,7 +60,7 @@
 
     // Egy hálózaton a dobozok és a csövek; a legolcsóbb marad meg
     function attempt(tr) {
-      var up = new Map([[B, -1]]), far = new Map([[B, 0]]), l = [B], boxes = [], out = [], used = new Set(), cost = 0, served = {}, direct = [], places = {}, passes = [];
+      var up = new Map([[B, -1]]), far = new Map([[B, 0]]), l = [B], boxes = [], out = [], used = new Set(), cost = 0, served = {}, direct = [], places = {}, passes = [], joined = [];
       while (l.length) { var v = l.pop(); tr.get(v).forEach(function (x) { if (up.has(x)) return; up.set(x, v); far.set(x, far.get(v) + S.edge(G, v, x).len); l.push(x); }); }
       function walk(a, b) { var A = [], C = [], seen = new Map(), v, i = 0; for (v = a; v >= 0; v = up.get(v)) { seen.set(v, i++); A.push(v); } for (v = b; !seen.has(v); v = up.get(v)) C.push(v); return A.slice(0, seen.get(v) + 1).concat(C.reverse()); }
       function D(a, b) { var s = new Set(), v; for (v = a; v >= 0; v = up.get(v)) s.add(v); for (v = b; !s.has(v); v = up.get(v)); return far.get(a) + far.get(b) - 2 * far.get(v); }
@@ -81,6 +83,10 @@
       if (!ONE) rooms.map(function (r) { var l = (places[r] || []).slice().sort(function (a, b) { return far.get(a.v) - far.get(b.v); }); return { l: l, d: l.length ? far.get(l[0].v) : 0 }; }).filter(function (x) { return x.l.length; }).sort(function (a, b) { return a.d - b.d; }).forEach(function (x) {
         var on = x.l.filter(function (b) { return b.old; }), left = x.l.filter(function (b) { return !b.old; }), rings = [], q;
         x.l.forEach(function (b) { (b.all || []).forEach(function (f) { if (f.circuit && !has(rings, f.circuit)) rings.push(f.circuit); }); });
+        if (!on.length && K.o.join) { // közös cső: a legközelebbi, már bekötött dobozból, ahol még elfér, különben az elosztótól
+          var from = null, room = place(x.l[0].all ? x.l[0].all[0] : x.l[0].fits[0]); left.forEach(function (b) { var d = far.get(b.v); if (!from || d < from.d) from = { b: b, d: d }; joined.forEach(function (h) { var d = D(h.b.v, b.v); if (d < from.d && together(h.line.concat(room))) from = { b: b, d: d, h: h }; }); });
+          q = from.b; left.splice(left.indexOf(q), 1); on.push(q); pipe(from.h ? from.h.b.id : K.board.id, q.id, walk(from.h ? from.h.b.v : B, q.v)); var line = from.h ? from.h.line : []; line.push(room); x.l.forEach(function (b) { joined.push({ b: b, line: line }); });
+        }
         if (!on.length) {
           q = left.shift(); on.push(q); var own = K.o.trunk === 'szoba' ? [] : rings, linked = own.some(function (c) { return served[c]; });
           if (own.length < 2 && !linked) pipe(K.board.id, q.id, walk(B, q.v)); // a több szobára terjedő kör a már bekötött szobából megy tovább, hogy az elosztóból egy cső induljon hozzá
@@ -104,12 +110,15 @@
       /* A szobák a bekötésük sorrendjében: mindig az jön, amelyikhez a legkevesebb cső kell, vagy az elosztótól a dobozáig, vagy egy már bekötött szoba kapcsoló alatti dugaljától a sajátjáig (K.o.pass).
          Az átmenetnél a cső: túloldali dugalj, innenső dugalj, fel a kapcsolóig, onnan fel a dobozig */
       function connect(plans) {
-        var line = {}, left = plans.slice(), gates = [], q; while (left.length) {
+        var line = {}, left = plans.slice(), gates = [], ready = [], q; while (left.length) {
           q = null; left.forEach(function (b) { var d = b.old ? 0 : D(B, b.v); if (!q || d < q.d) q = { b: b, d: d }; if (!K.o.pass || !b.gate || K.o.solo && K.o.solo[b.room] || b.room === K.board.room) return; gates.forEach(function (g) { if (!together(line[g.room].concat(b.room))) return; var r = passage(g.u, b.gate.u); if (r && r.len < q.d) q = { b: b, d: r.len, r: r, g: g }; }); });
-          var b = q.b, m = b.gate; left.splice(left.indexOf(b), 1); if (q.r) (line[b.room] = line[q.g.room]).push(b.room); else line[b.room] = [b.room]; // line: akik egy, az elosztótól jövő csövön osztoznak
+          if (K.o.join) left.forEach(function (b) { if (b.old || K.o.solo && K.o.solo[b.room] || b.room === K.board.room) return; ready.forEach(function (h) { var d = D(h.v, b.v); if (d < q.d && together(line[h.room].concat(b.room))) q = { b: b, d: d, h: h }; }); }); // közös cső: egy már bekötött szoba dobozából megy tovább
+          var b = q.b, m = b.gate; left.splice(left.indexOf(b), 1); if (q.r || q.h) (line[b.room] = line[(q.g || q.h).room]).push(b.room); else line[b.room] = [b.room]; // line: akik egy, az elosztótól jövő csövön osztoznak
           if (!b.old) { var c = G.N[b.v]; boxes.push({ key: b.id, room: b.room, wall: c.s.id, at: Math.round((c.u - c.s.start) * c.s.step), height: c.z }); }
           if (q.r) { out.push({ a: q.g.u.id, b: m.u.id, runs: [{ on: 'fal', pts: q.r.pts }], circuit: null }); cost += q.r.len * (1 + TUBE); passes.push({ room: b.room, from: q.g.room }); pipe(m.u.id, m.s.id, walk(G.T[m.u.id], G.T[m.s.id])); pipe(m.s.id, b.id, walk(G.T[m.s.id], b.v)); }
+          else if (q.h) { passes.push({ room: b.room, from: q.h.room }); pipe(q.h.id, b.id, walk(q.h.v, b.v)); }
           else if (!b.old) pipe(K.board.id, b.id, walk(B, b.v));
+          ready.push(b);
           drops(b, q.r ? [m.s, m.u] : []); b.fits.forEach(function (f) { var u = ET.isSwitch(f) && f.room === b.room && under(f); if (u && has(b.fits, u)) gates.push({ u: u, room: b.room }); });
         }
       }
