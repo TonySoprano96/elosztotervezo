@@ -363,7 +363,7 @@
     summary(); return out;
     function summary() {
       var fresh = out.spines.concat(out.branches), pipes = (home.pipes || []).filter(function (c) { return fresh.indexOf(c.id) >= 0; }), P2 = Object.assign({}, p, { home: home });
-      if (o.wires && fresh.length) { var R = ET.homeCircuits(P2, lay); fresh.forEach(function (id) { ET.takeOffer(P2, id, R); }); pipes.forEach(function (c) { var to = !c.size && c.wires && ET.pipeFill(null, c.wires).to; if (to) c.size = to; }); }
+      if (o.wires && fresh.length) { var R = ET.homeCircuits(P2, lay); fresh.forEach(function (id) { ET.takeOffer(P2, id, R); }); }
       pipes.forEach(function (c) {
         var s = ET.pipeShape(home, c, lay), q = c.wires ? ET.pipeFill(c.size, c.wires) : null; out.len += s.known; if (s.len === null) out.unsure = true;
         if (q && q.state === 'nem') out.over.push(c.id); if (q && q.state === 'szoros') out.tight.push(c.id); if (q && q.state === 'meret') out.bare++;

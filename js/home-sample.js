@@ -1,5 +1,6 @@
 /* Lakástervező – kész alaprajzok új tervhez, képernyő nélkül (tests/home.test.js). Szilveszter kérése (2026-12-25): legyen egy kész ház, amibe csak a villanyt kell berajzolni.
    Az ET.HOUSES elemei a kezdőlapon választhatók: { id, name, desc, home: új lakás minden hívásra }. Falak, ajtók, ablakok vannak benne, szerelvény, cső és kör nincs.
+   full: ugyanez berendezve (Szilveszter, 2026-12-25: ne kelljen mindig berajzolni): elosztó, lámpák, kapcsolók az ajtótól 30 cm-re, alattuk dugalj, a szobákban dugaljak, kapcsoló–lámpa párok; cső és kör ebben sincs.
    A méretek egy kitalált mintaházéi, nem szakmai értékek: a rajzon minden átírható. */
 (function (root) {
   'use strict';
@@ -27,5 +28,19 @@
     pane(living, 0, 1600, 2400, 1500, 900); pane(living, 3, 1700, 1800, 1500, 900); pane(kitchen, 3, 6700, 1500, 1200, 1100); pane(bed, 0, 6550, 1500, 1500, 900); pane(kid, 0, 9850, 1500, 1500, 900); pane(guest, 1, 6600, 1500, 1500, 900); pane(bath, 2, 7650, 600, 600, 1600);
     return home;
   }
-  ET.HOUSES = [{ id: 'haz4', name: '4 szobás ház', desc: 'nagy nappali, 3 szoba, konyha, fürdő, WC · csak a villany hiányzik', home: house4 }];
+  // A szerelvényekkel együtt. A helyük kitalált, a magasságuk a program alapmagassága
+  function full4() {
+    var home = house4(), n = 0; home.fittings = []; function by(name) { return home.rooms.filter(function (r) { return r.name === name; })[0]; }
+    function put(kind, r, o) { var f = ET.newFitting(home, Object.assign({ kind: kind, room: r.id }, o)); home.fittings.push(f); return f; } function wall(kind, name, side, at, count) { var r = by(name); put(kind, r, Object.assign({ on: 'fal', wall: r.walls[side].id, at: at }, count > 1 ? { count: count } : {})); }
+    wall('eloszto', 'Előszoba', 1, 1000);
+    home.rooms.forEach(function (r) {
+      var box = ET.roomCore(ET.roomShape(r)), pair = ++n, o = r.openings.filter(function (q) { return q.type === 'ajto'; })[0], len, at; put('lampa', r, { on: 'mennyezet', x: Math.round(box.x + box.w / 2), y: Math.round(box.y + box.h / 2) }).pair = pair;
+      len = o && r.walls.filter(function (w) { return w.id === o.wall; })[0].len; at = o && (o.hinge === 'jobb' ? [o.left - 300, o.left + o.width + 300] : [o.left + o.width + 300, o.left - 300]).filter(function (v) { return v >= 40 && v <= len - 40; })[0];
+      if (at === undefined) return; put('kapcsolo', r, { on: 'fal', wall: o.wall, at: at }).pair = pair;
+    });
+    ET.addUnder(home, null);
+    [['Nappali', 0, 600], ['Nappali', 3, 600], ['Nappali', 3, 4800], ['Háló', 1, 1900], ['Háló', 3, 1900], ['Szoba 1', 1, 1900], ['Szoba 1', 3, 1900], ['Szoba 2', 1, 600], ['Szoba 2', 3, 1800], ['Konyha', 3, 500], ['Konyha', 2, 1800], ['Fürdő', 1, 1800]].forEach(function (q) { wall('dugalj', q[0], q[1], q[2], q[0] === 'Fürdő' ? 1 : 3); });
+    return home;
+  }
+  ET.HOUSES = [{ id: 'haz4', name: '4 szobás ház', desc: 'nagy nappali, 3 szoba, konyha, fürdő, WC · csak a villany hiányzik', home: house4, full: full4, fullName: '4 szobás ház, villannyal', fullDesc: 'lámpák, kapcsolók, dugaljak, elosztó a helyén, rögtön csövezhető' }];
 })(typeof globalThis !== 'undefined' ? globalThis : this);

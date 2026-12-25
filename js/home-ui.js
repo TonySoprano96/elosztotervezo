@@ -2569,7 +2569,8 @@
   }
   function sizeRow(p, s, c) {
     var mm = c.size === undefined ? null : c.size, near = mm === null ? [] : ET.pipesUnsized(p.home, c.id);
-    return row('Csőméret', sizeSeg('hpsize', 'room:hp:size', mm, s.bad && s.bad['room:hp:size']), { cls: 'hp-sizerow' + (mm === null ? ' need' : ''), sub: mm === null ? 'nincs megadva' : '', warn: mm === null }) +
+    return row('Csőméret', sizeSeg('hpsize', 'room:hp:size', mm, s.bad && s.bad['room:hp:size']), { cls: 'hp-sizerow' + (mm === null ? ' need' : ''), sub: mm === null ? 'nincs megadva' : c.follow ? 'magától, a vezetékekhez' : '', warn: mm === null }) +
+      (c.wires && !c.follow && ET.pipeFill(null, c.wires).to ? '<div class="offer hf-offer"><button type="button" class="chip" data-act="hpfit" data-key="act:hpfit">' + ET.pipeFill(null, c.wires).to + ' mm <small>a vezetékekhez, és velük együtt változik</small></button></div>' : '') +
       (near.length ? '<div class="offer hf-offer"><button type="button" class="chip" data-act="hpspread" data-key="act:hpspread">' + mm + ' mm <small>a kapcsolódó, méret nélküli ' + (near.length > 1 ? near.length + ' csőre' : 'csőre') + ' is</small></button></div>' : '');
   }
   function sizeTo(s, mm) {
@@ -2650,6 +2651,7 @@
       case 'hpbore': setBore(Number(v)); break;
       case 'hpsizes': boreOpen = !boreOpen; ui.render(); break;
       case 'hpsize': sizeTo(s, Number(v)); break;
+      case 'hpfit': ui.commitOp(function (p) { return { ok: ET.fitPipe(p.home.pipes.filter(function (c) { return c.id === s.pipe; })[0]) }; }); hint('A cső mérete a vezetékekhez igazodik, és velük együtt változik. Visszavonható.'); ui.render(); break;
       case 'hpspread': { var mm = pipeById(s.pipe).size, ids = ET.pipesUnsized(p.home, s.pipe); ui.commitOp(function (p) { return { ok: ET.setPipeSize(p.home, ids, mm) > 0 }; }); hint(ids.length + ' cső mérete ' + mm + ' mm lett. Visszavonható.'); ui.render(); break; }
       case 'hpon': setSurf(v); ui.store.set('et.pipeon', v); ui.render(); break;
       case 'hpshow': veiled[v] = !veiled[v]; if (s && s.kind === 'pipe') { leaveOpening(); ui.closeSheet(); } ui.render(); break;

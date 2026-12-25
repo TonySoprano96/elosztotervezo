@@ -1032,7 +1032,7 @@
     function recolor() { var go = next || live; build(true); next = go; }
     function keyOf(o) { return o.look && o.look.key; }
     // ---- Egy cső útja ---- way: a kiemelt cső azonosítója; ilyenkor csak az az út látszik élénken, az elosztótól a végéig, a többi halvány
-    var way = null, path = null, flow = null, MANY = 12, NEARER = 2.2; // MANY csőnél többnél az egész lakáson felirat csak NEARER-szeres nagyítástól vagy egy kiemelt útnál van
+    var way = null, path = null, flow = null, MANY = 12, NEARER = 2.2; // MANY csőnél többnél, ha már vannak körök, az egész lakáson felirat csak NEARER-szeres nagyítástól vagy egy kiemelt útnál van
     function follow(id) { way = id && id !== way ? id : null; if (eng && !eng.lost()) recolor(); ask(); }
     function lookNow() {
       var k = o.look; if (!path) return k; var plain = { pipe: function () { return { color: null, chips: [] }; }, fit: function () { return null; } }, b = k || plain, out = {}; for (var i in b) out[i] = b[i];
@@ -1052,7 +1052,7 @@
       }).join('');
     }
     function build(keep) { // keep: a kamera a helyén marad
-      if (!keep && (live || next)) broken = true; live = next = null; flow = ET.pipeFlow(home); if (way && !flow.from[way]) way = null; path = way ? ET.pipeWay(home, way, flow) : null; mains(); model = ET.home3dHome(home, only); if (!keep) B = model.box; if (eng) eng.load(model, colorsOf(o.host, dark.matches ? DARK : LIGHT, home, lookNow()));
+      if (!keep && (live || next)) broken = true; live = next = null; flow = ET.pipeFlow(home); if (way && !flow.from[way]) way = null; path = way ? ET.pipeTrail(home, way, flow) : null; mains(); model = ET.home3dHome(home, only); if (!keep) B = model.box; if (eng) eng.load(model, colorsOf(o.host, dark.matches ? DARK : LIGHT, home, lookNow()));
       listIssues();
       names.innerHTML = model.rooms.map(function (r) { return '<span class="nm" data-id="' + esc(r.id) + '"><b>' + esc(r.name || 'Névtelen szoba') + '</b>' + (r.temp ? '<i>belmagasság ?</i>' : '') + '</span>'; }).join('') + model.openings.map(function (x) { return x.temp ? '<span class="q" data-id="' + esc(x.id) + '">?</span>' : ''; }).join('');
       // a csövek mérete és köreik száma; amelyiknek most nincs látható része, annak rejtve, mert húzás közben megjelenhet
@@ -1146,7 +1146,7 @@
       var leads = '', late = [];
       var taken = [fade, q('.h3-auto'), q('.h3-mains')].filter(function (e) { return e && e.offsetWidth; }).map(function (e) { return [e.offsetLeft, e.offsetTop, e.offsetLeft + e.offsetWidth, e.offsetTop + e.offsetHeight]; }), spot = aimed && ET.home3dSpot(v, aimed), els = Array.prototype.slice.call(names.children); els.forEach(function (e, i) { if (!e.size) e.size = [e.offsetWidth, e.offsetHeight]; e.big = e.legs ? -1 : e.className === 'q' ? 0 : e.up ? -.5 : model.rooms[i].w * model.rooms[i].h; });
       if (spot) taken.push([spot[0] - 22, spot[1] - 22, spot[0] + 22, spot[1] + 22]); // a jelölt helyet semmi nem takarja
-      var quiet = !only && !way && zm < NEARER && (home.pipes || []).length > MANY; els.sort(function (a, b) { return b.big - a.big; }).forEach(function (e) {
+      var quiet = !!o.look && !only && !way && zm < NEARER && (home.pipes || []).length > MANY; els.sort(function (a, b) { return b.big - a.big; }).forEach(function (e) {
         if (quiet && (e.legs || e.fit)) { seen(e, false); return; }
         if (e.legs) { if (tag(e, false)) seen(e, true); else late.push(e); return; }
         var p = e.at && ET.home3dSpot(v, e.at), s = e.size, on = false; if (p) [0, -1, 1, -2, 2].some(function (k) {

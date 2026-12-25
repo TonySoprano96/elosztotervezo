@@ -160,14 +160,32 @@
       out.on[c] = best !== null; out.mid[c] = best !== null && !who; out[c] = best === null ? Math.round(v[c] / o.grid) * o.grid : Math.round(best); if (who) out.to.push(who);
     }); return out;
   };
+  /* Ami már ott áll, arra nem kerül rá (Szilveszter, 2026-12-25). Foglalt a hely, ha a falon hasonló magasságban van egy másik szerelvény; ilyenkor mellé áll, a mutató felőli oldalára, ha ott nem fér el, a másikra */
+  var BOX = 40; // mm: egy szerelvénydoboz fele, mint a js/home-pair.js-ben; sorolt dugaljnál annyiszor ennyi. Rajzi érték
+  function taken(home, room, wall, o) {
+    var own = [o.f].concat([].concat(o.except || []).map(function (id) { return ET.fittingById(home, id); })).filter(Boolean); function tall(f) { return f.height || ET.defaultHeight(home, f.kind); } function half(f) { return BOX * (f.count || 1); }
+    return ET.fittings(home).reduce(function (l, x) {
+      if (skips(o.except, x.id) || x.id === (o.f && o.f.id) || x.on !== 'fal' || x.wall !== wall || x.room !== room.id || typeof x.at !== 'number' || x.kind === 'doboz') return l;
+      var need = own.reduce(function (m, f) { var a = tall(f), b = tall(x); return f.kind !== 'doboz' && a && b && Math.abs(a - b) < 2 * BOX ? Math.max(m, half(f) + half(x)) : m; }, 0); return need ? l.concat({ id: x.id, at: x.at, need: need }) : l;
+    }, []);
+  }
+  function beside(home, room, wall, at, want, len, busy, o) {
+    function bad(v) { return busy.some(function (b) { return Math.abs(b.at - v) < b.need; }); } if (!bad(at)) return at;
+    var l = busy.reduce(function (s, b) { return s.concat(b.at - b.need, b.at + b.need); }, []).filter(function (v) { return v >= BOX && v <= len - BOX && !bad(v) && !room.openings.some(function (q) { return q.wall === wall && typeof q.left === 'number' && q.type !== 'ablak' && v > q.left - BOX && v < q.left + q.width + BOX; }); });
+    l.sort(function (a, b) { return Math.abs(a - want) - Math.abs(b - want); }); return l.length && Math.abs(l[0] - want) <= 400 ? l[0] : want;
+  }
   ET.snapFitting = function (home, room, wall, at, o) {
+    var len = room.walls.filter(function (w) { return w.id === wall; })[0].len, busy = o.f && o.tol > 0 ? taken(home, room, wall, o) : [], got = snapTo(home, room, wall, at, o, busy), to; if (!busy.length) return got;
+    to = beside(home, room, wall, got.at, Math.min(Math.max(at, 0), len), len, busy, o); return to === got.at ? got : { at: to, to: null, beside: true };
+  };
+  function snapTo(home, room, wall, at, o, busy) {
     var len = room.walls.filter(function (w) { return w.id === wall; })[0].len, best = null;
     at = Math.min(Math.max(at, 0), len);
     if (o.door && o.tol > 0) { var beside = ET.doorSpot(home, Object.assign({}, o.f, { room: room.id, on: 'fal', wall: wall, at: at }), o.door, o.reach || len, !!o.reach, [].concat(o.except || [])); if (beside !== null && (o.reach || Math.abs(beside - at) <= o.tol)) return { at: beside, to: null, door: true }; } // js/home-pair.js
-    ET.fittings(home).forEach(function (f) { if (skips(o.except, f.id) || f.on !== 'fal' || f.wall !== wall || f.at === null || f.at > len) return; var d = Math.abs(f.at - at); if (d <= o.tol && (!best || d < best.d)) best = { d: d, f: f }; });
+    ET.fittings(home).forEach(function (f) { if (skips(o.except, f.id) || f.on !== 'fal' || f.wall !== wall || f.at === null || f.at > len || busy.some(function (b) { return b.id === f.id; })) return; var d = Math.abs(f.at - at); if (d <= o.tol && (!best || d < best.d)) best = { d: d, f: f }; });
     if (!best && o.tol > 0) { var w = ET.roomShape(room).walls.filter(function (q) { return q.id === wall; })[0], c = w && w.dir.x ? 'x' : 'y'; if (w) ET.lineUps(home, room, c, o.except).forEach(function (q) { var u = Math.round((q.v - w.from[c]) * w.dir[c]), d = Math.abs(u - at); if (q.f.wall !== wall && u >= 0 && u <= len && d <= o.tol && (!best || d < best.d)) best = { d: d, f: q.f, at: u }; }); if (best) return { at: best.at, to: best.f }; }
     return best ? { at: best.f.at, to: best.f } : { at: Math.min(Math.round(at / o.grid) * o.grid, len), to: null };
-  };
+  }
 
   // ---- Falak sarokról sarokra ----
 

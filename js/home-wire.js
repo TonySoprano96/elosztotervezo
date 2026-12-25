@@ -65,7 +65,12 @@
 
   // ---- Műveletek; false, ha nem változott semmi ----
   function wireAt(c, cs) { return (c.wires || []).filter(function (w) { return w.cs === cs; })[0] || null; }
-  function put(c, list) { list = ET.wireList(list); if (JSON.stringify(c.wires || null) === JSON.stringify(list)) return false; if (list) c.wires = list; else { delete c.wires; delete c.offer; } return true; }
+  /* A cső mérete a benne futó vezetékekhez, a csőtelítettségi táblázatból: a legkisebb, amelyikben elférnek (Szilveszter, 2026-12-25: „állítsa be a méretet az adott vezeték szálakhoz mérten”).
+     Innentől a vezetékekkel együtt változik, amíg a felhasználó kézzel meg nem ad egy méretet (ET.setPipeSize). Ha egyik csőbe sem férnek, a méret marad */
+  ET.fitPipe = function (c) {
+    var was = [c.size, c.follow].join(), to = c.wires && ET.pipeFill(null, c.wires).to; if (to) { c.size = to; c.follow = true; } else if (!c.wires && c.follow) { delete c.size; delete c.follow; } return [c.size, c.follow].join() !== was;
+  };
+  function put(c, list) { list = ET.wireList(list); if (JSON.stringify(c.wires || null) === JSON.stringify(list)) return false; if (list) c.wires = list; else { delete c.wires; delete c.offer; } if (!c.size || c.follow) ET.fitPipe(c); return true; }
   // Egy keresztmetszet darabszáma; 0: a tétel törlése
   ET.setWires = function (home, id, cs, n) {
     var c = pipeAt(home, id), w = c && wireAt(c, cs); return !!c && put(c, (c.wires || []).filter(function (x) { return x !== w; }).concat({ n: n, cs: cs, t: w && w.t }));

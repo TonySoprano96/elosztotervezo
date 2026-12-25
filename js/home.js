@@ -23,6 +23,7 @@
               joins: [[vég, …]] csak kötődoboznál, ha a felhasználó összekötött benne vezetékeket; a vég „cső azonosítója|ér kulcsa” (js/home-box.js)
               A szobához és a falhoz képest van megadva, ezért velük együtt mozog és fordul.
    cső    = { id, a, b: két szerelvény azonosítója (csomópont), runs: [{ on: 'fal' | 'aljzat' | 'fodem', pts: [töréspont] }], size: a cső mérete, egész mm; nincs ilyen mező, ha még nincs megadva,
+            follow: true, ha a méretet a program állította be a benne futó vezetékekhez: ilyenkor velük együtt változik (ET.fitPipe); a kézzel megadott méretnél nincs ilyen mező,
             wires: [{ n: darab, cs: az ET.WIRE_SIZES egyike, t: a fajtája, az ET.WIRE_TYPES egyike, csak ha eltér a lakásétól }] a benne futó egyerű vezetékek, keresztmetszetenként egy tétel, növekvő sorrendben; offer: ugyanilyen lista, az utoljára átvett
             javaslat, ebből látszik, ha a körök azóta megváltoztak; egyik mező sincs, ha nincs mit tárolni (js/home-wire.js),
             circuit: egy kör készülékének azonosítója, csak ha a cső az automatikus csövezésnél ennek a körnek külön gerincként készült: más kör csak akkor megy benne, ha
@@ -153,7 +154,7 @@
      Az ismeretlen felület és hely null marad; az egymás utáni azonos pont, az üres falrész és a kettévágott azonos felület összevonva. */
   ET.fixPipe = function (c, ids, where, nodes) {
     c.a = nodes[text(c.a)]; c.b = nodes[text(c.b)]; if (!c.a || !c.b || c.a === c.b) return false;
-    fixId(c, ids); if (c.size !== undefined && (c.size = ET.pipeSizeOf(c.size)) === null) delete c.size; if (c.wires !== undefined && !(c.wires = ET.wireList(c.wires))) delete c.wires; if (c.offer !== undefined && !(c.offer = c.wires ? ET.wireList(c.offer) : null)) delete c.offer; if (c.way !== undefined && c.way !== 'derek' && c.way !== 'egyenes') delete c.way; if (c.circuit !== undefined && !(c.circuit = text(c.circuit))) delete c.circuit; fixCores(c); var runs = objects(c.runs);
+    fixId(c, ids); if (c.size !== undefined && (c.size = ET.pipeSizeOf(c.size)) === null) delete c.size; if (c.follow !== undefined && (c.follow !== true || !c.size)) delete c.follow; if (c.wires !== undefined && !(c.wires = ET.wireList(c.wires))) delete c.wires; if (c.offer !== undefined && !(c.offer = c.wires ? ET.wireList(c.offer) : null)) delete c.offer; if (c.way !== undefined && c.way !== 'derek' && c.way !== 'egyenes') delete c.way; if (c.circuit !== undefined && !(c.circuit = text(c.circuit))) delete c.circuit; fixCores(c); var runs = objects(c.runs);
     runs.forEach(function (r) {
       if (r.on !== 'fal' && !has(ET.PIPE_DEPTHS, r.on)) r.on = null;
       r.pts = objects(r.pts); r.pts.forEach(function (q) {

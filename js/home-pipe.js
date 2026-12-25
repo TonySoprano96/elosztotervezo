@@ -643,7 +643,7 @@
   // A csövek mérete, egész mm; null: nincs megadva. A megváltozott csövek számát adja vissza
   ET.setPipeSize = function (home, ids, mm) {
     return (home.pipes || []).filter(function (c) {
-      if (ids.indexOf(c.id) < 0 || (c.size === undefined ? null : c.size) === mm) return false; if (mm === null) delete c.size; else c.size = mm; return true;
+      if (ids.indexOf(c.id) < 0 || (c.size === undefined ? null : c.size) === mm && !c.follow) return false; if (mm === null) delete c.size; else c.size = mm; delete c.follow; return true;
     }).length;
   };
   /* A csőhöz szerelvényeken, dobozokon át kapcsolódó, méret nélküli csövek azonosítói. Az elosztón és a már megadott méretű csövön nem megy tovább:
@@ -693,7 +693,7 @@
     return out;
   };
   // Egy cső útja: az elosztótól idáig, és minden, ami innen tovább megy. { pipes: { cső: true }, fits: { szerelvény: true } }
-  ET.pipeWay = function (home, id, flow) {
+  ET.pipeTrail = function (home, id, flow) {
     flow = flow || ET.pipeFlow(home); var out = { pipes: {}, fits: {} }, c = (home.pipes || []).filter(function (x) { return x.id === id; })[0], v, l; if (!c) return out;
     function add(x) { out.pipes[x.id] = out.fits[x.a] = out.fits[x.b] = true; } function by(i) { return home.pipes.filter(function (x) { return x.id === i; })[0]; } add(c); v = flow.from[id]; if (!v) return out;
     while (flow.up[v] && !out.pipes[flow.up[v]]) { v = flow.up[v]; add(by(v)); v = flow.from[v]; }

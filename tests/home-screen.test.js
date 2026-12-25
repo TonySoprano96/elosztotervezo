@@ -35,7 +35,7 @@ const HOME = { rooms: [
 
   // A következő újratöltéstől él. magaban: a letett kapcsoló alá nem kerül dugalj, és nem áll be az ajtóhoz; csillag: az „Új” munka csillagpontos módja; dobozos: ugyanott a szobánkénti gerinc (Szerelés sor)
   const magaban = page => page.evaluate(() => { const s = JSON.parse(localStorage.getItem('et.settings')) || {}; s.rules = { ...s.rules, underSwitch: 'nem', doorSwitch: 0 }; localStorage.setItem('et.settings', JSON.stringify(s)); });
-  const auto = async (page, o) => { await magaban(page); await page.evaluate(o => localStorage.setItem('et.auto', JSON.stringify(o)), { v: 5, ring: false, ...o }); }, csillag = page => auto(page, {}), dobozos = page => auto(page, { star: false });
+  const auto = async (page, o) => { await magaban(page); await page.evaluate(o => localStorage.setItem('et.auto', JSON.stringify(o)), { v: 5, ring: false, join: false, ...o }); }, csillag = page => auto(page, {}), dobozos = page => auto(page, { star: false });
   async function t(name, device, tpl, fn) {
     if (only.length && !only.some(s => name.toLowerCase().includes(s))) return;
     if (seen++ % parts !== part - 1) return;
@@ -700,6 +700,15 @@ const HOME = { rooms: [
     }, [name, frames]);
     // A célérték 8, lassítva 16 ms; itt háromszoros a tartalék, mert a teszt terhelt gépen is fut
     for (const [slow, most] of [[1, 24], [4, 48]]) { await cdp.send('Emulation.setCPUThrottlingRate', { rate: slow }); for (const name of ['szerelvény', 'ajtó', 'külső fal', 'közös fal', 'cső az aljzatban', 'cső a falban']) { const r = await run(name, slow > 1 ? 40 : 200); if (process.env.MERES) console.log('  ' + slow + '× ' + name + ': ' + r.ms.toFixed(2) + ' ms'); assert.deepStrictEqual([r.made, r.draws, r.rest], [0, slow > 1 ? 40 : 200, 0], name); assert(r.ms < most, slow + '× ' + name + ': ' + r.ms + ' ms'); } }
+  });
+
+  // Szilveszter, 2026-12-25: a 3D-n „nem lehet kinézni semmit, hogy most mi hova mettünk meddig”
+  await t('3D áttekintés, telefon: az egész lakáson a csövek feliratai rejtve; egy fő csőre koppintva az egész útja kiemelve, a többi halvány; mégegyszer koppintva vége', PHONE, 'lakas1f', async (h, page) => {
+    const p = await h.plan(), q = await page.evaluate(p => { p.home = ET.HOUSES[0].full(); return ET.autoHome(p, { rooms: null, wires: true, under: true, door: 300, star: true, join: true, via: 'aljzat', light: 'fodem', way: 'derek' }, ET.mergeSettings(null)).plan; }, p);
+    await h.list(); page.once('dialog', d => d.accept()); await h.open(JSON.stringify({ kind: 'project', project: q })); await h.tab('Lakás'); await open3(h, page); await rest(page);
+    const shown = () => page.$$eval('.h3-bore, .h3-kor', l => l.filter(e => e.style.visibility !== 'hidden').length), chips = page.locator('.h3-mains .chip'); assert.strictEqual(await shown(), 0); assert(await chips.count() >= 2);
+    await h.press(chips.first()); await rest(page); assert.strictEqual(await chips.first().getAttribute('aria-pressed'), 'true'); assert(await shown() > 0); await h.press(chips.first()); await rest(page); assert.strictEqual(await shown(), 0);
+    await h.press(page.locator('.h3-rooms .chip').nth(1)); await rest(page); assert(await page.locator('.h3-mains').isHidden()); assert(await shown() > 0, 'egy szobánál látszanak');
   });
 
   await t('3D mozgatás, telefon: ha közben elveszik a rajzfelület, az eredeti kép áll vissza, és az elengedés nem számít', PHONE, 'lakas1f', async (h, page) => {
@@ -2431,7 +2440,7 @@ const HOME = { rooms: [
   for (const [label, device] of ALL) await t('kezdőoldal, ' + label + ': ház, szekrény vagy korábbi terv; a kész házba rögtön rajzolható a villany; a terv ott folytatódik, ahol abbamaradt', device, 'lakas1f', async (h, page) => {
     const home = async () => { await page.evaluate(() => { location.hash = '#/'; }); await page.waitForSelector('.starts'); await h.settle(); }, go = async s => { const b = page.locator(s); await b.scrollIntoViewIfNeeded(); assert((await b.boundingBox()).height >= 43.9); await h.press(b); await h.settle(); };
     await home(); assert.strictEqual(await page.locator('h1').innerText(), 'Mit szeretnél csinálni?'); assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.deepStrictEqual(await page.locator('.start h2').allInnerTexts(), ['Ház, lakás tervezése', 'Elosztószekrény tervezése']);
-    await go('[data-house="haz4"]'); assert(/lakas$/.test(page.url())); assert.strictEqual((await h.plan()).home.rooms.length, 10); assert(await page.locator('.home-plan').count()); await villany(h, page); await page.locator('[data-tool="cso"]').waitFor();
+    await go('[data-full="haz4"]'); assert(/lakas$/.test(page.url())); const full = (await h.plan()).home; assert(full.fittings.length > 30 && !full.pipes, 'berendezett ház'); await home(); await go('[data-house="haz4"]'); assert(/lakas$/.test(page.url())); assert.strictEqual((await h.plan()).home.rooms.length, 10); assert(await page.locator('.home-plan').count()); await villany(h, page); await page.locator('[data-tool="cso"]').waitFor();
     await home(); await go('.pitem a >> nth=0'); assert(/lakas$/.test(page.url()), 'a Lakás lapon folytatódik'); await home(); await go('[data-house="ures"]'); assert(/lakas$/.test(page.url())); assert(!(await h.plan()).home); await home(); await go('[data-tpl="lakas1f"]'); assert(/szekreny$/.test(page.url()));
   });
   // Szilveszter alapterve, 2026-12-24: minden kapcsoló alá dugalj, egy függőlegesben

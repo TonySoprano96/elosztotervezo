@@ -277,7 +277,7 @@
     function pick(attr, name, desc) { return '<button type="button" class="start-go" data-act="new" ' + attr + '><b>' + esc(name) + '</b><span>' + esc(desc) + '</span></button>'; }
     function start(icon, title, text, list) { return '<section class="start"><div class="start-top"><span class="start-ic">' + ic(icon) + '</span><div><h2>' + title + '</h2><p>' + text + '</p></div></div><div class="start-list">' + list.join('') + '</div></section>'; }
     var begin = '<div class="starts">' +
-      start('home', 'Ház, lakás tervezése', 'Alaprajz, dugaljak, lámpák, csövek, 3D', ET.HOUSES.map(function (t) { return pick('data-house="' + t.id + '"', t.name, t.desc); }).concat(pick('data-house="ures"', 'Üres alaprajz', 'te rajzolod vagy diktálod a szobákat'))) +
+      start('home', 'Ház, lakás tervezése', 'Alaprajz, dugaljak, lámpák, csövek, 3D', ET.HOUSES.reduce(function (l, t) { return l.concat(t.full ? pick('data-full="' + t.id + '"', t.fullName, t.fullDesc) : [], pick('data-house="' + t.id + '"', t.name, t.desc)); }, []).concat(pick('data-house="ures"', 'Üres alaprajz', 'te rajzolod vagy diktálod a szobákat'))) +
       start('grid', 'Elosztószekrény tervezése', 'Készülékek, bekötés, anyagjegyzék', [pick('', 'Üres szekrény', 'az adatokkal kezdődik')].concat(ET.TEMPLATES.map(function (t) { return pick('data-tpl="' + t.id + '"', t.name, t.desc); }))) + '</div>';
     var list = index.length ? index.map(function (p) {
       var st = p.err ? '<span class="pill err">' + p.err + ' hiba</span>' : p.warn ? '<span class="pill warn">' + p.warn + ' figyelm.</span>' : '<span class="pill ok">Rendben</span>';
@@ -1529,7 +1529,13 @@
 
   // ---------- Fájlok ----------
   function safeName(s) { return String(s || 'terv').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'terv'; }
+  // A claude.ai-on futó próbaverzióban a böngésző letöltése tiltott, ott az oldal a saját mentését adja; máshol null
+  var hostSave = window.claude && window.claude.use ? window.claude.use('downloads').catch(function () { return null; }) : null;
   function download(name, text, mime) {
+    if (hostSave) { hostSave.then(function (d) { if (!d) { save(name, text, mime); return; } d.save({ filename: name, data: new Blob([text], { type: mime }) }).catch(function () { toast('A mentés nem készült el.'); }); }); return; }
+    save(name, text, mime);
+  }
+  function save(name, text, mime) {
     var blob = new Blob([text], { type: mime });
     var coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
     if (coarse && navigator.canShare) {
@@ -1581,8 +1587,8 @@
     var a = el.getAttribute('data-act'), id = el.getAttribute('data-id');
     switch (a) {
       case 'new': {
-        var tpl = ET.TEMPLATES.filter(function (t) { return t.id === el.getAttribute('data-tpl'); })[0], house = ET.HOUSES.filter(function (t) { return t.id === el.getAttribute('data-house'); })[0];
-        P = ET.newProject(settings, tpl || ET.NEW_PLAN); if (house) P.home = house.home(); house = house || el.getAttribute('data-house'); if (HOST) HOST.created(P); hist = []; fut = []; sel = null; saveProject();
+        var tpl = ET.TEMPLATES.filter(function (t) { return t.id === el.getAttribute('data-tpl'); })[0], house = ET.HOUSES.filter(function (t) { return t.id === (el.getAttribute('data-full') || el.getAttribute('data-house')); })[0];
+        P = ET.newProject(settings, tpl || ET.NEW_PLAN); if (house) P.home = el.hasAttribute('data-full') ? house.full() : house.home(); house = house || el.getAttribute('data-house'); if (HOST) HOST.created(P); hist = []; fut = []; sel = null; saveProject();
         go('#/p/' + P.id + '/' + (house ? 'lakas' : tpl ? 'szekreny' : 'adatok')); break;
       }
       case 'openfile': document.getElementById('file').click(); break;
