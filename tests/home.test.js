@@ -2148,7 +2148,7 @@ t('Kész alaprajz: a ház zárt, hibátlan, minden szoba elérhető, villany nin
 // Szilveszter, 2026-12-25: „mikor az egy csövön mehet az egész”; „állítsa be a méretet az adott vezeték szálakhoz mérten”
 t('Berendezett ház: hibátlan, minden kapcsolónak van lámpája; közös csővel kevesebb cső indul, a méret a vezetékekhez áll', () => {
   const h = ET.HOUSES[0].full(), P = m => ET.autoHome(plan(copy(h)), { rooms: null, wires: true, under: true, door: 300, star: true, via: 'aljzat', light: 'fodem', way: 'derek', ...m }, S); assert.deepStrictEqual(h.fittings.flatMap(f => ET.fittingIssues(h, f)), []); assert(!h.pipes && !h.fittings.some(f => f.circuit));
-  h.fittings.filter(ET.isSwitch).forEach(k => assert(h.fittings.some(l => l.kind === 'lampa' && l.pair === k.pair && l.room === k.room)));
+  h.fittings.filter(ET.isSwitch).forEach(k => assert(h.fittings.some(l => l.kind === 'lampa' && l.pair === k.pair && l.room === k.room))); h.rooms.forEach(r => assert(h.fittings.some(f => ET.isSwitch(f) && f.room === r.id), r.name));
   for (const m of [{}, { via: 'fal', light: 'fal' }, { via: 'fodem' }, { ring: true, boxes: 'szoba', pass: true, chain: 'lanc' }]) {
     const a = P(m), b = P({ ...m, join: true }), g = b.plan.home, from = r => r.plan.home.pipes.filter(c => [c.a, c.b].includes(ET.boardOf(r.plan.home).id)).length;
     assert(from(b) * 2 <= from(a) + 1, JSON.stringify(m) + from(b) + '/' + from(a)); assert.deepStrictEqual([errs(b.res), ET.homeCircuits(b.plan).far, b.res.over], [[], [], []]);

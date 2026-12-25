@@ -34,9 +34,14 @@
     function put(kind, r, o) { var f = ET.newFitting(home, Object.assign({ kind: kind, room: r.id }, o)); home.fittings.push(f); return f; } function wall(kind, name, side, at, count) { var r = by(name); put(kind, r, Object.assign({ on: 'fal', wall: r.walls[side].id, at: at }, count > 1 ? { count: count } : {})); }
     wall('eloszto', 'Előszoba', 1, 1000);
     home.rooms.forEach(function (r) {
-      var box = ET.roomCore(ET.roomShape(r)), pair = ++n, o = r.openings.filter(function (q) { return q.type === 'ajto'; })[0], len, at; put('lampa', r, { on: 'mennyezet', x: Math.round(box.x + box.w / 2), y: Math.round(box.y + box.h / 2) }).pair = pair;
-      len = o && r.walls.filter(function (w) { return w.id === o.wall; })[0].len; at = o && (o.hinge === 'jobb' ? [o.left - 300, o.left + o.width + 300] : [o.left + o.width + 300, o.left - 300]).filter(function (v) { return v >= 40 && v <= len - 40; })[0];
-      if (at === undefined) return; put('kapcsolo', r, { on: 'fal', wall: o.wall, at: at }).pair = pair;
+      var box = ET.roomCore(ET.roomShape(r)), pair = ++n, spot; put('lampa', r, { on: 'mennyezet', x: Math.round(box.x + box.w / 2), y: Math.round(box.y + box.h / 2) }).pair = pair;
+      // az első ajtó mellé, ahol elfér, előbb a zár felőli oldalra; a WC-ben nem fér el az ajtó mellett, ott az oldalfalra
+      r.openings.filter(function (q) { return q.type === 'ajto'; }).some(function (o) {
+        return (o.hinge === 'jobb' ? [o.left - 300, o.left + o.width + 300] : [o.left + o.width + 300, o.left - 300]).some(function (v) {
+          var f = ET.newFitting(home, { kind: 'kapcsolo', room: r.id, on: 'fal', wall: o.wall, at: v }), len = r.walls.filter(function (w) { return w.id === o.wall; })[0].len; if (v < 40 || v > len - 40 || ET.fittingIssues(home, f).length) return false; spot = { wall: o.wall, at: v }; return true;
+        });
+      });
+      spot = spot || { wall: r.walls[3].id, at: r.walls[3].len - 500 }; put('kapcsolo', r, { on: 'fal', wall: spot.wall, at: spot.at }).pair = pair;
     });
     ET.addUnder(home, null);
     [['Nappali', 0, 600], ['Nappali', 3, 600], ['Nappali', 3, 4800], ['Háló', 1, 1900], ['Háló', 3, 1900], ['Szoba 1', 1, 1900], ['Szoba 1', 3, 1900], ['Szoba 2', 1, 600], ['Szoba 2', 3, 1800], ['Konyha', 3, 500], ['Konyha', 2, 1800], ['Fürdő', 1, 1800]].forEach(function (q) { wall('dugalj', q[0], q[1], q[2], q[0] === 'Fürdő' ? 1 : 3); });
