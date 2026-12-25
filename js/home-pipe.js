@@ -681,6 +681,24 @@
     var e = [c.a, c.b].map(function (id) { return ET.fittingById(home, id); }), two = e[0] && e[1] && e[0].room !== e[1].room;
     return e.map(function (f) { var r = f && home.rooms.filter(function (x) { return x.id === f.room; })[0]; return !f ? 'hiányzó szerelvény' : ET.fittingName(f) + (f.name && f.kind !== 'egyeb' ? ' „' + f.name + '”' : '') + (two && r ? ' (' + ET.roomLabel(home.rooms, r) + ')' : ''); }).join(' – ');
   };
+  /* Merre megy a táp a csöveken: { up: { szerelvény: a cső, amelyiken az elosztó felől jön }, from: { cső: az elosztó felőli vége }, mains: [{ id, rooms: ahová innen eljut, közelség szerint, n: hány cső }] az elosztóból induló csövek }.
+     Amelyik nem érhető el az elosztótól, az nincs benne; körbeérő nyomvonalnál a rövidebb (kevesebb csőből álló) út számít */
+  ET.pipeFlow = function (home) {
+    var out = { up: {}, from: {}, mains: [] }, board = ET.boardOf(home), at = [], links = {}, main = {}, seen = {}; if (!board) return out;
+    (home.pipes || []).forEach(function (c) { [c.a, c.b].forEach(function (id) { (links[id] = links[id] || []).push(c); }); }); at.push(board.id); seen[board.id] = true;
+    while (at.length) { var v = at.shift(); (links[v] || []).forEach(function (c) {
+      var to = c.a === v ? c.b : c.a, f = ET.fittingById(home, to), m; if (out.from[c.id] || !f) return; out.from[c.id] = v; m = v === board.id ? { id: c.id, rooms: [], n: 0 } : main[v]; if (v === board.id) out.mains.push(m); m.n++; if (m.rooms.indexOf(f.room) < 0) m.rooms.push(f.room);
+      if (!seen[to]) { seen[to] = true; main[to] = m; out.up[to] = c.id; at.push(to); }
+    }); }
+    return out;
+  };
+  // Egy cső útja: az elosztótól idáig, és minden, ami innen tovább megy. { pipes: { cső: true }, fits: { szerelvény: true } }
+  ET.pipeWay = function (home, id, flow) {
+    flow = flow || ET.pipeFlow(home); var out = { pipes: {}, fits: {} }, c = (home.pipes || []).filter(function (x) { return x.id === id; })[0], v, l; if (!c) return out;
+    function add(x) { out.pipes[x.id] = out.fits[x.a] = out.fits[x.b] = true; } function by(i) { return home.pipes.filter(function (x) { return x.id === i; })[0]; } add(c); v = flow.from[id]; if (!v) return out;
+    while (flow.up[v] && !out.pipes[flow.up[v]]) { v = flow.up[v]; add(by(v)); v = flow.from[v]; }
+    l = [flow.from[id] === c.a ? c.b : c.a]; while (l.length) { v = l.pop(); home.pipes.forEach(function (x) { if (flow.from[x.id] !== v || out.pipes[x.id]) return; add(x); l.push(x.a === v ? x.b : x.a); }); } return out;
+  };
   // „2 cső (Elosztószekrény – Dugalj; Dugalj – Mennyezeti lámpa)”, háromnál több esetén „és még …”
   ET.pipeSum = function (home, list) {
     return !list.length ? '' : list.length + ' cső (' + list.slice(0, 3).map(function (c) { return ET.pipeName(home, c); }).join('; ') + (list.length > 3 ? ' és még ' + (list.length - 3) : '') + ')';
