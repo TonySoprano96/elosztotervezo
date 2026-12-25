@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Villamos nyomvonal – különálló prototípus</title>
+<style>
+body{font:16px system-ui;background:#111827;color:#e5e7eb;margin:0;padding:24px;max-width:900px;margin:auto}
+h1{font-size:1.6rem}p{color:#cbd5e1}.panel{background:#1f2937;border:1px solid #475569;border-radius:12px;padding:18px;margin:18px 0}
+button{background:#f59e0b;color:#111827;border:0;border-radius:8px;padding:12px 18px;font-weight:700}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1220;padding:16px;border-radius:8px}
+svg{width:100%;height:auto;background:#0b1220;border-radius:8px}.pipe{stroke:#64748b;stroke-width:7;stroke-linecap:round}.path{stroke:#f59e0b;stroke-width:4;stroke-linecap:round}.node{fill:#e5e7eb}.label{fill:#e5e7eb;font:14px system-ui}
+small{color:#94a3b8}
+</style>
+</head>
+<body>
+<h1>Villamos vezetéknyomvonal – izolált próba</h1>
+<p>Ez egy külön kísérleti oldal. Nem tölti be az eredeti alkalmazás fájljait, és nem módosít semmilyen tervet.</p>
+<div class="panel">
+<h2>Minta alaprajzi csőhálózat</h2>
+<svg viewBox="0 0 600 230" role="img" aria-label="Elosztótábla csővel egy elágazóponthoz, majd lámpához és dugaljhoz">
+<line class="pipe" x1="70" y1="115" x2="280" y2="115"/><line class="pipe" x1="280" y1="115" x2="500" y2="55"/><line class="pipe" x1="280" y1="115" x2="500" y2="175"/>
+<line class="path" x1="70" y1="115" x2="280" y2="115"/><line class="path" x1="280" y1="115" x2="500" y2="55"/>
+<circle class="node" cx="70" cy="115" r="10"/><circle class="node" cx="280" cy="115" r="10"/><circle class="node" cx="500" cy="55" r="10"/><circle class="node" cx="500" cy="175" r="10"/>
+<text class="label" x="30" y="150">Elosztó</text><text class="label" x="240" y="150">Elágazás</text><text class="label" x="460" y="35">Lámpa</text><text class="label" x="455" y="205">Dugalj</text>
+</svg>
+<p>A sárga út az elosztótól a lámpáig tartó, kiszámított legrövidebb csőszakasz-sor.</p>
+<button id="run">Nyomvonalak kiszámítása</button>
+<pre id="result">Nyomd meg a gombot a próba futtatásához…</pre>
+</div>
+<small>Demóadatokkal működő prototípus. Nem szabványellenőrző, nem számol feszültségesést, keresztmetszetet vagy védelmet. Éles tervhez nem használható.</small>
+<script src="../js/home-wire-trace-experiment.js"></script>
+<script>
+document.getElementById("run").addEventListener("click",function(){
+const sample={pipes:[{id:"Tábla–elágazás",a:"board",b:"junction"},{id:"Elágazás–lámpa",a:"junction",b:"lamp"},{id:"Elágazás–dugalj",a:"junction",b:"socket"}]};
+const circuits=[{id:"Világítás",boardNode:"board",wireCount:3,targets:[{id:"Mennyezeti lámpa",node:"lamp"}]},{id:"Dugalj kör",boardNode:"board",wireCount:3,targets:[{id:"Dugalj",node:"socket"}]}];
+document.getElementById("result").textContent=JSON.stringify(window.traceWirePathsExperiment(sample,circuits),null,2);
+});
+</script>
+</body></html>
