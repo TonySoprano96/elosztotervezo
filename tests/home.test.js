@@ -1870,4 +1870,5 @@ t('Kötődoboz: a ténylegesen megadott vezetékek erei kézzel összeköthetők
   assert.deepStrictEqual(ET.boxCoreEnds(unknown, 'box'), [], 'vezetéklista nélkül az érkiosztás ismeretlen');
 });
 
-\nconsole.log(n + ' lakásteszt rendben.');
+
+console.log(n + ' lakásteszt rendben.');
