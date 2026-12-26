@@ -99,6 +99,15 @@ Nincs külső függőség és nincs fordítási lépés, sima HTML/CSS/JavaScrip
 
 A tervek fájlformátuma JSON (`*.elosztoterv.json`).
 
+## 3D vezetéknyomvonal API (fejlesztői)
+
+A kézzel rögzített kötődoboz-érösszekötéseken átvezető nyomvonal számítható és a 3D csőmodell geometriájához illeszthető:
+
+- `ET.traceBoxWire(home, pipeId, coreKey)`: elektromos folytonosság keresése a megadott ér kiindulásával, kizárólag explicit kötődoboz-kapcsolatokon át.
+- `ET.home3dWireTrace(home, model, pipeId, coreKey)`: a nyomvonal szegmenseihez visszaadja a 3D modell megfelelő csőrészeit (`parts`), a vezeték kézzel megadott szerepét (`role`) és a kötődobozok közti átmeneteket (`transitions`).
+
+Az API adatot szolgáltat a 3D kiemeléshez/követéshez; önmagában még nem ad hozzá kattintható érkijelölő felületet. A nem rögzített kötéseket és az L/N/PE szerepeket nem találja ki.
+
 ## Kipróbálás a saját gépen
 
 ```
