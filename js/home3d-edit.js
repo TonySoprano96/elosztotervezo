@@ -297,8 +297,8 @@
   }
 
   function down(x, y, type) {
-    var hit = touched(x, y), pen = type === 'pen'; held = null; if (!pen && !(hit && hit.id === api.picked())) return false; // ujjal, egérrel csak a kijelölt elem húzható, máshol forog a kép
-    if (hit) api.ready(); held = { x: x, y: y, px: x, py: y, id: hit && hit.id, part: hit && hit.part, on: false, dirty: false, touch: type !== 'mouse' }; return true;
+    var hit = touched(x, y), pen = type === 'pen', v = root.Home3D.view(), b = canvas().getBoundingClientRect(), point = hit && hit.kind === 'pipe' && v ? ET.home3dPipePointPick(api.home(), v.model, v.camera, x - b.left, y - b.top, 24) : null; held = null; if (!pen && !(hit && hit.id === api.picked())) return false; // ujjal, egérrel csak a kijelölt elem húzható, máshol forog a kép
+    if (hit) api.ready(); held = { x: x, y: y, px: x, py: y, id: hit && hit.id, part: hit && hit.part, pipePoint: point && point.pipe === hit.id ? point : null, on: false, dirty: false, touch: type !== 'mouse' }; return true;
   }
   function move(x, y) {
     if (!held || !held.id) return; held.px = x; held.py = y; held.dirty = true;
@@ -306,12 +306,18 @@
   }
   function begin() {
     var v = root.Home3D.view(), home = api.home(), b = canvas().getBoundingClientRect(); if (!v || v.moving) return false;
+    if (held.pipePoint) { held.base = home; held.box = b; held.home = null; held.to = held.was = JSON.stringify([held.pipePoint.x, held.pipePoint.y, held.pipePoint.z]); held.dx = held.x - b.left; held.dy = held.y - b.top; return held.on = true; }
     held.g = ET.home3dGrab(v.model, home, v.camera, held.id, held.part); if (!held.g) return false;
     held.base = home; held.box = b; held.home = null; held.to = held.was = JSON.stringify(held.g.from); held.dx = held.x - b.left - held.g.hold[0]; held.dy = held.y - b.top - held.g.hold[1]; return held.on = true;
   }
   // Képkockánként egyszer, és elengedéskor; ha az elem helye nem változott, új kép sem kell
   function step() {
-    var h = held, r, to; h.dirty = false; r = ET.home3dAim(h.g, h.px - h.box.left - h.dx, h.py - h.box.top - h.dy, api.snap()); if (!r) return true; to = JSON.stringify(r.to); h.res = r; if (to === h.to) return true;
+    var h = held, r, to; h.dirty = false;
+    if (h.pipePoint) { var v = root.Home3D.view(), ray = ET.home3dRay(v.camera, h.px - h.box.left, h.py - h.box.top), q = h.pipePoint, run = h.base.pipes.filter(function (c) { return c.id === q.pipe; })[0].runs[q.run], on = run.on, place = on === 'fal' ? ET.home3dOn(v.model, ray, { room: h.base.pipes.filter(function (c) { return c.id === q.pipe; })[0].runs[q.run].pts[q.i].room, wall: h.base.pipes.filter(function (c) { return c.id === q.pipe; })[0].runs[q.run].pts[q.i].wall }) : ET.home3dOn(v.model, ray, { room: h.base.pipes.filter(function (c) { return c.id === q.pipe; })[0].runs[q.run].pts[q.i].room, on: on === 'aljzat' ? 'padlo' : 'mennyezet' });
+      if (!place || place.inside === false) return true; var next = { x: place.x, y: place.y, z: place.z }; if (on === 'fal') { next.room = place.room; next.wall = place.wall; next.at = place.at; next.height = place.height; }
+      to = JSON.stringify(next); if (to === h.to) return true; h.home = ET.util.clone(h.base); if (!ET.dragPipePoint(h.home, q.pipe, q.point, next, v.model.lay).ok) return true;
+      if (!root.Home3D.move(h.home, { kind: 'cso', id: q.pipe, room: h.base.pipes.filter(function (c) { return c.id === q.pipe; })[0].runs[q.run].pts[q.i].room })) return false; h.to = to; h.res = next; return true; }
+    r = ET.home3dAim(h.g, h.px - h.box.left - h.dx, h.py - h.box.top - h.dy, api.snap()); if (!r) return true; to = JSON.stringify(r.to); h.res = r; if (to === h.to) return true;
     h.home = h.g.op ? ET.home3dPut(h.base, h.id, r.to, h.g.m.lay) : ET.home3dPlace(h.base, h.id, r.to);
     if (h.g.op && h.at !== r.to.wall) { h.at = r.to.wall; h.pair = pairText(ET.home3dPair(h.base, h.id, r.to), true); }
     if (!root.Home3D.move(h.home, { kind: h.g.kind === 'nyilas' ? 'nyilas' : 'szerelveny', id: h.id, room: r.to.room })) return false; h.to = to; return true;
@@ -320,7 +326,7 @@
   function up(x, y) {
     var h = held, ok; if (!h) return; if (!h.on) { held = null; if (!h.part) tap(h.x, h.y); return; }
     if (x !== h.px || y !== h.py) { h.px = x; h.py = y; h.dirty = true; } ok = !h.dirty || step(); if (!ok || h.to === h.was) { stop(); return; }
-    held = null; if (root.Home3D.drop()) api.drop(h.home, h.id, h.g.op ? h.res.to : null, h.pair ? pairText(ET.home3dPair(h.base, h.id, h.res.to)) : ''); else root.Home3D.cancel(); root.Home3D.ask();
+    held = null; if (root.Home3D.drop()) api.drop(h.home, h.pipePoint ? h.pipePoint.pipe : h.id, h.pipePoint ? null : h.g.op ? h.res.to : null, h.pair ? pairText(ET.home3dPair(h.base, h.id, h.res.to)) : ''); else root.Home3D.cancel(); root.Home3D.ask();
   }
   function tap(x, y) { var hit = touched(x, y); api.ready(); if (hit) api.open(hit.id, hit.room, hit.kind); else api.close(); root.Home3D.ask(); }
 
