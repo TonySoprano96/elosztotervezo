@@ -89,7 +89,7 @@
 
     // ---- A megállók: csomópontok és töréspontok ----
     function stop(f, kind, run, i, pt) {
-      var it = lay.rooms.filter(function (x) { return x.room.id === f.room; })[0], room = home.rooms.filter(function (x) { return x.id === f.room; })[0], wall = kind === 'fal';
+      var it = lay.rooms.filter(function (x) { return x.room.id === f.room; })[0], room = (Array.isArray(home.rooms) ? home.rooms : []).filter(function (x) { return x.id === f.room; })[0], wall = kind === 'fal';
       var p = it && ET.fittingPlace(it, wall ? { on: 'fal', wall: f.wall, at: f.at } : { on: 'mennyezet', x: f.x, y: f.y }), name = pt ? 'egy töréspont' : 'a csomópont (' + ET.fittingName(f) + ')', H = room ? room.height : null;
       var s = { kind: kind, run: run, i: i, id: f.id, node: !pt, item: it, H: H, side: wall ? sideOf(cx, f.wall) : null, x: p ? p.x : null, y: p ? p.y : null, z: null };
       s.z = wall ? f.height : kind === 'mennyezet' ? H : level(s, kind); stops.push(s);
