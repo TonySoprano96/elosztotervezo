@@ -1987,7 +1987,7 @@
       ready: function () { var f = document.activeElement; if (f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)) { f.blur(); ui.release(); ui.now(); } }, // az éppen írt érték előbb elmentődik
       drop: function (home, id, to, note) { // to: nyílás új helye és mérete (ET.home3dSet), note: mi lett a közös ajtó párjával
         if (to) { var k = picked(ui.plan()); if (note) ui.toast(note, 7000); change(to.room, function (r, p) { return ET.home3dSet(p.home, id, to); }); if (k && k.op === id) { k.id = to.room; k.bad = {}; k.why = {}; k.wait = {}; delete k.tap; near = null; } ui.release(); ui.now(); return; }
-        var s = ui.sheet(), f = ET.fittingById(home, id), e; pipeCommit(function (p) { p.home = home; return { ok: true }; }); if (s && s.ft === id) { s.id = f.room; s.bad = {}; s.why = {}; near = null; }
+        var s = ui.sheet(), f = ET.fittingById(home, id), e; pipeCommit(function (p) { p.home = home; return { ok: true }; }); if (!f) { ui.release(); ui.now(); return; } if (s && s.ft === id) { s.id = f.room; s.bad = {}; s.why = {}; near = null; }
         e = ET.fittingIssues(home, f).filter(function (x) { return x.level === 'error'; })[0]; if (e) ui.toast('Figyelem! ' + ET.fittingName(f) + ': ' + e.text, 6000); ui.release(); ui.now();
       }
     });
