@@ -73,7 +73,7 @@
     if (typeof ET.boxJoinNetwork === 'function') out.boxNetwork = ET.boxJoinNetwork(home);
     circuits(p).forEach(function (c) { var q = { id: c.dev.id, no: c.no, name: c.dev.circuit.name || '', dev: c.dev, color: color[c.dev.id], fits: [], pipes: [] }; out.list.push(q); out.by[q.id] = q; });
     (home.pipes || []).forEach(function (c) { out.pipes[c.id] = []; });
-    if (board && home.pipes && home.pipes.length) { if (!shapeOf) { lay = lay || ET.homeLayout(home.rooms, home.links); shapeOf = function (c) { return ET.pipeShape(home, c, lay); }; } best = ways(home, board, shapeOf); }
+    if (board && home.pipes && home.pipes.length) { if (!shapeOf) { lay = lay || ET.homeLayout(home.rooms || [], home.links || []); shapeOf = function (c) { return ET.pipeShape(home, c, lay); }; } best = ways(home, board, shapeOf); }
     all.forEach(function (f) {
       var c = f.circuit && out.by[f.circuit] || null, q = out.fits[f.id] = { circuit: c ? c.id : null, gone: !!f.circuit && !c, reach: !!best[f.id] || f === board, through: [] };
       if (f === board) return; if (c) c.fits.push(f.id); else if (ET.needsCircuit(f)) out.off.push(f.id); if (!q.reach && (c || ET.needsCircuit(f))) out.far.push(f.id);
