@@ -93,6 +93,38 @@
     return true;
   };
 
+
+  // Az explicit kötéseket hálózatként adja vissza. Egy csoporton belül minden ér
+  // ugyanahhoz az elektromos csomóponthoz tartozik; külön csoport között nincs kapcsolat.
+  // Nem talál ki kötést, és nem következtet a csőben futó erek funkciójára.
+  ET.boxJoinNetwork = function (home) {
+    var nodes = Object.create(null), groups = [], issues = [];
+    fittings(home).forEach(function (f) {
+      if (f.kind !== 'doboz' || !Array.isArray(f.joins)) return;
+      var valid = Object.create(null);
+      ET.boxCoreEnds(home, f.id).forEach(function (x) { valid[x.end] = x; });
+      normalizeJoins(f.joins).forEach(function (join, i) {
+        var group = { box: f.id, index: i, ends: [], roles: Object.create(null) };
+        join.forEach(function (end) {
+          if (!valid[end]) { issues.push({ code: 'ervenytelen-er', box: f.id, end: end }); return; }
+          if (nodes[end]) issues.push({ code: 'tobbszor-kotott-er', box: f.id, end: end, other: nodes[end] });
+          nodes[end] = group;
+          group.ends.push(end);
+          var role = valid[end].role;
+          if (role) (group.roles[role] = group.roles[role] || []).push(end);
+        });
+        if (group.ends.length > 1) groups.push(group);
+      });
+    });
+    return { groups: groups, nodes: nodes, issues: issues };
+  };
+
+  ET.boxCoreConnected = function (home, endA, endB) {
+    if (typeof endA !== 'string' || typeof endB !== 'string') return false;
+    var network = ET.boxJoinNetwork(home), a = network.nodes[endA], b = network.nodes[endB];
+    return !!a && a === b;
+  };
+
   // Cső vagy ér törlése után futtatható: csak a már nem létező végeket takarítja.
   ET.keepBoxJoins = function (home) {
     var n = 0;
