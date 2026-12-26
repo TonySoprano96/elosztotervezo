@@ -24,7 +24,7 @@
    ET.home3dPut(home, id, to, eredeti elrendezés) → ugyanez másolaton, az igazodó szobákkal; húzás közben ennek a képe látszik. */
 (function (root) {
   'use strict';
-  var ET = root.ET, GRIP = 46, LOCK = 12, LOCK_MOST = 26, STICK = 32, FLAT = .35, EDGE = .25, RIM = 18;
+  var ET = root.ET, GRIP = 46, LOCK = 12, LOCK_MOST = 26, STICK = 32, FLAT = .35, EDGE = .25, RIM = 18, wireTrace = null;
 
   function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
   function minus(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
@@ -328,7 +328,22 @@
     if (x !== h.px || y !== h.py) { h.px = x; h.py = y; h.dirty = true; } ok = !h.dirty || step(); if (!ok || h.to === h.was) { stop(); return; }
     held = null; if (root.Home3D.drop()) api.drop(h.home, h.pipePoint ? h.pipePoint.pipe : h.id, h.pipePoint ? null : h.g.op ? h.res.to : null, h.pair ? pairText(ET.home3dPair(h.base, h.id, h.res.to)) : ''); else root.Home3D.cancel(); root.Home3D.ask();
   }
-  function tap(x, y) { var hit = touched(x, y); api.ready(); if (hit) api.open(hit.id, hit.room, hit.kind); else api.close(); root.Home3D.ask(); }
+  function traceCore(pipe, current) {
+    var cores = [], wires = Array.isArray(pipe.wires) ? pipe.wires : [];
+    wires.forEach(function (w) { if (!w || !Number.isInteger(w.n) || w.n < 1 || typeof w.cs !== 'number') return; for (var i = 0; i < w.n; i++) cores.push(String(w.cs) + ':' + i); });
+    if (!cores.length) return null; var at = current ? cores.indexOf(current) : -1; return cores[(at + 1) % cores.length];
+  }
+  function tap(x, y) {
+    var hit = touched(x, y), home = api.home(), pipe, core;
+    api.ready();
+    if (hit && hit.kind === 'pipe') {
+      pipe = (home.pipes || []).filter(function (c) { return c.id === hit.id; })[0];
+      core = pipe && traceCore(pipe, wireTrace && wireTrace.pipe === pipe.id ? wireTrace.core : null);
+      wireTrace = core ? { pipe: pipe.id, core: core } : null;
+      if (hit.id === api.picked()) api.open(hit.id, hit.room, hit.kind); else api.open(hit.id, hit.room, hit.kind);
+    } else { wireTrace = null; if (hit) api.open(hit.id, hit.room, hit.kind); else api.close(); }
+    root.Home3D.ask();
+  }
 
   function pairText(p, live) {
     if (!p) return ''; var name = ET.roomLabel(api.home().rooms, p.room); if (p.how === 'bont') return live ? 'Az összekötés megszűnik' : 'Az összekötés megszűnt, a túloldali ajtó a helyén maradt (' + name + ').';
@@ -338,13 +353,13 @@
   // ---- A kép fölött: a kijelölés, a távolságok és a kis menü ---- csak azt írja át, ami változott
   function set(e, k, v) { if (e['h3' + k] === v) return; e['h3' + k] = v; if (k === 'html') e.innerHTML = v; else if (k === 'hidden') e.style.display = v ? 'none' : ''; else if (k === 'move') e.style.transform = v; else e.setAttribute(k, v); }
   function layer(host) {
-    if (drawn.host === host) return drawn; drawn = { host: host, svg: document.createElementNS(NS, 'svg'), tip: document.createElement('div'), menu: document.createElement('div') };
-    ['aid', 'snap', 'halo', 'ring'].forEach(function (c) { var p = drawn[c] = document.createElementNS(NS, 'path'); p.setAttribute('class', 'h3-' + c); drawn.svg.appendChild(p); });
+    if (drawn.host === host) return drawn; drawn = { host: host, svg: document.createElementNS(NS, 'svg'), tip: document.createElement('div'), menu: document.createElement('div'), traceTip: document.createElement('div') };
+    ['aid', 'snap', 'halo', 'ring', 'wire-trace'].forEach(function (c) { var p = drawn[c] = document.createElementNS(NS, 'path'); p.setAttribute('class', 'h3-' + c); drawn.svg.appendChild(p); });
     drawn.grips = {}; ['bal', 'jobb', 'teteje', 'alja'].forEach(function (k) {
       var g = drawn.grips[k] = document.createElementNS(NS, 'g'); g.setAttribute('class', 'h3-grip'); g.setAttribute('data-part', k); g.innerHTML = '<path class="lead"/><g><circle r="' + KNOB + '"/><path d="M-6.5 0H6.5M-3 -3.5L-6.5 0L-3 3.5M3 -3.5L6.5 0L3 3.5"/></g>'; drawn.svg.appendChild(g);
     });
-    drawn.svg.setAttribute('class', 'h3-ink'); drawn.svg.setAttribute('aria-hidden', 'true'); drawn.tip.className = 'h3-tip'; drawn.menu.className = 'hd-menu'; drawn.menu.setAttribute('role', 'group'); drawn.menu.setAttribute('aria-label', 'A kijelölt elem műveletei');
-    [drawn.svg, drawn.menu, drawn.tip].forEach(function (e) { host.appendChild(e); }); return drawn;
+    drawn.svg.setAttribute('class', 'h3-ink'); drawn.svg.setAttribute('aria-hidden', 'true'); drawn.tip.className = 'h3-tip'; drawn.traceTip.className = 'h3-tip h3-wire-tip'; drawn.traceTip.setAttribute('aria-live', 'polite'); drawn.menu.className = 'hd-menu'; drawn.menu.setAttribute('role', 'group'); drawn.menu.setAttribute('aria-label', 'A kijelölt elem műveletei');
+    [drawn.svg, drawn.menu, drawn.tip, drawn.traceTip].forEach(function (e) { host.appendChild(e); }); return drawn;
   }
   function one(v) { return v.toFixed(1); }
   function line(cam, a, b) { var p = ET.home3dSpot(cam, a), q = ET.home3dSpot(cam, b); return p && q ? 'M' + one(p[0]) + ' ' + one(p[1]) + 'L' + one(q[0]) + ' ' + one(q[1]) : ''; }
@@ -378,6 +393,13 @@
   function paint(v, busy) {
     var host = document.querySelector('.h3-over'); if (!host) return; var L = layer(host), h = held && held.on && held.res ? held : null, id = h ? h.id : api.picked(), o = id && ET.home3dOutline(v.model, v.camera, id), W = v.camera.w, H = v.camera.h, home = h ? h.home || h.base : id && api.home(), f = id && ET.fittingById(home, id), op = o && !f && openingOf(v.model, home, id), bad = f ? badOf(home, f) : op ? badOpening(op) : null, grips = op ? ET.home3dGrips(v.model, home, v.camera, id) : [], hard, g, d, x, y, s, html, at;
     set(L.svg, 'class', 'h3-ink' + (bad ? ' bad' : '')); d = o ? ringOf(o) : ''; set(L.halo, 'd', d); set(L.ring, 'd', d); g = h ? guides(v, h) : ['', '']; set(L.aid, 'd', g[0]); set(L.snap, 'd', g[1]);
+    var traceD = '', traceText = '';
+    if (wireTrace && home) {
+      var trace = ET.home3dWireTrace(home, v.model, wireTrace.pipe, wireTrace.core), count = trace.parts.length;
+      traceD = trace.parts.map(function (p) { var a = ET.home3dSpot(v.camera, [p.from.x, p.from.y, p.from.z]), b = ET.home3dSpot(v.camera, [p.to.x, p.to.y, p.to.z]); return a && b ? 'M' + one(a[0]) + ' ' + one(a[1]) + 'L' + one(b[0]) + ' ' + one(b[1]) : ''; }).join('');
+      traceText = 'Ér nyomvonal · ' + wireTrace.pipe + ' / ' + wireTrace.core + (count ? ' · ' + count + ' látható csőszakasz' : ' · nincs megjeleníthető szakasz') + (trace.issues.length ? ' · hiányos kötési adat' : '') + ' — koppints a csőre az ér váltásához';
+    }
+    set(L['wire-trace'], 'd', traceD); set(L.traceTip, 'hidden', !traceText); if (traceText) set(L.traceTip, 'html', esc(traceText)); set(L.traceTip, 'move', 'translate(12px,12px)');
     Object.keys(L.grips).forEach(function (k) { // húzás közben csak a húzott él pontja, a valódi helyén
       var e = L.grips[k], q = (!h || h.part === k) && grips.filter(function (x) { return x.part === k; })[0], a = q && h ? q.px : q && q.x, b = q && h ? q.py : q && q.y; set(e, 'hidden', !q); if (!q) return; set(e, 'class', 'h3-grip' + (h ? ' on' : ''));
       set(e.lastChild, 'transform', 'translate(' + one(a) + ' ' + one(b) + ') rotate(' + one(q.turn) + ')'); set(e.firstChild, 'd', Math.hypot(a - q.px, b - q.py) > 2 ? 'M' + one(a) + ' ' + one(b) + 'L' + one(q.px) + ' ' + one(q.py) : '');
