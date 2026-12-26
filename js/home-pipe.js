@@ -259,7 +259,7 @@
   ET.pipeSpot = function (lay, s) { var it = s && itemOf(lay, s.room); return it ? ET.fittingPlace(it, s.on === 'fal' ? s : { on: 'mennyezet', x: s.x, y: s.y }) : null; };
   // A megállók sorban, a két csomóponttal; a hiányzó vég kimarad
   ET.pipeStops = function (home, c) {
-    var A = ET.fittingById(home, c.a), B = ET.fittingById(home, c.b), list = c.runs.reduce(function (l, r) { return l.concat(r.pts.map(function (q) { return Object.assign({}, q, { on: r.on }); })); }, []);
+    var A = ET.fittingById(home, c.a), B = ET.fittingById(home, c.b), runs = Array.isArray(c.runs) ? c.runs : [], list = runs.reduce(function (l, r) { return l.concat(r.pts.map(function (q) { return Object.assign({}, q, { on: r.on }); })); }, []);
     return (A ? [A] : []).concat(list, B ? [B] : []);
   };
   /* A rajz p pontjához tartozó hely az on felületen: { room, wall, at } vagy { room, x, y }, és { guides: [{ axis, at }] az igazodás vonalai }; null: nincs a közelében szoba.
