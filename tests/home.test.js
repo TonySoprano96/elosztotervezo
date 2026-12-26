@@ -1744,7 +1744,7 @@ t('Csőtelítettség: vegyesen arányosan összeadva; a jóváhagyott 96%-os pé
 t('Vezetékek a csövön: a régi terv változatlan, a hibás tétel megnyitáskor törlődik; szerkesztéskor és szobamásoláskor megmarad', () => {
   const at = more => opened(PH([{ ...PP('p', 'e', 'd1', RN('aljzat')), size: 25, ...more }])).home.pipes[0], old = PH([{ ...PP('p', 'e', 'd1', RN('aljzat')), size: 20 }]); assert.strictEqual(JSON.stringify(opened(copy(old)).home), JSON.stringify(old)); assert(!('wires' in at({})));
   for (const bad of [null, 'x', 3, {}, [], [null], [{}], W([0, 2.5]), W([-1, 2.5]), W([1.5, 2.5]), W([201, 2.5]), W([3, 3]), W([3, null]), W([null, 2.5]), W([true, 2.5]), W(['', 2.5]), W([[3], 2.5])]) { const c = at({ wires: bad, offer: W([3, 2.5]) }); assert(!('wires' in c) && !('offer' in c), JSON.stringify(bad)); assert.strictEqual(c.size, 25); }
-  assert.deepStrictEqual(at({ wires: W([4, 2.5], [0, 4], [2, 1.5], [2, 2.5]) }).wires, W([2, 1.5], [6, 2.5])); assert.deepStrictEqual(at({ wires: W(['3', '2,5']) }).wires, W([3, 2.5])); assert(!('offer' in at({ wires: W([3, 2.5]), offer: 'x' })));
+  assert.deepStrictEqual(at({ wires: W([4, 2.5], [0, 4], [2, 1.5], [2, 2.5]) }).wires, W([2, 1.5], [6, 2.5])); assert.deepStrictEqual(at({ wires: W(['3', '2,5']) }).wires, W([3, 2.5])); assert(!('offer' in at({ wires: [{ n: 3, cs: 2.5 }], offer: 'x' })));
   const h = PH([{ ...PP('p', 'd1', 'd2', RN('fal')), size: 25, wires: W([3, 2.5]), offer: W([3, 2.5]) }]); assert.strictEqual(JSON.stringify(opened(copy(h)).home), JSON.stringify(h)); ET.setPipeHeight(h, 'p', { height: 2300 }); assert.deepStrictEqual(h.pipes[0].wires, W([3, 2.5]));
   const c = ET.copyRoom(h.rooms[0]); h.rooms.push(c); ET.copyFittings(h, h.rooms[0], c); assert.deepStrictEqual(h.pipes[1].wires, W([3, 2.5])); assert.notStrictEqual(h.pipes[1].wires, h.pipes[0].wires); assert(!('offer' in h.pipes[1]), 'a másolatnak nincs köre, így nincs mitől eltérnie');
   const g = PH([PP('p', 'e', 'd1', RN('aljzat'))]), w = () => g.pipes[0].wires; assert(ET.addWires(g, 'p', 2.5, 3)); assert(ET.addWires(g, 'p', 1.5, 1)); assert.deepStrictEqual(w(), W([1, 1.5], [3, 2.5])); assert(!ET.setWires(g, 'p', 2.5, 3), 'változás nélkül'); assert(ET.addWires(g, 'p', 1.5, -1)); assert.deepStrictEqual(w(), W([3, 2.5])); assert(!ET.addWires(g, 'p', 3, 1)); assert(ET.setWires(g, 'p', 2.5, 0)); assert(!('wires' in g.pipes[0])); assert(!ET.addWires(g, 'nincs', 2.5, 1));
@@ -1847,6 +1847,8 @@ t('Kötődoboz: a ténylegesen megadott vezetékek erei kézzel összeköthetők
   const a = 'feed|2.5:0', b = 'branch|2.5:0', c = 'feed|2.5:1';
   assert(ET.joinBoxCores(h, 'box', a, b));
   assert.deepStrictEqual(ET.boxJoins(h, 'box'), [[a, b]]);
+  assert(ET.boxCoreConnected(h, a, b), 'az explicit kötés hálózati kapcsolatként lekérdezhető');
+  assert(!ET.boxCoreConnected(h, a, 'branch|2.5:1'), 'a másik ér nincs automatikusan összekötve');
   assert(ET.joinBoxCores(h, 'box', b, c));
   assert.deepStrictEqual(ET.boxJoins(h, 'box'), [[a, b, c]], 'a két meglévő kötés egy csoportba olvad');
   assert(!ET.joinBoxCores(h, 'box', a, c), 'ugyanazon kötés újra nem változtat');
@@ -1858,7 +1860,7 @@ t('Kötődoboz: a ténylegesen megadott vezetékek erei kézzel összeköthetők
   assert(ET.dropBoxJoin(h, 'box', 0));
   assert(!('joins' in h.fittings[0]));
   assert(ET.joinBoxCores(h, 'box', a, b));
-  h.pipes[0].wires = W([2, 2.5]);
+  h.pipes[0].wires = [{ n: 2, cs: 2.5 }];
   assert.strictEqual(ET.keepBoxJoins(h), 1, 'a törölt érhez tartozó kötés eltűnik');
   assert.deepStrictEqual(ET.boxJoins(h, 'box'), []);
   assert(!ET.joinBoxCores(h, 'board', a, b), 'nem kötődobozhoz nem lehet kötni');
