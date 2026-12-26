@@ -1862,7 +1862,7 @@ t('Kötődoboz: a ténylegesen megadott vezetékek erei kézzel összeköthetők
   assert(ET.dropBoxJoin(h, 'box', 0));
   assert(!('joins' in h.fittings[0]));
   assert(ET.joinBoxCores(h, 'box', a, b));
-  h.pipes[0].wires = [{ n: 2, cs: 2.5 }];
+  h.pipes[0].wires = [{ n: 2, cs: 1.5 }];
   assert.strictEqual(ET.keepBoxJoins(h), 1, 'a törölt érhez tartozó kötés eltűnik');
   assert.deepStrictEqual(ET.boxJoins(h, 'box'), []);
   assert(!ET.joinBoxCores(h, 'board', a, b), 'nem kötődobozhoz nem lehet kötni');
