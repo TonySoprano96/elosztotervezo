@@ -351,6 +351,26 @@
   ET.home3dPipes = function (home, only) { var t = pipeSet(home, only); return { parts: t.parts, issues: t.issues }; };
   // A teljes modell csövekkel: az ET.home3d eredménye, benne pipes: az ET.home3dPipes részei, tubes: a pipeSet teljes eredménye
   ET.home3dHome = function (home, only) { var m = ET.home3d(home.rooms, home.links, only, home.fittings); m.boxNetwork = typeof ET.boxJoinNetwork === 'function' ? ET.boxJoinNetwork(home) : { groups: [], nodes: Object.create(null), issues: [] }; if (only) m.boxNetwork.groups = m.boxNetwork.groups.filter(function (g) { var f = ET.fittingById(home, g.box); return f && f.room === only; }); return addPipes(m, pipeSet(home, only, null, m.lay)); };
+  // Egy kiválasztott, ténylegesen megadott ér 3D-s nyomvonala. A geometria a már
+  // kirajzolt csőmodellből jön, az elektromos folytonosságot az explicit dobozkötés adja.
+  // Nem színez automatikusan és nem következtet a vezeték szerepére; a nézet/UI dönt a megjelenítésről.
+  ET.home3dWireTrace = function (home, model, pipeId, coreKey) {
+    if (!home || !model || typeof ET.traceBoxWire !== 'function') return { segments: [], parts: [], transitions: [], issues: [{ code: 'wire-trace-unavailable' }] };
+    var trace = ET.traceBoxWire(home, pipeId, coreKey), roles = Object.create(null), parts = [];
+    ET.boxCoreEnds(home, ET.fittingById(home, pipeId) && ET.fittingById(home, pipeId).a).concat(
+      ET.boxCoreEnds(home, ET.fittingById(home, pipeId) && ET.fittingById(home, pipeId).b)
+    ).forEach(function (x) { roles[x.end] = x.role; });
+    trace.segments.forEach(function (s) {
+      var role = null, ends = [];
+      ET.boxCoreEnds(home, ET.fittingById(home, s.pipe) && ET.fittingById(home, s.pipe).a).concat(
+        ET.boxCoreEnds(home, ET.fittingById(home, s.pipe) && ET.fittingById(home, s.pipe).b)
+      ).forEach(function (x) { if (x.pipe === s.pipe && x.end === s.pipe + '|' + s.core) { role = x.role; ends.push(x); } });
+      model.pipes.filter(function (p) { return p.pipe === s.pipe; }).forEach(function (p) {
+        parts.push({ pipe: p.pipe, leg: p.leg, on: p.on, from: p.from, to: p.to, core: s.core, role: role, selected: true });
+      });
+    });
+    return { segments: trace.segments, parts: parts, transitions: trace.transitions, issues: trace.issues };
+  };
   function addPipes(m, t) { m.tubes = t; m.pipes = t.parts; m.issues = m.issues.filter(function (e) { return e.what !== 'pipe'; }).concat(t.issues); return m; }
 
   /* A fal láthatósága: 1 = tömör, kisebb = áttetsző. key: a fal iránya (grid.keys), dir: a néző vízszintes nézésiránya (egységvektor),
