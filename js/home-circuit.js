@@ -66,8 +66,8 @@
        pipes: { cső: [körök] } a kör száma szerint; üres, ha nem megy rajta egy sem
        off:   [a körhöz nem rendelt szerelvények], far: [amelyik nem ér el az elosztóig] – az elosztó és a kör nélküli doboz nincs köztük */
   ET.homeCircuits = function (p, lay, shapeOf) {
-    var home = p.home, out = { on: !!home && ET.hasCircuits(home), list: [], by: Object.create(null), fits: Object.create(null), pipes: Object.create(null), off: [], far: [], board: null }, color, best = {}, board, all;
-    if (!home) return out; color = ET.circuitColors(p); all = ET.fittings(home); board = out.board = ET.boardOf(home) || null;
+    var home = p.home, out = { on: !!home && ET.hasCircuits(home), list: [], by: Object.create(null), fits: Object.create(null), pipes: Object.create(null), off: [], far: [], board: null, boxNetwork: { groups: [], nodes: Object.create(null), issues: [] } }, color, best = {}, board, all;
+    if (!home) return out; color = ET.circuitColors(p); all = ET.fittings(home); board = out.board = ET.boardOf(home) || null;\n    // Az explicit kötődoboz-érkapcsolatok külön hálózatként érhetők el a körszámítás mellett.\n    // Nem helyettesítik a fizikai csőútvonalat, és nem hoznak létre automatikus kötést.\n    if (typeof ET.boxJoinNetwork === 'function') out.boxNetwork = ET.boxJoinNetwork(home);
     circuits(p).forEach(function (c) { var q = { id: c.dev.id, no: c.no, name: c.dev.circuit.name || '', dev: c.dev, color: color[c.dev.id], fits: [], pipes: [] }; out.list.push(q); out.by[q.id] = q; });
     (home.pipes || []).forEach(function (c) { out.pipes[c.id] = []; });
     if (board && home.pipes && home.pipes.length) { if (!shapeOf) { lay = lay || ET.homeLayout(home.rooms, home.links); shapeOf = function (c) { return ET.pipeShape(home, c, lay); }; } best = ways(home, board, shapeOf); }
