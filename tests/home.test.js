@@ -1848,6 +1848,7 @@ t('Kötődoboz: a ténylegesen megadott vezetékek erei kézzel összeköthetők
   assert(ET.joinBoxCores(h, 'box', a, b));
   assert.deepStrictEqual(ET.boxJoins(h, 'box'), [[a, b]]);
   assert(ET.boxCoreConnected(h, a, b), 'az explicit kötés hálózati kapcsolatként lekérdezhető');
+  const model3d = ET.home3dHome({ rooms: [], fittings: h.fittings, pipes: h.pipes }, null); assert.strictEqual(model3d.boxNetwork.groups.length, 1); assert(model3d.boxNetwork.nodes[a]);
   assert(!ET.boxCoreConnected(h, a, 'branch|2.5:1'), 'a másik ér nincs automatikusan összekötve');
   const circuitsView = ET.homeCircuits(plan(h)); assert.strictEqual(circuitsView.boxNetwork.groups.length, 1); assert(circuitsView.boxNetwork.nodes[a]); assert.strictEqual(circuitsView.boxNetwork.issues.length, 0);
   assert(ET.joinBoxCores(h, 'box', b, c));
