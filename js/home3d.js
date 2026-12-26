@@ -588,6 +588,25 @@
     return { r: r, u: u, c: c, T: T, d: dist, near: Math.max(150, dist - R * 2.6), fo: FO, w: w, h: h, mm: 2 * dist / FO / h, sp: sp, dir: { x: -sy, y: -cy }, flat: cp, L: [-.8 * cy + .45 * sy, .8 * sy + .45 * cy, 0] };
   };
   ET.home3dSpot = function (v, p) { var q = [p[0] - v.T[0], p[1] - v.T[1], p[2] - v.T[2]], z = v.d - dot(v.c, q); return z < v.near ? null : [v.w / 2 + dot(v.r, q) * v.fo * v.h / z / 2, v.h / 2 - dot(v.u, q) * v.fo * v.h / z / 2]; };
+
+  /* A 3D nézetben a ténylegesen tárolt cső-töréspontok képernyőbeli kiválasztása.
+     Nem a cső középvonalára illeszt: csak az azonosítóval rendelkező, szerkeszthető pontot adja vissza.
+     { pipe, point, run, i, x, y, z, distance } vagy null. */
+  ET.home3dPipePointPick = function (home, model, cam, sx, sy, radius) {
+    var best = null, limit = typeof radius === 'number' ? radius : 18;
+    (home.pipes || []).forEach(function (c) {
+      c.runs.forEach(function (r, run) {
+        r.pts.forEach(function (q, i) {
+          var p = ET.pipeShape(home, c, model.lay).pts.filter(function (x) { return x.id === q.id; })[0], spot;
+          if (!p || p.x === null || p.y === null || p.z === null) return;
+          spot = ET.home3dSpot(cam, [p.x, p.y, p.z]); if (!spot) return;
+          var d = Math.hypot(spot[0] - sx, spot[1] - sy);
+          if (d <= limit && (!best || d < best.distance)) best = { pipe: c.id, point: q.id, run: run, i: i, x: p.x, y: p.y, z: p.z, distance: d };
+        });
+      });
+    });
+    return best;
+  };
   ET.home3dRay = function (v, sx, sy) {
     var k = 2 / (v.fo * v.h), a = (sx - v.w / 2) * k, b = (v.h / 2 - sy) * k, l = Math.sqrt(1 + a * a + b * b);
     return { o: [0, 1, 2].map(function (i) { return v.T[i] + v.c[i] * v.d; }), d: [0, 1, 2].map(function (i) { return (v.r[i] * a + v.u[i] * b - v.c[i]) / l; }), near: v.near * l, far: (2 * v.d - v.near) * l };
