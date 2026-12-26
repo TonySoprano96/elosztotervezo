@@ -356,15 +356,13 @@
   // Nem színez automatikusan és nem következtet a vezeték szerepére; a nézet/UI dönt a megjelenítésről.
   ET.home3dWireTrace = function (home, model, pipeId, coreKey) {
     if (!home || !model || typeof ET.traceBoxWire !== 'function') return { segments: [], parts: [], transitions: [], issues: [{ code: 'wire-trace-unavailable' }] };
-    var trace = ET.traceBoxWire(home, pipeId, coreKey), roles = Object.create(null), parts = [];
-    ET.boxCoreEnds(home, ET.fittingById(home, pipeId) && ET.fittingById(home, pipeId).a).concat(
-      ET.boxCoreEnds(home, ET.fittingById(home, pipeId) && ET.fittingById(home, pipeId).b)
-    ).forEach(function (x) { roles[x.end] = x.role; });
+    var trace = ET.traceBoxWire(home, pipeId, coreKey), parts = [];
     trace.segments.forEach(function (s) {
-      var role = null, ends = [];
-      ET.boxCoreEnds(home, ET.fittingById(home, s.pipe) && ET.fittingById(home, s.pipe).a).concat(
-        ET.boxCoreEnds(home, ET.fittingById(home, s.pipe) && ET.fittingById(home, s.pipe).b)
-      ).forEach(function (x) { if (x.pipe === s.pipe && x.end === s.pipe + '|' + s.core) { role = x.role; ends.push(x); } });
+      var role = null, f = ET.fittingById(home, s.pipe);
+      if (f) ET.boxCoreEnds(home, f.a).concat(ET.boxCoreEnds(home, f.b)).some(function (x) {
+        if (x.pipe === s.pipe && x.end === s.pipe + '|' + s.core) { role = x.role; return true; }
+        return false;
+      });
       model.pipes.filter(function (p) { return p.pipe === s.pipe; }).forEach(function (p) {
         parts.push({ pipe: p.pipe, leg: p.leg, on: p.on, from: p.from, to: p.to, core: s.core, role: role, selected: true });
       });
