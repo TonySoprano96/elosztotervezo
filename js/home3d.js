@@ -595,9 +595,11 @@
   ET.home3dPipePointPick = function (home, model, cam, sx, sy, radius) {
     var best = null, limit = typeof radius === 'number' ? radius : 18;
     (home.pipes || []).forEach(function (c) {
+      var shape = ET.pipeShape(home, c, model.lay), points = Object.create(null);
+      shape.pts.forEach(function (p) { points[p.id] = p; });
       c.runs.forEach(function (r, run) {
         r.pts.forEach(function (q, i) {
-          var p = ET.pipeShape(home, c, model.lay).pts.filter(function (x) { return x.id === q.id; })[0], spot;
+          var p = points[q.id], spot;
           if (!p || p.x === null || p.y === null || p.z === null) return;
           spot = ET.home3dSpot(cam, [p.x, p.y, p.z]); if (!spot) return;
           var d = Math.hypot(spot[0] - sx, spot[1] - sy);
