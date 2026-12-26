@@ -282,7 +282,7 @@
   function metres(mm) { return (mm / 1000).toFixed(mm % 10 ? 3 : 2).replace('.', ',') + ' m'; }
   function upper(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
   function canvas() { return document.querySelector('.h3-view canvas'); }
-  function under(x, y) { var v = root.Home3D.view(), b = canvas().getBoundingClientRect(), p = v && ET.home3dPick(v.model, v.camera, x - b.left, y - b.top, { hidden: v.hidden }); return p && (p.kind === 'szerelveny' || p.kind === 'nyilas') ? p : null; }
+  function under(x, y) { var v = root.Home3D.view(), b = canvas().getBoundingClientRect(), p = v && ET.home3dPick(v.model, v.camera, x - b.left, y - b.top, { hidden: v.hidden }); return p && (p.kind === 'szerelveny' || p.kind === 'nyilas' || p.kind === 'cso') ? p : null; }
   function gripsOf(v, id) { return v && id ? ET.home3dGrips(v.model, api.home(), v.camera, id) : []; }
   /* Mi van az ujj alatt: { id, room, kind, part }, vagy null. Előbb a kijelölt nyílás fogópontja (a szerelvény, amelyiken az ujj pontosan rajta áll, megelőzi, ha nem magán a ponton van), azután a pontos találat,
      végül a kijelölt nyílás közepe: a kicsire zsugorodott is megfogható. A közös ajtónak az a szobája számít, amelyik felől látszik */
@@ -292,7 +292,7 @@
       gripsOf(v, id).forEach(function (g) { var d = Math.hypot(b.left + g.x - x, b.top + g.y - y); if (d <= 22 && (!near || d < near.d)) near = { d: d, part: g.part }; }); if (near && !(sure && near.d > KNOB)) return { id: id, room: q.room.id, kind: 'nyilas', part: near.part };
       c = ET.home3dSpot(v.camera, edgeAt(q, null).p); if (!sure && (hit && hit.item === q.row || c && Math.hypot(b.left + c[0] - x, b.top + c[1] - y) <= 22)) return { id: id, room: q.room.id, kind: 'nyilas', part: null };
     }
-    if (!hit) return null; if (hit.kind === 'nyilas' && hit.item.twin && !v.model.only) { s = sideOf(v.model, hit.item.room, hit.item.wall); t = ET.twinOf(api.home(), hit.id); if (s && t && facing(s, ET.home3dRay(v.camera, x - b.left, y - b.top)) < 0) return { id: t.opening.id, room: t.room.id, kind: 'nyilas', part: null }; }
+    if (!hit) return null; if (hit.kind === 'cso') return { id: hit.id, room: hit.room, kind: 'pipe', part: null }; if (hit.kind === 'nyilas' && hit.item.twin && !v.model.only) { s = sideOf(v.model, hit.item.room, hit.item.wall); t = ET.twinOf(api.home(), hit.id); if (s && t && facing(s, ET.home3dRay(v.camera, x - b.left, y - b.top)) < 0) return { id: t.opening.id, room: t.room.id, kind: 'nyilas', part: null }; }
     return { id: hit.id, room: hit.item.room, kind: hit.kind, part: null };
   }
 
