@@ -350,7 +350,7 @@
   }
   ET.home3dPipes = function (home, only) { var t = pipeSet(home, only); return { parts: t.parts, issues: t.issues }; };
   // A teljes modell csövekkel: az ET.home3d eredménye, benne pipes: az ET.home3dPipes részei, tubes: a pipeSet teljes eredménye
-  ET.home3dHome = function (home, only) { var m = ET.home3d(home.rooms, home.links, only, home.fittings); return addPipes(m, pipeSet(home, only, null, m.lay)); };
+  ET.home3dHome = function (home, only) { var m = ET.home3d(home.rooms, home.links, only, home.fittings); m.boxNetwork = typeof ET.boxJoinNetwork === 'function' ? ET.boxJoinNetwork(home) : { groups: [], nodes: Object.create(null), issues: [] }; if (only) m.boxNetwork.groups = m.boxNetwork.groups.filter(function (g) { var f = ET.fittingById(home, g.box); return f && f.room === only; }); return addPipes(m, pipeSet(home, only, null, m.lay)); };
   function addPipes(m, t) { m.tubes = t; m.pipes = t.parts; m.issues = m.issues.filter(function (e) { return e.what !== 'pipe'; }).concat(t.issues); return m; }
 
   /* A fal láthatósága: 1 = tömör, kisebb = áttetsző. key: a fal iránya (grid.keys), dir: a néző vízszintes nézésiránya (egységvektor),
