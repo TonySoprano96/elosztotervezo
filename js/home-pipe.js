@@ -81,7 +81,7 @@
          'nyilas'    (error): ajtón, ablakon, átjárón megy át a falban; hiányzó magasságnál csak warn */
   ET.pipeShape = function (home, pipe, lay) {
     lay = lay || layout(home);
-    var out = { path: [], legs: [], pts: [], by: { fal: 0, aljzat: 0, fodem: 0 }, len: 0, known: 0, gaps: [], issues: [] }, runs = pipe.runs, last = runs.length - 1;
+    var out = { path: [], legs: [], pts: [], by: { fal: 0, aljzat: 0, fodem: 0 }, len: 0, known: 0, gaps: [], issues: [] }, runs = Array.isArray(pipe.runs) ? pipe.runs : [], last = runs.length - 1;
     var cx = around(lay), sides = cx.sides, contacts = cx.contacts, said = {}, stops = [];
     function issue(code, level, text, pt) { var k = code + (code === 'nyilas' || pt ? text + (pt || '') : ''); if (said[k]) return; said[k] = true; out.issues.push({ code: code, level: level, text: text, pt: pt || null }); }
     function lost(on) { out.len = null; if (on) out.by[on] = null; }
