@@ -2,7 +2,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-['data', 'core', 'home-data', 'home', 'home-draw', 'home-pipe', 'home-split', 'home-circuit', 'home-wire', 'home-auto', 'home-speech', 'home3d', 'home3d-edit'].forEach(f => require('../js/' + f + '.js'));
+['data', 'core', 'home-data', 'home', 'home-draw', 'home-pipe', 'home-split', 'home-circuit', 'home-wire', 'home-box', 'home-auto', 'home-speech', 'home3d', 'home3d-edit'].forEach(f => require('../js/' + f + '.js'));
 const ET = globalThis.ET, S = ET.mergeSettings(null), copy = o => JSON.parse(JSON.stringify(o));
 let n = 0;
 function t(name, fn) { try { fn(); } catch (e) { console.error('✗ ' + name); throw e; } n++; console.log('✓ ' + name); }
@@ -1837,4 +1837,33 @@ t('Automatikus csövezés: 250 véletlen lakás: hibátlan, 90 fokos csövek, a 
   assert(pipes > 1000, String(pipes));
 });
 
-console.log(n + ' lakásteszt rendben.');
+
+t('Kötődoboz: a ténylegesen megadott vezetékek erei kézzel összeköthetők, automatikus szerepkitalálás nélkül', () => {
+  const h = { fittings: [{ id: 'box', kind: 'doboz' }, { id: 'board', kind: 'eloszto' }, { id: 'socket', kind: 'dugalj' }],
+    pipes: [{ id: 'feed', a: 'board', b: 'box', wires: W([3, 2.5]) }, { id: 'branch', a: 'box', b: 'socket', wires: W([3, 2.5]) }] };
+  const ends = ET.boxCoreEnds(h, 'box');
+  assert.strictEqual(ends.length, 6);
+  assert(ends.every(x => x.role === null), 'a szerep nincs kitalálva');
+  const a = 'feed|2.5:0', b = 'branch|2.5:0', c = 'feed|2.5:1';
+  assert(ET.joinBoxCores(h, 'box', a, b));
+  assert.deepStrictEqual(ET.boxJoins(h, 'box'), [[a, b]]);
+  assert(ET.joinBoxCores(h, 'box', b, c));
+  assert.deepStrictEqual(ET.boxJoins(h, 'box'), [[a, b, c]], 'a két meglévő kötés egy csoportba olvad');
+  assert(!ET.joinBoxCores(h, 'box', a, c), 'ugyanazon kötés újra nem változtat');
+  assert(!ET.joinBoxCores(h, 'box', a, 'nemletezo|2.5:0'));
+  assert(ET.setPipeCoreRole(h, 'feed', '2.5:0', 'L'));
+  assert.strictEqual(ET.boxCoreEnds(h, 'box').filter(x => x.end === a)[0].role, 'L');
+  assert(ET.splitBoxCore(h, 'box', b));
+  assert.deepStrictEqual(ET.boxJoins(h, 'box'), [[a, c]]);
+  assert(ET.dropBoxJoin(h, 'box', 0));
+  assert(!('joins' in h.fittings[0]));
+  assert(ET.joinBoxCores(h, 'box', a, b));
+  h.pipes[0].wires = W([2, 2.5]);
+  assert.strictEqual(ET.keepBoxJoins(h), 1, 'a törölt érhez tartozó kötés eltűnik');
+  assert.deepStrictEqual(ET.boxJoins(h, 'box'), []);
+  assert(!ET.joinBoxCores(h, 'board', a, b), 'nem kötődobozhoz nem lehet kötni');
+  const unknown = { fittings: [{ id: 'box', kind: 'doboz' }], pipes: [{ id: 'p', a: 'box', b: 'x' }] };
+  assert.deepStrictEqual(ET.boxCoreEnds(unknown, 'box'), [], 'vezetéklista nélkül az érkiosztás ismeretlen');
+});
+
+\nconsole.log(n + ' lakásteszt rendben.');
