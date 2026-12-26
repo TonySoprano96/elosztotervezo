@@ -314,8 +314,8 @@
   function step() {
     var h = held, r, to; h.dirty = false;
     if (h.pipePoint) { var v = root.Home3D.view(), ray = ET.home3dRay(v.camera, h.px - h.box.left, h.py - h.box.top), q = h.pipePoint, run = h.base.pipes.filter(function (c) { return c.id === q.pipe; })[0].runs[q.run], on = run.on, place = on === 'fal' ? ET.home3dOn(v.model, ray, { room: h.base.pipes.filter(function (c) { return c.id === q.pipe; })[0].runs[q.run].pts[q.i].room, wall: h.base.pipes.filter(function (c) { return c.id === q.pipe; })[0].runs[q.run].pts[q.i].wall }) : ET.home3dOn(v.model, ray, { room: h.base.pipes.filter(function (c) { return c.id === q.pipe; })[0].runs[q.run].pts[q.i].room, on: on === 'aljzat' ? 'padlo' : 'mennyezet' });
-      if (!place || place.inside === false) return true; var next = { x: place.x, y: place.y, z: place.z }; if (on === 'fal') { next.room = place.room; next.wall = place.wall; next.at = place.at; next.height = place.height; }
-      to = JSON.stringify(next); if (to === h.to) return true; h.home = ET.util.clone(h.base); if (!ET.dragPipePoint(h.home, q.pipe, q.point, next, v.model.lay).ok) return true;
+      if (!place || place.inside === false) return true; var next = on === 'fal' ? { room: place.room, wall: place.wall, at: place.at, height: place.height } : { room: place.room, x: place.x, y: place.y };
+      to = JSON.stringify(next); if (to === h.to) return true; h.home = ET.util.clone(h.base); if (!ET.movePipePoint(h.home, q.pipe, q.point, next).ok) return true;
       if (!root.Home3D.move(h.home, { kind: 'cso', id: q.pipe, room: h.base.pipes.filter(function (c) { return c.id === q.pipe; })[0].runs[q.run].pts[q.i].room })) return false; h.to = to; h.res = next; return true; }
     r = ET.home3dAim(h.g, h.px - h.box.left - h.dx, h.py - h.box.top - h.dy, api.snap()); if (!r) return true; to = JSON.stringify(r.to); h.res = r; if (to === h.to) return true;
     h.home = h.g.op ? ET.home3dPut(h.base, h.id, r.to, h.g.m.lay) : ET.home3dPlace(h.base, h.id, r.to);
