@@ -319,8 +319,8 @@
   }
   // Egy cső: { key: amitől a rajza függ, parts, issues, apart: két, egymáshoz képest ismeretlen helyű szoba között megy }. A base-ben változatlanul meglévő cső onnan jön. fits: a szerelvények azonosító szerint
   function makePipe(home, c, only, lay, it, rooms, fits, base) {
-    var A = fits[c.a], B = fits[c.b], wall = c.runs.some(function (r) { return r.on === 'fal'; }), was = base && base.made[c.id], key = c.a + ' ' + c.b + ' ' + c.size + '; ';
-    if (A) key += stopKey(A, A.on, rooms, wall); c.runs.forEach(function (r) { key += r.on + r.pts.length + ' '; r.pts.forEach(function (q) { key += stopKey(q, r.on, rooms, wall); }); }); if (B) key += stopKey(B, B.on, rooms, wall);
+    var A = fits[c.a], B = fits[c.b], runs = Array.isArray(c.runs) ? c.runs : [], wall = runs.some(function (r) { return r.on === 'fal'; }), was = base && base.made[c.id], key = c.a + ' ' + c.b + ' ' + c.size + '; ';
+    if (A) key += stopKey(A, A.on, rooms, wall); runs.forEach(function (r) { key += r.on + r.pts.length + ' '; r.pts.forEach(function (q) { key += stopKey(q, r.on, rooms, wall); }); }); if (B) key += stopKey(B, B.on, rooms, wall);
     if (was && was.key === key && !was.apart) return was;
     var stops = ET.pipeStops(home, c), out = { key: key, parts: [], issues: [], apart: false };
     // elég a cső szobái, és azok, amelyek között ismeretlen vastagságú fal van: a többi és a nyílások az alakját nem befolyásolják, csak a nyílásokra szóló jelzést, az itt nem kell
