@@ -125,6 +125,30 @@
     return !!a && a === b;
   };
 
+  // Egy megadott ér fizikai csőszakaszainak bejárása kizárólag explicit dobozkötéseken át.
+  // Nem feltételez automatikus folytonosságot kapcsolóknál, szerelvényeknél vagy ismeretlen kötéseknél.
+  ET.traceBoxWire = function (home, pipeId, coreKey) {
+    var start = pipe(home, pipeId), seen = Object.create(null), queue = [], segments = [], transitions = [];
+    if (!start || !ET.boxCoreEnds(home, start.a).concat(ET.boxCoreEnds(home, start.b)).some(function (x) { return x.pipe === pipeId && x.end === key(pipeId, coreKey); })) return { segments: [], transitions: [], issues: [{ code: 'ervenytelen-kezdo-er', pipe: pipeId, core: coreKey }] };
+    queue.push({ pipe: pipeId, core: coreKey });
+    while (queue.length) {
+      var item = queue.shift(), c = pipe(home, item.pipe), token = key(item.pipe, item.core);
+      if (!c || seen[token]) continue; seen[token] = true; segments.push({ pipe: item.pipe, core: item.core });
+      [c.a, c.b].forEach(function (node) {
+        var f = fitting(home, node); if (!f || f.kind !== 'doboz') return;
+        var ends = ET.boxCoreEnds(home, node), joined = null;
+        (Array.isArray(f.joins) ? f.joins : []).forEach(function (group) { if (group.indexOf(token) >= 0) joined = group; });
+        if (!joined) return;
+        joined.forEach(function (end) {
+          if (end === token) return; var parsed = parseEnd(end), other = parsed && pipe(home, parsed.pipe);
+          if (!parsed || !other || !ends.some(function (x) { return x.end === end; })) return;
+          transitions.push({ box: node, from: token, to: end }); if (!seen[end]) queue.push({ pipe: parsed.pipe, core: parsed.core });
+        });
+      });
+    }
+    return { segments: segments, transitions: transitions, issues: [] };
+  };
+
   // Cső vagy ér törlése után futtatható: csak a már nem létező végeket takarítja.
   ET.keepBoxJoins = function (home) {
     var n = 0;
