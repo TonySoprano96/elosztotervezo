@@ -695,6 +695,7 @@
      keep: egy szoba azonosítója: ha kézzel rajzolt, ő marad a tárolt helyén, a vele összekötöttek igazodnak hozzá; különben a legkorábban felvett */
   ET.ROOM_GAP = 500; // csak a rajzon: két külön álló csoport közti üres hely, mm
   ET.homeLayout = function (rooms, links, keep) {
+    rooms = Array.isArray(rooms) ? rooms : []; links = Array.isArray(links) ? links : [];
     var G = ET.ROOM_GAP, out = { rooms: [], w: 0, h: 0, doors: [], issues: [] }, shapes = rooms.map(ET.roomShape), pos = [], used = [], checks = [];
     rooms.forEach(function (r, i) { pos.push({ g: i, rot: 0, x: 0, y: 0 }); });
     function name(i) { return ET.roomLabel(rooms, rooms[i]); }
