@@ -12,7 +12,7 @@
   var ET = root.ET, uid = ET.util.uid;
   var ON = { ajto: 'ajtón', ablak: 'ablakon', atjaro: 'átjárón' };
 
-  function layout(home) { return ET.homeLayout(home.rooms, home.links); }
+  function layout(home) { home = home || {}; return ET.homeLayout(Array.isArray(home.rooms) ? home.rooms : [], Array.isArray(home.links) ? home.links : []); }
   function pipeAt(home, id) { return (home.pipes || []).filter(function (c) { return c.id === id; })[0] || null; }
   function centi(mm) { return String(mm / 10).replace('.', ',') + ' cm'; }
   function n(v) { return typeof v === 'number'; }
