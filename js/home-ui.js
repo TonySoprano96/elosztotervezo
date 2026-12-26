@@ -1982,8 +1982,8 @@
   function init3d() {
     root.Home3DEdit.init({
       home: function () { return ui.plan().home; }, snap: function () { return snapOn; }, besides: besides, menu: function () { return menuHTML(ui.plan()); },
-      picked: function () { var s = picked(ui.plan()); return s && s.kind === 'fitting' ? s.ft : s && s.kind === 'opening' && s.op || null; },
-      open: function (id, room, kind) { leaveOpening(); ui.openSheet(kind === 'nyilas' ? { kind: 'opening', id: room, op: id } : { kind: 'fitting', id: room, ft: id }); }, close: function () { leaveOpening(); if (docked()) ui.closeSheet(); else if (kept) letGo(); },
+      picked: function () { var s = picked(ui.plan()); return s && s.kind === 'fitting' ? s.ft : s && s.kind === 'opening' && s.op || s && s.kind === 'pipe' && s.pipe || null; },
+      open: function (id, room, kind) { leaveOpening(); ui.openSheet(kind === 'nyilas' ? { kind: 'opening', id: room, op: id } : kind === 'pipe' ? { kind: 'pipe', pipe: id } : { kind: 'fitting', id: room, ft: id }); }, close: function () { leaveOpening(); if (docked()) ui.closeSheet(); else if (kept) letGo(); },
       ready: function () { var f = document.activeElement; if (f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)) { f.blur(); ui.release(); ui.now(); } }, // az éppen írt érték előbb elmentődik
       drop: function (home, id, to, note) { // to: nyílás új helye és mérete (ET.home3dSet), note: mi lett a közös ajtó párjával
         if (to) { var k = picked(ui.plan()); if (note) ui.toast(note, 7000); change(to.room, function (r, p) { return ET.home3dSet(p.home, id, to); }); if (k && k.op === id) { k.id = to.room; k.bad = {}; k.why = {}; k.wait = {}; delete k.tap; near = null; } ui.release(); ui.now(); return; }
