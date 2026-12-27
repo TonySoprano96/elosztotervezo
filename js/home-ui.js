@@ -1989,7 +1989,7 @@
       got = ET.snapCeiling(home, it.room, ET.roomPoint(it, p), { grid: snapOn ? ET.DRAW_GRID : 10, tol: snapOn ? a.tol : -1, except: a.fit.id }); a.to = { room: it.room.id, on: 'mennyezet', x: got.x, y: got.y }; // js/home-draw.js
       ['x', 'y'].forEach(function (c) { if (!got.on[c]) return; var flat = ((it.rot || 0) % 2 === 1) !== (c === 'x'), at0 = ET.fittingPlace(it, { on: 'mennyezet', x: a.to.x, y: a.to.y }); a.ink.guides.push(flat ? { axis: 'y', at: at0.x } : { axis: 'x', at: at0.y }); });
     }
-    var f = Object.assign({ name: '' }, a.fit, { height: null }, a.to), pl = ET.fittingPlace(it, f), bad; if (a.fit.height !== undefined && a.to.on === 'fal') f.height = a.fit.height; else if (w) f.height = ET.defaultHeight(home, f.kind);
+    var f = Object.assign({ name: '' }, a.fit, { height: null }, a.to), pl = ET.fittingPlace(it, f), bad; if (a.fit.height !== undefined && a.to.on === 'fal') f.height = a.fit.height; else if (w) f.height = ET.defaultHeight(home, f.kind, a.to);
     bad = ET.fittingIssues(home, f).filter(function (e) { return e.code === 'nyilas' || e.code === 'kint' || e.code === 'magas'; })[0];
     a.ink.fit = { f: f, p: pl, bad: !!bad && bad.level === 'error' };
     if (a.kind === 'fitmove' && matesOf(a).length) { // a vele mozgó dugalj, kapcsoló a megszokott helyén: a falhoz közelebb az alsó
@@ -2066,7 +2066,7 @@
   }
   function readBelow(v) { return /^\s*0\s*(cm)?\s*$/.test(v) ? 0 : readHeight(v); } // a mennyezet alatt 0 is lehet
   function heightRow(p, s, r, f) {
-    var bad = s.bad && s.bad['room:ft:height'], base = ET.defaultHeight(p.home, f.kind), list = (f.kind === 'dugalj' ? [{ mm: base, t: 'alap' }, { mm: ET.COUNTER_HEIGHT, t: 'konyhapult fölött' }] : base ? (f.height === base ? [] : [{ mm: base, t: 'alap' }]) : ET.knownHeights(p.home, f.kind).filter(function (mm) { return mm !== f.height; }).slice(0, 3).map(function (mm) { return { mm: mm }; }));
+    var bad = s.bad && s.bad['room:ft:height'], base = ET.defaultHeight(p.home, f.kind, f), list = (f.kind === 'dugalj' ? [{ mm: base, t: 'alap' }, { mm: ET.COUNTER_HEIGHT, t: 'konyhapult fölött' }] : base ? (f.height === base ? [] : [{ mm: base, t: f.kind === 'doboz' ? 'a csövezésnél' : 'alap' }]) : ET.knownHeights(p.home, f.kind).filter(function (mm) { return mm !== f.height; }).slice(0, 3).map(function (mm) { return { mm: mm }; }));
     list = list.filter(function (x, i) { return !i || x.mm !== list[0].mm; }).filter(function (x) { return r.height === null || x.mm <= r.height; });
     return row('Magasság', box(s, 'Magasság', 'room:ft:height', f.height, f.height === null ? '' : tall(f.height), 'cm'), { sub: s.mini ? '' : 'a kész padlótól a közepéig' }) +
       (list.length ? '<div class="offer hf-offer">' + (base ? '' : '<span>Legutóbb:</span>') + list.map(function (x) { return '<button type="button" class="chip" data-act="ftheight" data-mm="' + x.mm + '" data-key="ftheight:' + x.mm + '" aria-pressed="' + (f.height === x.mm) + '">' + cm(x.mm) + (x.t ? ' <small>' + x.t + '</small>' : '') + '</button>'; }).join('') + '</div>' : '');
@@ -2122,7 +2122,7 @@
     f = ET.fittingById(p.home, s.ft); r = f && find(p, f.room); if (!r) return;
     if (key === 'name') { changeFit(s, { name: v.trim() }); return; }
     if (key === 'count') { changeFit(s, { count: Number(v) }); return; }
-    if (key === 'kind') { set.kind = v; if (ET.FITTINGS[v].count) set.count = f.count || 1; if (f.on === 'fal' && f.height === null) set.height = ET.defaultHeight(p.home, v); changeFit(s, set); return; }
+    if (key === 'kind') { set.kind = v; if (ET.FITTINGS[v].count) set.count = f.count || 1; if (f.on === 'fal' && f.height === null) set.height = ET.defaultHeight(p.home, v, f); changeFit(s, set); return; }
     if (key === 'height') {
       mm = readHeight(v); if (mm === undefined) { no('A magasságot centiben írd, például 110.'); return; }
       if (r.height !== null && mm > r.height) { no('Ez magasabb, mint a belmagasság (' + metres(r.height) + ').'); return; }

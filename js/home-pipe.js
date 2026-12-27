@@ -21,6 +21,21 @@
   ET.pipeDepth = function (home, on) { var own = home && home.depths && home.depths[on]; return n(own) ? own : ET.PIPE_DEPTHS[on]; };
   // Ennyivel megy az új fali cső a mennyezet alatt ebben a tervben, mm
   ET.pipeBelow = function (home) { return home && n(home.below) ? home.below : ET.PIPE_BELOW; };
+  /* Milyen magasra kerül egy új kötődoboz a falon (Szilveszter, 2026-12-28: „első alkalomra” ott, ahol a csövezés megy). to: { room, wall, at }.
+     Ha ott már vízszintes cső fut a falban, annak a magassága (többnél az alapértékhez közelebbi), különben az új fali csöveké, a mennyezet alatt; null, ha a belmagasság sem ismert */
+  ET.boxHeight = function (home, to) {
+    var base = ET.pipeUnder(home, [to.room], ET.pipeBelow(home)).height, lay, it, p, best = null; base = n(base) ? base : null;
+    if (n(to.at) && (home.pipes || []).some(function (c) { return c.runs.some(function (r) { return r.on === 'fal'; }); })) {
+      lay = layout(home); it = lay.rooms.filter(function (i) { return i.room.id === to.room; })[0]; p = it && ET.fittingPlace(it, { on: 'fal', wall: to.wall, at: to.at });
+      if (p) home.pipes.forEach(function (c) {
+        if (c.runs.some(function (r) { return r.on === 'fal'; })) ET.pipeShape(home, c, lay).legs.forEach(function (l) {
+          var a = l.from, b = l.to; if (l.on !== 'fal' || !n(a.z) || a.z !== b.z || Math.min(a.x, b.x) > p.x + 1 || Math.max(a.x, b.x) < p.x - 1 || Math.min(a.y, b.y) > p.y + 1 || Math.max(a.y, b.y) < p.y - 1) return;
+          if (best === null || base !== null && Math.abs(a.z - base) < Math.abs(best - base)) best = a.z;
+        });
+      });
+    }
+    return best === null ? base : best;
+  };
   // ---- A falak a rajzon ----
   // Amire az útvonalhoz szükség van az ET.homeLayout-ból
   function around(lay) { return { lay: lay, sides: ET.wallSides(lay), contacts: ET.wallContacts(lay) }; }
@@ -591,7 +606,7 @@
      derékszögű is marad (mend). Ha a falban nem egyértelmű az új út, a cső pontjai a helyükön maradnak, és az ET.pipeShape jelzi. lay: a most érvényes ET.homeLayout */
   ET.moveFitting = function (home, id, to, lay) {
     var f = ET.fittingById(home, id), was = f && Object.assign({}, f), moved = false, k, mine, before, cx; if (!f) return false;
-    if (to.on && f.on !== to.on) { ['wall', 'at', 'height', 'x', 'y'].forEach(function (x) { delete f[x]; }); if (to.on === 'fal') f.height = ET.defaultHeight(home, f.kind); moved = true; }
+    if (to.on && f.on !== to.on) { ['wall', 'at', 'height', 'x', 'y'].forEach(function (x) { delete f[x]; }); if (to.on === 'fal') f.height = ET.defaultHeight(home, f.kind, to); moved = true; }
     for (k in to) if (f[k] !== to[k]) { f[k] = to[k]; moved = true; }
     mine = moved ? (home.pipes || []).filter(function (c) { return c.a === id || c.b === id; }) : []; if (!mine.length) return moved;
     cx = around(lay || layout(home)); before = Object.assign({}, home, { fittings: home.fittings.map(function (x) { return x === f ? was : x; }) });

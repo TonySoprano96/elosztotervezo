@@ -87,7 +87,7 @@
     var out = { lock: how, room: s.item.room.id, wall: s.id, px: gap(g.cam, p, sx, sy), t: t, to: { room: s.item.room.id, on: 'fal', wall: s.id, at: clamp(at, 0, len), height: clamp(z, 0, H) }, snap: [], p: p }, to = out.to;
     if (how === 'b') to.at = from.at;
     else { k = tolerance(g.cam, p, dir, snap); v = ET.snapFitting(g.home, s.item.room, s.id, to.at, { grid: grid(snap), tol: k, except: g.mates.concat(g.id), door: g.door, reach: ET.DOOR_REACH, f: ET.switchOf(g.home, g.f) }); to.at = v.at; if (v.door) out.door = g.door; if (v.to) out.snap.push(v.to); }
-    if (how === 'a') to.height = wall ? from.height : ET.defaultHeight(g.home, g.kind);
+    if (how === 'a') to.height = wall ? from.height : ET.defaultHeight(g.home, g.kind, to);
     else {
       k = tolerance(g.cam, p, [0, 0, 1], snap); v = null; ET.fittings(g.home).forEach(function (f) { if (f.id === g.id || f.on !== 'fal' || f.wall !== s.id || f.height === null || f.height > H) return; var d = Math.abs(f.height - to.height); if (d <= k && (!v || d < v.d)) v = { d: d, f: f }; });
       to.height = v ? v.f.height : Math.min(Math.round(to.height / grid(snap)) * grid(snap), H); if (v && out.snap.indexOf(v.f) < 0) out.snap.push(v.f);
@@ -348,7 +348,7 @@
     at = clamp((p[s.axis === 'x' ? 0 : 1] - s.start) * s.step, 0, lengthOf(s)); tol = tolerance(cam, wallPoint(s, at, z || 0), minus(wallPoint(s, 1, 0), wallPoint(s, 0, 0)), o.snap);
     if (!K) { got = Math.round(at / grid(o.snap)) * grid(o.snap); if (o.snap && at <= tol) got = 0; if (o.snap && lengthOf(s) - at <= tol) got = lengthOf(s); got = Math.min(got, lengthOf(s)); q = wallPoint(s, got, z || 0); return { to: { room: f.room, wall: s.id, at: got }, snap: [], mid: {}, door: 0, x: q[0], y: q[1], z: q[2] }; }
     got = ET.snapFitting(home, r.room, s.id, at, { grid: grid(o.snap), tol: tol, except: null, door: o.door, reach: ET.DOOR_REACH, f: what }); best = got.to ? [got.to] : [];
-    base = what.height || ET.defaultHeight(home, what.kind); if (z === null) w = base;
+    base = what.height || ET.defaultHeight(home, what.kind, { room: r.room.id, wall: s.id, at: got.at }); if (z === null || base && what.kind === 'doboz') w = base; // a kötődoboz a csövezés magasságába, bárhol koppint a falra
     else {
       w = null; if (o.snap && base && Math.abs(base - z) <= Math.max(STD, 14 * cam.mm)) w = base;
       else if (o.snap) { e = null; tol = tolerance(cam, wallPoint(s, at, z), [0, 0, 1], true); ET.fittings(home).forEach(function (x) { if (x.on !== 'fal' || x.wall !== s.id || x.height === null) return; var d = Math.abs(x.height - z); if (d <= tol && (!e || d < e.d)) e = { d: d, f: x }; }); if (e) { w = e.f.height; if (best.indexOf(e.f) < 0) best.push(e.f); } }

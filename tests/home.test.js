@@ -820,9 +820,9 @@ t('Szerelvény: a hibás adat javítva vagy ismeretlenként nyílik meg, a máso
   const two = { rooms: [D('a', 0, 0, 4000, 3000), D('a', 5000, 0, 4000, 3000)], fittings: [FT('d', 'dugalj')] }, q = opened(two).home; assert.deepStrictEqual([q.fittings[0].room, q.fittings[0].wall], [q.rooms[0].id, q.rooms[0].walls[0].id]);
 });
 
-t('Alapmagasság: dugalj 30, kapcsoló 110, elosztó 150 cm; a többinél nincs; tervenként átírható, a meglévőt nem módosítja', () => {
+t('Alapmagasság: dugalj 30, kapcsoló 110, elosztó 150 cm; a kötődoboz a csövezésnél, a többinél nincs; tervenként átírható, a meglévőt nem módosítja', () => {
   const h = FH([]), put = (kind, x) => { const f = ET.newFitting(h, { kind, room: 'a', on: 'fal', wall: 'a1', at: 500, ...x }); h.fittings.push(f); return f; };
-  assert.deepStrictEqual(['dugalj', 'kapcsolo', 'csillar', 'valto', 'kereszt', 'eloszto', 'lampa', 'kiallas1', 'kiallas3', 'doboz', 'egyeb'].map(k => put(k).height), [300, 1100, 1100, 1100, 1100, 1500, null, null, null, null, null]); assert.strictEqual(ET.COUNTER_HEIGHT, 1100);
+  assert.deepStrictEqual(['dugalj', 'kapcsolo', 'csillar', 'valto', 'kereszt', 'eloszto', 'lampa', 'kiallas1', 'kiallas3', 'doboz', 'egyeb'].map(k => put(k).height), [300, 1100, 1100, 1100, 1100, 1500, null, null, null, 2400, null]); assert.strictEqual(ET.COUNTER_HEIGHT, 1100);
   const was = copy(h.fittings); h.heights = { dugalj: 450 }; assert.strictEqual(put('dugalj').height, 450); assert.deepStrictEqual(h.fittings.slice(0, -1), was); assert.strictEqual(put('dugalj', { height: 1100 }).height, 1100);
   put('kiallas1', { height: 700 }); put('kiallas3', { height: 900 }); assert.deepStrictEqual(ET.knownHeights(h, 'kiallas1'), [900, 700]); assert.deepStrictEqual(ET.knownHeights(h, 'lampa'), []);
   const l = ET.newFitting(h, { kind: 'lampa', room: 'a', on: 'mennyezet', x: 10, y: 20 }); assert.deepStrictEqual([l.x, l.y, 'height' in l, l.circuit], [10, 20, false, null]);
@@ -1601,6 +1601,15 @@ t('3D új elem: a fal pontjára kerül, az alapmagasság vonzza; padlóra koppin
   const top = drag3(h, 'd', 0, Math.PI / 2), cap = ET.home3dNew(top.m, h, top.c, ...top.at([1500, 60, 0]), D1, { snap: true, door: 0 }); assert.deepStrictEqual([cap.to.wall, cap.to.height], ['a1', base], 'felülről a fal mellé koppintva is falra, alapmagasságon');
   assert.deepStrictEqual(where3(put([1300, 1200, 0], { kind: 'lampa' })), ['a', 'M', 1300, 1200]); assert.strictEqual(put([1510, 0, 1810], { kind: 'lampa' }).to.on, 'fal');
   assert.deepStrictEqual(put([1510, 0, 1000], { type: 'ablak' }).to, { room: 'a', wall: 'a1', at: 1500 }); assert.strictEqual(JSON.stringify(h), text, 'a terv érintetlen');
+});
+
+t('Új kötődoboz a csövezés magasságában: a mennyezet alatt, vagy ahol ott a cső fut; a beírt érték és a már lerakott marad', () => {
+  const h = DRAG3(), H = h.rooms[0].height, at = (home, o) => ET.newFitting(home, { kind: 'doboz', room: 'a', on: 'fal', wall: 'a1', at: 1500, ...o }).height; assert.strictEqual(at(h), H - ET.PIPE_BELOW); assert.strictEqual(at({ ...h, below: 450 }), H - 450); assert.strictEqual(at(h, { height: 1200 }), 1200); assert.strictEqual(at(h, { kind: 'egyeb' }), null);
+  const none = { ...h, rooms: h.rooms.map(r => ({ ...r, height: null })) }; assert.strictEqual(at(none), null, 'belmagasság nélkül nem talál ki számot'); assert(!('height' in ET.newFitting(h, { kind: 'doboz', room: 'a', on: 'mennyezet', x: 1000, y: 1000 })));
+  const base = { rooms: [D('a', 0, 0, 4000, 3000)], fittings: [FT('d', 'dugalj', { at: 500, height: 300 }), FT('k', 'kapcsolo', { at: 3000, height: 1100 }), FT('b', 'doboz', { at: 3800, height: 2000 })], pipes: [{ id: 'p', a: 'd', b: 'k', size: 20, runs: [{ on: 'fal', pts: [{ id: '1', room: 'a', wall: 'a1', at: 500, height: 2250 }, { id: '2', room: 'a', wall: 'a1', at: 3000, height: 2250 }] }] }] };
+  assert.strictEqual(at(base), 2250, 'a cső vonalában'); assert.strictEqual(at(base, { at: 3500 }), base.rooms[0].height - ET.PIPE_BELOW, 'ahol nem fut cső'); assert.strictEqual(at(base, { wall: 'a3' }), base.rooms[0].height - ET.PIPE_BELOW);
+  const q = drag3(h, 'd'), r = ET.home3dNew(q.m, h, q.c, ...q.at([1510, 0, 900]), { kind: 'doboz' }, { snap: true, door: 0 }); assert.strictEqual(r.to.height, H - ET.PIPE_BELOW, '3D-ben bárhol koppint a falra');
+  ET.moveFitting(base, 'b', { at: 1000 }); assert.strictEqual(base.fittings[2].height, 2000, 'a lerakott magassága marad');
 });
 
 t('3D fal, szoba, belmagasság: a fal a szomszéddal és az elemeivel mozog, a kész méretekhez igazodik; a szoba odébb húzható; a magasság a többihez igazodik', () => {

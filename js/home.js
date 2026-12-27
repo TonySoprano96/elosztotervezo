@@ -234,11 +234,11 @@
   // Új szerelvény a megadott adatokból; a magassága az alapérték, ha van. Nem kerül be a tervbe
   ET.newFitting = function (home, data) {
     var f = { id: uid() }, d = ET.util.clone(data), where = ET.roomIndex(home), k, order = ['kind', 'count', 'room', 'on', 'wall', 'at', 'height', 'x', 'y', 'name', 'circuit'];
-    if (d.height === undefined) d.height = ET.defaultHeight(home, d.kind); order.forEach(function (key) { f[key] = d[key]; });
+    if (d.height === undefined) d.height = ET.defaultHeight(home, d.kind, d.on === 'fal' ? d : null); order.forEach(function (key) { f[key] = d[key]; });
     if (!fixFitting(f, where)) return null; for (k in f) if (f[k] === undefined) delete f[k]; return f;
   };
-  // A fajta alapmagassága ebben a tervben, vagy null: akkor kérdezni kell
-  ET.defaultHeight = function (home, kind) { var t = ET.FITTINGS[kind].tool, own = home && home.heights && home.heights[t]; return own || ET.FITTING_HEIGHTS[t] || null; };
+  // A fajta alapmagassága ebben a tervben, vagy null: akkor kérdezni kell. to: { room, wall, at } a helye, ha már ismert: a kötődoboz ott a csövezés magasságába kerül (ET.boxHeight, js/home-pipe.js)
+  ET.defaultHeight = function (home, kind, to) { if (kind === 'doboz') return to && to.wall ? ET.boxHeight(home, to) : null; var t = ET.FITTINGS[kind].tool, own = home && home.heights && home.heights[t]; return own || ET.FITTING_HEIGHTS[t] || null; };
   // A tervben már használt magasságok ilyen eszköznél, a legutóbb letetté elöl. Csak ajánlat
   ET.knownHeights = function (home, kind) {
     return ET.fittings(home).filter(function (f) { return f.on === 'fal' && f.height && ET.FITTINGS[f.kind].tool === ET.FITTINGS[kind].tool; }).map(function (f) { return f.height; }).reverse().filter(function (v, i, l) { return l.indexOf(v) === i; });

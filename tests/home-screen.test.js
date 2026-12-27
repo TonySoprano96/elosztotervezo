@@ -1524,7 +1524,7 @@ const HOME = { rooms: [
     await made('room', [[[300, 3700], [2500, 5500]]], H => { assert.strictEqual(H.rooms.length, 3); about(size(H.rooms[2])[0], 2200, 160); about(size(H.rooms[2])[1], 1800, 160); });
     await made('walls', [[300, 3700], [2500, 3700], [2500, 5500], [300, 5500], [300, 3700]].map(p => [p]), H => { assert.strictEqual(H.rooms.length, 3); assert.strictEqual(H.rooms[2].walls.length, 4); });
     for (const type of ['ajto', 'ablak', 'atjaro']) await made(type, [[[1000, 15], [2000, 15]]], H => { const o = H.rooms[0].openings; assert.strictEqual(o.length, 2); assert.strictEqual(o[1].type, type); about(o[1].left, 1000); about(o[1].width, 1000, 120); });
-    for (const id of ['eloszto', 'dugalj', 'kapcsolo', 'lampa', 'kiallas', 'doboz']) await made(id, [[[1500, 15]]], H => { assert.strictEqual(H.fittings.length, 1); assert.strictEqual(H.fittings[0].wall, 'a1'); about(H.fittings[0].at, 1500); }, 'villany');
+    for (const id of ['eloszto', 'dugalj', 'kapcsolo', 'lampa', 'kiallas', 'doboz']) await made(id, [[[1500, 15]]], H => { assert.strictEqual(H.fittings.length, 1); assert.strictEqual(H.fittings[0].wall, 'a1'); about(H.fittings[0].at, 1500); if (id === 'doboz') assert.strictEqual(H.fittings[0].height, H.rooms[0].height - 300, 'a doboz a csövezés magasságában'); }, 'villany');
     await made('dugalj', [[[1500, 15], [2500, 15]]], H => { assert.strictEqual(H.fittings.length, 1); about(H.fittings[0].at, 2500); }, 'villany');
   });
 
