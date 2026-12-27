@@ -2139,6 +2139,19 @@ t('Szobából szobába a kapcsoló alatti dugaljnál: saját körrel, egy csőbe
   assert.deepStrictEqual(go(flat(), { pass: false }).a.res.passes, []); const no = flat(); no.rooms[1].openings.push(DO('o3', 'k4', 1700)); no.fittings.find(f => f.id === 'sk').at = 1400; assert.deepStrictEqual(go(no, { door: 0 }).a.res.passes, [], 'ajtó van az útban');
   const small = go(flat(), { branch: 20 }); assert.deepStrictEqual(small.a.res.passes, [], 'a választott csőben nem férne el'); assert.strictEqual(small.h.pipes.filter(c => c.a === 'e').length, 2); assert.strictEqual(ET.autoHome(g.q, o, S).any, false); assert.deepStrictEqual(ET.normalize(copy(g.q), S).home, g.h);
 });
+// Szilveszter, 2026-12-25: „miért van 3-4 cső a semmire, mikor az egy csövön mehet az egész”; eltérő alaprajzokon is
+t('Eltérő lakások: minden be van kötve, és az elosztótól nem fut két cső egymás mellett, ha a vezetékeik egy 32-esben kényelmesen elférnének', () => {
+  for (const seed of [1, 2, 6, 10, 14, 21, 22]) {
+    const a = ET.autoHome(plan(require('./home-random.js')(ET, seed)), { rooms: null, wires: true, ring: true, star: true, boxes: 'szoba', under: true, pass: true, join: true, chain: 'lanc', door: 300 }, S), h = a.plan.home, lay = ET.homeLayout(h.rooms, h.links), board = ET.boardOf(h).id;
+    assert.deepStrictEqual([errs(a.res), ET.homeCircuits(a.plan).far, a.res.over], [[], [], []], 'lakás: ' + seed); h.pipes.forEach(c => { assert.deepStrictEqual(ET.pipeShape(h, c, lay).issues.filter(e => e.level === 'error'), []); assert(c.size <= 32); });
+    h.fittings.forEach(f => assert(f.id === board || h.pipes.filter(c => c.b === f.id).length === 1, seed + ': ' + f.kind));
+    const flat = c => ET.pipeShape(h, c, lay).legs.filter(l => l.on === 'fal' && l.from.z === l.to.z).map(l => { const m = l.from.x !== l.to.x ? 'x' : 'y'; return { k: m + l.from[m === 'x' ? 'y' : 'x'], lo: Math.min(l.from[m], l.to[m]), hi: Math.max(l.from[m], l.to[m]) }; }), main = h.pipes.filter(c => c.a === board);
+    main.forEach((c, i) => main.slice(i + 1).forEach(d => {
+      let side = 0; const sum = {}; flat(c).forEach(p => flat(d).forEach(q => { if (p.k === q.k) side += Math.max(0, Math.min(p.hi, q.hi) - Math.max(p.lo, q.lo)); })); c.wires.concat(d.wires).forEach(w => { sum[w.cs] = (sum[w.cs] || 0) + w.n; });
+      assert(side < 1000 || ET.pipeFill(32, Object.keys(sum).map(cs => ({ n: sum[cs], cs: Number(cs) }))).state !== 'elfer', seed + ': ' + side + ' mm egymás mellett');
+    }));
+  }
+});
 // Szilveszter, 2026-12-25: egy kész 4 szobás ház, nagy nappalival, WC-vel, amibe csak a villanyt kell berajzolni
 t('Kész alaprajz: a ház zárt, hibátlan, minden szoba elérhető, villany nincs benne; berajzolva az automatikus csövezés mindent beköt', () => {
   ET.HOUSES.forEach(x => {
