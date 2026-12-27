@@ -1926,7 +1926,8 @@
     var g = grab; if (!g || !g.on) return;
     var dt = Math.min(50, Math.max(0, now - g.last)) / 1000; g.last = now;
     var wrap = app.querySelector('.cab-wrap'), w = wrap.getBoundingClientRect(), v = visibleBand();
-    g.ry += edgeSpeed(g.y, g.y0, v.top, v.bottom, EDGE) * dt; g.rx += edgeSpeed(g.x, g.x0, w.left, w.right, EDGE * .75) * dt;
+    // Device drag is pointer-driven; vertical page auto-scroll here causes iOS scroll anchoring to shift the viewport mid-gesture.
+    g.ry = 0; g.rx += edgeSpeed(g.x, g.x0, w.left, w.right, EDGE * .75) * dt;
     var sx = Math.trunc(g.rx), sy = Math.trunc(g.ry); g.rx -= sx; g.ry -= sy;
     if (sy) window.scrollBy(0, sy);
     if (sx) wrap.scrollLeft += sx;
