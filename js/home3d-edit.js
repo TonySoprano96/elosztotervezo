@@ -25,6 +25,7 @@
 
    Cső: a megfogott egyenes része tolódik, merőlegesen; 90 fokos marad, a két vége a helyén (ET.dragPipeWall, ET.dragPipeLine). Az aljzatban átlósan futó csőbe pont kerül, és az húzható.
    ET.home3dGrabPipe(modell, home, kamera, találat: az ET.home3dPick csőtalálata) → { hold, why: miért nem tolható, vagy '' }, vagy null.
+     A vízszintes fali cső a padló vonala alá húzva az aljzatba, a mennyezet fölé húzva a födémbe kerül; az aljzatban lévő a falra húzva a falba (ET.pipeOnto). A fogás straight mezője: az aljzatban átlósan is mehet.
    ET.home3dAimPipe(fogás, sx, sy, igazodás) → { home: a lakás másolata az áttett csővel, pipe, len: a hossza, say: [[név, mm]] }, { why }, vagy null: marad, ahol van.
    ET.home3dStep(home, cső: { a, runs }, cél: egy szerelvény vagy egy hely { on, room, wall, at, height | x, y }, o: { below, straight, lay }) → rajzolás: { runs, other, end } vagy { text }
 
@@ -298,16 +299,25 @@
   };
   ET.home3dAimPipe = function (g, sx, sy, snap) {
     var m = g.m, ray = ET.home3dRay(g.cam, sx, sy), tol = 10 * g.cam.mm, home = Object.assign({}, g.home, { pipes: g.home.pipes.slice() }), c = g.pipe, q, r, s, list = [], v, say = [], k, to; if (g.why) return { why: g.why };
+    // Másik felületre húzva: az egész cső átkerül; az aljzatban a leghosszabb része az ujj alá
+    function onto(on, x) {
+      var was = c, l = null, p, a; x = Object.assign({ straight: g.straight, lay: m.lay }, x); r = ET.pipeOnto(home, c.id, on, x); if (!r.ok) return { why: r.text };
+      if (on === 'aljzat') { ET.pipeShape(home, r.pipe, m.lay).legs.forEach(function (k) { var d = Math.hypot(k.to.x - k.from.x, k.to.y - k.from.y); if (k.on === on && k.slot && d && (!l || d > l.d)) l = { d: d, leg: k }; });
+        p = l && ET.home3dOn(m, ray, { z: l.leg.from.z }); a = l && ET.pipeLine(home, r.pipe, l.leg.slot, on, m.lay); if (p && a) { a = a.axis === 'x' ? p.y : p.x; a = ET.dragPipeLine(home, c.id, l.leg.slot, on, Math.round(a / grid(snap)) * grid(snap), m.lay); if (a.ok) r = a; } }
+      return { home: home, pipe: r.pipe, len: lenOf(home, r.pipe, m.lay), say: x.height === undefined ? [] : [['padlótól', x.height]], onto: on, was: was };
+    }
+    function levels(s) { var H = s.item.room.height; if (H !== null) list.push(H - ET.pipeBelow(home)); g.home.pipes.forEach(function (x) { if (x !== c) x.runs.forEach(function (n) { if (n.on === 'fal') n.pts.forEach(function (t) { if (t.wall === s.id && t.height !== null) list.push(t.height); }); }); }); return H; }
     function pull(v) { var b = null; list.forEach(function (x) { var d = Math.abs(x - v); if (snap && d <= tol && (!b || d < b.d)) b = { d: d, v: x }; }); var u = snap ? ET.DRAW_GRID : 10; return b ? b.v : Math.round(v / u) * u; }
     if (g.leg.on === 'fal') {
       s = sideOf(m, g.hit.room, g.hit.wall); if (!s) return null; if (Math.abs(facing(s, ray)) < EDGE) return { why: 'Innen élével látszik ez a fal: előbb fordítsd el a képet.' }; q = ET.home3dOn(m, ray, { room: g.hit.room, wall: s.id }); if (!q) return null;
       if (g.line.flat) {
-        var H = s.item.room.height; if (H !== null) list.push(H - ET.pipeBelow(home)); g.home.pipes.forEach(function (x) { if (x !== c) x.runs.forEach(function (n) { if (n.on === 'fal') n.pts.forEach(function (t) { if (t.wall === s.id && t.height !== null) list.push(t.height); }); }); });
+        var H = levels(s), over = Math.max(STD, 14 * g.cam.mm); if (q.height < -over) return onto('aljzat'); if (H !== null && q.height > H + over) return onto('fodem');
         v = clamp(pull(q.height), 0, H === null ? Infinity : H); r = ET.dragPipeWall(home, c.id, g.leg.slot, { height: v }, m.lay); say.push(['padlótól', v]); if (H !== null) say.push(['mennyezettől', H - v]);
       } else {
         ET.fittings(home).forEach(function (f) { if (f.wall === s.id && f.at !== null) list.push(f.at); }); v = clamp(pull(q.at), 0, lengthOf(s)); to = wallPoint(s, v, 0); r = ET.dragPipeWall(home, c.id, g.leg.slot, { x: to[0], y: to[1] }, m.lay); say.push(['bal', v], ['jobb', lengthOf(s) - v]);
       }
     } else {
+      q = ET.home3dFace(m, g.cam, sx, sy); if (g.leg.on === 'aljzat' && q.wall && q.face && (s = sideOf(m, q.room, q.wall)) && (v = q.ray.o[2] + q.ray.d[2] * q.t) > Math.max(STD, 14 * g.cam.mm)) { k = levels(s); v = clamp(pull(v), 0, k === null ? Infinity : k); return onto('fal', { height: v, wall: s.id }); }
       q = ET.home3dOn(m, ray, { z: g.leg.from.z }); if (!q) return null; to = { x: q.x, y: q.y }; if (g.line) to[g.line.axis] = g.p[g.line.axis === 'x' ? 0 : 1];
       q = ET.aimPipe(home, m.lay, g.leg.on, to, { snap: snap, tol: tol, reach: 1000, near: g.line ? g.line.near : [] }); if (!q) return { why: 'Itt nincs szoba.' };
       if (g.line) { k = g.line.axis === 'x' ? 'y' : 'x'; r = ET.dragPipeLine(home, c.id, g.leg.slot, g.leg.on, ET.pipeSpot(m.lay, Object.assign({ on: g.leg.on }, q.place))[k], m.lay); }
@@ -384,7 +394,7 @@
   }
   function begin() {
     var v = root.Home3D.view(), home = api.home(), b = canvas().getBoundingClientRect(); if (!v || v.moving) return false;
-    if (held.tube) { held.g = ET.home3dGrabPipe(v.model, home, v.camera, held.tube); if (!held.g || !held.g.hold) return false; held.base = home; held.box = b; held.home = null; held.to = held.was = JSON.stringify(held.g.pipe.runs); held.dx = held.x - b.left - held.g.hold[0]; held.dy = held.y - b.top - held.g.hold[1]; return held.on = true; }
+    if (held.tube) { held.g = ET.home3dGrabPipe(v.model, home, v.camera, held.tube); if (!held.g || !held.g.hold) return false; held.g.straight = api.floor() === 'egyenes'; held.base = home; held.box = b; held.home = null; held.to = held.was = JSON.stringify(held.g.pipe.runs); held.dx = held.x - b.left - held.g.hold[0]; held.dy = held.y - b.top - held.g.hold[1]; return held.on = true; }
     held.g = ET.home3dGrab(v.model, home, v.camera, held.id, held.part); if (!held.g) return false; if (!held.g.op) { held.g.mates = api.mates(held.id); held.g.door = api.door(); }
     held.base = home; held.box = b; held.home = null; held.to = held.was = JSON.stringify(held.g.from); held.dx = held.x - b.left - held.g.hold[0]; held.dy = held.y - b.top - held.g.hold[1]; return held.on = true;
   }
@@ -522,7 +532,7 @@
   }
   // Nyílásnál elöl, amit húznak; a hiányzó méret „?”
   function tubeTip(h, bad) {
-    var r = h.res; return (r ? r.say : []).map(function (q) { return '<span>' + q[0] + ' <b>' + (/^(padló|menny)/.test(q[0]) ? cm(q[1]) : metres(q[1])) + '</b></span>'; }).join('') + (r ? '<span>cső <b>' + metres(Math.round(r.len / 10) * 10) + '</b></span>' : '') + (h.why || bad ? '<em>' + esc(h.why || upper(bad.text)) + '</em>' : '');
+    var r = h.res; return (r && r.onto && !h.why ? '<i>' + { fal: 'A falba', aljzat: 'Az aljzatba', fodem: 'A födémbe' }[r.onto] + ' kerül</i>' : '') + (r ? r.say : []).map(function (q) { return '<span>' + q[0] + ' <b>' + (/^(padló|menny)/.test(q[0]) ? cm(q[1]) : metres(q[1])) + '</b></span>'; }).join('') + (r ? '<span>cső <b>' + metres(Math.round(r.len / 10) * 10) + '</b></span>' : '') + (h.why || bad ? '<em>' + esc(h.why || upper(bad.text)) + '</em>' : '');
   }
   // A kijelölt cső megfogható közepe: a leghosszabb része a képen, a rajzolt helyén
   function tubeOutline(v, id) {

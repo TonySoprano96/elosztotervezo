@@ -475,6 +475,16 @@
   };
   // A most rajzolt cső másik útja (ET.pipeStep: other)
   ET.turnPipe = function (home, id, runs) { return edit(home, id, function (c) { c.runs = ET.util.clone(runs); c.runs.forEach(function (r) { r.pts.forEach(function (q) { q.id = uid(); }); }); }); };
+  /* Az egész cső egy másik felületre, a két vége között újra vezetve; a függőleges részek maguktól rendeződnek. on: 'fal' | 'aljzat' | 'fodem'.
+     o: { height: a falban ilyen magasan, null: ahogy most, vagy az új cső alapmagassága, wall: ha lehet, ezen a falon menjen, straight, lay: mint az ET.pipeStepnél } */
+  ET.pipeOnto = function (home, id, on, o) {
+    var c = pipeAt(home, id), A = c && ET.fittingById(home, c.a), B = c && ET.fittingById(home, c.b), h = null, step, runs; o = o || {}; if (!A || !B) return GONE;
+    if (on !== 'fodem' && (A.on !== 'fal' || B.on !== 'fal')) return no('mennyezet', 'A cső egyik vége a mennyezeten van, ezért a födémben kell mennie.');
+    if (on === 'fal') { h = n(o.height) ? o.height : (ET.pipeHeight(home, c) || {}).height; if (!n(h)) { h = ET.pipeUnder(home, [A.room, B.room], ET.pipeBelow(home)); if (h.code) return no(h.code, h.text); h = h.height; } }
+    step = ET.pipeStep(home, { a: c.a, runs: [] }, on, B, true, { height: h, straight: o.straight, lay: o.lay }); if (step.text) return no('hely', step.text);
+    runs = step.runs; if (o.wall && step.other && !uses(runs) && uses(step.other)) runs = step.other; function uses(l) { return l.some(function (r) { return r.pts.some(function (q) { return q.wall === o.wall; }); }); }
+    return edit(home, id, function (c) { c.runs = ET.util.clone(runs); c.runs.forEach(function (r) { r.pts.forEach(function (q) { q.id = uid(); }); }); if (on === 'aljzat') c.way = o.straight ? 'egyenes' : 'derek'; });
+  };
   // Az aljzatban futó rész módja. Derékszögre váltva az átlós részek rendeződnek; egyenesre váltva a pontok maradnak
   ET.setPipeWay = function (home, id, way, lay) { return way === 'derek' ? ET.squarePipe(home, id, lay) : edit(home, id, function (c) { c.way = 'egyenes'; }); };
 
