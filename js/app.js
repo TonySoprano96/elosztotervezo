@@ -2121,7 +2121,8 @@
   function pullFrame(now) {
     var g = pull; if (!g || !g.on) return;
     var dt = Math.min(50, Math.max(0, now - g.last)) / 1000, w = app.querySelector('.cab-wrap'), b = w.getBoundingClientRect(), v = visibleBand(); g.last = now;
-    if (Math.abs(g.y - g.y0) > 24) g.ry += edgeSpeed(g.y, g.y0, v.top, v.bottom, EDGE) * dt; // vízszintes húzásnál az ujj kis lecsúszása ne görgessen
+    // A készülék aktív húzása ne mozgassa az egész oldalt: ez iOS-en automatikus scroll-anchoringot és elengedéskor elcsúszást okoz. A szekrény vízszintes auto-scrollje megmarad.
+    g.ry = 0;
     g.rx += edgeSpeed(g.x, g.x0, b.left, b.right, EDGE * .75) * dt;
     var sx = Math.trunc(g.rx), sy = Math.trunc(g.ry); g.rx -= sx; g.ry -= sy;
     if (sy) window.scrollBy(0, sy); if (sx) w.scrollLeft += sx;
