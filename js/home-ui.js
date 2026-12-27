@@ -2033,6 +2033,7 @@
       tools: function () { return FIT_TOOLS.concat(TOOLS.slice(3)); }, icon: svgIc, kinds: function (t) { return fitTool(t) ? kindList(t) : []; }, setKind: setKind, chosen: chosen, sizeOf: function (type) { return ET.lastSize(ui.plan().home, type); }, openingAt: newOpeningAt,
       addFit: function (fit, to) { var s = placeFit({ fit: fit, to: to }); ui.release(); ui.now(); return s && s.ft; },
       addOpening: function (room, o) { ui.commitOp(function (p) { find(p, room).openings.push(o); ET.keepSize(p.home, o); return { ok: true }; }); ui.release(); ui.now(); ui.openSheet({ kind: 'opening', id: room, op: o.id, mini: true, drawn: true }); },
+      dropRooms: function (home) { commitHome(home); ui.release(); ui.now(); }, openRoom: function (id) { openS({ kind: 'room', id: id }); }, // a húzott fal, szoba, belmagasság; a szoba lapja
       dropPipe: function (home, id) { pipeCommit(function (p) { p.home = home; return { ok: true }; }); var s = ui.sheet(); if (s && s.pipe === id) { s.pt = null; s.mark = null; s.bad = {}; s.why = {}; } ui.release(); ui.now(); },
       open: function (id, room, kind) { leaveOpening(); ui.openSheet(kind === 'cso' ? Object.assign(pipeSheet({ pipe: id }), { quiet: true }) : kind === 'nyilas' ? { kind: 'opening', id: room, op: id } : { kind: 'fitting', id: room, ft: id }); }, close: function () { leaveOpening(); if (docked()) ui.closeSheet(); else if (kept) letGo(); },
       ready: function () { var f = document.activeElement; if (f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)) { f.blur(); ui.release(); ui.now(); } }, // az éppen írt érték előbb elmentődik
@@ -2746,7 +2747,7 @@
   function ontoButtons(p, id, B) {
     var c = pipeById(id), key; if (!c) return []; key = JSON.stringify([c, floor(), ET.fittingById(p.home, c.a), ET.fittingById(p.home, c.b)]); if (ontoWas.key !== key) ontoWas = { key: key, list: [['fal', 'Falba'], ['aljzat', 'Aljzatba'], ['fodem', 'Födémbe']].filter(function (x) {
       return !c.runs.some(function (r) { return r.on === x[0]; }) && ET.pipeOnto(Object.assign({}, p.home, { pipes: p.home.pipes.slice() }), id, x[0], { straight: floor() === 'egyenes' }).ok;
-    }) }; return ontoWas.list.map(function (x) { return B('hponto', sample(x[0]), x[1], ' data-on="' + x[0] + '"'); });
+    }) }; return ontoWas.list.map(function (x) { return B('hponto', '', x[1], ' data-on="' + x[0] + '"'); });
   }
   // A kijelölt elem helye a rajzon: { near: a doboza, own: a részei, bad(doboz): a csövet takarná-e }
   function spotOf(s, sc, c, S) {

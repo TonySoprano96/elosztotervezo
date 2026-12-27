@@ -142,12 +142,12 @@ Amíg a toll a képernyőn van, a tenyér nem számít (`TERV-toll.md`). A megk�
   - Kész, ha: a falon húzható, másik falra átvihető; a két széle külön is húzható (szélesség), a teteje (magasság) és az ablak alja (parapet) is; közös ajtónál a túloldal követi; az ajtó nyitásiránya a kis menüből fordítható; átfedésnél figyelmeztet, de otthagyja
 - [x] 8/b. Apró javítások 3D-ben
   - Kész, ha: közös ajtót másik falra húzva egész szoba nem mozdul el; ferdén látszó falra húzva a szerelvény sem akad el; a „Röntgen” kapcsoló (10. feladat első pontja) működik; az igazodás kapcsolója 3D-ben is elérhető; két ujjal koppintva 3D-ben is visszavon, hárommal újra
-- [ ] 9. Fal, szoba, belmagasság 3D-ben
+- [x] 9. Fal, szoba, belmagasság 3D-ben (fal kettéosztása, beugró, új szoba rajzolása egyelőre csak az alaprajzon)
   - Kész, ha: a fal a felületénél fogva tolható; a szoba a padlójánál fogva arrébb húzható; a fal felső élével a szoba belmagassága állítható; a fal egy pontján kettéosztható, így beugró készíthető, és a rajta lévő elemek a helyükön maradnak; húzás közben látszanak a változó hosszak és a terület, beírt méretnél a régi is; F1 átváltható; a két oldalról is elérhető falnál egyértelmű, melyik szoba falát fogja
-- [ ] 10. Cső 3D-ben
+- [x] 10. Cső 3D-ben
   - „Röntgen” kapcsoló: a falak, a padló és a mennyezet áttetsző, a csövek teljes hosszban, a kör színével látszanak, a függőleges szakaszok a szerelvényig és az elosztóig követhetők (minta: `planimity-3`, `planimity-4`)
   - Kész, ha: a csőpont a saját felületén húzható; két pont közé új pont tehető a cső megfogásával; pont törölhető; a pont átvihető falból aljzatba vagy födémbe, és a függőleges rész magától rendeződik; szerelvényhez húzva ráköthető, onnan leválasztható; húzás közben látszik a szakasz és a teljes cső nyers hossza; a felhasználó rajza szerinti út (dugaljtól fel, a mennyezet alatt a falban, le az elosztóba) 3D-ben berajzolható, és a vízszintes szakasza egyben is feljebb-lejjebb húzható, miközben a két függőleges vele nyúlik; a csőpont húzása is teljesíti a 6. feladat sebességét; a felületek külön kikapcsolhatók; a `TERV.md` „Számpéldák” 1–4. nyers hosszai 3D-ben összerakva is kijönnek
-- [ ] 11. Új elem letétele 3D-ben
+- [x] 11. Új elem letétele 3D-ben
   - Ugyanaz az eszközsáv, mint az alaprajzon
   - Kész, ha: minden szerelvény, nyílás és cső 3D-ben is letehető, a letétel előtt halványan látszik, hová kerül; szoba a padló síkján kihúzható; a magasság onnan jön, ahová tették, és utána számmal átírható; az eszközök állása nézetváltáskor megmarad
 - [ ] 12. A nézetek együtt

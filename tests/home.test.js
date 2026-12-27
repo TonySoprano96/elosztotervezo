@@ -2,7 +2,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-['data', 'core', 'home-data', 'home', 'home-draw', 'home-pipe', 'home-split', 'home-circuit', 'home-wire', 'home-measure', 'home-box', 'home-lanes', 'home-same', 'home-pair', 'home-sample', 'home-plan', 'home-route', 'home-star', 'home-ring', 'home-auto', 'home-speech', 'home3d-tube', 'home3d', 'home3d-edit'].forEach(f => require('../js/' + f + '.js'));
+['data', 'core', 'home-data', 'home', 'home-draw', 'home-pipe', 'home-split', 'home-circuit', 'home-wire', 'home-measure', 'home-box', 'home-lanes', 'home-same', 'home-pair', 'home-sample', 'home-plan', 'home-route', 'home-star', 'home-ring', 'home-auto', 'home-speech', 'home3d-tube', 'home3d', 'home3d-room', 'home3d-edit'].forEach(f => require('../js/' + f + '.js'));
 const ET = globalThis.ET, S = ET.mergeSettings(null), copy = o => JSON.parse(JSON.stringify(o));
 let n = 0;
 const only = process.argv.slice(2).map(s => s.toLowerCase());
@@ -1601,6 +1601,18 @@ t('3D új elem: a fal pontjára kerül, az alapmagasság vonzza; padlóra koppin
   const top = drag3(h, 'd', 0, Math.PI / 2), cap = ET.home3dNew(top.m, h, top.c, ...top.at([1500, 60, 0]), D1, { snap: true, door: 0 }); assert.deepStrictEqual([cap.to.wall, cap.to.height], ['a1', base], 'felülről a fal mellé koppintva is falra, alapmagasságon');
   assert.deepStrictEqual(where3(put([1300, 1200, 0], { kind: 'lampa' })), ['a', 'M', 1300, 1200]); assert.strictEqual(put([1510, 0, 1810], { kind: 'lampa' }).to.on, 'fal');
   assert.deepStrictEqual(put([1510, 0, 1000], { type: 'ablak' }).to, { room: 'a', wall: 'a1', at: 1500 }); assert.strictEqual(JSON.stringify(h), text, 'a terv érintetlen');
+});
+
+t('3D fal, szoba, belmagasság: a fal a szomszéddal és az elemeivel mozog, a kész méretekhez igazodik; a szoba odébb húzható; a magasság a többihez igazodik', () => {
+  const h = DRAG3(); Object.assign(h.rooms[1], { height: 2500 }); const text = JSON.stringify(h), m = ET.home3dHome(h, null), c = ET.home3dCamera(m.box, { yaw: -.45, pit: .95, zoom: 1, pan: [0, 0] }, 1194, 700), room = (r, id) => r.home.rooms.find(x => x.id === id), lens = r => r.walls.map(w => w.len);
+  const pull = (part, id, wall, p, q, snap = true, cam = c) => { const g = ET.home3dGrabRoom(m, h, cam, { part, room: id, wall }, { x: p[0], y: p[1], z: p[2] }); return ET.home3dAimRoom(g, ...ET.home3dSpot(cam, q), snap); };
+  let r = pull('fal', 'a', 'a3', [2000, 3000, 1000], [2000, 3400, 1000]); assert.deepStrictEqual(lens(room(r, 'a')), [4000, 3400, 4000, 3400]); assert.deepStrictEqual(lens(room(r, 'b')), lens(h.rooms[1]), 'a másik szoba érintetlen'); assert.strictEqual(r.area, 4000 * 3400); assert.deepStrictEqual(r.say, [['hossz', 4000], ['szélesség', 3400]]); assert.strictEqual(r.why, '');
+  assert.deepStrictEqual(pull('fal', 'a', 'a3', [2000, 3000, 1000], [2000, 3000, 1000]).home.rooms, ET.home3dGrabRoom(m, h, c, { part: 'fal', room: 'a', wall: 'a3' }, { x: 2000, y: 3000, z: 1000 }).base.rooms, 'visszahúzva a régi');
+  assert.strictEqual(room(pull('fal', 'a', 'a3', [2000, 3000, 1000], [2000, 3214, 1000], false), 'a').walls[1].len, 3210, 'igazodás nélkül 1 cm-es lépés');
+  r = pull('fal', 'a', 'a2', [4000, 1500, 1000], [4500, 1500, 1000]); assert.strictEqual(room(r, 'a').walls[0].len, 4500); assert.strictEqual(room(r, 'b').at.x - h.rooms[1].at.x, 500, 'a szomszéd tolódik'); assert.strictEqual(r.home.fittings.length, h.fittings.length);
+  const side = ET.home3dCamera(m.box, { yaw: 0, pit: 0, zoom: 1, pan: [0, 0] }, 1194, 700); assert(['a2', 'a3'].some(w => /fordítsd el/.test(pull('fal', 'a', w, w === 'a2' ? [4000, 1500, 1350] : [2000, 3000, 1350], [2000, 1500, 1350], true, side).why)), 'szemből nem húzható');
+  r = pull('szoba', 'b', null, [5500, 1500, 0], [5500, 2100, 0]); assert.deepStrictEqual([room(r, 'b').at.x - h.rooms[1].at.x, room(r, 'b').at.y - h.rooms[1].at.y, room(r, 'a').at.y], [0, 600, h.rooms[0].at.y]);
+  r = pull('magas', 'a', 'a1', [2000, 0, h.rooms[0].height], [2000, 0, 2515]); assert.deepStrictEqual([room(r, 'a').height, room(r, 'b').height], [2500, 2500], 'a másik szoba magassága'); assert.strictEqual(room(pull('magas', 'a', 'a1', [2000, 0, h.rooms[0].height], [2000, 0, 3012]), 'a').height, 3000); assert.strictEqual(JSON.stringify(h), text, 'a terv érintetlen');
 });
 
 t('3D cső másik felületre: a falból a padlóra húzva az aljzatba, a mennyezet fölé húzva a födémbe, a falra vissza; 90 fokos, a vége a helyén', () => {
