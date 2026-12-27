@@ -340,7 +340,7 @@
       if (!found) { // nincs szabad hely az egész névnek: rövidítve, ha kell, az ajtón
         var room = core.w * c.k, n = full.length, s = full; if (core.h * c.k < 15) return;
         while (n > 1 && widthOf(s, '600 11px') > room - 5) s = full.slice(0, --n).trim() + '…'; if (n <= 1) return;
-        var q = boxAt(cx, cy, widthOf(s, '600 11px'), 15); found = search(q[2] - q[0], 15, true); if (!found) return; found.size = 11; found.two = false; found.w = q[2] - q[0]; found.text = s;
+        var q = boxAt(cx, cy, widthOf(s, '600 11px'), 15); found = search(q[2] - q[0], 15, false); if (!found) return; found.size = 11; found.two = false; found.w = q[2] - q[0]; found.text = s;
       }
       taken.push(boxAt(found.x, found.y, found.w, found.two ? 32 : 16)); sc.names.push(taken[taken.length - 1]);
       html += t('n1', found.x, found.y + (found.two ? -3 : 4.5), found.text, found.size === 13.5 ? '' : ' style="font-size:' + found.size + 'px"') + (found.two ? t('n2', found.x, found.y + 12, sub) : '');
