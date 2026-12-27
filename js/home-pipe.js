@@ -544,6 +544,38 @@
       trim(home, cx, c, null, keep);
     });
   };
+  /* Falban futó egyenes rész a slot helyén: { flat: vízszintes (különben függőleges), from, to: a két végén lévő megálló sorszáma, wall: a fala }. A sarkokon át is egy rész, amíg
+     ugyanabban a magasságban megy. null: nem falban fut, átlós vagy nem ismert helyű */
+  function wallLineOf(cx, c, list, slot) {
+    var legs = list.slice(1).map(function (q, i) { return judge(cx, c, list[i], q); }), k = 0, a, b, flat; if (!slot || slot.run === undefined) return null;
+    while (k < legs.length && !(legs[k] && legs[k].on === 'fal' && legs[k].slot.run === slot.run && legs[k].slot.i === slot.i)) k++; if (k === legs.length || !legs[k].ok) return null;
+    flat = list[k].x !== list[k + 1].x || list[k].y !== list[k + 1].y; if (!n(list[k].s.height) || !n(list[k + 1].s.height)) return null;
+    function free(i) { return !list[i].node && list[i].s.on === 'fal'; }
+    function along(i) { var P = list[i], Q = list[i + 1]; return !!legs[i] && legs[i].on === 'fal' && legs[i].ok && (flat ? P.s.height === Q.s.height : P.x === Q.x && P.y === Q.y && P.s.wall === Q.s.wall); }
+    for (a = k; free(a) && along(a - 1);) a--; for (b = k + 1; free(b) && along(b);) b++; return { flat: flat, from: a, to: b, legs: legs, free: free, wall: list[k].s.wall };
+  }
+  ET.pipeWallLine = function (home, c, slot, lay) { var cx = around(lay || layout(home)); return wallLineOf(cx, c, chain(home, cx, c), slot); };
+  /* Ez a fali rész odébb: vízszintes rész to.height magasságba, függőleges a to.x, to.y rajzi helyre a saját falán. A szomszédos részek hosszabbak vagy rövidebbek lesznek;
+     szerelvénynél sarok kerül be, a cső vége a helyén marad. Mindig 90 fokos marad */
+  ET.dragPipeWall = function (home, id, slot, to, lay) {
+    return edit(home, id, function (c) {
+      var cx = around(lay || layout(home)), old = ET.util.clone(c), list = chain(home, cx, c), l = wallLineOf(cx, c, list, slot), i, q, s, set; if (!l) return no('hely', 'Ez a rész nem tolható el.');
+      if (l.flat) set = { height: Math.max(0, Math.round(to.height)) }; else { s = sideOf(cx, l.wall); set = { at: Math.max(0, Math.min(s.hi - s.lo, Math.round((to[s.axis] - s.start) * s.step))) }; }
+      if (l.flat && list.slice(l.from, l.to + 1).some(function (x) { var H = itemOf(cx.lay, x.s.room).room.height; return n(H) && set.height > H; })) return no('hely', 'Ez már a mennyezet fölött lenne.');
+      for (i = l.to; i >= l.from; i--) {
+        if (l.free(i)) { Object.assign(c.runs[list[i].run].pts[list[i].i], set); continue; } if (list[i].s.height === set.height || list[i].s.at === set.at) continue;
+        q = Object.assign({ id: uid() }, bare(list[i].s), set); var at = l.legs[i === l.to ? i - 1 : i].slot; c.runs[at.run].pts.splice(at.i, 0, q);
+      }
+      if (!mend(home, cx, c, home, cx, old, null)) return no('hely', 'Itt nem egyértelmű, merre menjen tovább a cső.');
+    });
+  };
+  // A két vége közti másik út: a falban a másik irányban körbe. A kézzel átrakott csőnél a legrövidebb út. null: nincs másik, vagy nem végig a falban megy
+  ET.pipeOther = function (home, id, lay) {
+    var c = pipeAt(home, id), A = c && ET.fittingById(home, c.a), B = c && ET.fittingById(home, c.b), h, step, own; if (!A || !B || A.on !== 'fal' || B.on !== 'fal' || c.runs.some(function (r) { return r.on !== 'fal'; })) return null;
+    h = ET.pipeHeight(home, c); h = h && n(h.height) ? h.height : ET.pipeUnder(home, [A.room, B.room], ET.pipeBelow(home)).height; if (!n(h)) return null;
+    step = ET.pipeStep(home, { a: c.a, runs: [] }, 'fal', B, true, { height: h, lay: lay }); if (step.text) return null; function key(runs) { return JSON.stringify(runs.map(function (r) { return r.pts.map(bare); })); } own = key(c.runs);
+    return [step.runs, step.other].filter(function (r) { return r && key(r) !== own; })[0] || null;
+  };
   /* Egy szerelvény új helye. to: a megváltozó mezők: { at }, vagy az egész hely: { room, on, wall, at } vagy { room, on, x, y }. false, ha nem változott.
      A cső vége követi, a fali cső pontosan fölötte vagy alatta lévő töréspontjai is vele mennek a magasságukon, így a szár függőleges marad, és ami derékszögű volt,
      derékszögű is marad (mend). Ha a falban nem egyértelmű az új út, a cső pontjai a helyükön maradnak, és az ET.pipeShape jelzi. lay: a most érvényes ET.homeLayout */

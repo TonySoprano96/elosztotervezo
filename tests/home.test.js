@@ -1439,6 +1439,13 @@ t('Kör: az ellenőrzés és az anyaglista nem változik a hozzárendeléstől; 
   ET.assignCircuit(p, ['d1', 'd2', 'l'], cid(p, 2)); assert.strictEqual(JSON.stringify(ET.analyze(p, S)), an); assert.strictEqual(JSON.stringify(ET.bom(p, S)), bom);
 });
 
+t('Fali cső részének tolása (3D): vízszintes fel-le, függőleges oldalra, sarkon át is 90 fokban; szerelvénynél sarok kerül be; másik út körbe a falon', () => {
+  const mk = (b, ...pts) => PH([PP('p', 'e', b, RN('fal', ...pts))]), ok = h => { const s = SH(h); assert.deepStrictEqual([codesOf(s), slant(s)], ['', 0], RUNS(h.pipes[0].runs)); }, z = h => h.pipes[0].runs[0].pts.map(q => q.height), leg = (h, flat) => SH(h).legs.find(g => g.on === 'fal' && (flat ? g.from.z === g.to.z && g.len > 1 : g.from.z !== g.to.z));
+  let h = mk('d1', WP('1', 'a1', 500, 2300), WP('2', 'a1', 4500, 2300)), f = leg(h, true), was = copy(h); assert(ET.pipeWallLine(h, h.pipes[0], f.slot).flat); assert(ET.dragPipeWall(h, 'p', f.slot, { height: 2000 }).ok); assert(z(h).every(v => v === 2000), z(h).join()); ok(h);
+  assert.strictEqual(ET.dragPipeWall(h, 'p', f.slot, { height: 99999 }).ok, false); h = copy(was); const o = ET.pipeOther(h, 'p'); assert(o && ET.turnPipe(h, 'p', o).ok); ok(h); assert.notStrictEqual(RUNS(h.pipes[0].runs), RUNS(was.pipes[0].runs));
+  h = copy(was); f = leg(h, false); const l = ET.pipeWallLine(h, h.pipes[0], f.slot); assert.strictEqual(l.flat, false); const s = SH(h).legs.find(g => g === f) || f, r = ET.dragPipeWall(h, 'p', f.slot, { x: f.from.x + 200, y: f.from.y + 200 }); assert(r.ok, r.text); ok(h);
+});
+
 t('Cső egyenes részének tolása: csak merőlegesen, a szomszédos részek hossza követi; szerelvénynél sarok kerül be; falban, átlósan és szobán kívülre nem megy', () => {
   const mk = (on, ...pts) => PH([{ ...PP('p', 'e', 'd1', RN(on, ...pts)), way: 'derek' }]), txt = h => RUNS(h.pipes[0].runs), ok = h => { const s = SH(h); assert.deepStrictEqual([codesOf(s), slant(s), new Set(h.pipes[0].runs[0].pts.map(q => q.id)).size], ['', 0, h.pipes[0].runs[0].pts.length], txt(h)); };
   for (const on of ['fodem', 'aljzat']) {
