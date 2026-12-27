@@ -707,7 +707,9 @@ const HOME = { rooms: [
     const p = await h.plan(), q = await page.evaluate(p => { p.home = ET.HOUSES[0].full(); return ET.autoHome(p, { rooms: null, wires: true, under: true, door: 300, star: true, join: true, via: 'aljzat', light: 'fodem', way: 'derek' }, ET.mergeSettings(null)).plan; }, p);
     await h.list(); page.once('dialog', d => d.accept()); await h.open(JSON.stringify({ kind: 'project', project: q })); await h.tab('Lakás'); await open3(h, page); await rest(page);
     const shown = () => page.$$eval('.h3-bore, .h3-kor', l => l.filter(e => e.style.visibility !== 'hidden').length), chips = page.locator('.h3-mains .chip'); assert.strictEqual(await shown(), 0); assert(await chips.count() >= 2);
-    await h.press(chips.first()); await rest(page); assert.strictEqual(await chips.first().getAttribute('aria-pressed'), 'true'); assert(await shown() > 0); await h.press(chips.first()); await rest(page); assert.strictEqual(await shown(), 0);
+    // minden, az elosztóból induló cső más színű, a gombja ugyanolyan; a kiemelt cső szavakkal is ott van
+    const inks = await chips.evaluateAll(l => l.map(e => getComputedStyle(e).getPropertyValue('--hc'))); assert(inks.every(Boolean)); assert.strictEqual(new Set(inks).size, inks.length); assert.strictEqual(await page.locator('.h3-board').innerText(), 'Elosztó'); assert.strictEqual(((await page.locator('.h3-dots').getAttribute('d')) || '').split('M').length - 1, q.home.fittings.filter(f => f.kind === 'doboz').length, 'minden kötődoboz karikát kap'); assert(await page.locator('.h3-say').isHidden());
+    await h.press(chips.first()); await rest(page); assert.strictEqual(await chips.first().getAttribute('aria-pressed'), 'true'); assert(await shown() > 0); assert.match(await page.locator('.h3-say').innerText(), /^Elosztószekrény.* → .+\(.+\)\n\d\d-[a-zö]+ cső · \d+ vezeték · \d+,\d m/); await tidy3(page, 'kiemelve'); await h.press(chips.first()); await rest(page); assert.strictEqual(await shown(), 0);
     await h.press(page.locator('.h3-rooms .chip').nth(1)); await rest(page); assert(await page.locator('.h3-mains').isHidden()); assert(await shown() > 0, 'egy szobánál látszanak');
   });
 
