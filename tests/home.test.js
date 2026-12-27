@@ -2152,6 +2152,19 @@ t('Eltérő lakások: minden be van kötve, és az elosztótól nem fut két cs�
     }));
   }
 });
+// Szilveszter, 2026-12-27: „elmegy ugye az egy főgerinc, kötődoboz, le a dugajhoz. Megy tovább a gerinc, a következő kötődoboz, le”; választható: egy doboz, az elágazásnál is, vagy dugaljanként
+t('Dobozok a szobában: egy; az elágazásnál is, addig egy cső; vagy minden dugalj fölött, köztük a gerinc', () => {
+  const o = { rooms: null, wires: true, ring: true, star: true, boxes: 'szoba', under: true, pass: true, join: true, door: 300 }, go = (h, m) => { const a = ET.autoHome(plan(h), { ...o, ...m }, S), q = a.plan; assert.deepStrictEqual([errs(a.res), ET.homeCircuits(q).far, a.res.over], [[], [], []]); return { a, q, h: q.home, F: id => ET.fittingById(q.home, id), up: id => q.home.pipes.filter(c => c.b === id) }; };
+  const one = () => { const h = { rooms: [AR('r', 0, 0, 6000, 4000)], fittings: [AF('e', 'eloszto', 'r', 'r4', 2000, 1500), AF('k', 'kapcsolo', 'r', 'r1', 500, 1100), AL('l', 'r', 5400, 2000), AF('d1', 'dugalj', 'r', 'r1', 2000, 300), AF('d2', 'dugalj', 'r', 'r1', 3500, 300), AF('d3', 'dugalj', 'r', 'r1', 5000, 300)] }; ET.setPair(h, ['k', 'l'], 1); return h; };
+  const mind = go(one(), { fork: 'doboz', chain: 'doboz' }), boxes = ['d1', 'd2', 'd3'].map(id => { assert.strictEqual(mind.up(id).length, 1); const b = mind.F(mind.up(id)[0].a), d = mind.F(id); assert.deepStrictEqual([b.kind, b.wall, b.at, b.height], ['doboz', d.wall, d.at, 2400]); return b.id; });
+  assert.deepStrictEqual([mind.up(boxes[1])[0].a, mind.up(boxes[2])[0].a], [boxes[0], boxes[1]], 'a gerinc doboztól dobozig megy'); assert.strictEqual(mind.up('l')[0].a, boxes[2], 'a lámpa is a gerincről ágazik'); assert.strictEqual(mind.h.pipes.filter(c => c.a === 'e').length, 1);
+  assert.deepStrictEqual(ET.pipeCores(mind.q, mind.up(boxes[2])[0], ET.homeCircuits(mind.q)).list.map(x => x.role).sort(), ['K', 'L', 'N', 'N', 'PE', 'PE'], 'a dugalj és a lámpa erei egy csőben');
+  assert.strictEqual(go(one(), { fork: 'kulon', chain: 'lanc' }).h.fittings.filter(f => f.kind === 'doboz').length, 1);
+  for (const seed of [1, 6, 10, 14]) {
+    const home = () => require('./home-random.js')(ET, seed), len = g => g.h.pipes.reduce((s, c) => s + ET.pipeShape(g.h, c).known, 0), was = len(go(home(), { fork: 'kulon', chain: 'kulon' }));
+    for (const chain of ['lanc', 'kulon', 'doboz']) { const g = go(home(), { fork: 'doboz', chain }), lay = ET.homeLayout(g.h.rooms, g.h.links); assert(len(g) < was, seed + ' ' + chain); g.h.pipes.forEach(c => { assert.deepStrictEqual(ET.pipeShape(g.h, c, lay).issues.filter(e => e.level === 'error'), []); assert(c.size <= 32); }); g.h.fittings.forEach(f => assert.strictEqual(g.up(f.id).length, f.kind === 'eloszto' ? 0 : 1)); assert.strictEqual(ET.autoHome(g.q, { ...o, fork: 'doboz', chain }, S).any, false); }
+  }
+});
 // Szilveszter, 2026-12-25: egy kész 4 szobás ház, nagy nappalival, WC-vel, amibe csak a villanyt kell berajzolni
 t('Kész alaprajz: a ház zárt, hibátlan, minden szoba elérhető, villany nincs benne; berajzolva az automatikus csövezés mindent beköt', () => {
   ET.HOUSES.forEach(x => {
