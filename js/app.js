@@ -2005,9 +2005,15 @@
     flushRender();
     if (to.bar) return;
     if (to.busbar) { [].forEach.call(app.querySelectorAll('.cab .bb'), function (x) { if (x.getAttribute('data-busbar') === id) revealX(x); }); return; }
-    // A húzás befejezése ne görgesse el automatikusan a teljes oldalt.
-    // A felhasználó által beállított nézet maradjon stabil; a készülék kiválasztása
-    // és a szerkesztő megnyitása külön koppintással történik.
+    // A húzás befejezése ne görgesse el automatikusan a teljes oldalt, kivéve ha a
+    // kiválasztott készüléket az újra megjelenő műveletsáv eltakarja.
+    // Ilyenkor csak annyit igazítunk a függőleges nézeten, hogy a készülék látható maradjon.
+    var selected = app.querySelector('.dev.sel'), actions = app.querySelector('.selbar');
+    if (selected && actions && getComputedStyle(actions).visibility !== 'hidden') {
+      var sb = selected.getBoundingClientRect(), ab = actions.getBoundingClientRect();
+      if (sb.bottom > ab.top - 8) window.scrollBy(0, sb.bottom - ab.top + 16);
+    }
+    // A készülék kiválasztása és szerkesztése külön koppintással történik.
   }
   // Minden folyamatban lévő mozdulat megszakítása
   function dropAll() { stroke = null; dropGrab(); dropPull(); }
