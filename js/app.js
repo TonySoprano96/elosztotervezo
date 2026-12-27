@@ -2002,11 +2002,9 @@
     flushRender();
     if (to.bar) return;
     if (to.busbar) { [].forEach.call(app.querySelectorAll('.cab .bb'), function (x) { if (x.getAttribute('data-busbar') === id) revealX(x); }); return; }
-    // a most letett készülék látszódjon: a sor végére kerülve ne csússzon ki oldalra, és a megjelenő gombsor se takarja el
-    var bar = app.querySelector('.selbar'), dev = app.querySelector('.dev.sel'); if (!bar || !dev) return;
-    revealX(dev);
-    var over = dev.getBoundingClientRect().bottom + 12 - bar.getBoundingClientRect().top;
-    if (over > 0) window.scrollBy(0, over);
+    // A húzás befejezése ne görgesse el automatikusan a teljes oldalt.
+    // A felhasználó által beállított nézet maradjon stabil; a készülék kiválasztása
+    // és a szerkesztő megnyitása külön koppintással történik.
   }
   // Minden folyamatban lévő mozdulat megszakítása
   function dropAll() { stroke = null; dropGrab(); dropPull(); }
