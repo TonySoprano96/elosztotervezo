@@ -1594,6 +1594,15 @@ t('3D húzás: oldalra a magasság, fel-le a hely pontosan a régi; az ismeretle
   h.fittings[2].y = 1511; q = drag3(h, 'l'); assert.deepStrictEqual(where3(q.to([2600, 1511, 2700])), ['a', 'M', 2600, 1511]); h.fittings[2].y = 1500; assert.strictEqual(JSON.stringify(h), text, 'a terv érintetlen');
 });
 
+t('3D új elem: a fal pontjára kerül, az alapmagasság vonzza; padlóra koppintva a lámpa a pont fölé, a mennyezetre; a dugalj csak falra', () => {
+  const h = DRAG3(), text = JSON.stringify(h), q = drag3(h, 'd'), put = (p, what, o = {}) => ET.home3dNew(q.m, h, q.c, ...q.at(p), what, { snap: true, door: 0, ...o }), D1 = { kind: 'dugalj', count: 1 }, base = ET.defaultHeight(h, 'dugalj');
+  assert.deepStrictEqual(where3(put([1510, 0, base + 90], D1)), ['a', 'a1', 1500, base], 'alapmagasság'); assert.deepStrictEqual(where3(put([1510, 0, 1810], D1)), ['a', 'a1', 1500, 1800], 'ahová mutat'); assert.deepStrictEqual(where3(put([1514, 0, base + 94], D1, { snap: false })), ['a', 'a1', 1510, base + 90], 'igazodás nélkül 1 cm-es lépés');
+  assert.deepStrictEqual(where3(put([5120, 0, 1810], D1)), ['b', 'b1', 1000, 1800]); assert(/falra/.test(put([2000, 1500, 0], D1).why)); assert(put([-9000, 0, 0], D1).why);
+  const top = drag3(h, 'd', 0, Math.PI / 2), cap = ET.home3dNew(top.m, h, top.c, ...top.at([1500, 60, 0]), D1, { snap: true, door: 0 }); assert.deepStrictEqual([cap.to.wall, cap.to.height], ['a1', base], 'felülről a fal mellé koppintva is falra, alapmagasságon');
+  assert.deepStrictEqual(where3(put([1300, 1200, 0], { kind: 'lampa' })), ['a', 'M', 1300, 1200]); assert.strictEqual(put([1510, 0, 1810], { kind: 'lampa' }).to.on, 'fal');
+  assert.deepStrictEqual(put([1510, 0, 1000], { type: 'ablak' }).to, { room: 'a', wall: 'a1', at: 1500 }); assert.strictEqual(JSON.stringify(h), text, 'a terv érintetlen');
+});
+
 t('3D húzás: a megfogott pont az ujj alatt marad, az igazodás az alaprajzé, és kikapcsolható', () => {
   const h = DRAG3(), q = drag3(h, 'd'); [[1700, 0, 1500], [2300, 0, 2000], [600, 0, 900]].forEach(p => { const r = q.to(p, false), s = q.at([r.x, r.y, r.z]), w = q.at(p); assert(Math.hypot(s[0] - w[0], s[1] - w[1]) < 2, p + ': ' + JSON.stringify(r.to)); });
   const on = drag3(h, 'd'), off = drag3(h, 'd'); assert.deepStrictEqual(where3(on.to([1980, 0, 1600])).slice(2), [2020, 1600], 'a kapcsolóhoz'); assert.deepStrictEqual(on.to([1980, 0, 1600]).snap.map(f => f.id), ['k']); assert.deepStrictEqual(where3(on.to([1628, 0, 1130])).slice(2), [1650, 1100], 'a kapcsoló magasságához és a rácshoz');

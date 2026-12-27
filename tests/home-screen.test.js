@@ -2147,6 +2147,26 @@ const HOME = { rooms: [
     await h.go('plan'); await h.act('undo'); assert.deepStrictEqual((await h.plan()).home, two); await h.act('undo'); assert.deepStrictEqual((await h.plan()).home, one); await h.act('undo'); assert.deepStrictEqual(await h.plan(), was);
   });
 
+  // Szilveszter, 2026-12-27: új elem 3D-ben is letehető
+  for (const [label, device] of [['fekvő iPad', PRO3], ['telefon', PHONE]]) await t('3D új elem, ' + label + ': koppintva letehető, tollal előbb látszik; a letett ujjal húzható; ajtó két széllel; egy elem egy visszavonás', device, 'lakas1f', async (h, page) => {
+    await magaban(page); const g = await edit3(h, page, true), c = await pencil(page), was = await h.plan(), fits = async () => (await h.plan()).home.fittings, at = (...p) => g.spot(...p), text = () => page.locator('.h3-new p').innerText(), tool = async id => { await page.locator('.h3-new [data-gear="' + id + '"]').tap(); await g.settle(); }, n = was.home.fittings.length;
+    await page.locator('.chip[data-room="a"]').tap(); await g.settle(); await page.locator('[data-h3="add"]').tap(); await g.settle(); assert(await page.locator('.h3-new').isVisible()); assert(!await page.locator('[data-h3="pipe"]').isVisible());
+    const low = await page.evaluate(() => [...document.querySelectorAll('.h3-new button')].map(e => e.getBoundingClientRect()).filter(b => b.height < 44 || b.width < 44).length); assert.strictEqual(low, 0, 'kicsi gomb');
+    // ujjal koppintva; a sorolás választható
+    await page.locator('.h3-new [data-sort="dugalj"][data-n="2"]').tap(); await g.settle(); await c.tap('ujj', await at(500, 0, 1810)); await g.settle(); let l = await fits(), f = l[n]; assert.deepStrictEqual([l.length, f.kind, f.count, f.wall, f.at, f.height], [n + 1, 'dugalj', 2, 'a1', 500, 1800]); assert(!await h.sheet(), 'nem nyílik lap');
+    // a letett ujjal rögtön húzható
+    let p = await g.at(f.id), q = await at(1500, 0, 1800); await c.down('ujj', p); await c.to('ujj', q, 8); await c.up('ujj'); await g.settle(); l = await fits(); assert.strictEqual(l.length, n + 1); assert(l[n].at > 1300, JSON.stringify(l[n]));
+    // toll: lenyomva látszik, a terv még a régi, felemelve kerül le; megszakítva nem marad utána semmi
+    await tool('lampa'); const mid = await h.plan(); await c.down('toll', await at(1000, 2500, 0)); await g.settle(); assert.strictEqual((await g.live('uj-elem')).moving, true); assert.deepStrictEqual(await h.plan(), mid); assert(/faltól/.test((await g.tip()).text)); await c.cancel('toll'); await g.settle(); assert.deepStrictEqual(await h.plan(), mid); assert(!await g.live('uj-elem'));
+    await c.down('toll', await at(1000, 2500, 0)); await c.to('toll', await at(1500, 2500, 0), 5); await c.up('toll'); await g.settle(); l = await fits(); assert.deepStrictEqual([l.length, l[n + 1].kind, l[n + 1].on, l[n + 1].x, l[n + 1].y], [n + 2, 'lampa', 'mennyezet', 1500, 2500]); assert(!await g.live('uj-elem'));
+    // rossz hely: szól, nem tesz le semmit
+    await tool('kapcsolo'); await c.tap('toll', await at(2500, 1800, 0)); await g.settle(); assert(/falra/.test(await text()), await text() + JSON.stringify((await fits()).slice(n))); assert.strictEqual((await fits()).length, n + 2);
+    // ablak: nincs még mérete, a két széle kell
+    await tool('ablak'); assert(/egyik szélére/.test(await text()), await text()); await c.rest(); await c.tap('ujj', await at(5000, 1000, 1500)); await g.settle(); assert(/másik/.test(await text())); await c.tap('ujj', await at(5000, 2200, 1500)); await g.settle();
+    const o = (await h.plan()).home.rooms[0].openings; assert.deepStrictEqual([o.length, o[1].type, o[1].wall, o[1].left, o[1].width, o[1].height], [2, 'ablak', 'a2', 1000, 1200, null]); assert(await h.sheet(), 'a mérete a lapján írható'); assert(!await page.locator('.h3-new').isVisible());
+    await h.act('close'); await c.rest(); await h.go('plan'); for (let i = 0; i < 4; i++) await h.act('undo'); assert.deepStrictEqual(await h.plan(), was);
+  });
+
   // Szilveszter, 2026-12-24: a kapcsoló és az alatta lévő dugalj lerakás után is egyben mozog
   for (const [label, device] of [['fekvő iPad', PRO3], ['telefon', PHONE]]) await t('3D szerkesztés, ' + label + ': a kapcsoló és az alatta lévő dugalj egyben húzható, közben is; egy visszavonás; kikapcsolva külön', device, 'lakas1f', async (h, page) => {
     const x = EDIT3(), d = x.fittings.find(f => f.id === 'd'); x.fittings.push({ id: 'kd', kind: 'kapcsolo', room: d.room, name: '', circuit: null, on: 'fal', wall: d.wall, at: d.at, height: 1100 }); await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('et.settings')) || {}; s.rules = { ...s.rules, underSwitch: 'igen' }; localStorage.setItem('et.settings', JSON.stringify(s)); }); await page.reload(); await page.waitForSelector('.tabbar');
