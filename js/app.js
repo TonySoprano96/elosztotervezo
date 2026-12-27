@@ -1879,7 +1879,7 @@
   });
 
   // Húzás ujjal: hosszú nyomásra megemelkedik, a rajz közben nem rajzolódik újra
-  var HOLD_MS = 400, SLOP = 10, PEN_SLOP = 6, EDGE = 56;
+  var HOLD_MS = 400, SLOP = 10, PEN_SLOP = 6, EDGE = 56, EDGE_WAIT = 350; // EDGE_WAIT: ennyi ms pihenés után görget a kötés húzása
   function touchOf(list) { return Array.prototype.filter.call(list, function (t) { return t.identifier === grab.touch; })[0]; }
   function clearTarget() {
     app.querySelectorAll('.drop,.full').forEach(function (x) { x.classList.remove('drop', 'full'); });
@@ -2154,7 +2154,8 @@
   function pullFrame(now) {
     var g = pull; if (!g || !g.on) return;
     var dt = Math.min(50, Math.max(0, now - g.last)) / 1000, w = app.querySelector('.cab-wrap'), b = w.getBoundingClientRect(), v = visibleBand(); g.last = now;
-    if (Math.abs(g.y - g.y0) > 24) g.ry += edgeSpeed(g.y, g.y0, v.top, v.bottom, EDGE) * dt; // vízszintes húzásnál az ujj kis lecsúszása ne görgessen
+    // Az oldal áll; csak akkor gördül, ha az ujj a képernyő szélén megpihen: így az alsó sor is elérhető, de menet közben nem csúszik el a rajz
+    var ey = Math.abs(g.y - g.y0) > 24 ? edgeSpeed(g.y, g.y0, v.top, v.bottom, EDGE) : 0; if (!ey) g.edge = 0; else if (!g.edge) g.edge = now; if (ey && now - g.edge > EDGE_WAIT) g.ry += ey * dt;
     g.rx += edgeSpeed(g.x, g.x0, b.left, b.right, EDGE * .75) * dt;
     var sx = Math.trunc(g.rx), sy = Math.trunc(g.ry); g.rx -= sx; g.ry -= sy;
     if (sy) window.scrollBy(0, sy); if (sx) w.scrollLeft += sx;

@@ -837,6 +837,14 @@ const takesFeed = d => d.type !== 'vakfedel' && d.type !== 'npeblokk' && !(d.typ
     await h.settle(); assert.strictEqual(await page.locator('body.pulling').count(), 1, 'a tartás után nem indult'); assert(!(await f.held())); await f.go(() => ptAt(page, own[3], 'bL')); await f.up(); await done();
   }, true);
 
+  await t('sorba kötés, telefon, ujjal: húzás közben az oldal áll, a képernyő szélén megpihenve gördül tovább', PHONE, 'haz3f', async (h, page) => {
+    const f = await finger(page), fi = (await h.rows())[1].find(d => d.type === 'fi').id; await tapPt(h, page, fi, 'bL1'); { const [, v] = await ptAt(page, fi, 'bL1'); await page.evaluate(d => window.scrollBy(0, d), v - 350); } await h.settle(); const a = await ptAt(page, fi, 'bL1'), bar = await page.locator('.tabbar').boundingBox(), low = bar.y - 8;
+    assert(a[1] < low - 80, 'a pont látszik'); const y = () => page.evaluate(() => scrollY), y0 = await y(); await f.down(a); await f.to([a[0] + 40, a[1]]); assert.strictEqual(await page.locator('body.pulling').count(), 1);
+    // a szélre ér, de rögtön vissza: áll (az idő a böngészőben telik); megpihenve gördül
+    await f.send('touchMove', [[a[0] + 40, low]]); await page.evaluate(() => new Promise(r => setTimeout(r, 120))); await f.send('touchMove', [[a[0] + 40, a[1] + 40]]); await page.evaluate(() => new Promise(r => setTimeout(r, 500))); assert.strictEqual(await y(), y0, 'áthaladáskor elgördült');
+    await f.send('touchMove', [[a[0] + 40, low]]); await page.waitForFunction(v => scrollY > v + 20, y0); await f.send('touchCancel', []); await h.settle();
+  }, true);
+
   for (const [label, device] of [['telefon', PHONE], ['iPad', IPAD]]) await t('sorba kötés, ' + label + ', ujjal: a nem köthető kimarad és az üzenet megnevezi; görgetés, hosszú nyomás, megszakított érintés nem köt', device, 'haz3f', async (h, page) => {
     const f = await finger(page), rows = await h.rows(), row = rows[1], fi = row.find(d => d.type === 'fi').id, own = row.filter(d => d.circuit).map(d => d.id), clean = async () => { assert.strictEqual(await page.locator(PULL).count(), 0); await f.clean(); };
     // a második kör már az FI L2 pontján van, az első már innen kap

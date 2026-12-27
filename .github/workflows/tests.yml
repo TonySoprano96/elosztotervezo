@@ -1,0 +1,42 @@
+name: Tesztek
+
+# Élesítés előtt egyszer: a fő ágra szánt összevonási kérésnél, vagy kézzel indítva
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tesztek-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  szamitas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/core.test.js
+      - run: node tests/home.test.js
+
+  kepernyo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        teszt: [screen.test.js, home-screen.test.js --resz=1/4, home-screen.test.js --resz=2/4, home-screen.test.js --resz=3/4, home-screen.test.js --resz=4/4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/${{ matrix.teszt }}
