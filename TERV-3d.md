@@ -7,7 +7,7 @@ Teszt: `for f in tests/*.test.js; do node "$f" || exit 1; done` (a képernyőtes
 Gyors teszt: `node tests/core.test.js && node tests/home.test.js`, és az érintett képernyőtesztek név szerint: `node tests/home-screen.test.js <névrészlet>`
 Napló: `NAPLO-3d.md`. A lakástervező terve a `TERV.md`, a tollas szerkesztésé a `TERV-toll.md`; ezeket itt ne módosítsd.
 
-**Kötelező olvasmány minden alügynöknek, a munka előtt: `docs/3D-SZABALYKONYV.md`.**
+**Kötelező olvasmány minden alügynöknek, a munka előtt: `docs/3D-KIVONAT.md`, és a `docs/3D-SZABALYKONYV.md`-ből a feladatot érintő fejezet.**
 
 ## Mikor sikeres
 
@@ -193,7 +193,7 @@ Amíg a toll a képernyőn van, a tenyér nem számít (`TERV-toll.md`). A megk�
 - A megbízásba mindig kerüljön be:
 
 ```text
-Először olvasd el végig a docs/3D-SZABALYKONYV.md-t, majd a TERV-3d.md-ből „A működés szabályai” részt és a saját feladatodat, végül a NAPLO-3d.md-t.
+Először olvasd el a docs/3D-KIVONAT.md-t és a docs/3D-SZABALYKONYV.md-ből a feladatodat érintő fejezetet, majd a TERV-3d.md-ből „A működés szabályai” részt és a saját feladatodat, végül a NAPLO-3d.md-t.
 A felhasználó villanyszerelő, iPaden, Apple Pencillel dolgozik. Neki az számít, hogy könnyű legyen szerkeszteni, és semmi ne vesszen el.
 Nézd meg, melyik meglévő függvény csinálja már ugyanezt az alaprajzon. Azt használd.
 Ha a szabály és a kód ellentmond, vagy hiányzik egy fotó, méret, szakmai érték: állj meg, és jelezd.
@@ -208,7 +208,7 @@ Ha a szabály és a kód ellentmond, vagy hiányzik egy fotó, méret, szakmai �
 >
 > Előbb ellenőrizd a TERV-3d.md „Előfeltétel” részét. Ha valami hiányzik, ne indulj el, hanem írd meg, mire várunk.
 >
-> Olvasd el a TERV-3d.md-t és a docs/3D-SZABALYKONYV.md-t, a TERV.md helyett ezek érvényesek. Feladatonként új alügynök dolgozzon, egyszerre csak egy, és mindegyik a szabálykönyv elolvasásával kezdjen. Mindent szabadon oda akarok tenni, ahová én akarom: a program ne tiltson, csak szóljon. Amit beírtam, azt magától ne írja át.
+> Olvasd el a TERV-3d.md-t és a docs/3D-KIVONAT.md-t, a TERV.md helyett ezek érvényesek. Feladatonként új alügynök dolgozzon, egyszerre csak egy, és mindegyik a kivonat elolvasásával kezdjen. Mindent szabadon oda akarok tenni, ahová én akarom: a program ne tiltson, csak szóljon. Amit beírtam, azt magától ne írja át.
 >
 > Szakmai értéket és termékformát ne találj ki. A 7. feladat után állj meg, adj próbaverziót iPadre, és írd le röviden, mit nézzek meg. A fő ágra ne ments.
 

@@ -1,6 +1,6 @@
 # 3D szabálykönyv
 
-Ezt minden alügynök elolvassa, mielőtt a 3D-hez nyúl. A cél: a grafika egységes és valósághű legyen, iPaden folyamatosan mozogjon, és senkinek ne kelljen újra kitalálnia, hogyan készül.
+Ez a részletes változat. Munka előtt a `3D-KIVONAT.md`-t olvasd el, innen csak a feladatot érintő fejezetet. A cél: a grafika egységes és valósághű legyen, iPaden folyamatosan mozogjon, és senkinek ne kelljen újra kitalálnia, hogyan készül.
 
 A felhasználó 2026-12-22-én fogadta el, hogy a minta a finomított 3D kismegszakító. Amelyik számnál „célérték” áll, az a terv készítőjének javaslata, valódi iPaden még nincs mérve.
 
@@ -178,4 +178,4 @@ Amihez nem tartozhat fotó (fal, padló, méretvonal), ahhoz a jóváhagyott lá
 
 ## 8. Karbantartás
 
-Ha egy feladat új építőelemet, anyagot vagy mért sebességet hoz, ugyanabban a feladatban írd be ide. Ha egy szabály és a kód ellentmond, ne válassz magadtól: jelezd a vezénylőnek.
+Ha egy feladat új építőelemet, anyagot vagy mért sebességet hoz, ugyanabban a feladatban írd be ide. Ha minden 3D-s munkára érvényes szabály változik, a `3D-KIVONAT.md`-t is igazítsd; az maradjon egyoldalas. Ha egy szabály és a kód ellentmond, ne válassz magadtól: jelezd a vezénylőnek.
