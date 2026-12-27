@@ -1991,7 +1991,8 @@
     if (e.timeStamp - grab.t0 < HOLD_MS && Math.max(Math.abs(t.clientX - grab.x0), Math.abs(t.clientY - grab.y0)) <= SLOP) { dropGrab(); cabTap(e.target, t.clientX, t.clientY); return; }
     grab.x = t.clientX; grab.y = t.clientY; finishGrab();
   }
-  [app, dlg].forEach(function (el) { el.addEventListener('touchmove', onDragMove, { passive: false }); el.addEventListener('touchend', onDragEnd, { passive: false }); el.addEventListener('touchcancel', dropAll); });
+  // Capture-phase touchmove: when a long-press drag is active, cancel native page pan before it can scroll the viewport.
+  [app, dlg].forEach(function (el) { el.addEventListener('touchmove', onDragMove, { passive: false, capture: true }); el.addEventListener('touchend', onDragEnd, { passive: false }); el.addEventListener('touchcancel', dropAll); });
   // Letétel: a készülék vagy a sín a célhelyre kerül
   function finishGrab() {
     var id = grab.id, to = grabTarget();
