@@ -1405,7 +1405,7 @@
     if (max) o.count = kept.count >= 1 && kept.count <= max ? Math.round(kept.count) : 1; return o;
   }
   function kindsHTML() {
-    var t = curTool(); if (t === 'cso' || t === 'select' && group === 'villany' || tapsOnly(t)) return pipeKinds(t); if (!fitTool(t)) return '';
+    var t = curTool(); if (t === 'vezetek') return HV.kinds(); if (t === 'cso' || t === 'select' && group === 'villany' || tapsOnly(t)) return pipeKinds(t); if (!fitTool(t)) return '';
     if (stamp) return '<div class="hf-kinds"><span>Másolat: <b>' + ui.esc(ET.fittingName(stamp)) + '</b></span><button type="button" data-act="ftnostamp" data-key="act:ftnostamp">Mégse</button></div>';
     var list = kindList(t);
     return list.length < 2 ? '' : '<div class="hf-kinds" role="radiogroup" aria-label="' + (list[0].n ? 'Sorolás' : 'Fajta') + '">' + list.map(function (x) { return '<button type="button" role="radio" data-act="ftkind" data-v="' + x.v + '"' + (x.n ? ' data-n="' + x.n + '"' : '') + ' data-key="ftkind:' + x.v + (x.n || '') + '" aria-checked="' + x.on + '">' + x.t + '</button>'; }).join('') + '</div>';

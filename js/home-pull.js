@@ -1,15 +1,20 @@
 /* Lakástervező – kézzel húzott vezeték: két pont között, a már lerakott csöveken végig. Képernyő nélkül (tests/home.test.js); a mozdulat és a lapok: js/home-pull-ui.js.
    Szilveszter, 2026-12-28: „adott egy pont, és amelyik pontra rámegyek, az addig húzza egybe a vezetéket”; a kötődobozon a vezeték egyben is átmehet, kötés csak ott kell, ahol elágazik.
 
-   p.home.pulls = [{ id, a, b: két szerelvény, circuit: a kör készüléke, pipes: [a csövek a-tól b-ig] }] – csak ha a felhasználó húzott vezetéket
+   p.home.pulls = [{ id, a, b: két szerelvény, circuit: a kör készüléke, pipes: [a csövek a-tól b-ig], cores: melyik ereket húzta, az 'L', 'N', 'PE' közül; ha nincs, amelyik oda kell }] – csak ha a felhasználó húzott vezetéket
    cső.pulled = { ér kulcsa: keresztmetszet } a húzásokból a csőbe került erek; a cső.wires darabszámában benne vannak, az efölötti rész a felhasználóé.
      Az ér kulcsa „kör.L”, mint a js/home-box.js-ben. Ugyanaz a kulcs a doboz két csövében ugyanaz a szál: vágás nélkül megy át; három vagy több csőben: ott ágazik el.
 
    Milyen ér kell: a dobozok közti részenként, az ET.END_CORES szerint. Táp: fázis, nulla, föld (háromfázisú körnél 5). A kör tápja egy csőben egyszer megy, akárhány húzás osztozik rajta.
-     Kapcsoló és doboz (vagy lámpa) közt a kapcsoló erei, lámpához a kapcsolt ér, nulla, föld. Az összetartozó kapcsolók és lámpák: f.pair. A váltók sorrendje: az elosztóhoz közelebbi az első, az kapja a fázist. */
+     Kapcsoló és doboz (vagy lámpa) közt a kapcsoló erei, lámpához a kapcsolt ér, nulla, föld. Az összetartozó kapcsolók és lámpák: f.pair. A váltók sorrendje: az elosztóhoz közelebbi az első, az kapja a fázist.
+     Ha a felhasználó megmondta, melyik ereket húzza (cores), végig csak azok mennek; a fázis kapcsoló és lámpa közt a kapcsolt ér, két váltó közt a két játszószál.
+   Ha a cső nem ér véget a szerelvénynél, de átmegy a dobozán (ET.PASS_NEAR), húzáskor ott kettéválik: a két fele ugyanaz a cső marad, mérettel és vezetékekkel együtt. */
 (function (root) {
   'use strict';
   var ET = root.ET;
+
+  var CORES = ['L', 'N', 'PE'];
+  ET.PASS_NEAR = 40; // ennyire a cső tengelyétől a szerelvény közepe még a csövön van, mm: egy szerelvénydoboz sugara
 
   function pipesOf(home) { return home && home.pipes || []; }
   function pipeAt(home, id) { return pipesOf(home).filter(function (c) { return c.id === id; })[0] || null; }
@@ -79,7 +84,13 @@
       var way = nodes(home, u), ring = devOf(p, u.circuit), from = 0; if (!way || !ring) return;
       way.forEach(function (id, i) { if (!i || i < way.length - 1 && fit(home, id).kind !== 'doboz') return; segs.push({ u: u, s: fit(home, way[from]), t: fit(home, id), pipes: u.pipes.slice(from, i), dev: ring.dev }); from = i; });
     });
-    segs.forEach(function (g) { g.feed = ET.is3P(g.dev) ? ['L1', 'L2', 'L3', 'N', 'PE'] : ['L', 'N', 'PE']; g.keys = keysOf(g); if (g.keys === g.feed) [g.s, g.t].forEach(function (f) { onward[f.id] = true; }); });
+    // A felhasználó által kiválasztott erek; a és b a húzás két vége
+    function own(u, dev) {
+      var a = fit(home, u.a), b = fit(home, u.b), sw = ET.isSwitch(a) ? a : ET.isSwitch(b) ? b : null, lamp = a.kind === 'lampa' ? a : b.kind === 'lampa' ? b : null, x = lamp === a ? b : a, out = [];
+      if (u.cores.indexOf('L') >= 0) out = sw && lamp ? lives(sw) : ET.isSwitch(a) && ET.isSwitch(b) && turn(a) && turn(b) && a.pair && a.pair === b.pair ? apart(a, b) : lamp && (x.kind === 'doboz' || x.kind === 'lampa') && mates(lamp).some(ET.isSwitch) ? lives(lamp) : ET.is3P(dev) ? ['L1', 'L2', 'L3'] : ['L'];
+      return out.concat(u.cores.filter(function (k) { return k !== 'L'; }));
+    }
+    segs.forEach(function (g) { g.feed = ET.is3P(g.dev) ? ['L1', 'L2', 'L3', 'N', 'PE'] : ['L', 'N', 'PE']; g.keys = g.u.cores ? own(g.u, g.dev) : keysOf(g); if (g.keys === g.feed) [g.s, g.t].forEach(function (f) { onward[f.id] = true; }); });
     // null: a kapcsoló és a doboz közti rész, amihez a többi rész is kell
     function keysOf(g) {
       var s = g.s, t = g.t, a = fit(home, g.u.a), b = fit(home, g.u.b), sw = ET.isSwitch(s) ? s : ET.isSwitch(t) ? t : null, lamp = s.kind === 'lampa' ? s : t.kind === 'lampa' ? t : null, x = sw && (sw === s ? t : s);
@@ -95,7 +106,7 @@
         sw = ET.isSwitch(g.s) ? g.s : g.t; x = sw === g.s ? g.t : g.s; keys = ends(sw); seen = board ? reach(home, board.id, g.pipes) : {};
         if (seen[sw.id] !== undefined && seen[x.id] === undefined) keys = keys.filter(function (k) { return k !== 'L'; }).concat(x.kind === 'lampa' ? [] : ['L'], 'N', 'PE'); // a táp a kapcsoló felől jön
         else if (onward[sw.id]) keys = keys.concat('L', 'N', 'PE'); // a kapcsolóról a táp is megy tovább
-      } else if (keys !== g.feed) [g.s, g.t].forEach(function (f) { if (f.kind === 'lampa' && onward[f.id]) keys = keys.concat(g.feed); });
+      } else if (keys !== g.feed && !g.u.cores) [g.s, g.t].forEach(function (f) { if (f.kind === 'lampa' && onward[f.id]) keys = keys.concat(g.feed); });
       g.pipes.forEach(function (id) { var o = out[id] = out[id] || {}, had = pipeAt(home, id).pulled || {}; keys.forEach(function (k) { k = g.u.circuit + '.' + k; cs = csOf(g.dev) || had[k]; if (cs) o[k] = cs; }); });
     }); return out;
   };
@@ -122,8 +133,39 @@
   // ---- Húzás ----
   /* Mi lenne, ha a megadott pontokon végighúzná: { legs: [{ a, b, pipes }], circuit, pair: [kapcsoló, lámpa] vagy null }; a közbenső kötődobozokon a vezeték egyben megy át, a többi közbenső pont a vezeték vége és a következő eleje.
      Különben { text }, mellette ask: 'kor', ha a kört a felhasználónak kell kiválasztania; gap: [két szerelvény], ahol a cső hiányzik; same: a már meglévő húzás. circuit: a kiválasztott kör, elhagyható */
-  ET.pullPlan = function (p, stops, circuit) {
-    var home = p.home, l = stops.filter(function (id, i) { return i === 0 || id !== stops[i - 1]; }).map(function (id) { return fit(home, id); }), last = l.length - 1, rings = [], out = { legs: [], circuit: null, pairs: [] }, lens, part, bad = null, dev, a, b, legs = [];
+  ET.pullPlan = function (p, stops, circuit, cores) {
+    var q = plan(p, stops, circuit, cores), w, z; if (!q.gap) return q; w = cutPipes(p.home, stops); if (!w) return q; z = plan(Object.assign({}, p, { home: w.home }), stops, circuit, cores); if (z.gap) return z; z.home = w.home; z.was = w.was; return z;
+  };
+  // A csövek, amelyek egy megadott, még csőhöz nem kötött szerelvényen csak átmennek, ott kettéválnak. { home: a terv másolata, was: { új cső: amelyikből lett } } vagy null; a terv érintetlen
+  function cutPipes(from, stops) {
+    var home = null, was = {}; stops.forEach(function (id) {
+      var now = home || from, f = fit(now, id), hit; if (!f || f.on !== 'fal' || ET.pipesAt(now, id)) return; hit = passOf(now, f); if (!hit) return;
+      if (!home) home = ET.util.clone(from); cutPipe(home, pipeAt(home, hit.pipe), id, hit, was);
+    }); return home && { home: home, was: was };
+  }
+  // Melyik cső megy át a szerelvényen, és hol: { pipe, run, i } a futás i. pontja elé, vagy { pipe, end: 'a' | 'b' }: a végénél a födémből, aljzatból jövő függőleges részen
+  function passOf(home, f) {
+    var lay = ET.homeLayout(home.rooms, home.links), p = ET.pipeSpot(lay, f), best = null; if (!p || typeof f.height !== 'number') return null;
+    pipesOf(home).forEach(function (c) {
+      ET.pipeShape(home, c, lay).legs.forEach(function (l) {
+        var a = l.from, b = l.to, v = [b.x - a.x, b.y - a.y, b.z - a.z], w = [p.x - a.x, p.y - a.y, f.height - a.z], n = v[0] * v[0] + v[1] * v[1] + v[2] * v[2], t, d, q, end; if (l.on !== 'fal' || typeof a.z !== 'number' || typeof b.z !== 'number' || !n) return;
+        t = (v[0] * w[0] + v[1] * w[1] + v[2] * w[2]) / n; if (t <= 0 || t >= 1) return; d = Math.hypot(w[0] - t * v[0], w[1] - t * v[1], w[2] - t * v[2]); if (d > ET.PASS_NEAR || best && d >= best.d) return;
+        q = l.slot && c.runs[l.slot.run]; if (q && q.on === 'fal' && l.slot.i !== undefined) { best = { d: d, pipe: c.id, run: l.slot.run, i: l.slot.i }; return; }
+        end = ['a', 'b'].filter(function (k) { var e = fit(home, c[k]), s = e && e.on === 'fal' && ET.pipeSpot(lay, e); return s && Math.hypot(s.x - a.x, s.y - a.y) < 1 && Math.hypot(s.x - b.x, s.y - b.y) < 1; })[0]; if (end) best = { d: d, pipe: c.id, end: end };
+      });
+    }); return best;
+  }
+  // Az első fele marad az eredeti cső, a második új; a rajta átmenő húzások és a túlsó doboz kötései követik
+  function cutPipe(home, c, id, hit, was) {
+    var two = ET.util.clone(c), far = fit(home, c.b), r = c.runs[hit.run], wall = [{ on: 'fal', pts: [] }]; two.id = ET.util.uid(); two.a = id;
+    if (hit.end === 'b') two.runs = wall; else if (hit.end === 'a') c.runs = wall;
+    else { two.runs = [{ on: 'fal', pts: r.pts.slice(hit.i) }].concat(two.runs.slice(hit.run + 1)); c.runs = c.runs.slice(0, hit.run).concat({ on: 'fal', pts: r.pts.slice(0, hit.i) }); }
+    pulls(home).forEach(function (u) { var at = u.a, l = []; u.pipes.forEach(function (x) { var q = pipeAt(home, x), fwd = q && q.a === at; if (x === c.id) l = l.concat(fwd ? [c.id, two.id] : [two.id, c.id]); else l.push(x); if (q) at = other(q, at); }); u.pipes = l; });
+    if (far && far.joins) far.joins = far.joins.map(function (l) { return l.map(function (e) { return e.indexOf(c.id + '|') === 0 ? two.id + e.slice(c.id.length) : e; }); });
+    c.b = id; home.pipes.splice(home.pipes.indexOf(c) + 1, 0, two); was[two.id] = was[c.id] || c.id;
+  }
+  function plan(p, stops, circuit, cores) {
+    var home = p.home, l = stops.filter(function (id, i) { return i === 0 || id !== stops[i - 1]; }).map(function (id) { return fit(home, id); }), last = l.length - 1, rings = [], out = { legs: [], circuit: null, pairs: [], cores: cores && cores.length ? CORES.filter(function (k) { return cores.indexOf(k) >= 0; }) : null }, lens, part, bad = null, dev, a, b, legs = [];
     if (last < 1 || l.some(function (f) { return !f; })) return { text: 'Két különböző pont kell a vezetékhez.' }; function name(f) { return ET.fittingName(f); }
     l.forEach(function (f) { if (ET.needsCircuit(f) && f.circuit && devOf(p, f.circuit) && rings.indexOf(f.circuit) < 0) rings.push(f.circuit); });
     if (rings.length > 1) return { text: 'Külön körön vannak (' + rings.map(function (id) { return devOf(p, id).no + '.'; }).join(' és ') + '). Előbb tedd őket egy körre a lapjukon.' };
@@ -140,19 +182,25 @@
     }
     if (!circuit || !devOf(p, circuit)) return { text: 'Melyik kör vezetéke?', ask: 'kor', legs: out.legs }; dev = devOf(p, circuit); out.circuit = circuit;
     if (!csOf(dev.dev)) return { text: dev.no + '. kör: ' + (dev.dev.circuit.cs ? 'a keresztmetszete itt nem választható.' : 'nincs megadva a vezeték keresztmetszete. Írd be a kör lapján.'), ring: circuit };
-    out.legs.some(function (g) {
+    if (!out.cores || out.cores.indexOf('L') >= 0) out.legs.some(function (g) {
       var x = fit(home, g.a), y = fit(home, g.b); if (!ET.pairable(x) || !ET.pairable(y) || ET.isSwitch(x) === ET.isSwitch(y) && !(turn(x) && turn(y))) return false;
       if (x.pair && y.pair && x.pair !== y.pair) { bad = { text: name(x) + ' (' + ET.pairLetter(x.pair) + ') és ' + name(y) + ' (' + ET.pairLetter(y.pair) + ') nem egy párban van. Előbb javítsd a párosítást a lapjukon.' }; return true; } if (!x.pair || !y.pair) out.pairs.push([x.id, y.id]); return false;
     }); if (bad) return bad;
-    a = out.legs.map(function (g) { return pulls(home).filter(function (u) { var fwd = u.a === g.a && u.b === g.b; return u.circuit === circuit && (fwd || u.a === g.b && u.b === g.a) && u.pipes.join() === (fwd ? g.pipes : g.pipes.slice().reverse()).join(); })[0]; });
+    // Ami már ott van, azt nem húzza be még egyszer
+    a = out.legs.map(function (g) {
+      var l = pulls(home).filter(function (u) { var fwd = u.a === g.a && u.b === g.b; return u.circuit === circuit && (fwd || u.a === g.b && u.b === g.a) && u.pipes.join() === (fwd ? g.pipes : g.pipes.slice().reverse()).join(); }), more;
+      if (!out.cores || !l.length) return l.filter(function (u) { return !u.cores; })[0]; more = Object.assign({}, home, { pulls: pulls(home).concat({ id: '', a: g.a, b: g.b, circuit: circuit, pipes: g.pipes, cores: out.cores }) });
+      return JSON.stringify(ET.pullNeeds(Object.assign({}, p, { home: more }))) === JSON.stringify(ET.pullNeeds(p)) ? l[0] : undefined;
+    });
     if (a.every(Boolean)) return { text: 'Itt már megy ez a vezeték.', same: a.map(function (u) { return u.id; }) }; out.legs = out.legs.filter(function (g, i) { return !a[i]; }); return out;
-  };
+  }
   // Ugyanez végrehajtva: { ok, made: [az új húzások], circuit }, vagy { ok: false, … a pullPlan válasza }, ilyenkor semmi nem változott. A kör nélküli végpontok megkapják a kört, a kapcsoló és a lámpa összepárosodik
-  ET.pullWire = function (p, stops, circuit) {
-    var q = ET.pullPlan(p, stops, circuit), home = p.home; if (q.text) return Object.assign({ ok: false }, q);
+  ET.pullWire = function (p, stops, circuit, cores) {
+    var q = ET.pullPlan(p, stops, circuit, cores), home = p.home; if (q.text) return Object.assign({ ok: false }, q);
+    if (q.home) { ['pipes', 'pulls', 'fittings'].forEach(function (k) { if (q.home[k]) home[k] = q.home[k]; }); delete q.home; }
     ET.assignCircuit(p, stops.filter(function (id) { var f = fit(home, id); return ET.needsCircuit(f) && !(f.circuit && devOf(p, f.circuit)); }), q.circuit);
     q.pairs.forEach(function (l) { var x = fit(home, l[0]), y = fit(home, l[1]); ET.setPair(home, l, x.pair || y.pair || ET.nextPair(home)); });
-    q.made = q.legs.map(function (g) { var u = { id: ET.util.uid(), a: g.a, b: g.b, circuit: q.circuit, pipes: g.pipes }; home.pulls = pulls(home).concat(u); return u.id; }); ET.keepPulls(p); return Object.assign({ ok: true }, q);
+    q.made = q.legs.map(function (g) { var u = { id: ET.util.uid(), a: g.a, b: g.b, circuit: q.circuit, pipes: g.pipes }; if (q.cores) u.cores = q.cores.slice(); home.pulls = pulls(home).concat(u); return u.id; }); ET.keepPulls(p); return Object.assign({ ok: true }, q);
   };
   ET.dropPull = function (p, ids) { var home = p.home, l = pulls(home).filter(function (u) { return ids.indexOf(u.id) < 0; }); if (l.length === pulls(home).length) return false; home.pulls = l; ET.keepPulls(p); return true; };
   ET.pullName = function (home, u) { return ET.fittingName(fit(home, u.a)) + ' → ' + ET.fittingName(fit(home, u.b)); };
@@ -162,7 +210,7 @@
     pipesOf(home).forEach(function (c) { if (c.pulled === undefined) return; var o = c.pulled, k; if (!o || typeof o !== 'object' || Array.isArray(o)) { delete c.pulled; return; } for (k in o) if (ET.WIRE_SIZES.indexOf(o[k]) < 0 || !/^.+\.(L[123]?|N|PE|[KJ].+)$/.test(k)) delete o[k]; if (!Object.keys(o).length) delete c.pulled; });
     if (home.pulls === undefined) return; home.pulls = (Array.isArray(home.pulls) ? home.pulls : []).filter(function (u) {
       if (!u || typeof u !== 'object' || !Array.isArray(u.pipes) || typeof u.circuit !== 'string') return false; u.a = nodes[u.a]; u.b = nodes[u.b]; u.pipes = u.pipes.map(function (id) { return pipes[id]; }); if (!u.a || !u.b || u.a === u.b || !u.pipes.length || !u.pipes.every(Boolean)) return false;
-      if (typeof u.id !== 'string' || !u.id || ids[u.id]) u.id = ET.util.uid(); ids[u.id] = true; return true;
+      if (typeof u.id !== 'string' || !u.id || ids[u.id]) u.id = ET.util.uid(); ids[u.id] = true; if (u.cores !== undefined) { u.cores = CORES.filter(function (k) { return Array.isArray(u.cores) && u.cores.indexOf(k) >= 0; }); if (!u.cores.length) delete u.cores; } return true;
     }); if (!home.pulls.length) delete home.pulls;
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -2414,5 +2414,18 @@ t('Vezeték húzása: váltókapcsolók egy dobozból és kapcsolón át felfűz
   assert(ET.pullWire(p, ['k', 'd1'], c[0].id).ok); assert(ET.pullWire(p, ['d1', 'l']).ok); assert(ET.pullWire(p, ['e', 'k']).ok); assert.deepStrictEqual(['pe', 'pk', 'pd', 'pl'].map(n), [3, 3, 3, 3]); assert.strictEqual(V().free, 0); assert.strictEqual(V().joins.length, 0, 'két váltó, egy lámpa: minden szál egyben megy át');
   ({ p, c, n, V } = PULL()); p.home.pipes = [['q1', 'e', 'k'], ['q2', 'k', 'l']].map(([id, a, b]) => ({ id, a, b, runs: [{ on: 'fal', pts: [] }] })); assert(ET.pullWire(p, ['e', 'k', 'l'], c[0].id).ok); assert.deepStrictEqual(['q1', 'q2'].map(n), [3, 3], 'a kapcsolón át: kapcsolt, nulla, föld');
 });
+// Szilveszter iPades próbája, 2026-12-28: a cső a kapcsolón át a dugaljig megy, az elosztóból a kapcsolóba csak a fázist húzná
+t('Vezeték húzása: a csövön ülő kapcsoló is végpont; külön húzott fázis, nulla, föld összeadódik', () => {
+  const make = way => { const h = { rooms: [AR('a', 0, 0, 6000, 4000)], fittings: [AF('e', 'eloszto', 'a', 'a1', 600, 1500), AF('b', 'doboz', 'a', 'a1', 2600, 2300), AF('k', 'kapcsolo', 'a', 'a1', 3600, 1100), AF('d', 'dugalj', 'a', 'a1', 3600, 300)], pipes: [{ id: 'pe', a: 'e', b: 'b', size: 20, runs: [{ on: 'fal', pts: [{ id: 'x1', room: 'a', wall: 'a1', at: 600, height: 2300 }] }] }, way ? { id: 'pd', a: 'd', b: 'b', runs: [{ on: 'fodem', pts: [] }] } : { id: 'pd', a: 'b', b: 'd', size: 20, runs: [{ on: 'fal', pts: [{ id: 'x2', room: 'a', wall: 'a1', at: 3600, height: 2300 }] }] }] }, p = plan(h), c = ET.circuits(p)[0].dev; c.circuit.cs = 1.5; return { p, c }; };
+  for (const way of [false, true]) {
+    const { p, c } = make(way), h = () => p.home, by = id => h().pipes.find(q => q.id === id), len = () => h().pipes.reduce((s, q) => s + ET.pipeShape(h(), q).len, 0), L = len(), at = q => ET.wireCount(q.wires); assert(ET.pullWire(p, ['e', 'd'], c.id).ok); const was = copy(p); assert.strictEqual(ET.pullPlan(p, ['e', 'k'], c.id, ['L']).cores[0], 'L'); assert.deepStrictEqual(p, was, 'a terv érintetlen');
+    const r = ET.pullWire(p, ['e', 'k'], c.id, ['L']); assert(r.ok, r.text); assert.strictEqual(h().pipes.length, 3); assert.strictEqual(len(), L, 'a csövek hossza nem változik'); assert(h().pipes.every(q => at(q) === 3)); const all = h().pulls.find(u => u.b === 'd'); assert.strictEqual(all.pipes.length, 3); assert.strictEqual(h().pulls.length, 2); assert.deepStrictEqual(h().pulls[1].cores, ['L']); assert(h().pipes.every(q => !ET.pipeShape(h(), q).issues.some(e => e.level === 'error')));
+    assert(ET.dropPull(p, [all.id])); const top = by(h().pulls[0].pipes[1]), low = h().pipes.find(q => q !== top && q.id !== 'pe'); assert.deepStrictEqual([at(by('pe')), at(top), low.wires ? at(low) : 0], [1, 1, 0], 'csak a fázis'); assert.deepStrictEqual(Object.keys(top.pulled), [c.id + '.L']);
+    assert(ET.pullWire(p, ['e', 'k'], null, ['L']).same); assert(ET.pullWire(p, ['k', 'e'], null, ['N', 'L']).ok); assert.strictEqual(at(top), 2); assert(ET.pullWire(p, ['e', 'k'], null, ['PE']).ok); assert.strictEqual(at(by('pe')), 3); assert.deepStrictEqual(ET.normalize(copy(p), S).home, p.home);
+    const bad = copy(p); bad.home.pulls[0].cores = ['rossz']; assert(!('cores' in ET.normalize(bad, S).home.pulls[0]));
+  }
+  const { p, c } = make(false); p.home.fittings.find(f => f.id === 'k').at = 3700; assert(ET.pullPlan(p, ['e', 'k'], c.id).gap, 'ami nincs a csövön, ahhoz cső kell');
+  { const { p, c } = PULL(); assert(ET.pullWire(p, ['k', 'l'], c[0].id, ['L']).ok); assert(p.home.pipes.filter(q => q.pulled).every(q => Object.keys(q.pulled).every(k => ET.pulledCore(k).role === 'K')), 'kapcsoló és lámpa közt a kapcsolt ér'); }
+});
 
 console.log(n + ' lakásteszt rendben.');
