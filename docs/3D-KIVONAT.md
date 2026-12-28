@@ -21,6 +21,7 @@ Egy fejezet kiírása: `sed -n '/^## 3\./,/^## 4\./p' docs/3D-SZABALYKONYV.md`
 - Készüléket csak a felhasználó fotója alapján formázz (`/mnt/project-files/kepek/minta/`). Ha nincs fotó, állj meg, és jelezd. Becsült méret mellé: „becsült, fotóról”.
 - A kész építőelemeket és anyagszíneket használd. A minta a kismegszakító (`buildSwitch`). Nincs késéles sarok, a lyuk valódi kivágás, a fényt elemenként ne állítsd.
 - Gyártói név, logó, termékfotó, külső 3D könyvtár, letöltött modell vagy textúra tilos.
+- Ami az alaprajzon látszik, az 3D-ben is látszik és szerkeszthető; új elemfajta csak így kész.
 - Hibás helyű elem ott látszik, ahová tették, pirossal; elrejteni tilos. Hiányzó méret: csíkos vagy borostyánszín, „?” jellel.
 - Szerelvény hátlapja a fal síkján van. Két felület ne essen egy síkba (legalább 1 mm). A cső mindig látszik. Az áttetsző falak rajzolási sorrendje marad.
 - Lakásszín a `LIGHT` és a `DARK` palettába is kerül. A lakás 3D stílusai `h3-` kezdetűek.

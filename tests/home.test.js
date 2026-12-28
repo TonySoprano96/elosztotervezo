@@ -2302,6 +2302,19 @@ t('Megjelölt kád, zuhany, WC: az aljzatban futó cső kikerüli, a fürdőbe l
   const cut = ET.splitRoom(P, 'r', { line: [{ x: 2000, y: -500 }, { x: 2000, y: 2000 }] }, 100); assert(cut.ok, cut.text); assert.deepStrictEqual(box(), was); assert(P.rooms.length === 2);
   const c = ET.copyRoom(P.rooms[0]); P.rooms.push(c); ET.copyFittings(P, P.rooms[0], c); assert(P.zones.filter(z => z.room === c.id).length === P.zones.filter(z => z.room === P.rooms[0].id).length); P.rooms = []; ET.dropFittings(P); assert.strictEqual(P.zones, undefined);
 });
+// Szilveszter, 2026-12-28: „beraktam a WC-t, meg mindent 2D-be, 3D-ben nem jelent meg”
+t('Megjelölt hely 3D-ben: ott áll, ahol az alaprajzon; eltalálható, húzva a szobában marad; elforgatott szobában és egy szobát nézve is', () => {
+  for (const rot of [0, 1, 2, 3]) {
+    const h = { rooms: [{ id: 'r', name: 'Fürdő', height: 2700, level: 0, at: { x: 500, y: 700, rot }, walls: ET.rectWalls(3000, 2400).map((w, i) => ({ ...w, id: 'w' + (i + 1) })), openings: [] }], links: [], zones: Object.keys(ET.ZONES).map((kind, i) => ({ id: 'z' + i, kind, room: 'r', name: '', x: [0, 2100, 2200, 1000][i], y: [0, 0, 1700, 1500][i], w: [1700, 900, 400, 500][i], d: [750, 900, 700, 500][i] })) };
+    const m = ET.home3dHome(h), it = m.lay.rooms[0], near = (a, b) => assert(Math.abs(a - b) < 1, a + ' ' + b); assert.strictEqual(m.zones.length, 4); assert.deepStrictEqual(ET.home3dHome(h, 'r').zones, m.zones);
+    h.zones.forEach(z => { const b = ET.zoneBox(it, z), l = m.parts.filter(p => p.kind === 'hely' && p.id === z.id); assert(l.length, z.kind); l.forEach(p => assert(p.x0 >= b.x0 - 1 && p.x1 <= b.x1 + 1 && p.y0 >= b.y0 - 1 && p.y1 <= b.y1 + 1 && p.z0 >= 0 && p.z1 > p.z0, z.kind + JSON.stringify([p, b]))); near(Math.min(...l.map(p => p.x0)), b.x0); near(Math.max(...l.map(p => p.y1)), b.y1); });
+    const back = ET.zoneBack(it, ET.zoneBox(it, h.zones[2])), tank = m.parts.filter(p => p.id === 'z2').sort((a, b) => b.z1 - a.z1)[0], box = ET.zoneBox(it, h.zones[2]), mid = back[0] === 'x' ? (tank.x0 + tank.x1) / 2 : (tank.y0 + tank.y1) / 2; assert(Math.abs(mid - box[back]) < 200, 'a tartály a falnál van');
+    const cam = ET.home3dCamera(m.box, { yaw: -.45, pit: 1.4, zoom: 1, pan: [0, 0] }, 900, 700), spot = i => ET.home3dSpot(cam, [m.zones[i].x, m.zones[i].y, 0]);
+    [0, 1, 3].forEach(i => { const q = spot(i); assert.deepStrictEqual([ET.home3dPick(m, cam, q[0], q[1], { places: true })].map(p => [p.kind, p.id]), [['hely', 'z' + i]]); assert.strictEqual(ET.home3dPick(m, cam, q[0], q[1], {}).kind, 'padlo', 'csőrajzolásnál átnéz rajta'); });
+    const g = ET.home3dGrab(m, h, cam, 'z3', null), was = copy(h), r = ET.home3dAim(g, g.hold[0], g.hold[1], true); assert.deepStrictEqual(r.to, ET.zoneBox(it, h.zones[3])); const far = ET.home3dAim(g, g.hold[0] + 5000, g.hold[1], true), n = ET.home3dPlace(h, 'z3', far.to); assert.deepStrictEqual(h, was);
+    assert(ET.zoneFits(it, far.to)); assert.deepStrictEqual(ET.zoneBox(it, n.zones[3]), far.to); const b3 = ET.zoneBox(it, h.zones[3]), n2 = ET.home3dPlace(h, 'z3', { x0: b3.x0 + 50, x1: b3.x1 + 50, y0: b3.y0, y1: b3.y1 }), mv = ET.home3dMove(m, n2, { kind: 'hely', id: 'z3' }), ch = ET.home3dChange(m, mv); assert.deepStrictEqual([ch.walls, ch.shade, ch.pipes, Object.keys(ch.shift), ch.parts.length], [false, false, false, ['hz3'], 0]); assert.deepStrictEqual(mv.parts, ET.home3dHome(n2).parts);
+  }
+});
 // Szilveszter, 2026-12-25: egy kész 4 szobás ház, nagy nappalival, WC-vel, amibe csak a villanyt kell berajzolni
 t('Kész alaprajz: a ház zárt, hibátlan, minden szoba elérhető, villany nincs benne; berajzolva az automatikus csövezés mindent beköt', () => {
   ET.HOUSES.forEach(x => {

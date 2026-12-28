@@ -996,3 +996,5 @@ body.wiring > #toast { bottom: auto; top: calc(64px + env(safe-area-inset-top));
 /* húzás közben a körszám szegélye: zöld: kész, narancs: még hiányzik ere */
 .hc-mark.hv-good circle { stroke: #16803C; stroke-width: 3px; } .hc-mark.hv-open circle { stroke: #EA580C; stroke-width: 3px; stroke-dasharray: 4 2.5; } .h3-kor .hc-no.hv-good { box-shadow: 0 0 0 1.5px var(--surface), 0 0 0 4px #16803C; } .h3-kor .hc-no.hv-open { box-shadow: 0 0 0 1.5px var(--surface), 0 0 0 4px #EA580C; }
 @media (min-width: 600px) and (min-height: 501px) { .hm-bar .hv-way { flex: 0 1 300px; } }
+/* A gépek jele és a tiltott hely neve a 3D képen */
+.h3-names .h3-gep { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(15, 23, 42, .3); } .h3-names .h3-gep svg { width: 18px; height: 18px; } .h3-names .h3-gep.h3-place { display: block; width: auto; height: auto; padding: 1px 7px; font-size: 12px; line-height: 18px; font-weight: 600; }

@@ -37,7 +37,7 @@
               { id, room, wall, at: a fal bal sarkától, height: a kész padlótól }, az aljzatban és a födémben { id, room, x, y }, mint a mennyezeti szerelvénynél.
             A felületváltás függőleges része és a hossz ezekből számolódik: ET.pipeShape (js/home-pipe.js).
    hely   = { id, kind: az ET.ZONES egyike (kád, zuhany, WC, más), room, name, x, y: a bal felső sarka a szobában, mint a mennyezeti szerelvénynél, w: mérete az 1. fal mentén, d: befelé }
-            – p.home.zones, csak ha a felhasználó megjelölt ilyet: alatta az aljzatban nem mehet cső (js/home-zone.js)
+            – p.home.zones, csak ha a felhasználó megjelölt ilyet: alatta az aljzatban nem mehet cső (js/home-zone.js); 3D-ben is látszik és szerkeszthető, a magassága és a formája csak rajzi
    húzás  = { id, a, b: két szerelvény azonosítója, circuit: a kör készülékének azonosítója, pipes: [a csövek azonosítói a-tól b-ig] } kézzel végighúzott vezeték (js/home-pull.js)
             – p.home.pulls, csak ha a felhasználó húzott vezetéket
    kötés  = két szobát illeszt egymáshoz. A sorrendjük számít: ellentmondásnál a korábban megadott érvényes.
