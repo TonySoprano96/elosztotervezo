@@ -908,7 +908,8 @@
 
   // ---- Villás elosztósín ----
   // p.bars: [{ id, kind: ET.BARS kulcsa, row, side: 'top' | 'bottom', pos: kezdő modulhely 0-tól, len: hossz modulban, first: a minta hányadik
-  // sávjával kezdődik (a darabolástól függ), off: a kihagyott (levágott) villák sorszáma a sín elejétől }]; sín nélkül a mező hiányzik.
+  // sávjával kezdődik (a darabolástól függ), off: a kihagyott (levágott) villák sorszáma a sín elejétől, by: 'terv' = a program tette be
+  // (js/board-wire.js); a kézi átállítás leveszi }]; sín nélkül a mező hiányzik.
   // Nem foglal modulhelyet. Minden villa az éppen alatta lévő modul azonos oldali pontjához ér, ha a pont a modul közepén van.
   // Egy sáv közös vezeték: a hálózatban egyetlen csomópont (bus), a hozzáérő pontok ennek a szomszédai.
   function touchMap(net, p, r, side) {
@@ -922,6 +923,8 @@
     });
     return map;
   }
+  // Melyik modulhelyen melyik pont ér a sínhez a sor adott oldalán: { modulhely 0-tól: { dev: azonosító, pt: a pont (ET.pointsOf) } }
+  ET.barSpots = function (p, r, side) { var map = touchMap(network(p, []), p, r, side), res = {}; for (var i in map) res[i] = { dev: map[i].id, pt: map[i].pt }; return res; };
   function family(n) { return n.phase ? 'L' : n.pt.wire; }
   // Egy villa a pontjához; eredmény: { clash: különböző vezetők, error } vagy null, ha hozzáért
   function touch(net, p, lane, n, mod) {
@@ -995,6 +998,7 @@
       if (!b || typeof b !== 'object' || !Object.prototype.hasOwnProperty.call(ET.BARS, b.kind) || ['top', 'bottom'].indexOf(b.side) < 0 || !p.rows[b.row] || typeof b.row !== 'number') return;
       var id = typeof b.id === 'string' && b.id && !ids[b.id] ? b.id : 'sin', k = 0; while (ids[id]) id = 'sin-' + (++k);
       var bar = trimBar(p, { id: id, kind: b.kind, row: b.row, side: b.side, pos: b.pos, len: b.len, first: b.first, off: b.off }, 2 * ET.MAX_WIDTH);
+      if (b.by === 'terv') bar.by = 'terv';
       if (overlap(p, bar)) return;
       ids[id] = true; (p.bars = p.bars || []).push(bar);
     });
@@ -1044,12 +1048,13 @@
     return { kind: kind, row: best.row, side: best.side, pos: best.pos, len: best.len };
   };
 
-  // Sín felvétele. spec: { kind, row, side, pos, len, first }; a hiányzó first a legtöbb pontot bekötő kezdés.
+  // Sín felvétele. spec: { kind, row, side, pos, len, first, off, by }; a hiányzó first a legtöbb pontot bekötő kezdés, az off az eleve kihagyott villák.
   // Eredmény: { ok: true, bar, skipped: a kezdetben kihagyott villák (ET.barMap szerint, az okkal) } vagy { ok: false, error }
   ET.addBar = function (p, spec) {
     var ids = {}, k = 1, bar; (p.bars || []).forEach(function (b) { ids[b.id] = true; }); while (ids['sin-' + k]) k++;
     if (!ET.BARS[spec.kind] || !p.rows[spec.row]) return { ok: false, error: 'A sínhez nincs ilyen sor.' };
-    bar = trimBar(p, { id: 'sin-' + k, kind: spec.kind, row: spec.row, side: spec.side === 'top' ? 'top' : 'bottom', pos: spec.pos, len: spec.len, first: spec.first, off: [] }, p.cabinet.modules);
+    bar = trimBar(p, { id: 'sin-' + k, kind: spec.kind, row: spec.row, side: spec.side === 'top' ? 'top' : 'bottom', pos: spec.pos, len: spec.len, first: spec.first, off: spec.off }, p.cabinet.modules);
+    if (spec.by === 'terv') bar.by = 'terv';
     if (overlap(p, bar)) return { ok: false, error: BAR_TAKEN };
     if (bar.kind === '3P+N' && spec.first === undefined) {
       var least = Infinity, at = 0;
@@ -1066,6 +1071,7 @@
     if (['kind', 'row', 'side', 'pos', 'first'].some(function (k) { return bar[k] !== old[k]; })) bar.off = [];
     trimBar(p, bar, p.cabinet.modules);
     if (overlap(p, bar)) return { ok: false, error: BAR_TAKEN };
+    if (JSON.stringify(bar) !== JSON.stringify(old)) delete bar.by; // amit kézzel átállítottak, az a felhasználóé
     return placeBar(p, bar);
   };
   // Egy villa kihagyása (on: false) vagy visszatétele; ami összeférhetetlen ponthoz érne, az nem tehető vissza
@@ -1078,6 +1084,7 @@
       var bad = ET.barProblems(q), mine = bad.filter(function (x) { return x.bar.id === id && x.tine.i === i; })[0] || bad.filter(function (x) { return !was[x.key]; })[0];
       if (mine) return { ok: false, error: mine.tine.error + ' A villa kihagyva marad.' };
     } else off = off.concat(i).sort(function (a, b) { return a - b; });
+    if (off.join() !== bar.off.join()) delete bar.by;
     wireOp(p, function () { bar.off = off; });
     return { ok: true, bar: bar };
   };

@@ -7,3 +7,4 @@
 - Megállás a 3 kör után. Következő: 4. feladat (a válaszok a `p.board`-ban vannak). Nyitott: FI és kismegszakítók között külön vezeték vagy villás sín.
 - 2026-12-28, Szilveszter javítása kész: kapcsok → levezető → főkapcsoló → FI-k → kismegszakítók, a szekrényben és a bekötésben is; a főkapcsoló helyét már nem kérdezi. 150 + 260 számítási és 6 képernyőteszt zöld.
 - 2026-12-28, 4. feladat kész: szerelvények, dobozok, keretek és vezeték szerep szerint az anyagjegyzékben (js/home-bom.js), 150 + 264 számítási teszt és az érintett képernyőtesztek zöldek. Szilveszter döntése: az FI-t és a kismegszakítókat villás sín kösse össze, ezt külön lépés építi be.
+- 2026-12-28, villás sín kész: a program az FI-t és a mellette álló kismegszakítókat sínnel köti össze, ahol a fázissorrend engedi (1F minta: 18/20, 3F: 11/20 kör), a többi vezeték. 150 + 269 számítási és 53 érintett képernyőteszt zöld.

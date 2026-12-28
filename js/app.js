@@ -1099,7 +1099,7 @@
   // ---------- Nyomtatható dokumentáció ----------
   // Kötési lista a szerelés sorrendjében (ET.wiringList), a rajzzal azonos jelekkel; a „Vezetékek” kapcsoló állásától független
   function wiringListHTML(p) {
-    var list = ET.wiringList(p), made = ET.madeWires(p), w = ET.wires(p), under = {}, fiOf = {}; if (!list.sections.length && !list.bars.length && !list.open.length) return '';
+    var list = ET.wiringList(p), made = ET.madeWires(p), combs = (p.bars || []).filter(function (b) { return b.by === 'terv'; }).length, w = ET.wires(p), under = {}, fiOf = {}; if (!list.sections.length && !list.bars.length && !list.open.length) return '';
     fiGroups(w).forEach(function (g) { fiOf[g.key] = g; }); w.links.forEach(function (l) { if (fiOf[l.group]) under[l.to] = fiOf[l.group]; });
     // a körök neve előtt annak az FI-nek a jele, amelyik alatt vannak
     function end(e) { return '<span class="we" data-dev="' + esc(e.dev) + '" data-pt="' + esc(e.pt) + '">' + (under[e.dev] && ET.find(p, e.dev).dev.circuit ? fiMark(under[e.dev]) + ' ' : '') + esc(ET.pointName(p, e)) + (e.cs ? ' <span class="wcs">' + fmt(e.cs) + ' mm²</span>' : '') + '</span>'; }
@@ -1121,7 +1121,7 @@
       return '<tr class="orow" data-id="' + esc(g.dev.id) + '"><td><i class="nofeed">✕</i></td><td>' + esc(ET.devName(p, g.dev)) + '</td><td>' + esc(note) + '</td></tr>';
     }).join('') + '</tbody>';
     return '<h2>Kötési lista</h2><p class="note">Szerelési sorrendben; az azonos pontból induló vezetékek egy sorban. A kör előtti jel mutatja, melyik FI alatt van.</p>' +
-      (made.n ? '<p class="note wmade">' + made.n + ' vezeték a program javaslata, szakmailag ellenőrizni kell.' + (made.noCs ? ' Ebből ' + made.noCs + ' vezetéknél a keresztmetszet nincs megadva.' : '') + '</p>' : '') +
+      (made.n ? '<p class="note wmade">' + made.n + ' vezeték' + (combs ? ' és ' + combs + ' villás sín' : '') + ' a program javaslata, szakmailag ellenőrizni kell.' + (made.noCs ? ' Ebből ' + made.noCs + ' vezetéknél a keresztmetszet nincs megadva.' : '') + '</p>' : '') +
       '<table class="wlist"><thead><tr><th>Vezető</th><th>Honnan</th><th>Hová</th></tr></thead>' + body + '</table>';
   }
 

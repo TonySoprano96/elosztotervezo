@@ -2126,7 +2126,7 @@ t('Belső bekötés: a kézi vezeték, sín és villás sín érintetlen, csak a
   const z = make(); ET.wireBoard(z, {}); assert.deepStrictEqual(ET.neutralMix(z), []); const N = z.busbars.filter(b => b.kind === 'N'); assert(ET.connect(z, E(N[0].id, ET.freeHole(z, N[0].id, 16)), E(N[1].id, ET.freeHole(z, N[1].id, 16))).ok, 'a connect ezt átengedi'); assert.strictEqual(ET.neutralMix(z).filter(x => /Összeér/.test(x.text)).length, 1);
   const y = make(); ET.wireBoard(y, {}); const y1 = y.busbars.find(b => b.kind === 'N'); assert(ET.connect(y, E(ET.terminalBlocks(y).find(d => d.params.pole === 'N').id, 'N'), E(y1.id, ET.freeHole(y, y1.id, 9))).ok); assert(/közös nulla/.test(ET.neutralMix(y)[0].text));
   // villás sín a kismegszakítók alján: amit az összeköt, ahhoz nem kerül vezeték
-  const v = make(), s = ET.suggestBar(v, '1P', ET.rcds(v)[0].id); assert(ET.addBar(v, s).ok); const vb = copy(v.bars), vr = ET.wireBoard(v, {}), first = ET.barMap(v)[0].tines.filter(x => x.state === 'on'); assert.deepStrictEqual(v.bars, vb); assert(first.length > 2); assert(v.wires.filter(w => first.some(x => devOf(v, x.dev).type === 'mcb' && [w.a, w.b].some(e => e.dev === x.dev && e.pt === x.pt))).length <= 1, 'legfeljebb egy: a sín betápja'); assert.deepStrictEqual([ET.oneLine(v).count, errors(v), ET.neutralMix(v), vr.lacks], [0, [], [], []]);
+  const v = make(), s = ET.suggestBar(v, '1P', ET.rcds(v)[0].id); assert(ET.addBar(v, s).ok); const vb = copy(v.bars), vr = ET.wireBoard(v, {}), first = ET.barMap(v)[0].tines.filter(x => x.state === 'on'); assert.deepStrictEqual(v.bars.filter(b => !b.by), vb); assert(first.length > 2); assert(v.wires.filter(w => first.some(x => devOf(v, x.dev).type === 'mcb' && [w.a, w.b].some(e => e.dev === x.dev && e.pt === x.pt))).length <= 1, 'legfeljebb egy: a sín betápja'); assert.deepStrictEqual([ET.oneLine(v).count, errors(v), ET.neutralMix(v), vr.lacks], [0, [], [], []]);
   // a villás sín két FI köreit fogja össze: a nulla a tényleges FI-é, és szól, hogy nem a beosztás szerint van
   const u = make(), row = u.rows.findIndex(r => new Set(r.filter(d => d.type === 'mcb').map(d => d.circuit.rcd)).size > 1), ms = u.rows[row].filter(d => d.type === 'mcb'); assert(ET.addBar(u, { kind: '1P', row, side: 'bottom', pos: 0, len: 12 }).ok); const ur = ET.wireBoard(u, {}); assert.strictEqual(new Set(ms.map(d => ET.rcdOf(u, d).id)).size, 1); assert.deepStrictEqual([ET.neutralMix(u), errors(u), ET.coreGaps(u).open], [[], [], []]); apart(u); assert(ur.lacks.length > 0 && ur.lacks.every(x => /villás sín az FI/.test(x.text)));
 });
@@ -2249,7 +2249,10 @@ for (const supply of ['1F', '3F']) t('Változáskövetés, 4 szobás ház, ' + s
   const D = bdiff(p); assert.deepStrictEqual(sizes(D), [2, 1, 1, 0], JSON.stringify(D.changed.map(c => [c.name, c.what])) ); const fresh = D.fresh.find(x => x.fits[0] === a.id), join = D.fresh.find(x => x.fits[0] === b.id); assert.deepStrictEqual([fresh.id, fresh.to, fresh.name, join.to, D.gone[0].id, D.changed[0].id], [null, null, 'Gardrób dugalj', sock.id, dead.id, one.id]);
   assert.strictEqual(D.changed[0].what[0].k, 'mcb'); assert(supply === '3F' ? /^3P /.test(D.changed[0].what[0].to) : /^C/.test(D.changed[0].what[0].to)); assert.deepStrictEqual(rowsOf(p), was, 'elfogadásig a szekrény nem változik');
   // csak a törölt: a többi eltérés marad, más készülék és vezeték nem mozdul
-  const part = copy(p), r0 = bapply(part, Object.fromEntries([...D.fresh, ...D.changed].map(x => [x.key, true]))); assert.deepStrictEqual([r0.ok, r0.fresh, r0.gone, r0.changed], [true, 0, 1, 0]); assert(!ET.find(part, dead.id)); assert.deepStrictEqual(sizes(bdiff(part)), [2, 0, 1, 0]); assert.deepStrictEqual(part.wires, p.wires.filter(w => w.a.dev !== dead.id && w.b.dev !== dead.id)); assert.deepStrictEqual(ET.allDevices(part), ET.allDevices(p).filter(d => d.id !== dead.id));
+  const part = copy(p), r0 = bapply(part, Object.fromEntries([...D.fresh, ...D.changed].map(x => [x.key, true]))); assert.deepStrictEqual([r0.ok, r0.fresh, r0.gone, r0.changed], [true, 0, 1, 0]); assert(!ET.find(part, dead.id)); assert.deepStrictEqual(sizes(bdiff(part)), [2, 0, 1, 0]); { const rest = p.wires.filter(w => w.a.dev !== dead.id && w.b.dev !== dead.id).map(w => JSON.stringify(w)), now = part.wires.map(w => JSON.stringify(w)), fresh = part.wires.filter(w => !rest.includes(JSON.stringify(w))); assert(rest.every(w => now.includes(w)), 'a többi vezeték marad');
+    // ha a törölt kör vitte a táplálást a villás sínre, sávonként egy vezeték a sín egy másik köréhez, ugyanarról a pontról, ugyanolyan vastag
+    const mates = p.wires.filter(w => !ET.isCoreWire(w) && [w.a.dev, w.b.dev].includes(dead.id)).map(w => { const [from, own] = w.a.dev === dead.id ? [w.b, w.a] : [w.a, w.b], b = ET.barMap(p).find(b => b.tines.some(x => x.state === 'on' && x.dev === own.dev && x.pt === own.pt)), t0 = b && b.tines.find(x => x.dev === own.dev && x.pt === own.pt); return { from, cs: w.cs, to: b ? b.tines.filter(x => x.state === 'on' && x.lane === t0.lane && x !== t0).map(x => x.dev) : [] }; }).filter(m => m.to.length);
+    assert.strictEqual(fresh.length, mates.length); mates.forEach(m => assert(fresh.some(w => w.by === 'terv' && w.cs === m.cs && [[w.a, w.b], [w.b, w.a]].some(([x, y]) => x.dev === m.from.dev && x.pt === m.from.pt && m.to.includes(y.dev))))); } assert.deepStrictEqual(ET.allDevices(part), ET.allDevices(p).filter(d => d.id !== dead.id));
   // mind
   const others = ET.allDevices(p).filter(d => ![dead.id, one.id].includes(d.id)).map(d => [d.id, d.params, d.circuit && { ...d.circuit }]), r = bapply(p); assert.deepStrictEqual([r.ok, r.fresh, r.gone, r.changed, r.wires.lacks], [true, 2, 1, 1, []]); settled(p); assert.strictEqual(ET.circuits(p).length, n); assert(!ET.find(p, dead.id) && !p.wires.some(w => [w.a.dev, w.b.dev].includes(dead.id)));
   const d = ET.find(p, one.id).dev; assert.strictEqual(ET.is3P(d), supply === '3F'); assert.strictEqual(ET.circuits(p).pop().dev.id, ET.fittingById(p.home, a.id).circuit, 'az új kör a sor végén, a többi száma marad'); assert.strictEqual(ringOf(p, sock.id).fits.includes(b.id), true); assert.strictEqual(ET.fittingById(p.home, a.id).circuit, ET.circuits(p).find(c => c.dev.circuit.name === 'Gardrób dugalj').dev.id);
@@ -2261,7 +2264,7 @@ t('Változáskövetés, ütközés: a kézzel átírt vagy kézzel kötött kés
   const p = boarded('3F'), R = ET.homeCircuits(p), solo = R.list.filter(c => c.fits.length === 1 && ET.FITTINGS[ET.fittingById(p.home, c.fits[0]).kind].tool === 'kiallas'), one = solo.find(c => !ET.is3P(c.dev)), sock = plainRing(p), lamp = R.list.find(c => c.dev.circuit.ctype === 'vilagitas');
   // kézi módosítás rajzi változás nélkül: nincs mit jelezni
   ET.setParam(p, one.id, 'In', 20); ET.find(p, one.id).dev.circuit.cs = 4; assert.deepStrictEqual(sizes(bdiff(p)), [0, 0, 0, 0]);
-  const w = p.wires.find(w => [w.a, w.b].some(e => e.dev === sock.id && !ET.isCore(e))); ET.disconnect(p, w); assert(ET.connect(p, w.a, w.b).ok); assert.deepStrictEqual(sizes(bdiff(p)), [0, 0, 0, 0]);
+  const fi = ET.rcdOf(p, sock.dev), at = ph => ({ dev: fi.id, pt: 'b' + ph }); ET.unbar(p, sock.id); p.wires.filter(w => [w.a, w.b].some(e => e.dev === sock.id && !ET.isCore(e))).forEach(w => ET.disconnect(p, w)); assert(ET.connect(p, at(sock.dev.circuit.phase), { dev: sock.id, pt: 'bL' }).ok); assert.deepStrictEqual(errors(p), [], 'a villás sínről levéve, kézzel az FI-re kötve'); assert.deepStrictEqual(sizes(bdiff(p)), [0, 0, 0, 0]);
   Object.assign(ET.fittingById(p.home, one.fits[0]), { kind: 'fozolap3', name: '' }); dropFit(p, sock.fits); dropFit(p, lamp.fits); const D = bdiff(p); assert.deepStrictEqual(sizes(D), [0, 1, 0, 2]); assert.strictEqual(D.gone[0].id, lamp.id);
   const by = id => D.conflicts.find(x => x.id === id); assert(/A rajz szerint 3P .* lenne, most B20, 3×4 mm²\. Mivel kézzel átírtad, marad\./.test(by(one.id).text), by(one.id).text); assert(/már nincs kiállása.*kézzel kötötted be/.test(by(sock.id).text), by(sock.id).text);
   const keep = id => JSON.stringify([ET.find(p, id), p.wires.filter(w => w.a.dev === id || w.b.dev === id)]), was = [keep(one.id), keep(sock.id)]; assert(bapply(p).ok); assert.deepStrictEqual([keep(one.id), keep(sock.id)], was); assert(!ET.find(p, lamp.id)); settled(p, 2);
@@ -2289,6 +2292,87 @@ t('Változáskövetés: automatikus csövezés utáni új kör, törölt kismegs
   // pillanatkép nélkül, lakás nélkül, hibásan
   const old = boarded('1F'); delete old.boardFrom; old.home.fittings.pop(); assert.deepStrictEqual([bdiff(old).on, bdiff(old).n], [false, 0]); assert(!('boardFrom' in ET.normalize(copy(old), S))); const bare = ET.newProject(S, ET.TEMPLATES[0]); accept(bare, DR()); assert(!('boardFrom' in bare));
   const bad = boarded('1F'), good = copy(bad.boardFrom.rings); bad.boardFrom.rings.push(null, { id: 5 }, good[0], { ...good[1], id: 'x', In: 'sok' }); bad.boardFrom.at = 'elott'; const fixed = ET.normalize(copy(bad), S); assert.deepStrictEqual(fixed.boardFrom, { rings: good }); bad.boardFrom = 7; assert(!('boardFrom' in ET.normalize(copy(bad), S)));
+});
+
+// ---- Villás sín az FI és a kismegszakítói között (Szilveszter, 2026-12-28) ----
+const ourBars = p => (p.bars || []).filter(b => b.by === 'terv'), forks = (p, b) => ET.barMap(p).find(x => x.bar.id === b.id).tines.map(x => x.state === 'on' ? x.kind : x.state).join(' ');
+// Az FI alsó fázispontjáról a kismegszakítókhoz menő vezetékek: ['L1 > 3. kör', …]
+const feeders = p => p.wires.flatMap(w => [[w.a, w.b], [w.b, w.a]]).filter(([x, y]) => devOf(p, x.dev).type === 'fi' && /^bL/.test(x.pt) && devOf(p, y.dev).type === 'mcb').map(([x, y]) => (x.pt === 'bL' ? 'L' : x.pt.slice(1)) + " > " + ET.circuits(p).find(c => c.dev.id === y.dev).no).sort();
+// Sorok kézzel: 'fi' vagy a kismegszakító fázisa; '3F': 3P. Minden kör az előtte álló FI alá tartozik
+const combed = (supply, rows, more) => {
+  const p = ET.newProject(S, ET.NEW_PLAN); if (supply === '3F') ET.setSupply(p, '3F'); Object.assign(p.cabinet, { rows: rows.length + 2, modules: 24, enclosure: null }); while (p.rows.length < p.cabinet.rows) p.rows.push([]); let fi = null;
+  const D = rows.map((row, r) => row.map(x => { const d = ET.newDevice(x === 'fi' ? 'fi' : 'mcb', S, supply); if (x === 'fi') { d.params.poles = supply === '3F' ? '4P' : '2P'; fi = d; } else { const [ph, poles] = x.split('/'); d.params.poles = poles || (ph === '3F' ? '3P' : '1P'); d.circuit.phase = ph; d.circuit.rcd = fi.id; } const last = p.rows[r + 2][p.rows[r + 2].length - 1]; if (last) assert(ET.addDevice(p, d, last.id).ok); else ET.reflow(p, () => { d.pos = 0; d.feed = null; p.rows[r + 2].push(d); }); return d; }));
+  return { p, D: D.flat(), go: o => ET.wireBoard(p, { cs: { main: 10, spd: 16, mcb: 4 }, ...o }), ...more };
+};
+// Minden be van kötve, a saját FI alá, a saját fázisára; nincs zárlat, hurok, összeérő nulla; nincs árva, hibás vagy egymásra kerülő sín; újranyitva és újra futtatva ugyanaz
+const boundOk = (p, phases, msg) => {
+  assert.deepStrictEqual([errors(p), ET.neutralMix(p), ET.coreGaps(p).open, ET.oneLine(p).count, ET.trace(p).bad, ET.barProblems(p)], [[], [], [], 0, [], []], msg);
+  ET.circuits(p).forEach(c => { assert.strictEqual(c.dev.circuit.phase, phases[c.dev.id], msg); if (!ET.is3P(c.dev)) assert.strictEqual(ET.wiredPhase(p, c.dev), c.dev.circuit.phase, msg); assert.strictEqual((ET.rcdOf(p, c.dev) || {}).id, c.dev.circuit.rcd, msg); });
+  ET.barMap(p).forEach(b => { if (b.bar.by !== 'terv') return; const on = b.tines.filter(x => x.state === 'on'); assert(on.length > 1 && b.tines[0].state === 'on' && b.tines[b.tines.length - 1].state === 'on', msg); assert(new Set(on.map(x => x.lane)).size < on.length, 'valamit összeköt'); assert(!b.tines.some(x => x.state === 'free' || x.state === 'bad'), msg); });
+  const list = ET.wiringList(p); assert.strictEqual(list.sections.flatMap(s => s.rows).reduce((s, x) => s + x.to.length, 0), p.wires.length); assert.strictEqual(list.bars.length, (p.bars || []).length); assert.deepStrictEqual(list.open, []);
+  const o = ET.normalize(copy(p), S); assert.deepStrictEqual([o.bars, o.wires, o.busbars, o.rows], [p.bars, p.wires, p.busbars, p.rows], msg); const r = ET.wireBoard(o, { cs: { main: 10, spd: 16, mcb: 4 } }); assert.deepStrictEqual([r.n, r.bars, o.bars, o.wires], [0, 0, p.bars, p.wires], msg);
+};
+const phasesOf = p => Object.fromEntries(ET.circuits(p).map(c => [c.dev.id, c.dev.circuit.phase]));
+
+t('Villás sín a bekötésben, kézzel átlátható példák: 1F és 3F, kimaradó villa, sorhatár, másik FI, 3P és 1P+N kismegszakító', () => {
+  const run = (supply, rows, want, wires) => { const { p, go } = combed(supply, rows), was = phasesOf(p), r = go(); assert.deepStrictEqual(r.lacks, []); assert.deepStrictEqual(ourBars(p).map(b => [b.kind, b.row - 2, b.pos, forks(p, b)]), want); assert.deepStrictEqual(feeders(p), wires); assert.strictEqual(r.bars, want.length); assert.strictEqual(r.n, p.wires.length); boundOk(p, was); return p; };
+  // 1F: az FI és 3 kismegszakító egy sínen, az FI N pontjánál a villa kimarad
+  const a = run('1F', [['fi', 'L1', 'L1', 'L1']], [['1P', 0, 0, 'L1 off L1 L1 L1']], []); assert.deepStrictEqual(ET.circuits(a).map(c => ET.feedOf(a, c.dev)), Array(3).fill(ET.rcds(a)[0].id)); assert.strictEqual(a.wires.filter(w => [w.a, w.b].some(e => e.pt === 'kN')).length, 3, 'a körök nullája az FI N-sínjére megy');
+  // 3F: a 3P sín mintája az FI-től számolva nem jön ki a L1–L3 sorrendre, ezért a sín a 6 kismegszakítón van, és fázisonként egy vezeték táplálja
+  run('3F', [['fi', 'L1', 'L2', 'L3', 'L1', 'L2', 'L3']], [['3P', 0, 4, 'L1 L2 L3 L1 L2 L3']], ['L1 > 1', 'L2 > 2', 'L3 > 3']);
+  // ha a sorrend kiadja, az FI is a sínen van, vezeték nélkül
+  run('3F', [['fi', 'L2', 'L3', 'L1', 'L2', 'L3', 'L1']], [['3P', 0, 0, 'L1 L2 L3 off L2 L3 L1 L2 L3 L1']], []);
+  // a 4. kismegszakító más fázison van, mint a minta: a villája kimarad, vezetéket kap
+  run('3F', [['fi', 'L2', 'L3', 'L1', 'L1', 'L3', 'L1']], [['3P', 0, 0, 'L1 L2 L3 off L2 L3 L1 off L3 L1']], ['L1 > 4']);
+  // 3P és 1P vegyesen
+  run('3F', [['fi', 'L2', 'L3', '3F', 'L1']], [['3P', 0, 0, 'L1 L2 L3 off L2 L3 L1 L2 L3 L1']], []);
+  // sorhatár: a második sor saját sínt kap, egy vezetékkel; két FI köreit egy sín sem fogja össze
+  run('1F', [['fi', 'L1', 'L1'], ['L1', 'L1', 'L1', 'fi', 'L1', 'L1']], [['1P', 0, 0, 'L1 off L1 L1'], ['1P', 1, 0, 'L1 L1 L1'], ['1P', 1, 3, 'L1 off L1 L1']], ['L > 3']);
+  // egyetlen kör a sorhatáron túl: nincs mivel összefogni, vezeték
+  run('1F', [['fi', 'L1'], ['L1']], [['1P', 0, 0, 'L1 off L1']], ['L > 2']);
+  // 2P kismegszakító 1F-ben: a 2P sín L és N sávja pontosan illik, a nullája is a sínen megy; 1P mellett a másik sáv kimarad
+  const n = run('1F', [['fi', 'L1/2P', 'L1/2P']], [['2P', 0, 0, 'L1 N L1 N L1 N']], []); assert(!(n.busbars || []).some(b => b.kind === 'N'), 'nincs mit a nullasínre kötni');
+});
+
+t('Villás sín a bekötésben: üres hely nem hidalható át; a kézi sín és vezeték marad; az átállított sín a felhasználóé; törölt, új és visszatett kör után nincs árva vagy dupla sín', () => {
+  const E = (dev, pt) => ({ dev, pt }), M = d => d.id;
+  { const { p, D, go } = combed('1F', [['fi', 'L1', 'L1', 'L1', 'L1']]); ET.removeDevice(p, M(D[2])); go(); assert.deepStrictEqual(ourBars(p).map(b => [b.pos, forks(p, b)]), [[0, 'L1 off L1'], [4, 'L1 L1']]); assert.deepStrictEqual(feeders(p), ['L > 2']); boundOk(p, phasesOf(p)); }
+  { // kézi sín két körön, kézi vezeték egy harmadikon: mindkettő marad, a kézi sínre egy vezeték megy
+    const { p, D, go } = combed('1F', [['fi', 'L1', 'L1', 'L1', 'L1', 'L1']]); assert(ET.addBar(p, { kind: '1P', row: 2, side: 'bottom', pos: 3, len: 2 }).ok); assert(ET.connect(p, E(M(D[0]), 'bL'), E(M(D[4]), 'bL')).ok); const hand = copy([p.bars, p.wires]), r = go(); assert.deepStrictEqual(r.lacks, []); assert.deepStrictEqual(p.bars.filter(b => !b.by), hand[0]); assert(hand[1].every(w => p.wires.some(x => JSON.stringify(x) === JSON.stringify(w)))); assert.deepStrictEqual(ourBars(p).map(b => forks(p, b)), ['L1 off L1']); assert.deepStrictEqual(feeders(p), ['L > 2', 'L > 4', 'L > 5']); boundOk(p, phasesOf(p));
+  }
+  { // átállítás: lekerül róla a jel, és utána nem nyúl hozzá; változatlan adattal marad
+    const { p, D, go } = combed('1F', [['fi', 'L1', 'L1', 'L1']]); go(); const id = p.bars[0].id; assert(ET.setBar(p, id, { pos: 0 }).ok); assert.strictEqual(ET.findBar(p, id).by, 'terv'); const q = copy(p); assert(ET.setTine(q, id, 4, false).ok); assert(!('by' in ET.findBar(q, id))); const mine = copy(q.bars), r = ET.wireBoard(q, { cs: { mcb: 4 } }); assert.deepStrictEqual([r.n, r.bars, q.bars, feeders(q)], [1, 0, mine, ['L > 3']]); boundOk(q, phasesOf(q));
+    const k = copy(p); assert(ET.setBar(k, id, { len: 4 }).ok); assert(!('by' in ET.findBar(k, id))); assert(!('by' in ET.normalize(copy(k), S).bars[0])); const x = copy(p); x.bars[0].by = 'más'; assert(!('by' in ET.normalize(x, S).bars[0]));
+    // a szélső és egy közbülső kör törölve: a sín rövidül, a villa kimarad; a visszatett körre a sín visszaáll; minden kör törölve: a sín is kikerül
+    const y = copy(p), last = copy(ET.find(y, M(D[3])).dev); ET.removeDevice(y, M(D[3])); ET.wireBoard(y, {}); assert.deepStrictEqual(y.bars.map(b => [b.pos, b.len, b.by]), [[0, 4, 'terv']]); last.feed = null; assert(ET.addDevice(y, last, M(D[2])).ok); ET.wireBoard(y, { cs: { mcb: 4 } }); assert.deepStrictEqual(y.bars.map(b => [b.pos, forks(y, b), b.by]), [[0, 'L1 off L1 L1 L1', 'terv']]); assert.deepStrictEqual(feeders(y), []); boundOk(y, phasesOf(y));
+    ET.removeDevice(y, M(D[2])); ET.wireBoard(y, {}); assert.deepStrictEqual(y.bars.map(b => forks(y, b)), ['L1 off L1 off L1']); [1, 3].forEach(i => ET.removeDevice(y, M(D[i]))); ET.wireBoard(y, {}); assert(!('bars' in y), 'nincs árva sín');
+  }
+  { // új kör a sín mellett, only: a saját FI-je újraosztva, a megmaradó vezeték keresztmetszete a régi; a másik FI nem változik
+    const { p, D, go } = combed('3F', [['fi', 'L1', 'L2', 'L3', 'L1'], ['fi', 'L2', 'L3']]); go(); const side = () => copy([ourBars(p).filter(b => b.row === 3), p.wires.filter(w => [w.a.dev, w.b.dev].includes(M(D[5])))]), was = side(), d = ET.newDevice('mcb', S, '3F'); Object.assign(d.params, { poles: '1P' }); Object.assign(d.circuit, { phase: 'L2', rcd: M(D[0]) }); assert(ET.addDevice(p, d, M(D[4])).ok); const r = ET.wireBoard(p, { cs: { mcb: 6 }, only: { [M(d)]: true } }); assert.deepStrictEqual(r.lacks, []); assert.deepStrictEqual(side(), was);
+    assert.deepStrictEqual(errors(p), []); assert.deepStrictEqual(ourBars(p).filter(b => b.row === 2).map(b => forks(p, b)), ['L1 L2 L3 N L1 L2 L3']); assert.deepStrictEqual(feeders(p).length, 2); p.wires.filter(w => !ET.isCoreWire(w) && [w.a.dev, w.b.dev].some(x => devOf(p, x).type === 'mcb')).forEach(w => assert.strictEqual(w.cs, [w.a.dev, w.b.dev].includes(M(d)) ? 6 : 4));
+  }
+});
+
+for (const supply of ['1F', '3F']) t('Villás sín a bekötésben, berendezett 4 szobás ház, ' + supply + ': ami sínen van, ahhoz nem megy vezeték; az anyagjegyzékben a sín egyszer; frissítés után nincs árva sín, a régi, vezetékes terv érintetlen', () => {
+  const p = housed(supply, 'N+PE'), before = copy(p); assert(accept(p, ASKED(6)).ok); const phases = phasesOf(p), n = ET.circuits(p).reduce((s, c) => s + (ET.is3P(c.dev) ? 3 : 1), 0), left = feeders(p).length, bars = ourBars(p); boundOk(p, phases); assert(bars.length > 0); assert.strictEqual(bars.length, p.bars.length);
+  // a kiosztott fázisok ugyanazok, mint bekötés nélkül elfogadva
+  const dry = copy(before); accept(dry, ASKED(6), { wire: false }); assert.deepStrictEqual(ET.circuits(dry).map(c => [c.dev.id, c.dev.circuit.phase]), Object.entries(phases)); if (supply === '1F') assert.strictEqual(left, bars.filter(b => !ET.barMap(p).find(x => x.bar.id === b.id).tines.some(x => x.state === 'on' && devOf(p, x.dev).type === 'fi')).length, 'csak az FI nélküli sín betápja'); else assert(left < n * .6, left + ' / ' + n);
+  // sávonként legfeljebb egy betáp: ahol az FI is a sínen van, egy sem
+  ET.barMap(p).forEach(b => { const lanes = {}; b.tines.filter(x => x.state === 'on').forEach(x => (lanes[x.lane] = lanes[x.lane] || []).push(x)); Object.values(lanes).forEach(l => { const fed = p.wires.filter(w => [[w.a, w.b], [w.b, w.a]].some(([x, y]) => devOf(p, x.dev).type === 'fi' && l.some(q => q.dev === y.dev && q.pt === y.pt && devOf(p, q.dev).type === 'mcb'))).length; assert.strictEqual(fed, l.some(q => devOf(p, q.dev).type === 'fi') ? 0 : 1); }); });
+  const items = ET.bom(p, S).items.filter(i => /Villás|Fésűs/.test(i.name)); assert.strictEqual(items.reduce((s, i) => s + i.qty, 0), bars.reduce((s, b) => s + b.len, 0)); assert.strictEqual(items.reduce((s, i) => s + Number(/^(\d+) db/.exec(i.detail)[1]), 0), bars.length); assert(!items.some(i => /Fésűs/.test(i.name)));
+  // frissítés: minden kör sorra törölve a rajzról, végül egy sín sem marad; közben végig minden rendben
+  let q = boarded(supply), k = 0; const rings = ET.homeCircuits(q).list.filter(c => c.fits.length).map(c => c.id); while (rings.length) { const ids = rings.splice(0, 4); dropFit(q, ids.flatMap(id => ringOf(q, id).fits)); q.home.fittings.forEach(f => { if (ids.includes(f.circuit)) f.circuit = null; }); const r = bapply(q); if (!r.ok) break; k++; ET.barMap(q).forEach(b => assert(!b.tines.some(x => x.state === 'free' || x.state === 'bad'))); assert.deepStrictEqual([errors(q), ET.neutralMix(q)], [[], []]); } assert(k > 2); assert(ET.circuits(q).length > 0 || !q.bars, 'nincs árva sín');
+  // régi, sín nélkül elfogadott terv: megnyitva és újra elfogadva a vezetékei maradnak, sín nem kerül rá
+  const o = copy(p); delete o.bars; o.wires = o.wires.filter(w => ET.isCoreWire(w) || ![w.a.dev, w.b.dev].some(x => devOf(o, x).type === 'mcb')); ET.allDevices(o).forEach(d => { if (d.type === 'mcb') d.feed = null; }); ET.circuits(o).forEach(c => { const f = c.dev.circuit.rcd; (ET.is3P(c.dev) ? ['L1', 'L2', 'L3'] : [supply === '3F' ? c.dev.circuit.phase : 'L']).forEach(w => assert(ET.connect(o, { dev: f, pt: 'b' + w }, { dev: c.dev.id, pt: ET.is3P(c.dev) ? 'b' + w : 'bL' }, { cs: 4, by: 'terv' }).ok)); });
+  const old = ET.normalize(copy(o), S), w0 = copy(old.wires); accept(old, ASKED(6)); assert.deepStrictEqual(old.wires, w0); assert(!('bars' in old)); assert.deepStrictEqual(sizes(bdiff(old)), [0, 0, 0, 0]);
+});
+
+t('Villás sín a bekötésben, véletlen szekrények: a fázisok nem változnak, nincs zárlat, minden kör be van kötve; törlés és pótlás után is', () => {
+  let seed = 7; const rnd = n => (seed = (seed * 48271) % 2147483647) % n;
+  for (let i = 0; i < 40; i++) {
+    const supply = i % 2 ? '3F' : '1F', one = () => supply === '1F' ? ['L1', 'L1', 'L1', 'L1/2P', 'L1/1P+N'][rnd(5)] : ['L1', 'L2', 'L3', 'L1', 'L2', 'L3', '3F', '3F/4P', 'L2/1P+N'][rnd(9)], rows = [['fi'], []].map(r => { while (r.length < 7) r.push(rnd(6) ? one() : 'fi'); return r.slice(0, 6); }), { p, D, go } = combed(supply, rows), was = phasesOf(p), r = go(), msg = JSON.stringify(rows); assert.deepStrictEqual(r.lacks, [], msg); boundOk(p, was, msg);
+    const out = D.filter(d => d.type === 'mcb' && !rnd(3)); out.forEach(d => ET.removeDevice(p, d.id)); assert.deepStrictEqual(go().lacks, [], msg); boundOk(p, was, msg); const back = out[0]; if (back) { back.feed = null; back.circuit.phase = was[back.id]; assert(ET.addDevice(p, back, null).ok); assert.deepStrictEqual(go().lacks, [], msg); boundOk(p, { ...was, [back.id]: back.circuit.phase }, msg); }
+  }
 });
 
 t('Elosztó átnézése: ha nem fér el, azt jelzi; a kis elosztó körei nincsenek a számokban', () => {

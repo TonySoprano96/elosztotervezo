@@ -3,7 +3,7 @@
    Amit kézzel módosított vagy kötött be, ahhoz nem nyúl; ütközésnél szól.
 
    Az összehasonlítás alapja az elfogadáskori pillanatkép, a p.boardFrom (leírása: js/board-wire.js). Pillanatkép nélküli tervnél nincs eltérés.
-   Kézzel módosított: a készülék adata eltér a pillanatképtől (a felirat, a megjegyzés, a név és a kábelhossz nem számít). Kézzel bekötött: megy rá olyan vezeték, amelyiken nincs by, vagy villás sín villája.
+   Kézzel módosított: a készülék adata eltér a pillanatképtől (a felirat, a megjegyzés, a név és a kábelhossz nem számít). Kézzel bekötött: megy rá olyan vezeték, amelyiken nincs by, vagy olyan villás sín villája, amelyiket nem a program tette be.
    Az új és a más kismegszakítót az ET.circuitHint és az ET.hintCircuit adja, itt új szakmai szabály nincs. A kis elosztó (js/home-night.js) körei kimaradnak. */
 (function (root) {
   'use strict';
@@ -26,7 +26,7 @@
   // { készülék: true }, amelyikre kézzel húzott vezeték vagy villás sín megy
   function hands(p) {
     var m = {}; (p.wires || []).forEach(function (w) { if (w.by !== 'terv') m[w.a.dev] = m[w.b.dev] = true; });
-    ET.barMap(p).forEach(function (b) { b.tines.forEach(function (t) { if (t.state === 'on') m[t.dev] = true; }); }); return m;
+    ET.barMap(p).forEach(function (b) { if (b.bar.by !== 'terv') b.tines.forEach(function (t) { if (t.state === 'on') m[t.dev] = true; }); }); return m;
   }
 
   // ---- Milyen kismegszakító adódik a kiállásokból ----
@@ -107,7 +107,7 @@
   };
 
   // ---- Elfogadás ----
-  function unwire(p, id) { p.wires.filter(function (w) { return w.by === 'terv' && (w.a.dev === id || w.b.dev === id); }).forEach(function (w) { ET.disconnect(p, w); }); }
+  function unwire(p, id) { p.wires.filter(function (w) { return w.by === 'terv' && (w.a.dev === id || w.b.dev === id); }).forEach(function (w) { ET.disconnect(p, w); }); ET.unbar(p, id); }
   // A kör kismegszakítója a kiállásaihoz igazodik. Igaz, ha utána újra be kell osztani vagy kötni; null, ha nem fér el
   function retune(p, id, settings, fits) {
     var h = hintOf(p, fits), t = target(p, h, settings), d = deviceOf(p, id), three = ET.is3P(t), turn = ET.is3P(d) !== three, rules = settings.rules, other = ET.fiKnown(rules) && ET.fiBin(d.circuit, rules) !== ET.fiBin(t.circuit, rules), rcd = rcdNow(p, d), res;
@@ -134,14 +134,15 @@
      { ok, fresh, gone, changed: hány tétel, fis: hány új FI, grew: a megnőtt szekrény neve vagy null, wires: az ET.wireBoard eredménye vagy null, empty: [a változástól üresen maradt FI neve] } */
   ET.applyBoardDiff = function (p, settings, o) {
     o = o || {}; var q = clone(p), D = ET.boardDiff(q, settings), skip = o.skip || {}, a = o.answers || null, out = { ok: false, fresh: 0, gone: 0, changed: 0, fis: 0, grew: null, wires: null, empty: [] };
-    var wired = made(q), clean = {}, only = {}, todo = {}, joined = {}, groups, was = {}, full = {}, res, x, P;
+    var wired = made(q), fed, clean = {}, only = {}, todo = {}, joined = {}, groups, was = {}, full = {}, res, x, P;
     function mine(c) { return !!only[c.dev.id]; }
     function on(l) { return l.filter(function (i) { return !skip[i.key]; }); } function grown(r) { if (r.grew) out.grew = r.grew; return r.ok; } function under() { var m = {}; ET.circuits(q).forEach(function (c) { var id = rcdNow(q, c.dev); if (id) m[id] = true; }); return m; }
     D.fresh = on(D.fresh); D.gone = on(D.gone); D.changed = on(D.changed); out.fresh = D.fresh.length; out.gone = D.gone.length; out.changed = D.changed.length; if (!D.on || !(out.fresh + out.gone + out.changed)) return out;
     D.same.forEach(function (id) { clean[id] = true; }); full = under(); ET.circuits(q).forEach(function (c) { was[c.dev.id] = true; });
 
+    fed = ET.liveRings(q); ET.tidyBars(q);
     // Törölt: a készülék a program által kötött vezetékeivel együtt
-    D.gone.forEach(function (c) { ET.removeDevice(q, c.id); q.boardFrom.rings = q.boardFrom.rings.filter(function (e) { return e.id !== c.id; }); });
+    D.gone.forEach(function (c) { ET.removeDevice(q, c.id); q.boardFrom.rings = q.boardFrom.rings.filter(function (e) { return e.id !== c.id; }); }); ET.tidyBars(q);
     // Módosult
     if (!D.changed.every(function (c) { todo[c.id] = c.hand ? 'fits' : 'all'; if (!c.what.length) return true; var r = retune(q, c.id, settings, c.fits); if (r) only[c.id] = true; if (typeof r === 'string') out.grew = r; return r !== null; })) return out;
     // Új: kör nélküli kiállások, és a már meglévő, beosztatlan vagy bekötetlen körök
@@ -155,8 +156,10 @@
       x = clone(q); ET.circuits(x).forEach(function (c) { if (!only[c.dev.id] && !ET.fiSettled(x, c.dev)) c.dev.circuit.rcd = 'none'; }); P = ET.fiPlan(x, settings.rules);
       P.groups.forEach(function (g) { g.list = g.list.filter(mine); }); P.groups = P.groups.filter(function (g) { return g.fi || g.list.length; }); P.none = P.none.filter(mine);
       res = ET.buildCabinet(q, P, settings, { sort: false }); if (!grown(res)) return out; out.fis = res.n; if (res.n) ET.rcds(q).forEach(function (f) { if (!ET.find(p, f.id)) only[f.id] = true; });
-      if (wired) out.wires = ET.wireBoard(q, { cs: a && a.cs, only: only });
     }
+    // Amelyik kör a villás sín betápja volt, annak a helyére a sín többi köre kap vezetéket
+    x = ET.liveRings(q); ET.circuits(q).forEach(function (c) { if (fed[c.dev.id] && !x[c.dev.id]) only[c.dev.id] = true; });
+    if (wired && Object.keys(only).length) out.wires = ET.wireBoard(q, { cs: a && a.cs, only: only });
     x = under(); ET.rcds(q).forEach(function (f) { if (full[f.id] && !x[f.id]) out.empty.push(ET.devName(q, f)); });
 
     // Pillanatkép: csak ami most került elfogadásra
