@@ -2993,6 +2993,12 @@
 
   // ---------- Nagyítás és mozgatás ----------
   // Két ujjal nagyítható és mozgatható, a nagyított rajz egy ujjal is. Egérrel húzható, görgővel nagyítható.
+  var quit = null; // a rajzon épp tartó mozdulat eldobása (abort)
+  /* Mi van a rajz e pontján a hosszú nyomáshoz (js/home-info-ui.js): { fit } | { pipe }, vagy null. Letevő eszköznél csak a meglévő szerelvény, csőrajzolás közben a cső sem, hogy a következő pont helyén ne ugorjon fel */
+  function infoAt(svg, x, y, wide) {
+    var m = mode(), q, h; if (!isHome(svg) || m === 'room' || m === 'walls' || pen.length) return null; if (m !== 'select' && !tapsOnly(m) && m !== 'cso') { q = takeAt(svg, x, y, wide); return q && q.fit ? { fit: q.fit.q.f.id } : null; }
+    if (m === 'select' && pickGrip(svg, x, y)) return null; q = pickFit(svg, x, y); if (q) return { fit: q.q.f.id }; if (m === 'cso' && laid && !idle()) return null; h = pipeUnder(svg, x, y, null, null); return h && h.d <= FINGER ? { pipe: h.pipe } : null;
+  }
   function listen() {
     var touch = null, slide = null, drag = null, eat = false, stroke = null, nudge = null; // nudge: a toll mellett az ujj alatti meglévő elem, rövid koppintásra nyílik
     /* Toll: a mozdulatát a pointer események viszik, ugyanazon az úton, mint az egérét; a touch párját, a kattintását és a tenyeret a js/pen.js szűri ki.
@@ -3014,7 +3020,7 @@
       grabWait = { x: x, y: y, timer: null, go: function () { dropWait(); closePad(); if (!svg.isConnected) return; if (!q) { startDraw(svg, x, y); return; } take(svg, x, y, q); if (grabWait) grabWait.go(); else if (held) lift(); } };
     }
     // A félbeszakadt mozdulat eldobása: a terv nem változik
-    function abort() { if (act || held || stroke) ui.release(); caught = null; touch = slide = drag = stroke = null; drop(); stopDraw(); }
+    quit = abort; function abort() { if (act || held || stroke) ui.release(); caught = null; touch = slide = drag = stroke = null; drop(); stopDraw(); }
     function plan(e) { return e.target.closest && e.target.closest('#app .home-plan'); }
     function pair(t) { return { x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2, d: Math.max(20, Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY)) }; }
     // a rajzon lévő két ujj; a harmadik nem számít. fs: a valódi ujjak, a lent maradt tenyér nélkül
@@ -3168,8 +3174,8 @@
 
   HC.link = function () {
     var kit = { ui: ui, head: head, row: row, segR: segR, selectR: selectR, openPipe: function (id) { openPipe({ pipe: id }); showPipe(id); }, label: label, find: find, picked: picked, pickFit: pickFit, pipeAt: function (svg, x, y) { var h = pipeUnder(svg, x, y, null, null); return h && h.d <= FINGER ? h.pipe : null; }, pickTool: function (id) { if (tapsOnly(id)) group = 'villany'; pickTool(id); }, tool: curTool, villany: function () { return group === 'villany'; }, boxAt: boxAt,
-      say: say, hint: hint, broad: broad, leave: leaveOpening, view: function () { return view; }, show: show, calc: HC.calc,
-      sizeSeg: sizeSeg, readSize: readSize, SIZE_HELP: SIZE_HELP, about: about, go: todoGo, screenOf: screenOf, pipeLines: pipeLines, lanesOf: lanesOf, fitSVG: fitSVG, fitZoom: fitZoom }; HC.init(kit); HW.init(kit); HA.init(kit); HB.init(kit); HS.init(kit); HQ.init(kit); HV.init(kit);
+      infoAt: infoAt, abort: function () { if (quit) quit(); }, say: say, hint: hint, broad: broad, leave: leaveOpening, view: function () { return view; }, show: show, calc: HC.calc,
+      sizeSeg: sizeSeg, readSize: readSize, SIZE_HELP: SIZE_HELP, about: about, go: todoGo, screenOf: screenOf, pipeLines: pipeLines, lanesOf: lanesOf, fitSVG: fitSVG, fitZoom: fitZoom }; HC.init(kit); HW.init(kit); HA.init(kit); HB.init(kit); HS.init(kit); HQ.init(kit); HV.init(kit); root.HomeInfo.init(kit);
   };
   root.HomeUI = { wide: broad, owns: function (s) { return docks(s) || s.kind === 'dict'; }, docks: docks, init: function (helpers) { ui = helpers; snapOn = ui.store.get('et.snap') !== false; itemsOn = ui.store.get('et.items') !== false; penSeen = ui.store.get('et.pen') === true; fingerOn = ui.store.get('et.penfinger') === true; kindOf = ui.store.get('et.fitkind') || {}; surf = SURF[ui.store.get('et.pipeon')] ? ui.store.get('et.pipeon') : 'aljzat'; bore = ET.pipeSizeOf(ui.store.get('et.pipesize')); HC.link(); init3d(); listen(); }, tab: tab, sheet: sheetView, field: field, keep: keep, click: click, find: find, paint: paint, forget: forgetDraft };
 })(window);

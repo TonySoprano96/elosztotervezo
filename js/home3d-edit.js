@@ -726,6 +726,8 @@
   function back() { if (!draft()) return false; stop(); drawBack(); return true; }
   document.addEventListener('visibilitychange', function () { if (document.hidden) stop(); }); window.addEventListener('blur', function (e) { if (e.target === window) stop(); });
   root.Home3DEdit = {
+    // Mi van a kép e pontján a hosszú nyomáshoz: { fit } | { pipe }, vagy null; letétel és félkész cső közben csak a pontosan eltalált szerelvény
+    info: function (x, y) { var q = shell || !root.Home3D.view() ? null : under(x, y), f = !q && wires ? endAt(x, y, 22) : null; if (f) return { fit: f.id }; if (!q || q.kind === 'nyilas') return null; if (q.kind === 'cso') return fresh || draw && draw.a ? null : { pipe: q.id }; return fresh && q.off ? null : { fit: q.id }; },
     init: function (helpers) { api = helpers; }, down: down, move: move, up: up, tap: tap, stop: stop, back: back, paint: paint, draw: function (on, id) { if (on !== undefined) drawing(on, id); return !!draw || !!fresh || !!shell || wires; }, add: adding, walls: shaping, wire: wiring, snap: function (flip) { return api.snap(flip); },
     frame: function () { steady(); if (held && held.on && held.dirty && !step()) stop(); },
     escape: function () { if (held) { stop(); return true; } if (wires) { wiring(false); return true; } if (draft()) { dropDraft(); return true; } if (draw || fresh || shell) { fresh = shell = null; drawing(false); return true; } if (!api.picked()) return false; api.close(); return true; }

@@ -1312,11 +1312,12 @@
       cancelAnimationFrame(raf); if (meter) meter.stop(); if (eng) eng.free(); eng = null; box.remove();
     }
     function move2() { if (o.host.isConnected) fit(); ask(); }
-    document.body.appendChild(box); shut = end; now3 = update; hand = { aim: aim, move: moveTo, drop: drop, cancel: cancel, ask: ask, pan: function (dx, dy) { move(dx, dy); ask(); }, keep: keep, follow: followTo, look: function (l) { if (l) { anim = null; yaw = l.yaw; pit = l.pit; zm = l.zoom; pan = l.pan.slice(); ask(); } return { yaw: yaw, pit: pit, zoom: zm, pan: pan.slice() }; } }; fit(); flips();
+    document.body.appendChild(box); shut = end; now3 = update; hand = { aim: aim, move: moveTo, drop: drop, cancel: cancel, ask: ask, rest: function () { Object.keys(ps).forEach(function (k) { if (ps[k].own && o.edit) o.edit.stop(); ps[k].own = false; ps[k].go = true; }); }, pan: function (dx, dy) { move(dx, dy); ask(); }, keep: keep, follow: followTo, look: function (l) { if (l) { anim = null; yaw = l.yaw; pit = l.pit; zm = l.zoom; pan = l.pan.slice(); ask(); } return { yaw: yaw, pit: pit, zoom: zm, pan: pan.slice() }; } }; fit(); flips();
     window.addEventListener('resize', move2); document.addEventListener('visibilitychange', wake); if (dark.addEventListener) dark.addEventListener('change', theme);
     reset(); list(); bind(); begin(); cv.focus({ preventScroll: true });
   }
 
   root.Home3D = { aim: function (e) { return !!hand && hand.aim(e); }, show: show, close: close, stat: stat, view: function () { return now; },
-    move: function (home, what) { return !!hand && hand.move(home, what); }, drop: function () { return !!hand && hand.drop(); }, cancel: function () { if (hand) hand.cancel(); }, ask: function () { if (hand) hand.ask(); }, pan: function (dx, dy) { if (hand) hand.pan(dx, dy); }, keep: function (at, sx, sy) { if (hand) hand.keep(at, sx, sy); }, follow: function (id) { if (hand) hand.follow(id); }, look: function (l) { return hand && hand.look(l); } }; // view: a most látható kép adatai, teszthez
+    move: function (home, what) { return !!hand && hand.move(home, what); }, drop: function () { return !!hand && hand.drop(); }, cancel: function () { if (hand) hand.cancel(); }, ask: function () { if (hand) hand.ask(); }, rest: function () { if (hand) hand.rest(); }, // rest: a lent lévő ujjból, tollból már ne legyen koppintás, húzás
+    pan: function (dx, dy) { if (hand) hand.pan(dx, dy); }, keep: function (at, sx, sy) { if (hand) hand.keep(at, sx, sy); }, follow: function (id) { if (hand) hand.follow(id); }, look: function (l) { return hand && hand.look(l); } }; // view: a most látható kép adatai, teszthez
 })(typeof globalThis !== 'undefined' ? globalThis : this);

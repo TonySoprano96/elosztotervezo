@@ -2,7 +2,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-['data', 'core', 'home-data', 'home', 'home-draw', 'home-pipe', 'home-split', 'home-circuit', 'home-wire', 'home-measure', 'home-box', 'home-lanes', 'home-same', 'home-pair', 'home-pull', 'home-sample', 'home-scan', 'home-plan', 'home-route', 'home-star', 'home-ring', 'home-auto', 'home-speech', 'home3d-tube', 'home3d', 'home3d-room', 'home3d-route', 'home3d-edit'].forEach(f => require('../js/' + f + '.js'));
+['data', 'core', 'home-data', 'home', 'home-draw', 'home-pipe', 'home-split', 'home-circuit', 'home-wire', 'home-measure', 'home-box', 'home-lanes', 'home-same', 'home-pair', 'home-pull', 'home-info', 'home-sample', 'home-scan', 'home-plan', 'home-route', 'home-star', 'home-ring', 'home-auto', 'home-speech', 'home3d-tube', 'home3d', 'home3d-room', 'home3d-route', 'home3d-edit'].forEach(f => require('../js/' + f + '.js'));
 const ET = globalThis.ET, S = ET.mergeSettings(null), copy = o => JSON.parse(JSON.stringify(o));
 let n = 0;
 const only = process.argv.slice(2).map(s => s.toLowerCase());
@@ -2439,6 +2439,21 @@ t('Vezeték húzása: kapcsolt fázis és játszószál; az ajánlott ér; utól
   const old = copy(p); old.home.pulls.forEach(u => { u.cores = u.kinds.map(k => k === 'K' ? 'L' : k); delete u.kinds; }); assert.deepStrictEqual(ET.normalize(old, S).home.pulls, p.home.pulls);
   ({ p, c, n, V } = PULL()); f('k').kind = 'valto'; f('d1').kind = 'valto'; assert(ET.pullWire(p, ['e', 'k'], c[0].id, ['L']).ok); assert.strictEqual(ET.pullLive(p.home, 'k'), 'J'); assert.strictEqual(ET.pullLive(p.home, 'k', 'd1'), 'J');
   assert(ET.pullWire(p, ['k', 'd1'], null, (a, b) => [ET.pullLive(p.home, a, b)]).ok); assert.strictEqual(roles(p, 'pd'), 'J,J'); assert.strictEqual(roles(p, 'pk'), 'J,J,L'); assert.strictEqual(ET.pullLive(p.home, 'd1'), 'K'); assert(ET.pullWire(p, ['d1', 'l'], null, ['K']).ok); assert.strictEqual(roles(p, 'pd'), 'J,J,K'); assert.strictEqual(roles(p, 'pl'), 'K'); assert.strictEqual(V().free, 0);
+});
+
+// Szilveszter, 2026-12-28: hosszan nyomva kiírja, milyen vezeték, be van-e kötve, és ha nincs, mi hiányzik
+t('Információs ablak: a bekötés az elosztóig követve; a hiányzó ér, a megkötetlen doboz és az ismeretlen szerep külön; semmit nem módosít', () => {
+  const { p, c, V } = PULL(), info = w => ET.infoOf(p, w), miss = w => info(w).miss; assert.deepStrictEqual([info({ fit: 'd1' }).ok, miss({ fit: 'd1' })], [false, ['Nincs körhöz rendelve.']]); assert.strictEqual(info({ ring: c[0].id }).say, 'Még nincs szerelvénye'); assert.strictEqual(info({ ring: 'nincs' }), null);
+  assert(ET.pullWire(p, ['e', 'd1'], c[0].id).ok); let q = info({ fit: 'd1' }); assert.deepStrictEqual([q.ok, q.ring, q.miss], [true, c[0].id, []]); assert.deepStrictEqual(q.rows.find(r => r.k === 'Erek').roles, ['L', 'N', 'PE']); assert(/1,5 mm²/.test(q.rows.find(r => r.k === 'Vezeték').v)); q = info({ ring: c[0].id }); assert.strictEqual(q.say, 'Be van kötve'); assert(/^Elosztó → /.test(q.rows.find(r => r.k === 'Honnan hová').v));
+  // csak a fázis: a nulla és a föld hiányzik
+  assert(ET.pullWire(p, ['e', 'd2'], c[1].id, ['L']).ok); assert.deepStrictEqual(miss({ fit: 'd2' }), ['A nulla nincs behúzva idáig.', 'A föld nincs behúzva idáig.']); assert.strictEqual(info({ ring: c[1].id }).say, '0 / 1 szerelvény van bekötve'); assert(/a nulla nincs behúzva/.test(miss({ ring: c[1].id })[0]));
+  // elágazás a dobozban: amíg nincs megkötve, megmondja, hol; megkötve jó, a kapcsolt fázis a kapcsolóig
+  assert(ET.pullWire(p, ['k', 'l'], c[0].id).ok); assert(ET.pullWire(p, ['b', 'k']).ok); assert(miss({ fit: 'l' }).some(x => /^A nulla nincs megkötve: Kötődoboz/.test(x)), miss({ fit: 'l' }).join()); assert.strictEqual(info({ fit: 'b' }).ok, false); assert(/ér vár kötésre/.test(info({ fit: 'b' }).say)); assert(!miss({ fit: 'l' }).some(x => /kapcsolt/.test(x)), 'az egyben megy a kapcsolóig');
+  const was = copy(p); ['pipe', 'fit', 'ring'].forEach(k => (k === 'pipe' ? p.home.pipes : k === 'fit' ? p.home.fittings : c).forEach(x => assert(info({ [k]: x.id }).title))); p.home.pulls.forEach(u => assert(info({ pull: u.id }).title)); assert.deepStrictEqual(p, was);
+  ['L', 'N', 'PE'].forEach(r => { const [a, b] = V().pipes.flatMap(x => x.cores).filter(x => x.wait && x.role === r); assert(ET.joinEnds(p, 'b', a.end, b.end)); }); assert.deepStrictEqual(['l', 'k', 'd1', 'b'].map(id => [info({ fit: id }).ok, miss({ fit: id })]), [[true, []], [true, []], [true, []], [true, []]]); const end = V().pipes[0].cores[0].end; assert.strictEqual(ET.infoOf(p, { end, fit: 'b' }).ok, true);
+  // ismeretlen szerepű érről nem állít hiányt
+  p.home.pipes.push({ id: 'px', a: 'b', b: 'd3', runs: [{ on: 'fal', pts: [] }], wires: [{ n: 4, cs: 6 }] }); p.home.fittings.find(f => f.id === 'd3').circuit = c[2].id; assert(miss({ fit: 'd3' }).some(x => /szerepe nincs megadva/.test(x)), miss({ fit: 'd3' }).join()); assert(!miss({ fit: 'd3' }).some(x => /behúzva/.test(x)));
+  const e = info({ pipe: 'pe' }); assert.strictEqual(e.say, 'Elfér benne'); assert.strictEqual(e.rows.filter(r => r.ring).length, 2); assert.strictEqual(info({ fit: 'e' }).say, '1 / 3 kör van bekötve');
 });
 
 console.log(n + ' lakásteszt rendben.');
