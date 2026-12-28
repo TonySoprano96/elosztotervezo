@@ -18,6 +18,7 @@ Gyors teszt: `node tests/core.test.js` és `node tests/home.test.js` (párhuzamo
 
 - A szekrényt ÉS a belső bekötést is a program készíti el, javaslatként. Átnézem, egy gombbal elfogadom, egy lépésben visszavonható, utána mindent átírhatok. Ez felülírja a korábbi „vezetéket nem köt” szabályt, de csak ennél a javaslatnál.
 - Ha az alaprajz később változik, a program megmutatja, mi változna az elosztóban (új, törölt, módosult), és csak az elfogadásom után írja át. Amit kézzel módosítottam vagy kötöttem be, ahhoz nem nyúl; ütközésnél szól.
+- „A 3D és a 2D tervező és az elosztószekrény tervező 2 külön ágon fusson a vállalatirányítási appba. Ne azon belül, hanem 2 külön ágon, és össze legyenek kötve a tervdokumentációhoz.” Értelmezésünk (nem git-ág): a vállalatirányítási appban két külön rész, külön menüponttal és belépéssel: (A) alaprajz és nyomvonal, 2D és 3D; (B) elosztószekrény. Mindkettő ugyanannak a projektnek ugyanazt a tervét nyitja, és közös a tervdokumentáció. Közös adat, nincs másolat a kettő között.
 
 ## Kérdések (2026-12-28-án feltéve; válasz nélkül a 2. és a 4. feladat nem indulhat)
 
@@ -51,6 +52,7 @@ Válaszok: még nincsenek.
   9. ellenőrzés és nyitott hiányok
   - Minden rész ki-be kapcsolható. A4-en és fekete-fehérben is olvasható. Lakás nélküli tervnél a mostani dokumentáció marad.
 - [ ] 6. Vállalatirányítási app: új változat átvétele a `tervezo_atvetel` paranccsal, külön ágon. A projekt oldaláról megnyílik a terv és a dokumentáció, az ügyfél és a cím magától bekerül. Az új tételek átmennek az árajánlatba, párosítással. Az ár bruttó és alanyi adómentes. Párosítás vagy ár nélküli tételt jelezzen, árat ne találjon ki.
+  - Két külön rész a fenti döntés szerint: alaprajz és nyomvonal, illetve elosztószekrény, külön belépéssel, közös projekttel és közös tervdokumentációval. A tervezőben ehhez indítási mód kell (melyik rész nyíljon meg), a mostani különálló használat változatlan.
 - [ ] 7. Végső próba a teljes láncon: alaprajz → elosztó → bekötés → dokumentáció → árajánlat. Egy- és háromfázisú házzal, iPad (1180×820) és telefon (390×844) méretben, térerő nélkül is.
 
 ## Ellenőrző példa
