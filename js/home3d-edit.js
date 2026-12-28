@@ -239,8 +239,8 @@
     }); return best;
   }
 
-  // Röntgennél olyan elem is megfogható, amelyet egyébként tömör fal takar: az a saját falán a takarásban is húzható
-  function hidden(g) { if (g.deep === undefined) { var o = g.cam.xray && ET.home3dRay(g.cam, g.hold[0], g.hold[1]).o, d = o && minus(g.spot, o); g.deep = !!d && ET.home3dFace(g.m, g.cam, g.hold[0], g.hold[1]).t < Math.sqrt(dot(d, d)) - 80; } return g.deep; }
+  // Röntgennél, vagy ha már ki van jelölve, olyan elem is megfogható, amelyet tömör fal takar: az a saját falán a takarásban is húzható
+  function hidden(g) { if (g.deep === undefined) { var d = minus(g.spot, ET.home3dRay(g.cam, g.hold[0], g.hold[1]).o); g.deep = ET.home3dFace(g.m, g.cam, g.hold[0], g.hold[1]).t < Math.sqrt(dot(d, d)) - 80; } return g.deep; }
   ET.home3dAim = function (g, sx, sy, snap) {
     if (g.part) return aimEdge(g, sx, sy, snap);
     var m = g.m, cam = g.cam, face = ET.home3dFace(m, cam, sx, sy), ray = face.ray, ceil = !g.op && ET.FITTINGS[g.kind].ceil, cur = g.cur, now = null, out = null, r, s, e, q;

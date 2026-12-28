@@ -79,7 +79,7 @@ A minta: a kismegszakító, `buildSwitch` a `js/view3d.js`-ben; 2026-12-23 óta 
 ## 3. Hogyan készül a lakás 3D-ben
 
 - A falak tömör testek, valós vastagsággal. Ismeretlen vastagságnál jelképesek, és ezt a program kiírja.
-- A néző felőli fal áttetsző (`ET.home3dAlpha`). Az áttetsző falak előbb csak mélységet írnak, így nem halmozódnak és nem villognak. Ezt a sorrendet ne változtasd meg.
+- A külső fal a néző felől áttetsző. Két szoba közti fal csak akkor, ha a kép közepe (`kamera.at`) már túl van rajta: amelyik falra a néző rámegy, az teljes; eltoláskor 40 cm-en simán tűnik el, forgatáskor nem villan (`ET.home3dAlpha`; a fal kulcsában benne van a helye). Az áttetsző fal ajtaja, ablaka is halvány, és nem fogja el a koppintást. A „Szemből” gomb (`ET.home3dFront`) szembefordul egy fallal. Az áttetsző falak előbb csak mélységet írnak, így nem halmozódnak és nem villognak. Ezt a sorrendet ne változtasd meg.
 - Röntgen (`kamera.xray`, a kapcsolója a kép fölött): minden fal, a padló és az aljzat áttetsző, a csövek mindenen át, teljes színnel. Csak a rajzolás sorrendje más (`through` a `js/home3d.js`-ben, az erősségek az `XRAY` táblában), új háromszög nem készül. Itt is érvényes: a fátyol előbb csak mélységet ír. Bekapcsolva a találatnál egyetlen fal sem takar.
 - Hiányzó méret: csíkos fal vagy borostyánszín és „?” jel. Hibás helyen lévő elem: **ott látszik, ahová tették**, piros körvonallal. Eltüntetni tilos.
 - Szerelvény a falon: a hátlapja pontosan a fal síkján van, a teste a szoba felé áll. Lebegés és belesüllyedés hiba.
