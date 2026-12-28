@@ -2662,6 +2662,7 @@ const HOME = { rooms: [
     const drag = async (p, q, mid) => { if (c) { await c.down(kind, p); await c.to(kind, q, 10); await rest(page); if (mid) await mid(); await c.up(kind); await c.rest(); } else { await page.mouse.move(...p); await page.mouse.down(); await page.waitForTimeout(500); await page.mouse.move(...q, { steps: 10 }); await rest(page); if (mid) await mid(); await page.mouse.up(); } await h.settle(); };
     if (mode === '3D') {
       const g = await edit3(h, page, true, x), go = async (v, mid) => { const p = await g.at('k'), now = (await at())[0], [dx, dy] = await g.go('k', now - v); await drag(p, [p[0] + dx, p[1] + dy], mid); await g.settle(); };
+      await h.press(page.locator('[data-h3="xray"]')); await g.settle(); // a v33 óta a néző felőli fal tömör, és ebből a nézetből takarja a kapcsolót
       if (kind) c = await pencil(page); else { await page.mouse.click(...await g.at('k')); await g.settle(); }
       await go(1400); assert.deepStrictEqual(await at(), [1700, 1700]); await go(700); assert((await at())[0] < 1200, JSON.stringify(await at())); return;
     }
