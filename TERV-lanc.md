@@ -20,11 +20,13 @@ Gyors teszt: `node tests/core.test.js` és `node tests/home.test.js` (párhuzamo
 - Ha az alaprajz később változik, a program megmutatja, mi változna az elosztóban (új, törölt, módosult), és csak az elfogadásom után írja át. Amit kézzel módosítottam vagy kötöttem be, ahhoz nem nyúl; ütközésnél szól.
 - „A 3D és a 2D tervező és az elosztószekrény tervező 2 külön ágon fusson a vállalatirányítási appba. Ne azon belül, hanem 2 külön ágon, és össze legyenek kötve a tervdokumentációhoz.” Értelmezésünk (nem git-ág): a vállalatirányítási appban két külön rész, külön menüponttal és belépéssel: (A) alaprajz és nyomvonal, 2D és 3D; (B) elosztószekrény. Mindkettő ugyanannak a projektnek ugyanazt a tervét nyitja, és közös a tervdokumentáció. Közös adat, nincs másolat a kettő között.
 
+- „A legelső mindig a feszültséglevezetés. Utána jön a többi készülék.” (2026-12-28) Tehát a szekrényben és a bekötésben is: betáp → kapcsok → túlfeszültség-levezető → főkapcsoló (ha van) → FI-k → kismegszakítók. A főkapcsoló helyét ezért nem kell kérdezni.
+
 ## Kérdések, amelyeket a program tesz fel
 
 1. A szekrényen belüli vezetékek keresztmetszete
 2. Hány kör lehet egy FI alatt (most 6), és mi menjen külön FI-re
-3. Főkapcsoló mindig kerüljön-e be (hány amperes, hol)
+3. Főkapcsoló mindig kerüljön-e be (hány amperes; a helye a levezető után, ezt nem kérdezi)
 4. Milyen szerelvénydobozt és keretet számoljon a dugaljakhoz
 5. Dobozonként és a szekrénynél mennyi vezetékráhagyás legyen (a 20% mellett)
 

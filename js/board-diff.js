@@ -54,16 +54,15 @@
   // A program írta át (betápváltás): a kézzel nem módosított körök adatai követik
   ET.boardFollow = function (p, was) { (p.boardFrom ? p.boardFrom.rings : []).forEach(function (e) { var d = deviceOf(p, e.id); if (d && !was[e.id]) Object.assign(e, given(p, d)); }); };
   /* Elfogadáskor: a teljes szekrény pillanatképe. was: az elfogadás előtti ET.boardTouched; ami kézzel módosított volt, annak a program adta régi adatai maradnak, így továbbra is kézinek számít */
-  ET.keepBoardFrom = function (p, was, settings, at) {
+  ET.keepBoardFrom = function (p, was, settings) {
     if (!p.home || !ET.hasCircuits(p.home)) return; var old = p.boardFrom, out = { rings: [] };
-    if (at && ET.allDevices(p).some(function (d) { return d.type === 'fokapcsolo'; })) out.at = at;
     rings(p, ET.homeCircuits(p)).forEach(function (c) { var o = old && was[c.id] && known(p, c.id), e = entry(p, c.dev, c.fits, settings); if (o) { e = Object.assign({}, o, { fits: e.fits, want: e.want }); } out.rings.push(e); });
     p.boardFrom = out;
   };
   // Megnyitáskor: a hibás tétel kimarad; lakás nélkül nincs mit követni
   ET.fixBoardFrom = function (p) {
     if (p.boardFrom === undefined) return; var b = p.boardFrom, seen = {}; if (!p.home || !b || typeof b !== 'object' || !Array.isArray(b.rings)) { delete p.boardFrom; return; }
-    if (b.at !== undefined && b.at !== 'elott' && b.at !== 'utan') delete b.at;
+    delete b.at; // egy ki nem adott változat mezője
     function text(v) { return typeof v === 'string'; } function many(v) { return typeof v === 'number' && isFinite(v); }
     b.rings = b.rings.filter(function (e) {
       if (!e || !text(e.id) || !e.id || seen[e.id] || !Array.isArray(e.fits) || ![e.want, e.char, e.poles, e.cable, e.phase].every(text) || ![e.In, e.cs, e.power].every(many) || e.rcd !== null && !text(e.rcd)) return false;
@@ -156,7 +155,7 @@
       x = clone(q); ET.circuits(x).forEach(function (c) { if (!only[c.dev.id] && !ET.fiSettled(x, c.dev)) c.dev.circuit.rcd = 'none'; }); P = ET.fiPlan(x, settings.rules);
       P.groups.forEach(function (g) { g.list = g.list.filter(mine); }); P.groups = P.groups.filter(function (g) { return g.fi || g.list.length; }); P.none = P.none.filter(mine);
       res = ET.buildCabinet(q, P, settings, { sort: false }); if (!grown(res)) return out; out.fis = res.n; if (res.n) ET.rcds(q).forEach(function (f) { if (!ET.find(p, f.id)) only[f.id] = true; });
-      if (wired) out.wires = ET.wireBoard(q, { cs: a && a.cs, at: q.boardFrom.at || a && a.swAt, only: only });
+      if (wired) out.wires = ET.wireBoard(q, { cs: a && a.cs, only: only });
     }
     x = under(); ET.rcds(q).forEach(function (f) { if (full[f.id] && !x[f.id]) out.empty.push(ET.devName(q, f)); });
 

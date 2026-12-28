@@ -25,6 +25,7 @@
     ['company', 'rules', 'prices', 'articles'].forEach(function (k) {
       if (saved[k]) for (var kk in saved[k]) s[k][kk] = saved[k][kk];
     });
+    delete s.rules.mainAt; // egy ki nem adott változat mezője
     if (saved.rules && saved.rules.maxMcb) s.rules.maxMcb = Object.assign(clone(ET.DEFAULT_SETTINGS.rules.maxMcb), saved.rules.maxMcb);
     if (saved.circuitDefaults) for (var t in saved.circuitDefaults) s.circuitDefaults[t] = Object.assign(s.circuitDefaults[t] || {}, saved.circuitDefaults[t]);
     if (Array.isArray(saved.labor)) s.labor = saved.labor;

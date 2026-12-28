@@ -161,23 +161,33 @@
     if (out.none.some(function (c) { return c.dev.circuit.rcd !== 'none'; })) out.change = true; return out;
   };
   /* A jóváhagyott javaslat: az új FI-k a szekrénybe, a körök tervezett FI-je. o: { In: az új FI-k névleges árama, sort: az FI után a hozzá tartozó körök,
-     sw: új főkapcsoló vagy hiányzik, swAt: 'elott' = a kapcsok elé, különben mögéjük }. Ami új, azon by: 'terv' van. Vezetéket ez nem köt (azt az ET.acceptBoard); ha már van vezeték a szekrényben, semmit nem rak odébb. { ok, n: új FI, grew, spd: levezető is került-e be } */
+     sw: új főkapcsoló vagy hiányzik }. Rendezve a sorrend: kapcsok, levezető, főkapcsoló, FI-k a köreikkel, a meglévőkkel együtt. Ami új, azon by: 'terv' van. Vezetéket ez nem köt (azt az ET.acceptBoard); ha már van vezeték a szekrényben, semmit nem rak odébb. { ok, n: új FI, grew, spd: levezető is került-e be } */
   ET.buildCabinet = function (p, plan, settings, o) {
     var fresh = {}, res, spd = newSpd(p, settings); plan.groups.forEach(function (g) { if (g.fi || !g.list.length) return; var d = fresh[g.key] = ET.newDevice('fi', settings, p.meta.supply); d.params.poles = p.meta.supply === '3F' ? '4P' : '2P'; if (o.In) d.params.In = o.In; if (g.b) d.params.rtype = 'B'; d.by = 'terv'; }); if (spd) spd.by = 'terv';
     res = ET.withRoom(p, function (q) {
       plan.groups.forEach(function (g) { g.list.forEach(function (c) { ET.find(q, c.dev.id).dev.circuit.rcd = g.fi ? g.fi.id : fresh[g.key].id; }); }); plan.none.forEach(function (c) { ET.find(q, c.dev.id).dev.circuit.rcd = 'none'; });
-      if (!o.sort || !plan.free) return putSpd(q, spd) && putSwitch(q, o) && Object.keys(fresh).every(function (k) { return ET.addDevice(q, clone(fresh[k]), null).ok; });
-      var line = spd ? [clone(spd)] : []; if (o.sw) { line = ET.allDevices(q).filter(function (d) { return d.type === 'spd'; }).concat(line); if (o.swAt === 'elott') line = [clone(o.sw)].concat(ET.terminalBlocks(q), line); else line.unshift(clone(o.sw)); }
+      if (!o.sort || !plan.free) return putSpd(q, spd) && putSwitch(q, o.sw) && Object.keys(fresh).every(function (k) { return ET.addDevice(q, clone(fresh[k]), null).ok; });
+      var F = frontOf(q), line = F.move ? F.blocks.slice() : []; line = line.concat(F.spds, spd ? clone(spd) : [], F.sws, o.sw ? clone(o.sw) : []);
       plan.groups.forEach(function (g) { line.push(g.fi ? ET.find(q, g.fi.id).dev : clone(fresh[g.key])); g.list.forEach(function (c) { line.push(ET.find(q, c.dev.id).dev); }); });
-      ET.circuits(q).forEach(function (c) { if (line.indexOf(c.dev) < 0) line.push(c.dev); }); return lineUp(q, line);
+      ET.circuits(q).forEach(function (c) { if (line.indexOf(c.dev) < 0) line.push(c.dev); }); return lineUp(q, line.concat(F.late));
     });
     return { ok: res.ok, n: Object.keys(fresh).length, grew: res.grew, spd: !!spd };
   };
-  // Az új főkapcsoló a kapcsok elé vagy mögé; ha már van vezeték a szekrényben, az első szabad helyre, hogy semmi ne mozduljon
-  function putSwitch(q, o) {
-    if (!o.sw) return true; var t = ET.terminalBlocks(q), wired = (q.wires || []).length, d = clone(o.sw), f; if (!ET.addDevice(q, d, wired || !t.length ? null : t[t.length - 1].id).ok) return false;
-    if (!wired && t.length && o.swAt === 'elott') { f = ET.find(q, t[0].id); ET.moveDevice(q, d.id, f.r, t[0].id); } return true;
+  // Az új főkapcsoló a levezető mögé, levezető nélkül a kapcsok mögé; ha már van vezeték a szekrényben, az első szabad helyre, hogy semmi ne mozduljon
+  function putSwitch(q, sw) {
+    if (!sw) return true; var l = ET.allDevices(q).filter(function (d) { return d.type === 'spd'; }); if (!l.length) l = ET.terminalBlocks(q); return ET.addDevice(q, clone(sw), (q.wires || []).length || !l.length ? null : l[l.length - 1].id).ok;
   }
+  /* A szekrény eleje: főelosztó kapcsok, levezető, főkapcsoló, utána minden más. move: a kapcsok nem az első sor elején állnak egymás mellett, ezért azokat is rakni kell;
+     late: a kapcsok utáni egyéb készülékek, ezek a sor végére kerülnek. Ami a kapcsok előtt áll (pl. mérő), és az N/PE sorkapocs-blokk a helyén marad */
+  function frontOf(q) {
+    var all = ET.allDevices(q); function of(l) { return all.filter(function (d) { return l.indexOf(d.type) >= 0; }); }
+    var blocks = of(['fokapocs', 'fosorkapocs']), at = blocks.length ? all.indexOf(blocks[0]) : -1, own = ['fokapocs', 'fosorkapocs', 'npeblokk', 'spd', 'fokapcsolo'];
+    return { blocks: blocks, spds: of(['spd']), sws: of(['fokapcsolo']), move: blocks.some(function (d, i) { return all[at + i] !== d || q.rows[0].indexOf(d) < 0; }), late: all.slice(at + 1).filter(function (d) { return own.indexOf(d.type) < 0 && !d.circuit && !ET.typeOf(d).rcd; }) };
+  }
+  // Más sorrendben van-e a szekrényben a kapocs, a levezető, a főkapcsoló és a védelmek
+  ET.frontMixed = function (p) {
+    var last = 0; return ET.allDevices(p).some(function (d) { var i = d.type === 'fokapocs' || d.type === 'fosorkapocs' ? 1 : d.type === 'spd' ? 2 : d.type === 'fokapcsolo' ? 3 : d.circuit || ET.typeOf(d).rcd ? 4 : 0; if (!i) return false; if (i < last) return true; last = i; return false; });
+  };
   /* Átnézőlap az elfogadás előtt. Nem módosít: ugyanazt az ET.acceptBoard hívást egy másolaton hajtja végre, és az ottani szekrényt számolja össze, ezért nem térhet el az eredménytől.
      { ok: elfér-e, rings: hány kör, breakers: [{ name: 'B16' | '3P B16' | 'FI + B16', n, kombi }], fi: { old: meglévő, fresh: új },
        spd: 'van' | 'uj' | null = nincs és nem is kerül be, was és cabinet: a szekrény neve most és utána, grew: nagyobb lesz-e, night: a kis elosztó körei (a többi számban nincsenek benne), lacks: ET.homeLacks,
