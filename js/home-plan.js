@@ -81,6 +81,7 @@
     });
     spd = list.length ? newSpd(p, settings) : null;
     res = ET.withRoom(p, function (q) { return putSpd(q, spd) && list.every(function (d) { return ET.addDevice(q, clone(d), null).ok; }); }); if (!res.ok) return res;
+    ET.spreadPhases(p, list.map(function (d) { return d.id; }));
     groups.forEach(function (g) { var v = to[g.key]; if (!v) return; n += ET.assignCircuit(p, g.fits, v === 'uj' ? devs[g.key] : v.charAt(0) === '>' ? devs[v.slice(1)] : v); });
     return { ok: list.length > 0 || n > 0, n: list.length, fits: n, grew: res.grew, spd: !!spd };
   };
@@ -102,6 +103,25 @@
     });
     return done || { ok: false, grew: null };
   };
+
+  /* Betápváltás a felületről: a készülékek (js/core.js: ET.setSupply), a háromfázisú gépek körei, és ha nem fér el, nagyobb szekrény.
+     Mint az ET.setSupply, és grew: a megnőtt szekrény neve vagy null, left: a kivitelükben maradt, bekötött vagy cikkszámos készülékek */
+  ET.switchSupply = function (p, supply, settings) {
+    var res, was = p.meta.supply, room; function go(q) { res = ET.setSupply(q, supply); if (was !== supply && q.home) { matchThree(q, was, settings); ET.pushDown(q); } if (was !== supply && supply === '3F') ET.spreadPhases(q); return res; }
+    if (was !== supply && !(p.wires || []).length && !(p.bars || []).length && !(p.busbars || []).length) room = ET.withRoom(p, function (q) { go(q); return !q.rows.some(function (row) { return ET.rowUsed(row) > q.cabinet.modules; }); });
+    if (room && room.ok) res.over = []; else { room = null; go(p); }
+    res.grew = room ? room.grew : null; res.left = was === supply ? [] : ET.unmatched(p); return res;
+  };
+  // Amelyik körön csak háromfázisú gép vagy kiállás van, annak a kismegszakítója is a betáphoz igazodik; amit kézzel átírtak, abból csak a pólusszám változik
+  function matchThree(p, was, settings) {
+    var by = {}, three = p.meta.supply === '3F'; ET.fittings(p.home).forEach(function (f) { if (f.circuit) (by[f.circuit] = by[f.circuit] || []).push(f); });
+    Object.keys(by).forEach(function (id) {
+      var F = ET.find(p, id), d = F && F.dev, l = by[id], hint, old, fresh; if (!d || d.type !== 'mcb' || d.article || !l.every(function (f) { return ET.FITTINGS[f.kind].three; }) || ET.is3P(d) === three) return;
+      if ((p.wires || []).some(function (w) { return w.a.dev === id || w.b.dev === id; })) return;
+      hint = ET.circuitHint(p, l[0].id); old = ET.hintCircuit(ET.newDevice('mcb', settings, was), Object.assign({}, hint, { three: !three }), settings); fresh = ET.hintCircuit(ET.newDevice('mcb', settings, p.meta.supply), Object.assign({}, hint, { three: three }), settings);
+      var same = Number(d.params.In) === Number(old.params.In) && Number(d.circuit.cs) === Number(old.circuit.cs); ET.setParam(p, id, 'poles', three ? '3P' : '1P'); if (same) { d.params.In = fresh.params.In; d.circuit.cs = fresh.circuit.cs; }
+    });
+  }
 
   // ---- FI-relék ----
   ET.fiKnown = function (rules) { return !!rules.fiSet || rules.maxPerFi !== ET.DEFAULT_SETTINGS.rules.maxPerFi; };

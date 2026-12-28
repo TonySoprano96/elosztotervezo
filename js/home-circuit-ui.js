@@ -23,6 +23,9 @@
   // Kis jel a kör számával, a színével
   function badge(c, cls) { return '<i class="hc-no ' + (cls || '') + '" style="' + fill(c) + '">' + c.no + '</i>'; }
 
+  // A kör fázisa: 'L1' … 'L3', háromfázisú körnél '3F'; egyfázisú betápnál '' (nincs mit választani)
+  function phase(c) { return ui.plan().meta.supply !== '3F' ? '' : ET.is3P(c.dev) ? '3F' : c.dev.circuit.phase; }
+
   // ---- Kiemelés ----
   // A kijelölt cső köre, ha egy van
   function ofPipe(R) { var s = H.picked(ui.plan()), l = s && s.kind === 'pipe' && !s.quiet && R.pipes[s.pipe]; return l && l.length === 1 ? R.by[l[0]] : null; }
@@ -54,21 +57,31 @@
   // Egy szerelvény a rajzon: { c: a köre, cls, style, mark: a jel szövege vagy null, note }
   function fitLook(f, R) {
     var q, c, u; R = R || now(); if (!R || !R.on || !(q = R.fits[f.id])) return null; c = q.circuit && R.by[q.circuit]; u = current(R);
-    return { c: c, style: c ? '--volt:var(--hc-' + c.color + ')' : '', cls: u && c !== u && f !== R.board && q.through.indexOf(u.id) < 0 ? 'hc-dim' : '', mark: c ? String(c.no) : off(f, q) ? '–' : null, far: !q.reach };
+    return { c: c, style: c ? '--volt:var(--hc-' + c.color + ')' : '', cls: u && c !== u && f !== R.board && q.through.indexOf(u.id) < 0 ? 'hc-dim' : '', mark: c ? c.no + (phase(c) ? ' ' + phase(c) : '') : off(f, q) ? '–' : null, far: !q.reach };
   }
   /* A körök számai a szerelvények mellett: tömör: be van kötve; szaggatott szélű: a csövön nem érhető el az elosztó; „–”: nincs köre (off).
      spots: a fitSpots eredménye, free(doboz), taken: a foglalt helyek; mindegyik jel kikerül, ha kell, takarva is */
   function badges(spots, free, taken, S) {
     if (!on()) return ''; return spots.map(function (r) {
-      var f = r.q.f, k = fitLook(f), n = r.q.p.n, wall = r.q.p.wall, z = r.z, R = 8.5, w, list, got, lead; if (!k || !k.mark) return ''; w = (r.b[2] - r.b[0]) / 2; var h = (r.b[3] - r.b[1]) / 2;
-      function at(x, y) { return { x: r.cx + x * (w + R + 1), y: r.cy + y * (h + R + 1) }; }
+      var f = r.q.f, k = fitLook(f), n = r.q.p.n, wall = r.q.p.wall, z = r.z, R = 8.5, mark = k && k.mark, X = mark && mark.length > 3 ? 6 + mark.length * 2.9 : R, w, list, got, lead; if (!k || !k.mark) return ''; w = (r.b[2] - r.b[0]) / 2; var h = (r.b[3] - r.b[1]) / 2;
+      // Háromfázisú betápnál a szám mellett a fázis is ott van; ahol szélesebben nincs hely, csak a szám
+      function around() {
+      function at(x, y) { return { x: r.cx + x * (w + X + 1), y: r.cy + y * (h + R + 1) }; }
       list = [at(n.y ? 1 : 0, n.y ? 0 : 1), at(n.y ? -1 : 0, n.y ? 0 : -1)]; list = wall ? list.concat(at(n.x, n.y), { x: r.cx + (n.y ? 1 : n.x) * (w + 5), y: r.cy + (n.x ? 1 : n.y) * (h + 5) }, { x: r.cx + (n.y ? -1 : n.x) * (w + 5), y: r.cy + (n.x ? -1 : n.y) * (h + 5) }) : [at(1, 0), at(-1, 0), at(0, -1), at(0, 1)];
-      list = list.map(function (p) { p.b = H.boxAt(p.x, p.y, 2 * R, 2 * R); return p; }).filter(function (p) { return p.b[0] > 0 && p.b[1] > 0 && p.b[2] < S.w && p.b[3] < S.h; }); if (!list.length) return '';
-      got = list.filter(function (p) { return free(p.b); })[0]; lead = '';
-      if (!got) { [28, 40, 54].some(function (d) { return [0, 1, 2, 3, 4, 5, 6, 7].some(function (i) { var q = { x: r.cx + d * Math.sin(i * Math.PI / 4), y: r.cy - d * Math.cos(i * Math.PI / 4) }; q.b = H.boxAt(q.x, q.y, 2 * R, 2 * R); if (q.b[0] < 1 || q.b[1] < 1 || q.b[2] > S.w - 1 || q.b[3] > S.h - 1 || !free(q.b)) return false; got = q; return true; }); }); if (got) lead = '<path class="hp-lead" d="M' + r.cx.toFixed(1) + ' ' + r.cy.toFixed(1) + 'L' + got.x.toFixed(1) + ' ' + got.y.toFixed(1) + '"/>'; } // távolabb, vezetővonallal
+      list = list.map(function (p) { p.b = H.boxAt(p.x, p.y, 2 * X, 2 * R); return p; }).filter(function (p) { return p.b[0] > 0 && p.b[1] > 0 && p.b[2] < S.w && p.b[3] < S.h; }); return list;
+      }
+      list = around(); got = list.filter(function (p) { return free(p.b); })[0]; lead = ''; if (!got && X > R) { X = R; mark = String(k.c.no); list = around(); } if (!list.length) return '';
+      got = got || list.filter(function (p) { return free(p.b); })[0];
+      if (!got) { [28, 40, 54].some(function (d) { return [0, 1, 2, 3, 4, 5, 6, 7].some(function (i) { var q = { x: r.cx + d * Math.sin(i * Math.PI / 4), y: r.cy - d * Math.cos(i * Math.PI / 4) }; q.b = H.boxAt(q.x, q.y, 2 * X, 2 * R); if (q.b[0] < 1 || q.b[1] < 1 || q.b[2] > S.w - 1 || q.b[3] > S.h - 1 || !free(q.b)) return false; got = q; return true; }); }); if (got) lead = '<path class="hp-lead" d="M' + r.cx.toFixed(1) + ' ' + r.cy.toFixed(1) + 'L' + got.x.toFixed(1) + ' ' + got.y.toFixed(1) + '"/>'; } // távolabb, vezetővonallal
       got = got || list[0]; taken.push(got.b);
-      return lead + '<g class="hc-mark' + (k.c ? '' : ' hc-off') + (k.far ? ' hc-far' : '') + (k.cls ? ' ' + k.cls : '') + ' ' + root.HomePull.mark(f.id) + '" data-ft="' + esc(f.id) + '"' + (k.c ? ' style="' + fill(k.c) + '"' : '') + ' transform="translate(' + got.x.toFixed(1) + ' ' + got.y.toFixed(1) + ')"><circle r="' + (R - .75) + '"/><text>' + k.mark + '</text></g>';
+      return lead + '<g class="hc-mark' + (k.c ? '' : ' hc-off') + (k.far ? ' hc-far' : '') + (k.cls ? ' ' + k.cls : '') + ' ' + root.HomePull.mark(f.id) + '" data-ft="' + esc(f.id) + '"' + (k.c ? ' style="' + fill(k.c) + '"' : '') + ' transform="translate(' + got.x.toFixed(1) + ' ' + got.y.toFixed(1) + ')">' + (X > R ? '<rect x="' + (.75 - X) + '" y="' + (.75 - R) + '" width="' + (2 * X - 1.5) + '" height="' + (2 * R - 1.5) + '" rx="' + (R - .75) + '"/>' : '<circle r="' + (R - .75) + '"/>') + '<text>' + mark + '</text></g>';
     }).join('');
+  }
+
+  // 3 fázisnál a kör jelére koppintva is a szerelvény lapja nyílik, ott állítható a fázis. box: a rajz; a jel alatti szerelvény, vagy null
+  function marked(box, x, y) {
+    if (ui.plan().meta.supply !== '3F' || !on()) return null; var e = Array.prototype.filter.call(box.querySelectorAll('.hc-mark[data-ft], .h3-kor[data-ft]'), function (m) { var r = m.getBoundingClientRect(); return r.width && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }).pop();
+    return e ? ET.fittingById(ui.plan().home, e.getAttribute('data-ft')) : null;
   }
 
   // ---- 3D: ugyanaz a szín és kiemelés. key: ha változik, újra kell rajzolni ----
@@ -76,7 +89,7 @@
   function look3d(plan, R) {
     var f; R = R || now(); if (!R || !R.on) return null; f = current(R);
     return {
-      key: JSON.stringify([byCircuit, H.tool() === 'kor', f && f.id, R.list.map(function (c) { return [c.id, c.no, c.color, c.fits]; }), R.pipes, R.far]),
+      key: JSON.stringify([byCircuit, H.tool() === 'kor', f && f.id, R.list.map(function (c) { return [c.id, c.no, c.color, c.fits, phase(c)]; }), R.pipes, R.far]),
       pipe: function (id) { var l = R.pipes[id] || [], c = f && l.indexOf(f.id) >= 0 ? f : l.length === 1 ? R.by[l[0]] : null; return { color: !byCircuit ? null : c ? '--hc-' + c.color : l.length ? '--text' : '--faint', dim: !!f && c !== f, chips: chips(id, R) }; },
       fit: function (id) { var x = ET.fittingById((plan || ui.plan()).home, id), k = x && fitLook(x, R); return k && { dim: !!k.cls, far: k.far, mark: k.cls ? null : k.mark, color: k.c ? '--hc-' + k.c.color : null }; }
     };
@@ -99,10 +112,21 @@
 
   // ---- Lapok ----
   function sum(c) { return c.fits.length ? c.fits.length + ' szerelvény' + (c.pipes.length ? ' · ' + c.pipes.length + ' cső' : '') : 'nincs szerelvénye'; }
+  // Háromfázisú betápnál: a fázisok becsült árama és a szétosztás gombja
+  function phaseSum(p) {
+    if (p.meta.supply !== '3F' || !ET.circuits(p).length) return ''; var L = ET.phaseLoads(p);
+    return H.row('Fázisok terhelése', '<button type="button" class="chip" data-act="hcspread" data-key="act:hcspread">Szétosztás</button>', { sub: ['L1', 'L2', 'L3'].map(function (x) { return x + ': ' + ET.fmt(L[x], 0) + ' A'; }).join(' · ') + ', becslés' });
+  }
+  // A szerelvény lapján: a köre fázisa; az egész körre szól
+  function phaseRow(p, c) {
+    var x = c && phase(c); if (!x) return ''; if (x === '3F') return H.row('A kör fázisa', '<span class="hv">mindhárom</span>');
+    if (ET.wiredPhase(p, c.dev)) return H.row('A kör fázisa', '<span class="hv">' + x + '</span>', { sub: 'a szekrényben így van bekötve' });
+    return H.segR('A kör fázisa', 'room:hc:phase', x, ['L1', 'L2', 'L3'].map(function (v) { return { v: v, t: v }; }));
+  }
   function listView() {
     var R = now(), c = current(R), p = ui.plan(); if (!R) return null;
-    return { head: H.head('Körök', R.on && R.off.length ? R.off.length + ' szerelvény kör nélkül' : ''), body: '<div class="hc-list">' + (R.list.length ? '' : '<p class="note">Még nincs kör a tervben.</p>') + R.list.map(function (x) {
-      return '<div class="hc-row' + (c === x ? ' on' : '') + '"><button type="button" class="hc-main" data-act="hcfocus" data-id="' + esc(x.id) + '" data-key="hcfocus:' + esc(x.id) + '" aria-pressed="' + (c === x) + '" aria-label="' + esc(title(x)) + ', kiemelés">' + badge(x) + '<span class="tx"><b>' + esc(name(x)) + '</b><span>' + esc(x.dev.params.char + x.dev.params.In) + ' · ' + sum(x) + '</span></span></button><button type="button" class="hc-add" data-act="hcbrush" data-id="' + esc(x.id) + '" data-key="hcbrush:' + esc(x.id) + '" aria-label="' + esc(the(x.no)) + ' körhöz szerelvények hozzáadása koppintással">' + ui.ic('plus', 'sm') + '<span>Hozzáadás</span></button></div>'; }).join('') + '</div>' +
+    return { head: H.head('Körök', R.on && R.off.length ? R.off.length + ' szerelvény kör nélkül' : ''), body: phaseSum(p) + '<div class="hc-list">' + (R.list.length ? '' : '<p class="note">Még nincs kör a tervben.</p>') + R.list.map(function (x) {
+      return '<div class="hc-row' + (c === x ? ' on' : '') + '"><button type="button" class="hc-main" data-act="hcfocus" data-id="' + esc(x.id) + '" data-key="hcfocus:' + esc(x.id) + '" aria-pressed="' + (c === x) + '" aria-label="' + esc(title(x)) + ', kiemelés">' + badge(x) + '<span class="tx"><b>' + esc(name(x)) + '</b><span>' + esc(x.dev.params.char + x.dev.params.In) + (phase(x) ? ' · ' + phase(x) : '') + ' · ' + sum(x) + '</span></span></button><button type="button" class="hc-add" data-act="hcbrush" data-id="' + esc(x.id) + '" data-key="hcbrush:' + esc(x.id) + '" aria-label="' + esc(the(x.no)) + ' körhöz szerelvények hozzáadása koppintással">' + ui.ic('plus', 'sm') + '<span>Hozzáadás</span></button></div>'; }).join('') + '</div>' +
       '<button type="button" class="btn hc-new" data-act="hcnew" data-key="act:hcnew">' + ui.ic('plus', 'sm') + ' Új kör</button>' + (p.home.pipes && p.home.pipes.length ? root.HomeBox.sumsButton() : '') + root.HomePlan.button() + root.HomePair.list(p) +
       (R.on ? (p.home.pipes && p.home.pipes.length ? H.segR('A csövek színe', 'room:hc:color', byCircuit ? 'kor' : 'felulet', [{ v: 'kor', t: 'Kör' }, { v: 'felulet', t: 'Felület' }]) : '') + legend(p) : '<p class="note">A Hozzáadás után egymás után koppints a szerelvényekre a rajzon.</p>') };
   }
@@ -115,7 +139,7 @@
     if (!ET.takesCircuit(f)) return ''; var R = calc(p), q = R.fits[f.id], c = q.circuit && R.by[q.circuit], u = current(R), offers = c ? [] : ET.circuitOffers(p, f.id).slice(0, 2), sub = '', warn = false;
     if (q.gone) { sub = 'a köre törölve lett'; warn = true; } else if (c && !q.reach) { sub = 'a cső nem ér el az elosztóig'; warn = true; } else if (!c && !ET.needsCircuit(f)) sub = 'nem kell; ami átmegy rajta, látszik';
     return H.row('Kör', '<span class="hc-pick"><button type="button" class="hv" data-act="hcpick" data-key="act:hcpick" aria-expanded="' + !!s.hc + '" aria-label="' + (c ? esc(title(c)) : 'Nincs körhöz rendelve') + '. Kör választása">' + (c ? badge(c) + '<span>' + esc(name(c)) + '</span>' : '<span class="' + (R.on && ET.needsCircuit(f) ? 'hc-lack' : 'hc-nil') + '">nincs körhöz rendelve</span>') + '</button>' +
-      (c ? '<button type="button" class="hc-eye" data-act="hcfocus" data-id="' + esc(c.id) + '" data-key="act:hcfocus" aria-pressed="' + (u === c) + '" aria-label="A kör kiemelése a rajzon" title="A kör kiemelése">' + EYE + '</button>' : '') + '</span>', { cls: 'hc-fit', sub: sub, warn: warn }) +
+      (c ? '<button type="button" class="hc-eye" data-act="hcfocus" data-id="' + esc(c.id) + '" data-key="act:hcfocus" aria-pressed="' + (u === c) + '" aria-label="A kör kiemelése a rajzon" title="A kör kiemelése">' + EYE + '</button>' : '') + '</span>', { cls: 'hc-fit', sub: sub, warn: warn }) + (s.hc ? '' : phaseRow(p, c)) +
       (q.through.length && !c ? '<p class="hc-via">Áthalad rajta: ' + q.through.map(function (id) { return badge(R.by[id]); }).join(' ') + '</p>' : '') +
       (offers.length && !s.hc ? '<div class="offer hf-offer">' + offers.map(function (id) { var o = R.by[id]; return '<button type="button" class="chip hc-chip" data-act="hcset" data-id="' + esc(id) + '" data-key="hcset:' + esc(id) + '">' + badge(o) + '<span>' + esc(name(o)) + '</span> <small>a csővel hozzákötött szomszédé</small></button>'; }).join('') + '</div>' : '') +
       (s.hc ? '<div class="hc-grid" role="group" aria-label="Kör választása">' + R.list.map(function (o) { return '<button type="button" class="hc-chip" data-act="hcset" data-id="' + esc(o.id) + '" data-key="hcset:' + esc(o.id) + '" aria-pressed="' + (o === c) + '">' + badge(o) + '<span>' + esc(name(o)) + '</span></button>'; }).join('') +
@@ -170,19 +194,23 @@
       case 'hcbrush': startBrush(id); break;
       case 'hcdone': brush = null; H.pickTool('select'); break;
       case 'hcpick': s.hc = !s.hc; ui.render(); break;
+      case 'hcspread': { var got; ui.commitOp(function (p) { got = ET.spreadPhases(p); return { ok: got.n > 0 }; });
+        ui.toast((got.n ? got.n + ' kör került másik fázisra. Visszavonható.' : 'A körök elosztása nem változott.') + (got.kept ? ' ' + got.kept + ' kör maradt, mert te állítottad be, vagy már be van kötve.' : ''), 5000); break; }
       case 'hcset': s.hc = false; if (!assign([s.ft], id || null)) ui.render(); break;
       case 'hcnew': { // a meglévő út: kismegszakító a szekrénybe, utána a kör lapja; a szerelvényhez rendeléssel együtt egy lépés
         var ft = s && s.kind === 'fitting' ? s.ft : null; id = ui.newCircuit(ft ? function (p, id) { ET.assignCircuit(p, [ft], id); } : null, ft && ET.circuitHint(ui.plan(), ft)); if (id) focus = id; break;
       }
     }
   }
-  function field(key, v) { if (key === 'color') { byCircuit = v === 'kor'; ui.store.set('et.pipecolor', v); ui.render(); } }
+  function field(key, v) {
+    if (key === 'phase') { var s = ui.sheet(), f = s && ET.fittingById(ui.plan().home, s.ft), res = f && f.circuit && ui.commitOp(function (p) { return ET.setPhase(p, f.circuit, v); }); if (res && !res.ok && res.error) ui.toast(res.error, 6000); ui.render(); return; }
+    if (key === 'color') { byCircuit = v === 'kor'; ui.store.set('et.pipecolor', v); ui.render(); } }
   /* Megkoppintott cső: ha egy köre van, az lesz a kiemelt; más kör kiemelése alatt átvált rá */
   function tapped(pipe) { var R = now(), l = R && R.on && R.pipes[pipe]; if (focus && l && l.length === 1) focus = l[0]; }
 
   root.HomeCircuits = {
     init: function (helpers) { H = helpers; ui = H.ui; byCircuit = ui.store.get('et.pipecolor') !== 'felulet'; },
-    calc: calc, badge: badge, on: on, tinted: function () { return on() && byCircuit; }, current: current, pipeLook: pipeLook, pipeAttr: pipeAttr, chips: chips, quiet: quiet, fitLook: fitLook, badges: badges, look3d: look3d,
+    calc: calc, badge: badge, on: on, tinted: function () { return on() && byCircuit; }, current: current, pipeLook: pipeLook, pipeAttr: pipeAttr, chips: chips, quiet: quiet, fitLook: fitLook, badges: badges, marked: marked, look3d: look3d,
     strip: strip, sayBrush: sayBrush, pill: pill, listView: listView, fitRow: fitRow, pipeRow: pipeRow, todos: todos, items: items, itemBadge: itemBadge, number: number,
     step: step, done: done, ink: ink, click: click, field: field, tapped: tapped, ready: function () { var R = now(); return !!(R && brush && R.by[brush]); },
     keep: function (p) { if (p.home) { ET.keepCircuitColors(p); ET.keepPulls(p); ET.keepJoins(p); } ET.keepCircuitLengths(p); last = { p: null, R: null }; }, // minden módosítás után (js/app.js: commitOp)

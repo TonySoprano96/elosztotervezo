@@ -72,7 +72,7 @@
   ET.newDevice = function (type, settings, supply) {
     var t = ET.TYPES[type];
     var dev = { id: uid(), type: type, params: Object.assign(clone(t.defaults || {}), t.create) };
-    if (type === 'fokapcsolo' && supply === '3F') dev.params.poles = '4P';
+    if ((type === 'fokapcsolo' || type === 'fi') && supply === '3F') dev.params.poles = '4P';
     if (type === 'spd' && supply === '3F') dev.params.poles = '3P+N';
     if ((type === 'almero' || type === 'fokapocs') && supply === '3F') dev.params.ph = '3F';
     if (t.circuit) {
@@ -250,17 +250,32 @@
     });
   }
 
-  // A levezető kivitele a betáphoz igazítva, betápváltáskor; csak ET.reflow-n belül hívható. A cikkszámmal megadott és a már bekötött levezető marad, hogy vezeték ne vesszen el.
-  // Ha a sorában a nagyobb szélességével már nem fér el, egy másik sorba kerül, ahol van hely.
-  function matchSpd(p) {
-    var want = p.meta.supply === '3F' ? '3P+N' : '1P+N';
+  // A készülékek kivitele egy- és háromfázisú betápnál: { adat: [1F, 3F] }
+  var BY_SUPPLY = { spd: { poles: ['1P+N', '3P+N'] }, fokapcsolo: { poles: ['2P', '4P'] }, fi: { poles: ['2P', '4P'] }, almero: { ph: ['1F', '3F'] } };
+  function touched(p, d) { return (p.wires || []).some(function (w) { return w.a.dev === d.id || w.b.dev === d.id; }); }
+  // A készülékek a betáphoz igazítva, betápváltáskor; csak ET.reflow-n belül hívható (Szilveszter, 2026-12-28: 3 fázisnál az elosztó készülékei is 3 fázisúak legyenek).
+  // A cikkszámmal megadott és a már bekötött készülék marad, hogy vezeték ne vesszen el (ET.unmatched).
+  function matchDevices(p) {
+    var on = p.meta.supply === '3F' ? 1 : 0;
     ET.allDevices(p).forEach(function (d) {
-      if (d.type !== 'spd' || d.article || d.params.poles === want || (p.wires || []).some(function (w) { return w.a.dev === d.id || w.b.dev === d.id; })) return;
-      var f = ET.find(p, d.id), r = 0; d.params.poles = want; if (d.kept) { delete d.width; delete d.kept; }
-      if (!isOver(p, p.rows[f.r])) return;
-      while (r < p.cabinet.rows && (r === f.r || !ET.fits(p, r, d))) r++; if (r >= p.cabinet.rows) return;
-      p.rows[f.r].splice(f.i, 1); p.rows[r] = p.rows[r] || []; insert(p, r, p.rows[r].length, d, 0);
+      var by = BY_SUPPLY[d.type]; if (!by || d.article || touched(p, d)) return;
+      for (var k in by) if (d.params[k] === by[k][1 - on]) { d.params[k] = by[k][on]; if (d.kept) { delete d.width; delete d.kept; } }
     });
+  }
+  // Ami betápváltás után is a másik betáphoz való kivitelben maradt
+  ET.unmatched = function (p) {
+    var on = p.meta.supply === '3F' ? 1 : 0;
+    return ET.allDevices(p).filter(function (d) { var by = BY_SUPPLY[d.type]; return by && Object.keys(by).some(function (k) { return d.params[k] === by[k][1 - on]; }); });
+  };
+  function free(p) { return !(p.wires || []).length && !(p.bars || []).length && !(p.busbars || []).length; }
+  ET.pushDown = function (p) { if (free(p)) ET.reflow(p, function () { pushDown(p); }); };
+  // Ha egy sor túltelt, a vége a következő sor elejére kerül, a sorrend marad; csak ET.reflow-n belül, vezeték nélküli szekrényben
+  function pushDown(p) {
+    for (var r = 0; r < p.cabinet.rows - 1; r++) {
+      var next = p.rows[r + 1] = p.rows[r + 1] || [], moved = false;
+      while (p.rows[r].length > 1 && isOver(p, p.rows[r])) { next.unshift(p.rows[r].pop()); moved = true; }
+      if (moved) { var at = 0; next.forEach(function (d) { d.pos = at; at += ET.modulesOf(d); }); }
+    }
   }
 
   // Betáp váltása 1F és 3F között. over: azok a sorok, amelyek az új kapcsok miatt teltek túl (készülék nem vész el);
@@ -270,9 +285,10 @@
       over = ET.reflow(p, function () {
         var change = p.meta.supply !== supply;
         p.meta.supply = supply;
-        if (change) { matchTerminals(p); matchSpd(p); }
+        if (change) { matchTerminals(p); matchDevices(p); if (free(p)) pushDown(p); }
         syncTerminals(p);
-        if (supply === '1F') ET.allDevices(p).forEach(function (d) { if (d.circuit) d.circuit.phase = 'L1'; });
+        if (supply === '1F') ET.allDevices(p).forEach(function (d) { if (d.circuit) { d.circuit.phase = 'L1'; delete d.circuit.phaseOwn; } });
+        else if (change) ET.spreadPhases(p);
       });
     });
     return { ok: true, over: over, cut: cut };
@@ -400,8 +416,29 @@
   ET.setPhase = function (p, id, phase) {
     var f = ET.find(p, id), ph = f && f.dev.circuit && ET.wiredPhase(p, f.dev); if (!f || !f.dev.circuit) return FAIL;
     if (ph && ph !== phase) return { ok: false, error: 'A kör a vezetéke szerint az ' + ph + ' fázison van. Másik fázishoz a Szekrény fülön kösd át.' };
-    f.dev.circuit.phase = phase;
+    f.dev.circuit.phase = phase; f.dev.circuit.phaseOwn = true;
     return { ok: true, dev: f.dev };
+  };
+  /* Az egyfázisú körök szétosztása L1, L2, L3 között, a becsült áramuk szerint (Szilveszter, 2026-12-28). ids: csak ezek, a többi a helyén számít; hiányzik: mind.
+     Előbb a nagy fogyasztók, lehetőleg mind más fázisra, utána a többi, csökkenő áram szerint, mindig a legkevésbé terhelt fázisra.
+     Nem nyúl a kézzel beállított (circuit.phaseOwn) és a már bekötött körhöz. Az egy kétpólusú FI alá tervezett körök együtt maradnak, mert azon csak egy fázis megy át.
+     { n: hány kör fázisa változott, kept: hány maradt a kézi beállítása vagy a kötése miatt } */
+  var BIG = ['tuzhely', 'bojler', 'klima', 'ev', 'motor'];
+  ET.spreadPhases = function (p, ids) {
+    var out = { n: 0, kept: 0 }, load = { L1: 0, L2: 0, L3: 0 }, bigs = { L1: 0, L2: 0, L3: 0 }, count = { L1: 0, L2: 0, L3: 0 }, by = {}, units = []; if (p.meta.supply !== '3F') return out;
+    function put(u, ph) { load[ph] += u.I; bigs[ph] += u.big; count[ph] += u.list.length; }
+    ET.circuits(p).forEach(function (c) {
+      var d = c.dev, x = d.circuit, I = ET.currentOf(d), big = BIG.indexOf(x.ctype) >= 0 ? 1 : 0, f, key, u; if (ET.is3P(d)) { load.L1 += I; load.L2 += I; load.L3 += I; return; }
+      f = x.rcd && x.rcd !== 'auto' && x.rcd !== 'none' && ET.find(p, x.rcd); key = f && f.dev.type === 'fi' && f.dev.params.poles === '2P' ? f.dev.id : d.id;
+      u = by[key]; if (!u) units.push(u = by[key] = { I: 0, big: 0, list: [], fix: null }); u.I += I; u.big += big; u.list.push(d);
+      if (x.phaseOwn || d.feed || touched(p, d)) { u.fix = u.fix || x.phase; if (!ids) out.kept++; } else if (ids && ids.indexOf(d.id) < 0) u.fix = u.fix || x.phase;
+    });
+    units = units.filter(function (u) { if (!u.fix) return true; put(u, u.fix in load ? u.fix : 'L1'); return false; });
+    units.map(function (u, i) { return { u: u, i: i }; }).sort(function (a, b) { return (b.u.big ? 1 : 0) - (a.u.big ? 1 : 0) || b.u.I - a.u.I || a.i - b.i; }).forEach(function (o) {
+      var u = o.u, best = ['L1', 'L2', 'L3'].sort(function (a, b) { return (u.big ? bigs[a] - bigs[b] : 0) || (Math.abs(load[a] - load[b]) > 1e-6 ? load[a] - load[b] : 0) || count[a] - count[b] || (a < b ? -1 : 1); })[0];
+      put(u, best); u.list.forEach(function (d) { if (d.circuit.phase !== best) { d.circuit.phase = best; out.n++; } });
+    });
+    return out;
   };
   // Melyik fázisra van kötve a kör a vezetékek szerint; null: nincs, vagy még nem tudni
   ET.wiredPhase = function (p, dev) { return ET.trace(p).phase[dev.id] || null; };

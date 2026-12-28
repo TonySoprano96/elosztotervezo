@@ -579,7 +579,7 @@
   function tap(x, y, pen) {
     if (wires) { putWire([[x, y]]); return; }
     if (shell) { var w = shellAt(x, y, 0); shell.pick = w && { room: w.room, wall: w.wall }; root.Home3D.ask(); return; }
-    if (fresh) { newTap(x, y); return; } if (draw) { drawTap(x, y, pen); return; } var hit = touched(x, y); api.ready(); root.Home3D.follow(hit && hit.kind === 'cso' ? hit.id : null); if (hit) api.open(hit.id, hit.room, hit.kind); else api.close(); root.Home3D.ask();
+    if (fresh) { newTap(x, y); return; } if (draw) { drawTap(x, y, pen); return; } var sign = canvas() && root.HomeCircuits.marked(canvas().closest('.h3-view'), x, y), hit = sign ? { kind: 'szerelveny', id: sign.id, room: sign.room } : touched(x, y); api.ready(); root.Home3D.follow(hit && hit.kind === 'cso' ? hit.id : null); if (hit) api.open(hit.id, hit.room, hit.kind); else api.close(); root.Home3D.ask();
   }
 
   function pairText(p, live) {

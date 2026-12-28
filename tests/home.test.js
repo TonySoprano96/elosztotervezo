@@ -2511,6 +2511,18 @@ t('Klíma, főzőlap, sütő: saját kör a megfelelő kismegszakítóval és ke
   const at = id => ET.fittingById(p.home, id), oven = at('g0').circuit; assert.strictEqual(ET.phaseNote(p, at('g1')), null); at('g1').circuit = oven; assert(/köre .*egyfázisú/.test(ET.phaseNote(p, at('g1')))); p.meta.supply = '1F'; assert(/betápja egyfázisú/.test(ET.phaseNote(p, at('g1')))); assert.strictEqual(ET.phaseNote(p, at('g2')), null);
   at('g3').height = 2200; at('g1').height = 600; assert.deepStrictEqual([ET.knownHeights(p.home, 'klima'), ET.knownHeights(p.home, 'fozolap1')], [[2200], [700, 600]], 'gépenként külön'); assert.deepStrictEqual(ET.normalize(copy(p), S).home, p.home);
 });
+t('Betápváltás a lakásban: a háromfázisú főzőlap köre és a szekrény készülékei 3 fázisúak, a többi kör szétosztva; ha nem fér el, nagyobb szekrény; vissza is', () => {
+  const p = ET.newProject(S, ET.NEW_PLAN), h = PLAN_HOME(); h.rooms[1].name = 'Konyha'; ['klima', 'fozolap3', 'suto'].forEach((k, i) => h.fittings.push(AF('g' + i, k, 'b', 'b1', 1000 + 900 * i, 700))); p.home = h;
+  assert(ET.addCircuits(p, ET.circuitGroups(p), {}, S).ok); assert(ET.buildCabinet(p, ET.fiPlan(p, RULES(6)), S, { In: 40, sort: true }).ok); const of = id => ET.find(p, ET.fittingById(p.home, id).circuit).dev, face = d => [d.params.poles, d.params.char + d.params.In, d.circuit.cs, d.circuit.phase]; assert.deepStrictEqual(face(of('g1')), ['1P', 'B32', 6, 'L1']);
+  const order = ET.allDevices(p).filter(d => d.type !== 'fokapocs').map(d => d.id), r = ET.switchSupply(p, '3F', S); assert.deepStrictEqual([r.ok, r.over, r.left], [true, [], []]); assert(r.grew, 'két sorban nem férne el'); assert(p.rows.every(row => ET.rowUsed(row) <= p.cabinet.modules));
+  assert.deepStrictEqual(face(of('g1')), ['3P', 'B16', 2.5, '3F']); assert(ET.rcds(p).every(f => f.params.poles === '4P')); assert.deepStrictEqual(ET.allDevices(p).filter(d => d.type !== 'fokapocs').map(d => d.id), order, 'a sorrend marad'); assert.deepStrictEqual([...new Set(ET.circuits(p).map(c => c.dev.circuit.phase))].sort(), ['3F', 'L1', 'L2', 'L3']);
+  assert(!ET.analyze(p, S).issues.some(i => /aszimmetria|egyfázisú betáp|Kifogyott/.test(i.title))); assert.strictEqual(ET.phaseNote(p, ET.fittingById(p.home, 'g1')), null);
+  ET.switchSupply(p, '1F', S); assert.deepStrictEqual(face(of('g1')), ['1P', 'B32', 6, 'L1']); assert(ET.rcds(p).every(f => f.params.poles === '2P'));
+  // amit kézzel írtak át, abból csak a pólusszám változik
+  of('g1').params.In = 25; ET.switchSupply(p, '3F', S); assert.deepStrictEqual(face(of('g1')), ['3P', 'B25', 6, '3F']);
+  // új terv 3 fázison: az automata körök rögtön szétosztva
+  const q = ET.newProject(S, ET.NEW_PLAN); q.home = PLAN_HOME(); ET.switchSupply(q, '3F', S); ET.addCircuits(q, ET.circuitGroups(q), {}, S); assert.strictEqual(new Set(ET.circuits(q).map(c => c.dev.circuit.phase)).size, 3);
+});
 t('Egész lakás egyszerre: a gépek a hozzájuk való vezetéket kapják', () => {
   for (const o of [{}, { star: true }, { star: true, ring: true, join: true, boxes: 'szoba' }]) {
     const h = BARE(); h.fittings.push(...['fozolap3', 'klima'].map((k, i) => ({ id: 'g' + i, kind: k, room: 'nap', name: '', circuit: null, on: 'fal', wall: 'nap2', at: 2500 + i * 1000, height: 600 }))); const { q, a } = whole(h, o, p => { p.meta.supply = '3F'; }), T = ET.wireTrace(q);
