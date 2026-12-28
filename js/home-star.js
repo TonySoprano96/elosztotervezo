@@ -54,7 +54,7 @@
   function groups(K, miss) {
     var by = {}, out = []; function sort(f) { return ET.pairable(f) || f.on !== 'fal'; }
     function id(f) { return (f.circuit || f.room + (sort(f) || f.kind === 'dugalj' ? '' : f.id)) + (sort(f) ? '|v' : '|d'); }
-    if (K.o.join) id = function (f) { return sort(f) ? 'v' : 'd'; }; // egy hálózat az összes körnek, külön a világításé
+    if (K.o.join) id = function (f) { return (K.o.own && K.alone(f) ? f.id : '') + (sort(f) ? 'v' : 'd'); }; // egy hálózat az összes körnek, külön a világításé; K.o.own: a saját körű gép külön, az elosztótól
     miss.forEach(function (f) { var k = id(f), g = by[k]; if (!g) out.push(g = by[k] = { lamp: sort(f), from: [], fits: [] }); g.fits.push(f); });
     ET.fittings(K.home).forEach(function (f) { var g = f.kind !== 'eloszto' && f.kind !== 'doboz' && by[id(f)]; if (g && !has(g.fits, f) && K.J.same(f.id, K.board.id) && K.knows(f)) g.from.push(f); });
     return out;
