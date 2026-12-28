@@ -2087,4 +2087,12 @@ t('Egyvonalas: minden kör a rajzon van, és sok körnél is a megadott magassá
   ET.TYPE_ORDER.forEach(type => { const q = plan1('1F', [[ET.newDevice(type, S, '1F')]]).p; assert(!/NaN|undefined/.test(ET.oneLineSVG(q).svg), type); });
 });
 
+t('szélesség lépésenként: a választékon és a sorban lévő helyen belül', () => {
+  const p = plan1('1F', [[ET.newDevice('fokapocs', S, '1F'), ET.newDevice('mcb', S, '1F'), ET.newDevice('vakfedel', S, '1F')]]).p, [k, m, v] = p.rows[0]; p.cabinet.modules = 12;
+  assert.deepStrictEqual(ET.widthStep(p, k.id, 1), { path: 'params.w', v: 3 }); assert.deepStrictEqual(ET.widthStep(p, k.id, -1), { path: 'params.w', v: 1 });
+  assert.deepStrictEqual(ET.widthStep(p, m.id, 1), { path: 'width', v: 2 }); assert(/keskenyebb/.test(ET.widthStep(p, m.id, -1).why));
+  ET.setWidth(p, m.id, 2); assert.deepStrictEqual(ET.widthStep(p, m.id, -1), { path: 'width', v: 0 });
+  ET.setParam(p, v.id, 'm', 4); assert.deepStrictEqual(ET.widthStep(p, v.id, 1), { path: 'params.m', v: 6 }); p.cabinet.modules = 9; assert(/nincs hely/.test(ET.widthStep(p, v.id, 1).why)); assert.strictEqual(ET.widthStep(p, 'nincs', 1).why, '');
+});
+
 console.log(n + ' teszt rendben.');

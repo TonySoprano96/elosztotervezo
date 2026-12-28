@@ -228,6 +228,7 @@
       if (el) { el.focus({ preventScroll: true }); try { if (selStart !== null && el.setSelectionRange) el.setSelectionRange(selStart, selStart); } catch (e) { /* nem szövegmező */ } }
     }
     if (!typing) revealSel();
+    paintWide();
     document.title = (P && view.name !== 'home' ? (P.meta.customer || 'Névtelen terv') + ' – ' : '') + 'Elosztótervező';
   }
 
@@ -812,6 +813,7 @@
   // A sorozatos kötés következő kiindulása: gyűjtősínnél a következő szabad furat, mert egy furatba egy vezeték fér; null: a sín tele van
   function nextFrom(e, p) { p = p || P; if (!ET.findBusbar(p, e.dev)) return e; var h = ET.freeHole(p, e.dev, +e.pt.slice(1)); return h && { dev: e.dev, pt: h }; }
   function cabTap(target, x, y, keyed) {
+    if (wideShut && !keyed) { wideShut = false; return; } // ez a nyomás csak a szélesség ablakát zárta be
     var bb = target.closest('.bb');
     if (bb) {
       var bid = bb.getAttribute('data-busbar'), hole = target.closest('.pt');
@@ -911,7 +913,7 @@
         '<button class="btn" data-act="edit" data-id="' + d.id + '" aria-label="Szerkesztés">' + ic('edit', 'sm') + '</button>' +
         '<button class="btn" data-act="dup" aria-label="Másolat">' + ic('copy', 'sm') + '</button>' +
         '<button class="btn danger" data-act="del" aria-label="Törlés">' + ic('trash', 'sm') + '</button></div></section>';
-    } else selbar = '<p class="note" style="margin:0">Bökj egy készülék közepére a szerkesztéshez, mozgatáshoz, másoláshoz vagy törléshez. Áthelyezéshez tartsd a készüléken az ujjad, amíg megemelkedik, majd húzd bármelyik modulhelyre; gépen egérrel húzd. Az üres hely megmarad. Vezeték törléséhez nyomd meg a vezetéket.</p>';
+    } else selbar = '<p class="note" style="margin:0">Bökj egy készülék közepére a szerkesztéshez, mozgatáshoz, másoláshoz vagy törléshez. A szélességéhez tartsd rajta az ujjad, amíg megemelkedik, és engedd el; áthelyezéshez ugyanígy fogd meg, és húzd bármelyik modulhelyre, gépen egérrel húzd. Az üres hely megmarad. Vezeték törléséhez nyomd meg a vezetéket.</p>';
     var quick = [['mcb', 'Kismegszakító'], ['fi', 'FI-relé'], ['kombi', 'FI/kismegszakító'], ['vakfedel', 'Vakfedél']].map(function (q) {
       return '<button class="chip" data-act="add" data-type="' + q[0] + '">' + ic('plus', 'sm') + ' ' + q[1] + '</button>';
     }).join('') + '<button class="chip" data-act="addmenu">' + ic('plus', 'sm') + ' Továbbiak…</button>';
@@ -1688,6 +1690,7 @@
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
     if (e.key === 'Escape' && pull && pull.on) { e.preventDefault(); dropPull(); return; }
+    if (e.key === 'Escape' && wide) { e.preventDefault(); closeWide(); return; }
     if (e.key === 'Escape' && !dlg.open && barShown()) { e.preventDefault(); unwire(); return; }
     if (view.tab === 'szekreny' && sel && !dlg.open) {
       if (e.key === 'ArrowLeft' && e.altKey) { e.preventDefault(); moveSel(-1); }
@@ -2012,7 +2015,7 @@
     if (!grab) return;
     if (grab.dead) { if (e.cancelable) e.preventDefault(); return; }
     var t = touchOf(e.changedTouches);
-    if (grab.on) { if (e.cancelable) e.preventDefault(); if (t) { grab.x = t.clientX; grab.y = t.clientY; grab.moved = true; } return; }
+    if (grab.on) { if (e.cancelable) e.preventDefault(); if (t) { grab.x = t.clientX; grab.y = t.clientY; grab.moved = true; if (!stayed(grab, t.clientX, t.clientY)) grab.gone = true; } return; }
     if (t && Math.max(Math.abs(t.clientX - grab.x0), Math.abs(t.clientY - grab.y0)) > SLOP) dropGrab(); // ez görgetés
     else if (t) { grab.x = t.clientX; grab.y = t.clientY; }
   }
@@ -2028,10 +2031,52 @@
     grab.x = t.clientX; grab.y = t.clientY; finishGrab();
   }
   [app, dlg].forEach(function (el) { el.addEventListener('touchmove', onDragMove, { passive: false }); el.addEventListener('touchend', onDragEnd, { passive: false }); el.addEventListener('touchcancel', dropAll); });
+  // ---------- Hosszú nyomás, elhúzás nélkül elengedve: a készülék szélessége ----------
+  // Kis ablak a készülék mellett, a pontok sávjában kezdett nyomásra is, így nem kell a készülék közepét eltalálni. A síneknek a saját szerkesztője nyílik.
+  // wide: { id, el } a nyitott ablak; wideShut: a mostani nyomás zárta be, ezért a rajzon nem köt és nem nyit semmit
+  var wide = null, wideShut = false;
+  function stayed(g, x, y) { return Math.max(Math.abs(x - g.x0), Math.abs(y - g.y0)) <= SLOP; }
+  function holdOpen(g) { if (g.bus) editBusbar(g.id); else if (g.bar) editBar(g.id); else openWide(g.id); }
+  function closeWide() { if (!wide) return; wide.el.remove(); wide = null; document.body.classList.remove('widening'); }
+  function openWide(id) {
+    closeWide(); if (!ET.find(P, id)) return;
+    if (!wiring.src) { sel = id; aim = null; wiring = noWiring(); }
+    var el = document.createElement('div'); el.className = 'wide-pop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Szélesség');
+    el.addEventListener('click', function (e) {
+      var b = e.target.closest('button'), step; if (!b || !wide) return;
+      if (b.hasAttribute('data-shut')) { closeWide(); return; }
+      if (b.hasAttribute('data-more')) { closeWide(); editDevice(id); return; }
+      step = ET.widthStep(P, id, +b.getAttribute('data-step')); if (step.path) setDeviceField(id, step.path, step.v); paintWide();
+    });
+    render(); document.body.appendChild(el); document.body.classList.add('widening'); wide = { id: id, el: el }; paintWide();
+    // a készülék alá kerül, ha ott elfér, különben fölé; utána a helyén marad, hogy a gombjai ne ugorjanak el az ujj alól
+    var dev = app.querySelector('.cab .dev.sel') || deviceEl(id), d = dev.getBoundingClientRect(), v = visibleBand(), bar = app.querySelector('.wiring-bar'), low = v.bottom, h = el.offsetHeight, w = el.offsetWidth;
+    if (bar) low = Math.min(low, bar.getBoundingClientRect().top);
+    var y = d.bottom + 10 + h <= low ? d.bottom + 10 : d.top - 10 - h >= v.top ? d.top - 10 - h : low - h - 8;
+    el.style.left = Math.round(Math.min(Math.max((d.left + d.right - w) / 2, 8), innerWidth - w - 8)) + 'px'; el.style.top = Math.round(Math.max(8, y)) + 'px'; wide.top = d.top;
+  }
+  function deviceEl(id) { return Array.prototype.filter.call(app.querySelectorAll('.cab .dev[data-id]'), function (x) { return x.getAttribute('data-id') === id; })[0]; }
+  function paintWide() {
+    if (!wide) return;
+    var f = P && view.name === 'proj' && view.tab === 'szekreny' && !dlg.open && ET.find(P, wide.id); if (!f) { closeWide(); return; }
+    var d = f.dev, less = ET.widthStep(P, d.id, -1), more = ET.widthStep(P, d.id, 1), own = !ET.typeOf(d).sized && d.width && d.width !== ET.defaultModules(d);
+    function step(dir, s, name) { return '<button type="button" class="btn" data-step="' + dir + '" aria-label="' + name + '"' + (s.path ? '' : ' disabled') + '>' + (dir > 0 ? '+' : '−') + '</button>'; }
+    wide.el.innerHTML = '<div class="wp-top"><b>' + esc(fullName(d)) + '</b><button type="button" class="icon-btn" data-shut aria-label="Bezárás">' + ic('x') + '</button></div>' +
+      '<div class="wp-row">' + step(-1, less, 'Keskenyebb') + '<span role="status"><b>' + ET.modulesOf(d) + '</b> modul széles</span>' + step(1, more, 'Szélesebb') + '</div>' +
+      '<p>' + esc(more.why || (own ? 'Alapból ' + ET.defaultModules(d) + ' modul.' : less.why || '')) + '</p>' +
+      '<button type="button" class="btn" data-more>' + ic('edit', 'sm') + ' Összes adat</button>';
+  }
+  document.addEventListener('pointerdown', function (e) {
+    wideShut = false; if (!wide || wide.el.contains(e.target)) return;
+    closeWide(); wideShut = !wiring.src && !!e.target.closest && !!e.target.closest('.cab.tap');
+  }, true);
+  window.addEventListener('resize', closeWide);
+  // Elgörgetve a készülék már nincs az ablak mellett
+  window.addEventListener('scroll', function () { var el = wide && deviceEl(wide.id); if (el && Math.abs(el.getBoundingClientRect().top - wide.top) > 40) closeWide(); }, { passive: true, capture: true });
   // Letétel: a készülék vagy a sín a célhelyre kerül
   function finishGrab() {
-    var id = grab.id, to = grabTarget();
-    dropGrab(); if (!to) return;
+    var id = grab.id, g = grab, to = grabTarget();
+    dropGrab(); if (g.touch !== 'pen' && !g.gone && stayed(g, g.x, g.y)) { holdOpen(g); return; } if (!to) return;
     if (!moveTo(id, to)) return;
     flushRender();
     if (to.bar) return;
@@ -2191,7 +2236,9 @@
   function pullEnd(e) {
     var g = pull, t = Array.prototype.filter.call(e.changedTouches, function (t) { return t.identifier === g.touch; })[0]; if (!t) return g.on;
     if (g.on) { if (e.cancelable) e.preventDefault(); g.x = t.clientX; g.y = t.clientY; finishPull(); return true; }
-    dropPull(); if (!g.held) return false; // rövid koppintás: a kattintás kijelöl vagy köt
+    dropPull();
+    if (g.picked && e.timeStamp - g.t0 >= HOLD_MS && ET.find(P, g.src.dev)) { if (e.cancelable) e.preventDefault(); release(); openWide(g.src.dev); return true; } // a kijelölt ponton tartva sem húz, sem köt
+    if (!g.held) return false; // rövid koppintás: a kattintás kijelöl vagy köt
     // a visszatartott apró mozdulat után a böngésző nem biztos, hogy kattintást küld
     if (e.cancelable) e.preventDefault(); dropGrab(); release(); cabTap(e.target, t.clientX, t.clientY); return true;
   }
@@ -2211,6 +2258,12 @@
   // Egérrel ugyanez; a tartás nélkül indított húzás a készüléket viszi, mint eddig
   document.addEventListener('pointerdown', function (e) { eatClick = false; if (e.pointerType !== 'mouse') return; dropPull(); if (e.button === 0 && !e.ctrlKey) startPull(e.target, e.clientX, e.clientY, null, e.timeStamp); });
   document.addEventListener('pointermove', function (e) { if (pull && pull.touch === null && e.pointerType === 'mouse') { if (e.buttons & 1) pullMove(e, e); else dropPull(); } });
+  var mouseHold = null;
+  document.addEventListener('pointerdown', function (e) { var el = e.pointerType === 'mouse' && e.button === 0 && !dlg.open && e.target.closest && e.target.closest('.cab.tap') && e.target.closest(GRABS); mouseHold = el ? grabOf(el, { x0: e.clientX, y0: e.clientY, t0: e.timeStamp }) : null; });
+  document.addEventListener('pointerup', function (e) {
+    var g = mouseHold; mouseHold = null; if (!g || e.pointerType !== 'mouse' || (pull && pull.on) || e.timeStamp - g.t0 < HOLD_MS || !stayed(g, e.clientX, e.clientY)) return;
+    dropPull(); eatClick = true; holdOpen(g);
+  });
   document.addEventListener('pointerup', function (e) { if (!pull || pull.touch !== null) return; if (pull.on) { pull.x = e.clientX; pull.y = e.clientY; finishPull(); } else dropPull(); });
   document.addEventListener('pointercancel', function () { if (pull && (pull.on || pull.touch === null)) dropPull(); });
   window.addEventListener('blur', function () { if (stroke) dropAll(); else dropPull(); });
@@ -2223,6 +2276,7 @@
   var cabPen = Pen.use({
     active: function () { return view.name === 'proj' && view.tab === 'szekreny'; },
     owns: function (el) { return !dlg.open && !!el.closest && !!el.closest('#app .cab.tap'); },
+    frees: function (el) { return !!wide && wide.el.contains(el); }, // a tollal nyitott szélesség-ablak gombjaira rögtön jöhet az ujj
     holds: function (el) { return el === dlg && dlg.open && isDocked(); }, // nyitott szerkesztő mellett a rajz fölötti érintés az ablaké
     tap: function (n) { release(); dropAll(); tapStep(n === 2); }
   });
@@ -2238,7 +2292,7 @@
   document.addEventListener('pointerdown', function (e) {
     if (e.pointerType !== 'pen') return;
     dropAll(); if (!Pen.owned(cabPen) || e.button !== 0) return;
-    stroke = { id: e.pointerId, target: e.target, x: e.clientX, y: e.clientY, beside: e.target === dlg }; if (!stroke.beside) startPull(e.target, e.clientX, e.clientY, 'pen', e.timeStamp);
+    stroke = { id: e.pointerId, target: e.target, x: e.clientX, y: e.clientY, t0: e.timeStamp, beside: e.target === dlg }; if (!stroke.beside) startPull(e.target, e.clientX, e.clientY, 'pen', e.timeStamp);
   });
   document.addEventListener('pointermove', function (e) { if (!stroke || e.pointerId !== stroke.id) return; if (Pen.down()) penTrack(e); else dropAll(); });
   document.addEventListener('pointerup', function (e) {
@@ -2248,6 +2302,8 @@
     dropPull(); if (grab && grab.on) { finishGrab(); return; }
     release(); press = null; if (s.used) return;
     var ae = document.activeElement; if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) ae.blur(); // mint a kattintásnál: az éppen írt érték elmentődik
+    var held = e.timeStamp - s.t0 >= HOLD_MS && (s.beside ? besideGrab(s.x, s.y) : s.target.isConnected && s.target.closest(GRABS)); // egy helyben tartva, mint ujjal
+    if (held) { held = grabOf(held, {}); if (s.beside) closeSheet(); holdOpen(held); return; }
     if (s.beside) { besideTap(s.x, s.y); return; }
     cabTap(s.target.isConnected ? s.target : document.elementFromPoint(s.x, s.y) || app, s.x, s.y);
   });

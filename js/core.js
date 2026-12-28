@@ -398,6 +398,17 @@
     ET.reflow(p, function () { delete f.dev.kept; if (w >= 1) f.dev.width = Math.min(ET.MAX_WIDTH, Math.round(w)); else delete f.dev.width; });
     return { ok: true, dev: f.dev };
   };
+  // Lépés a következő szélességre (dir: 1 vagy -1): { path, v } a készülék átírandó adata, vagy { why }: miért nem lehet. Aminek a szélessége
+  // a mezői között van (sized), az a mező választékán lép; a többi modulonként, az alapszélességen a kézi érték megszűnik.
+  ET.widthStep = function (p, id, dir) {
+    var f = ET.find(p, id); if (!f) return { why: '' };
+    var d = f.dev, t = ET.typeOf(d), now = ET.modulesOf(d), fd = t.sized && t.fields.filter(function (x) { return x.label === 'Szélesség (modul)'; })[0], all = fd ? fd.options.slice() : [], to;
+    if (!fd) for (var w = 1; w <= ET.MAX_WIDTH; w++) all.push(w);
+    to = all.filter(function (x) { return dir > 0 ? x > now : x < now; }).sort(function (a, b) { return dir > 0 ? a - b : b - a; })[0];
+    if (!to) return { why: dir > 0 ? 'Ennél szélesebb nem lehet.' : 'Ennél keskenyebb nem lehet.' };
+    if (dir > 0 && ET.rowUsed(p.rows[f.r]) - now + to > p.cabinet.modules) return { why: 'Ebben a sorban nincs hely szélesebbnek.' };
+    return fd ? { path: 'params.' + fd.key, v: to } : { path: 'width', v: to === ET.defaultModules(d) ? 0 : to };
+  };
   // Egy adat (params) átírása: a szélesség követi, ha nincs kézzel átállítva; a kör fázisa a pólusszámot követi.
   // Ha a készülék pontjai is változnak, a megszűnő pontok vezetékei eltűnnek (cut: hány darab), a többi marad.
   ET.setParam = function (p, id, key, v) {
