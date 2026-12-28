@@ -1000,3 +1000,10 @@ body.wiring > #toast { bottom: auto; top: calc(64px + env(safe-area-inset-top));
 /* A gépek jele és a tiltott hely neve a 3D képen */
 .h3-names .h3-gep { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(15, 23, 42, .3); } .h3-names .h3-gep svg { width: 18px; height: 18px; } .h3-names .h3-gep.h3-place { display: block; width: auto; height: auto; padding: 1px 7px; font-size: 12px; line-height: 18px; font-weight: 600; }
 .ha-per { padding-bottom: 8px; } .ha-step { margin-left: auto; display: inline-flex; align-items: center; } .ha-step button { width: 44px; height: 44px; border: 1px solid var(--border2); border-radius: 12px; background: none; color: var(--text); font-size: 20px; } .ha-step button:disabled { opacity: .35; } .ha-step output { min-width: 40px; text-align: center; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Hosszú nyomás a szekrény készülékén: a szélesség állítása (js/app.js, openWide) */
+.wide-pop { position: fixed; z-index: 30; box-sizing: border-box; width: min(290px, calc(100vw - 16px)); display: flex; flex-direction: column; gap: 8px; padding: 8px 12px 12px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); box-shadow: 0 10px 32px rgba(15, 23, 42, .3); touch-action: manipulation; }
+.wp-top { display: flex; align-items: center; gap: 8px; } .wp-top b { flex: 1; min-width: 0; font-size: 15px; line-height: 19px; } .wide-pop p { margin: 0; min-height: 18px; font-size: 13px; line-height: 18px; text-align: center; color: var(--muted); }
+.wp-row { display: flex; align-items: center; gap: 8px; } .wp-row span { flex: 1; text-align: center; font-size: 15px; } .wp-row span b { font-size: 24px; } .wp-row .btn { width: 56px; min-height: 52px; padding: 0; font-size: 26px; line-height: 1; }
+body.widening .selbar { visibility: hidden; } /* ugyanannak a készüléknek a gombsora: csak a helyet venné el */
+@media print { .wide-pop { display: none; } }

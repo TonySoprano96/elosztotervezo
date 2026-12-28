@@ -882,6 +882,29 @@ const takesFeed = d => d.type !== 'vakfedel' && d.type !== 'npeblokk' && !(d.typ
   const planOf = page => page.evaluate(() => JSON.parse(localStorage.getItem('et.p.' + location.hash.split('/')[2]))); // a teljes tárolt terv
   const held = page => page.locator('.ghost .dev, .ghost .bb').count();
 
+  // Szilveszter, 2026-12-28: a készülék szélessége hosszú nyomással, a pontok sávján is; koppintva ott kötés indult helyette
+  for (const [label, device, how] of [['telefon', PHONE, 'ujj'], ['iPad', IPAD, 'ujj'], ['fekvő iPad', { viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true }, 'ujj'], ['iPad', IPAD, 'toll'], ['gép', DESKTOP, 'egér']]) await t('hosszú nyomás, ' + label + ', ' + how + ': elhúzás nélkül elengedve a szélesség állítható', device, 'haz3f', async (h, page) => {
+    await resize(page, { modules: '24' });
+    const f = how === 'ujj' && await finger(page), c = how === 'toll' && await pencil(page), pop = page.locator('.wide-pop'), start = await h.rows(), id = start[0][0].id, m = page.mouse;
+    const at = k => page.$eval('.dev[data-id="' + id + '"]', (d, k) => { const b = d.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height * k]; }, k);
+    const hold = async k => { const p = await at(k); if (f) { if (await page.locator('.pt.src').count()) { await f.down(p); await f.wait(HOLD); } else await f.hold(p); await f.up(); await f.clean(); } else if (c) { await c.rest(); await c.down('toll', p); await c.wait(HOLD); await c.up('toll'); } else { await m.move(...p); await m.down(); await page.waitForTimeout(HOLD); await m.up(); } await h.settle(); };
+    const tap = async k => { const p = await at(k); if (f) { await f.down(p); await f.wait(60); await f.up(); } else if (c) { await c.rest(); await c.tap('toll', p); } else await m.click(...p); await h.settle(); };
+    const w = async () => (await h.rows()).flat().find(d => d.id === id).params.w, btn = n => pop.getByRole('button', { name: n, exact: true });
+    // a pontok sávján, a közepén és alul is ugyanaz nyílik, kötés nem indul, a terv nem változik
+    for (const k of [.12, .5, .88]) {
+      await hold(k); assert.strictEqual(await pop.count(), 1, 'nem nyílt meg: ' + k); assert.match(await pop.innerText(), /Főelosztó kapocs L1[^]*2 modul széles/); assert.strictEqual(await page.locator('.pt.src').count(), 0); assert(!(await h.open())); assert.deepStrictEqual(await h.rows(), start);
+      const b = await pop.boundingBox(), d = await h.dev(id).boundingBox(); assert(b.x >= 0 && b.y >= 0 && b.x + b.width <= device.viewport.width && b.y + b.height <= device.viewport.height, 'kilóg'); assert(b.y >= d.y + d.height || b.y + b.height <= d.y, 'eltakarja a készüléket');
+      await tap(.12); assert.strictEqual(await pop.count(), 0); assert.strictEqual(await page.locator('.pt.src').count(), 0, 'a bezáró koppintás kötést indított');
+    }
+    await hold(.12); const x = await btn('Szélesebb').boundingBox(); await h.press(btn('Szélesebb')); await h.settle(); assert.strictEqual(await w(), 3); assert.match(await pop.innerText(), /3 modul széles[^]*szélesebb nem lehet/); assert(await btn('Szélesebb').isDisabled());
+    assert.deepStrictEqual(await btn('Szélesebb').boundingBox(), x, 'elmozdult a gomb');
+    await h.press(btn('Keskenyebb')); await h.press(btn('Keskenyebb')); await h.settle(); assert.strictEqual(await w(), 1); assert(await btn('Keskenyebb').isDisabled());
+    await h.press(btn('Összes adat')); await h.settle(); assert(await h.open()); assert.strictEqual(await pop.count(), 0); await h.close();
+    for (let i = 0; i < 3; i++) await page.click('[data-act="undo"]'); await h.settle(); assert.deepStrictEqual(await h.rows(), start);
+    // véletlenül kijelölt ponton tartva is
+    await tap(.12); assert.strictEqual(await page.locator('.pt.src').count() > 0, true); await hold(.12); assert.strictEqual(await pop.count(), 1, 'kijelölt ponton nem nyílt meg'); await page.keyboard.press('Escape'); assert.strictEqual(await pop.count(), 0);
+  });
+
   await t('toll, iPad: a készülék tartás nélkül húzható; a húzás előtt, közben és utána letett tenyér nem számít; megszakítva nem változik semmi', IPAD, 'lakas1f', async (h, page) => {
     const c = await pencil(page), f = await finger(page), ids = await h.ids(), [a, b] = ids[0], palm = await devAt(page, ids[1][1]), palm2 = await devAt(page, ids[2][0]), swapped = [[b, a, ...ids[0].slice(2)], ids[1], ids[2]];
     const back = async () => { await page.click('[data-act="undo"]'); await h.settle(); assert.deepStrictEqual(await h.ids(), ids); assert(await undoOff(page), 'egynél több lépés készült'); };
