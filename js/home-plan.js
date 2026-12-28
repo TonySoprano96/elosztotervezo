@@ -1,11 +1,12 @@
 /* Lakástervező – a tervezés négy lépése és a szekrény összeállítása a lakás köreiből, képernyő nélkül (tests/home.test.js).
    A felhasználó sorrendje (2026-12-23): kiállások és körök → csövezés → vezetékezés → szekrény. Egyik lépés sem zárja el a másikat.
 
-   Itt minden javaslat: a terv csak az ET.addCircuits, az ET.offerAll és az ET.buildCabinet hívásakor változik. Vezetéket a szekrényben egyik sem köt.
+   Itt minden javaslat: a terv csak az ET.addCircuits, az ET.offerAll, az ET.buildCabinet és az ET.acceptBoard hívásakor változik. A szekrény belső bekötését az ET.wireBoard javasolja
+   (js/board-wire.js), az elfogadással együtt, egy lépésben kerül be. Javaslat, a szakmai ellenőrzés a felhasználóé.
    A kör tervezett FI-je a kör saját circuit.rcd mezője: az FI azonosítója; 'none': szándékosan FI nélkül; 'auto': még nincs eldöntve.
    A bekötött körnél a vezeték dönt (ET.rcdOf), a circuit.rcd nem számít.
    Ha a szekrényből hiányzik a túlfeszültség-levezető, az ET.addCircuits (új körrel) és az ET.buildCabinet azt is beteszi a főelosztó kapcsok mögé (ET.needsSpd).
-   Beállítások: rules.maxPerFi, rules.fiSet: a felhasználó megadta-e már, rules.fiOwn: [körtípus], amelyik mindig külön FI-re kerül. */
+   Beállítások: rules.maxPerFi, rules.fiSet: a felhasználó megadta-e már, rules.fiOwn: [körtípus], amelyik mindig külön FI-re kerül; a többi kérdés válasza: ET.boardAnswers. */
 (function (root) {
   'use strict';
   var ET = root.ET, clone = ET.util.clone;
@@ -22,7 +23,7 @@
       { id: 'kiallas', done: !!R.board && fits.length > 0 && !R.off.length, board: !!R.board, fits: fits.length, off: R.off.length },
       { id: 'cso', done: pipes.length > 0 && !!R.board && !R.far.length, pipes: pipes.length, far: R.far },
       { id: 'vezetek', done: pipes.some(function (c) { return c.wires; }) && !bare.length && !changed.length, bare: bare, changed: changed, boxes: boxes },
-      { id: 'szekreny', done: all.length > 0 && !open, circuits: all.length, open: open, fis: ET.rcds(p).length }
+      { id: 'szekreny', done: all.length > 0 && !open, circuits: all.length, open: open, fis: ET.rcds(p).length, bare: ET.boardBare(p) }
     ];
   };
   // Eldőlt-e már, melyik FI védi a kört, vagy hogy nem kell neki
@@ -155,28 +156,35 @@
     });
     if (out.none.some(function (c) { return c.dev.circuit.rcd !== 'none'; })) out.change = true; return out;
   };
-  /* A jóváhagyott javaslat: az új FI-k a szekrénybe, a körök tervezett FI-je. o: { In: az új FI-k névleges árama, sort: az FI után a hozzá tartozó körök }.
-     Vezetéket nem köt; ha már van vezeték a szekrényben, semmit nem rak odébb. { ok, n: új FI, grew, spd: levezető is került-e be } */
+  /* A jóváhagyott javaslat: az új FI-k a szekrénybe, a körök tervezett FI-je. o: { In: az új FI-k névleges árama, sort: az FI után a hozzá tartozó körök,
+     sw: új főkapcsoló vagy hiányzik, swAt: 'elott' = a kapcsok elé, különben mögéjük }. Ami új, azon by: 'terv' van. Vezetéket ez nem köt (azt az ET.acceptBoard); ha már van vezeték a szekrényben, semmit nem rak odébb. { ok, n: új FI, grew, spd: levezető is került-e be } */
   ET.buildCabinet = function (p, plan, settings, o) {
-    var fresh = {}, res, spd = newSpd(p, settings); plan.groups.forEach(function (g) { if (g.fi || !g.list.length) return; var d = fresh[g.key] = ET.newDevice('fi', settings, p.meta.supply); d.params.poles = p.meta.supply === '3F' ? '4P' : '2P'; if (o.In) d.params.In = o.In; if (g.b) d.params.rtype = 'B'; });
+    var fresh = {}, res, spd = newSpd(p, settings); plan.groups.forEach(function (g) { if (g.fi || !g.list.length) return; var d = fresh[g.key] = ET.newDevice('fi', settings, p.meta.supply); d.params.poles = p.meta.supply === '3F' ? '4P' : '2P'; if (o.In) d.params.In = o.In; if (g.b) d.params.rtype = 'B'; d.by = 'terv'; }); if (spd) spd.by = 'terv';
     res = ET.withRoom(p, function (q) {
       plan.groups.forEach(function (g) { g.list.forEach(function (c) { ET.find(q, c.dev.id).dev.circuit.rcd = g.fi ? g.fi.id : fresh[g.key].id; }); }); plan.none.forEach(function (c) { ET.find(q, c.dev.id).dev.circuit.rcd = 'none'; });
-      if (!o.sort || !plan.free) return putSpd(q, spd) && Object.keys(fresh).every(function (k) { return ET.addDevice(q, clone(fresh[k]), null).ok; });
-      var line = spd ? [clone(spd)] : []; plan.groups.forEach(function (g) { line.push(g.fi ? ET.find(q, g.fi.id).dev : clone(fresh[g.key])); g.list.forEach(function (c) { line.push(ET.find(q, c.dev.id).dev); }); });
+      if (!o.sort || !plan.free) return putSpd(q, spd) && putSwitch(q, o) && Object.keys(fresh).every(function (k) { return ET.addDevice(q, clone(fresh[k]), null).ok; });
+      var line = spd ? [clone(spd)] : []; if (o.sw) { line = ET.allDevices(q).filter(function (d) { return d.type === 'spd'; }).concat(line); if (o.swAt === 'elott') line = [clone(o.sw)].concat(ET.terminalBlocks(q), line); else line.unshift(clone(o.sw)); }
+      plan.groups.forEach(function (g) { line.push(g.fi ? ET.find(q, g.fi.id).dev : clone(fresh[g.key])); g.list.forEach(function (c) { line.push(ET.find(q, c.dev.id).dev); }); });
       ET.circuits(q).forEach(function (c) { if (line.indexOf(c.dev) < 0) line.push(c.dev); }); return lineUp(q, line);
     });
     return { ok: res.ok, n: Object.keys(fresh).length, grew: res.grew, spd: !!spd };
   };
-  /* Átnézőlap az elfogadás előtt. Nem módosít: ugyanazt az ET.buildCabinet hívást egy másolaton hajtja végre, és az ottani szekrényt számolja össze, ezért nem térhet el az eredménytől.
+  // Az új főkapcsoló a kapcsok elé vagy mögé; ha már van vezeték a szekrényben, az első szabad helyre, hogy semmi ne mozduljon
+  function putSwitch(q, o) {
+    if (!o.sw) return true; var t = ET.terminalBlocks(q), wired = (q.wires || []).length, d = clone(o.sw), f; if (!ET.addDevice(q, d, wired || !t.length ? null : t[t.length - 1].id).ok) return false;
+    if (!wired && t.length && o.swAt === 'elott') { f = ET.find(q, t[0].id); ET.moveDevice(q, d.id, f.r, t[0].id); } return true;
+  }
+  /* Átnézőlap az elfogadás előtt. Nem módosít: ugyanazt az ET.acceptBoard hívást egy másolaton hajtja végre, és az ottani szekrényt számolja össze, ezért nem térhet el az eredménytől.
      { ok: elfér-e, rings: hány kör, breakers: [{ name: 'B16' | '3P B16' | 'FI + B16', n, kombi }], fi: { old: meglévő, fresh: új },
-       spd: 'van' | 'uj' | null = nincs és nem is kerül be, was és cabinet: a szekrény neve most és utána, grew: nagyobb lesz-e, night: a kis elosztó körei (a többi számban nincsenek benne), lacks: ET.homeLacks } */
+       spd: 'van' | 'uj' | null = nincs és nem is kerül be, was és cabinet: a szekrény neve most és utána, grew: nagyobb lesz-e, night: a kis elosztó körei (a többi számban nincsenek benne), lacks: ET.homeLacks,
+       sw: { d: a főkapcsoló, fresh: most kerül-e be } vagy null, wires: a belső bekötés, { n, noCs, lacks } (ET.wireBoard) vagy null, ha o.wire nincs bekapcsolva, kept: változik-e a tervben tárolt válasz (p.board) } */
   ET.boardReview = function (p, plan, settings, o) {
-    var q = clone(p), r = plan.change || ET.needsSpd(p) ? ET.buildCabinet(q, plan, settings, o) : { ok: true, grew: null }, out = { ok: r.ok, breakers: [], was: ET.cabinetName(p.cabinet), cabinet: ET.cabinetName(q.cabinet), grew: !!r.grew }, by = {}, all = ET.circuits(q), fis = ET.rcds(q).length;
+    var q = clone(p), r = ET.acceptBoard(q, plan, settings, o), sw = ET.allDevices(q).filter(function (d) { return d.type === 'fokapcsolo'; })[0], out = { ok: r.ok, breakers: [], was: ET.cabinetName(p.cabinet), cabinet: ET.cabinetName(q.cabinet), grew: !!r.grew }, by = {}, all = ET.circuits(q), fis = ET.rcds(q).length;
     all.forEach(function (c) {
       var d = c.dev, kombi = d.type === 'kombi', name = (kombi ? 'FI + ' : '') + (ET.is3P(d) ? '3P ' : '') + d.params.char + d.params.In; if (!by[name]) out.breakers.push(by[name] = { name: name, n: 0, kombi: kombi }); by[name].n++;
     });
     out.rings = all.length; out.fi = { old: ET.rcds(p).length }; out.fi.fresh = fis - out.fi.old; out.spd = !ET.allDevices(q).some(function (d) { return d.type === 'spd'; }) ? null : r.ok && r.spd ? 'uj' : 'van';
-    out.night = ET.homeRings(p).length - ET.circuits(p).length; out.lacks = ET.homeLacks(p); return out;
+    out.night = ET.homeRings(p).length - ET.circuits(p).length; out.lacks = ET.homeLacks(p); out.sw = sw ? { d: sw, fresh: r.sw } : null; out.wires = r.wires; out.kept = JSON.stringify(q.board) !== JSON.stringify(p.board); return out;
   };
   /* Ami a rajzon hiányzik a szekrényhez. { board: van-e elosztó a rajzon, list: [{ id: szerelvény, room, name, where: a szoba neve, off: nincs köre, far: nem ér el az elosztóig, night: a kis elosztóig kellene elérnie }] }.
      Elosztó nélkül a far mindenhol hamis: akkor az elosztó hiányzik, nem a csövek */

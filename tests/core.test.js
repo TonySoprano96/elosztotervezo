@@ -1485,6 +1485,12 @@ t('Vezeték: a hibás kötést érthető üzenettel elutasítja, a terv nem vál
   assert.deepStrictEqual(ET.disconnect(p, end(b, 'tL'), end(l1, 'L1')), { ok: false, error: 'Ez a két pont nincs összekötve.' }); assert.strictEqual(ET.disconnect(p, null).ok, false); assert.strictEqual(ET.disconnect(p, p.wires[0]).ok, true); assert.strictEqual(p.wires.length, 1);
 });
 
+t('Vezeték keresztmetszete és jele: kötéskor megadható, a hibás kimarad, mentés, sínfurat és bontás után is a vezetéken marad; nélküle a vezeték a régi', () => {
+  const [p, l, n, , fi] = bare('1F', 'N+PE', ...terms('1F'), ['fi']), b = ET.addBusbar(p, 'N').bar, go = (a, x, more) => assert(ET.connect(p, end(...a), end(...x), more).ok), of = q => q.wires.map(w => [w.cs, w.by]);
+  go(['main', 'L1'], [l, 'L1'], { cs: 10, by: 'terv' }); go([fi, 'tL'], [l, 'L1'], { cs: 7, by: 'más' }); go(['main', 'N'], [n, 'N']); go([fi, 'bN'], [b, 'f16'], { cs: 6 }); const want = [[10, 'terv'], [undefined, undefined], [undefined, undefined], [6, undefined]].map(String).sort();
+  assert.deepStrictEqual(of(p).map(String).sort(), want); p.wires.filter(w => !w.cs).forEach(w => assert.deepStrictEqual(Object.keys(w), ['a', 'b'])); assert.strictEqual(JSON.stringify(reopen(p)), JSON.stringify(p)); assert(ET.setBusbar(p, b.id, { holes: 4 }).ok); assert.deepStrictEqual(of(p).map(String).sort(), want); assert(ET.disconnect(p, end('main', 'N'), end(n, 'N')).ok); assert.strictEqual(of(p).filter(x => x[0]).length, 2);
+  const rows = ET.wiringList(p).sections.flatMap(s => s.rows).flatMap(r => r.to.map(x => x.cs)); assert.deepStrictEqual(rows.filter(Boolean).sort(), [10, 6]);
+});
 t('PEN betáp: a szétválasztás köthető, N + PE módban nem; módváltáskor a megszűnő pontok vezetékei tűnnek el', () => {
   const [p, l, n, pe, fi, spd, blokk] = bare('1F', 'PEN', ...terms('1F'), ['fi'], ['spd'], ['npeblokk']);
   link(p, ['main', 'PEN', n, 'N'], ['main', 'PEN', pe, 'PE'], [n, 'N', pe, 'PE'], [blokk, 'N', blokk, 'PE'], ['main', 'L1', l, 'L1'], [l, 'L1', fi, 'tL'], [n, 'N', fi, 'tN']);

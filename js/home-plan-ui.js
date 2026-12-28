@@ -3,7 +3,8 @@
 
    s = { kind: 'steps' }
    { kind: 'rings', pick: { csoport: választás } }: körök a kör nélküli szerelvényekhez (ET.circuitGroups)
-   { kind: 'fill', move: { kör: FI-csoport }, In, keep: a sorrend marad, lacks: minden hiány látszik }: „Elosztó elkészítése”, átnézőlap és FI-beosztás (ET.boardReview, ET.fiPlan) */
+   { kind: 'fill', move: { kör: FI-csoport }, In, keep: a sorrend marad, lacks: minden hiány látszik, ask: nyitva vannak a szakmai kérdések, nowire: belső bekötés nélkül }:
+     „Elosztó elkészítése”, átnézőlap, FI-beosztás és belső bekötés (ET.boardReview, ET.fiPlan, ET.acceptBoard). A kérdések válasza a Beállításokba kerül (ET.boardAnswers), egyik sem kötelező */
 (function (root) {
   'use strict';
   var ET = root.ET, H = null, ui = null, HC = root.HomeCircuits, NAMES = { kiallas: 'Kiállások és körök', cso: 'Csövezés', vezetek: 'Vezetékezés', szekreny: 'Szekrény' };
@@ -26,14 +27,14 @@
     if (x.id === 'kiallas') return !x.fits ? 'Tedd le a dugaljakat, kapcsolókat, lámpákat és gépeket.' : x.fits + ' szerelvény, ' + (x.off ? x.off + ' még kör nélkül.' : 'mindnek van köre.') + (x.board ? '' : ' Az elosztó még nincs a rajzon.');
     if (x.id === 'cso') return !x.pipes ? 'Csövezd be az egész lakást. Vezetéket itt még nem kell megadni.' : x.pipes + ' cső, ' + (x.far.length ? x.far.length + ' szerelvényhez még nem ér el.' : 'minden szerelvényhez elér.');
     if (x.id === 'vezetek') return (x.bare.length ? x.bare.length + ' csőben még nincs vezeték. A körökből kiszámolom, te csak javítasz rajta.' : x.done ? 'Minden csőben van vezeték.' : x.changed.length ? '' : 'A csövek és a körök után jön.') + (x.changed.length ? ' ' + x.changed.length + ' csőnél azóta változtak a körök.' : '') + (x.boxes.length ? ' ' + x.boxes.length + ' kötődobozban van még szabad ér.' : '');
-    return !x.circuits ? 'A körökből áll össze.' : x.circuits + ' kör, ' + x.fis + ' FI-relé.' + (x.open ? ' ' + x.open + ' körnél még nem dőlt el, melyik FI alá kerül.' : ' Minden körnek megvan a helye.');
+    return !x.circuits ? 'A körökből áll össze.' : x.circuits + ' kör, ' + x.fis + ' FI-relé.' + (x.open ? ' ' + x.open + ' körnél még nem dőlt el, melyik FI alá kerül.' : ' Minden körnek megvan a helye.') + (x.bare && x.done ? ' A belső bekötés még hiányzik.' : '');
   }
   function doing(p, x, main) {
     var o = { main: main }; switch (x.id) {
       case 'kiallas': return x.off ? btn('psrings', 'Körök javaslata', o) : !x.fits || !x.board ? btn('psdraw', 'Szerelvények lerakása', o) : '';
       case 'cso': return x.fits === 0 || x.done ? '' : btn('pspipe', 'Cső rajzolása', { main: main && !ET.autoRooms(p.home).length }) + (ET.autoRooms(p.home).length ? btn('haopen', 'Automatikus csövezés', o) : '');
       case 'vezetek': return (x.bare.length ? btn('pswires', 'Vezetékek mind ' + the(x.bare.length) + ' csőbe', o) : '') + (x.changed.length ? btn('bxpipe', 'Az első változott cső', { id: x.changed[0] }) : '') + (x.boxes.length ? btn('bxopen', 'Kötődoboz bekötése', { id: x.boxes[0], main: main && !x.bare.length }) : '');
-      default: return (x.circuits ? btn('psfill', x.done ? 'Összeállítás újra' : 'Elosztó elkészítése', o) : '') + (x.done ? '<a class="btn primary" href="#/p/' + esc(p.id) + '/szekreny">Tovább a szekrényhez</a>' : '');
+      default: return (x.circuits ? btn('psfill', x.done ? x.bare ? 'Belső bekötés' : 'Összeállítás újra' : 'Elosztó elkészítése', o) : '') + (x.done ? '<a class="btn primary" href="#/p/' + esc(p.id) + '/szekreny">Tovább a szekrényhez</a>' : '');
     }
   }
   function the(n) { return (n === 1 || n === 5 || n >= 50 && n < 60 ? 'az ' : 'a ') + n; }
@@ -78,11 +79,43 @@
   function sumView(v, open) { // open: van még kör, amelyiknek nem dőlt el az FI-je
     function item(name, value, sub, warn) { return '<div><dt>' + name + '</dt><dd><b>' + value + '</b>' + (sub ? '<small' + (warn ? ' class="warn"' : '') + '>' + sub + '</small>' : '') + '</dd></div>'; }
     function list(kombi) { return v.breakers.filter(function (b) { return b.kombi === kombi; }).map(function (b) { return b.n + ' × ' + b.name; }).join(', '); }
-    var fi = v.fi, n = fi.old + fi.fresh;
+    var fi = v.fi, n = fi.old + fi.fresh, w = v.wires;
     return '<dl class="ps-review" role="status">' + item('Áramkör', v.rings, v.night ? 'a kis elosztó ' + v.night + ' köre nincs benne' : '') + (list(false) ? item('Kismegszakító', list(false)) : '') + (list(true) ? item('FI és kismegszakító egyben', list(true)) : '') +
-      item('FI-relé', open && !n ? '?' : fi.fresh === n && n ? n + ' új' : n, open ? 'írd be lent, hány kör lehet egy alatt' : [fi.fresh && fi.old && fi.fresh + ' új', fi.old && fi.old + ' már a szekrényben'].filter(Boolean).join(', '), open) +
+      item('FI-relé', open && !n ? '?' : fi.fresh === n && n ? n + ' új' : n, open ? 'nincs megadva, hány kör lehet egy alatt' : [fi.fresh && fi.old && fi.fresh + ' új', fi.old && fi.old + ' már a szekrényben'].filter(Boolean).join(', '), open) +
       item('Túlfeszültség-levezető', v.spd === 'uj' ? 'bekerül' : v.spd ? 'van' : 'nincs', v.spd === 'uj' ? 'a főelosztó kapcsok mögé; ha nem kell, a Szekrény fülön törölheted' : v.spd ? 'már a szekrényben' : 'a Szekrény fülön tehetsz be') +
-      item('Szekrény', esc(v.cabinet), !v.ok ? '' : open ? 'az FI-k beosztása után derül ki, elég-e' : v.grew ? 'nagyobb lesz, a mostani: <span class="ps-nb">' + esc(v.was) + '</span>' : 'a mostani, elfér benne', v.grew || open) + '</dl>' + (v.ok ? '' : grown({ ok: false }, 1));
+      (v.sw || v.swLack ? item('Főkapcsoló', !v.sw ? 'nem kerül be' : v.sw.fresh ? 'bekerül' : 'van', !v.sw ? 'nincs megadva, hány amperes' : v.sw.d.params.poles + ', ' + v.sw.d.params.In + ' A' + (v.sw.fresh ? '' : ', már a szekrényben'), !v.sw) : '') +
+      item('Szekrény', esc(v.cabinet), !v.ok ? '' : open ? 'az FI-k beosztása után derül ki, elég-e' : v.grew ? 'nagyobb lesz, a mostani: <span class="ps-nb">' + esc(v.was) + '</span>' : 'a mostani, elfér benne', v.grew || open) +
+      item('Belső bekötés', !w ? 'nem készül' : w.n ? w.n + ' vezeték' : 'nincs új vezeték', !w ? 'lent bekapcsolhatod' : [w.sized && w.sized + ' vezeték keresztmetszete változik', w.noCs && w.noCs + ' vezetéknél a keresztmetszet nincs megadva', w.lacks.length && 'nem teljes, lásd lent'].filter(Boolean).join('; '), !!w) + '</dl>' + (v.ok ? '' : grown({ ok: false }, 1));
+  }
+  // Ami a belső bekötésből kimarad, az okával
+  function outView(v) { var l = v.ok && v.wires ? v.wires.lacks : []; return !l.length ? '' : '<div class="ps-out"><b>Kimarad a belső bekötésből</b><ul>' + l.map(function (x) { return '<li>' + esc(x.text) + '</li>'; }).join('') + '</ul></div>'; }
+  /* Az öt kérdés, mind kihagyható; összecsukva is látszik, mennyi van megválaszolva. Értéket egyik sem tölt elő. own: a „mindig külön FI-re” választói */
+  var ASK = { csmain: 'wireMain', csspd: 'wireSpd', csmcb: 'wireMcb', sw: 'mainSwitch', swin: 'mainIn', swat: 'mainAt', box: 'boxMode', depth: 'boxDepth', sjoint: 'spareJoint', sbox: 'spareBox', sboard: 'spareBoard' }, NONE = { v: '', t: 'nem adom meg' };
+  function askView(p, s, rules, a, own) {
+    var has = ET.allDevices(p).some(function (d) { return d.type === 'fokapcsolo'; }), done = a.done.map(function (x, i) { return i === 2 && has ? !!a.swAt : x; }), n = done.filter(Boolean).length;
+    function pick(k, name, v, list, sub) { return H.row(name, select('room:ps:' + k, name, v === null ? '' : String(v), [NONE].concat(list)), { sub: sub, cls: 'hsel ps-row' }); }
+    function cs(k, name, v, sub) { return pick(k, name, v, ET.CS.map(function (x) { return { v: String(x), t: ET.csText(x) }; }), sub); }
+    function spare(k, name, v) { var key = 'room:ps:' + k, bad = s.bad && s.bad[key]; return numRow(key, name, name + ', ráhagyás centiméterben', bad, v === null ? '' : v, 'cm', bad !== undefined ? 'egész centimétert írj, 0 és 999 között' : ''); }
+    return '<div class="ps-ask"><button type="button" class="ps-askh" data-act="psask" data-key="act:psask" aria-expanded="' + !!s.ask + '"><span><b>Szakmai kérdések (nem kötelező)</b><small>' + (n ? n + ' megválaszolva az 5-ből' : 'egyik sincs megválaszolva, kihagyható') + '</small></span>' + ui.ic('down', 'sm') + '</button>' + (!s.ask ? '' : '<div class="ps-askb">' +
+      '<h3>1. Vezetékek a szekrényben</h3>' + cs('csmain', 'Betáptól az FI-kig', a.cs.main, 'kapcsok, főkapcsoló, levezető teteje, sínek betápja') + cs('csspd', 'Levezető', a.cs.spd, 'az N és a PE vezetéke') + cs('csmcb', 'FI-től a kismegszakítókig', a.cs.mcb, '') +
+      '<h3>2. FI-relék</h3>' + maxView(s, rules) + own +
+      '<h3>3. Főkapcsoló</h3>' + (has ? '<p class="note">Már van a szekrényben, másikat nem teszek be.</p>' : pick('sw', 'Kerüljön be?', a.sw, [{ v: 'nem', t: 'nem kell' }, { v: 'igen', t: 'igen' }], '')) + (!has && a.sw === 'igen' ? pick('swin', 'Névleges áram', a.swIn, ET.mainSwitchIn().map(function (x) { return { v: String(x), t: x + ' A' }; }), a.swIn ? '' : 'enélkül nem kerül be') : '') +
+      (has || a.sw === 'igen' ? pick('swat', 'Helye', a.swAt, [{ v: 'elott', t: 'a kapcsok előtt' }, { v: 'utan', t: 'a kapcsok után' }], a.swAt ? '' : 'enélkül nem kötöm be') : '') +
+      '<h3>4. Szerelvénydoboz és keret</h3><p class="note">Az anyagjegyzékhez kell.</p>' + pick('box', 'Hogyan számoljam?', a.box, [{ v: 'kulon', t: 'külön doboz' }, { v: 'csoport', t: 'közös doboz' }], a.box === 'csoport' ? 'dugaljcsoportonként egy doboz' : a.box ? 'dugaljanként és kapcsolónként; többes dugaljnál egy többes keret' : 'dugaljanként, vagy csoportonként egy') + pick('depth', 'Doboz mélysége', a.depth, [{ v: 'normal', t: 'normál' }, { v: 'mely', t: 'mély' }], '') +
+      '<h3>5. Vezetékráhagyás</h3><p class="note">Az anyagjegyzékhez kell, a százalékos ráhagyás mellett.</p>' + spare('sjoint', 'Kötődobozonként', a.spareJoint) + spare('sbox', 'Szerelvénydobozonként', a.spareBox) + spare('sboard', 'Az elosztónál', a.spareBoard) + '</div>') + '</div>';
+  }
+  function numRow(key, name, label, bad, value, unit, sub) {
+    return H.row(name, '<label class="hv lenf' + (bad !== undefined ? ' bad' : '') + '"><input data-key="' + key + '" inputmode="numeric" autocomplete="off" placeholder="?" aria-label="' + esc(label) + '" value="' + esc(bad !== undefined ? bad : value) + '"' + (bad !== undefined ? ' aria-invalid="true"' : '') + '><i>' + unit + '</i></label>', { sub: sub, warn: bad !== undefined });
+  }
+  function maxView(s, rules) {
+    var bad = s.bad && s.bad['room:ps:max'], known = ET.fiKnown(rules);
+    return numRow('room:ps:max', 'Egy FI alatt legfeljebb', 'Egy FI alatt legfeljebb hány kör', bad, known ? rules.maxPerFi : '', 'kör', bad !== undefined ? 'egész számot írj, 1 és 20 között' : known ? 'a Beállításokba is bekerül' : 'enélkül új FI nem készül, a körök beosztatlanok maradnak') +
+      (known ? '' : '<div class="offer ps-offer"><button type="button" class="chip" data-act="psmax" data-key="act:psmax">' + rules.maxPerFi + ' <small>a Beállítások alapértéke</small></button></div>');
+  }
+  // A próbamásolaton futó átnézés; amíg semmi nem változik, nem számolja újra
+  var memo = { key: '', v: null };
+  function review(p, P, s) {
+    var o = optionsOf(s), key = JSON.stringify([p, ui.settings(), s.move, o]); if (memo.key !== key) memo = { key: key, v: ET.boardReview(p, P, ui.settings(), o) }; return memo.v;
   }
   // Kör vagy cső nélküli kiállások, koppintásra a rajzon; hosszú listából először az első néhány
   var FEW = 5;
@@ -95,24 +128,23 @@
   }
   function lack(act, id, name, why) { return '<button type="button" class="op-row warn" data-act="' + act + '" data-id="' + esc(id) + '" data-key="' + act + ':' + esc(id) + '">' + ui.ic('alert', 'sm') + '<span class="tx"><b>' + name + '</b><span class="why">' + why + '</span></span>' + ui.ic('right', 'sm') + '</button>'; }
   function planOf(p, s) { return ET.fiPlan(p, ui.settings().rules, s.move); }
-  function optionsOf(s) { return { In: s.In, sort: !s.keep }; }
+  function optionsOf(s) { return { In: s.In, sort: !s.keep, wire: !s.nowire, answers: ET.boardAnswers(ui.settings().rules) }; }
   function fiText(p, f) { return f.params.poles + ' · ' + f.params.In + ' A · ' + f.params.idn + ' mA · ' + f.params.rtype + ' típus'; }
   function fillView(p, s) {
-    var set = ui.settings(), rules = set.rules, P = planOf(p, s), all = ET.circuits(p), R = HC.calc(p), base = ET.newDevice('fi', set, p.meta.supply), fresh = P.groups.filter(function (g) { return !g.fi; }), bad = s.bad && s.bad['room:ps:max'], kinds = [], loose, dry, spd = ET.needsSpd(p), busy = P.change || spd;
+    var set = ui.settings(), rules = set.rules, P = planOf(p, s), all = ET.circuits(p), R = HC.calc(p), base = ET.newDevice('fi', set, p.meta.supply), fresh = P.groups.filter(function (g) { return !g.fi; }), bad = Object.keys(s.bad || {}).length > 0, kinds = [], loose, dry, a, own, wires, busy;
     if (!all.length) return { head: H.head('Elosztó elkészítése', ''), body: '<p class="none">Még nincs kör a tervben.</p>' + lacksView(p, s, ET.homeLacks(p, R)), foot: '<div class="hs-foot">' + btn('psopen', 'Vissza a lépésekhez', { main: true }) + '</div>' };
     if (s.In === undefined) s.In = base.params.In;
     function has(l, c) { return l.some(function (x) { return x.dev === c.dev; }); }
     loose = all.filter(function (c) { return !has(P.fixed, c) && !has(P.none, c) && !P.groups.some(function (g) { return has(g.list, c); }); });
-    all.forEach(function (c) { var k = c.dev.circuit.ctype; if (!has(P.fixed, c) && kinds.indexOf(k) < 0 && !ET.CIRCUIT_TYPES[k].ev) kinds.push(k); }); dry = ET.boardReview(p, P, set, optionsOf(s));
+    all.forEach(function (c) { var k = c.dev.circuit.ctype; if (!has(P.fixed, c) && kinds.indexOf(k) < 0 && !ET.CIRCUIT_TYPES[k].ev) kinds.push(k); });
+    dry = review(p, P, s); a = ET.boardAnswers(rules); dry.swLack = a.sw === 'igen' && !a.swIn; wires = dry.wires ? dry.wires.n : 0; busy = dry.kept || !!dry.wires && dry.wires.sized > 0 || P.change || dry.spd === 'uj' || !!dry.sw && dry.sw.fresh || wires > 0 || loose.length > 0;
     var names = P.groups.map(function (g) { return { v: g.key, t: 'FI ' + g.no }; }).concat([{ v: 'uj', t: 'Másik, új FI' }, { v: '-', t: 'FI nélkül' }]);
     function line(c, at) { var q = R.by[c.dev.id], n = q ? q.fits.length : 0, name = c.no + '. ' + (c.dev.circuit.name || ET.CIRCUIT_TYPES[c.dev.circuit.ctype].name); return H.row(name, select('room:ps:fi:' + c.dev.id, name + ', melyik FI alá', at, at === '?' ? [{ v: '?', t: 'nincs beosztva' }].concat(names) : names), { sub: c.dev.params.char + c.dev.params.In + ' · ' + (n ? n + ' szerelvény' : 'a rajzon nincs szerelvénye'), warn: !n, cls: 'hsel ps-row' }); }
     function lines(l, at) { return l.map(function (c) { return line(c, at); }).join(''); }
+    own = (kinds.length ? '<div class="ps-own" role="group" aria-label="Mindig külön FI-re"><b>Mindig külön FI-re</b><div>' + kinds.map(function (k) { return '<button type="button" class="chip" data-act="psown" data-id="' + k + '" data-key="psown:' + k + '" aria-pressed="' + ((rules.fiOwn || []).indexOf(k) >= 0) + '">' + ET.CIRCUIT_TYPES[k].name + '</button>'; }).join('') + '</div></div>' : '');
     return {
       head: H.head('Elosztó elkészítése', ''),
-      body: sumView(dry, loose.length > 0) + lacksView(p, s, dry.lacks) +
-        H.row('Egy FI alatt legfeljebb', '<label class="hv lenf' + (bad !== undefined ? ' bad' : P.known ? '' : ' need') + '"><input data-key="room:ps:max" inputmode="numeric" autocomplete="off" placeholder="?" aria-label="Egy FI alatt legfeljebb hány kör" value="' + esc(bad !== undefined ? bad : P.known ? rules.maxPerFi : '') + '"><i>kör</i></label>', { sub: bad !== undefined ? 'egész számot írj, 1 és 20 között' : P.known ? 'a Beállításokba is bekerül' : 'írd be, hány kört teszel egy FI alá', warn: bad !== undefined || !P.known }) +
-        (P.known ? '' : '<div class="offer ps-offer"><button type="button" class="chip" data-act="psmax" data-key="act:psmax">' + rules.maxPerFi + ' <small>a Beállítások alapértéke</small></button></div>') +
-        (kinds.length ? '<div class="ps-own" role="group" aria-label="Mindig külön FI-re"><b>Mindig külön FI-re</b><div>' + kinds.map(function (k) { return '<button type="button" class="chip" data-act="psown" data-id="' + k + '" data-key="psown:' + k + '" aria-pressed="' + ((rules.fiOwn || []).indexOf(k) >= 0) + '">' + ET.CIRCUIT_TYPES[k].name + '</button>'; }).join('') + '</div></div>' : '') +
+      body: sumView(dry, loose.length > 0) + lacksView(p, s, dry.lacks) + askView(p, s, rules, a, own) + outView(dry) +
         (fresh.length ? H.selectR('Az új FI-k árama', 'room:ps:in', String(s.In), ET.TYPES.fi.fields.filter(function (f) { return f.key === 'In'; })[0].options.map(function (n) { return { v: String(n), t: n + ' A' }; })) : '') +
         (loose.length ? '<h3 class="bx-h">Beosztásra vár</h3>' + lines(loose, '?') : '') +
         P.groups.map(function (g) {
@@ -120,8 +152,9 @@
           return '<h3 class="bx-h ps-fi">FI ' + g.no + '<small>' + (g.fi ? 'már a szekrényben' : 'új') + ' · ' + fiText(p, q) + '</small></h3>' + (g.over ? '<p class="hs-alert warn issue">' + ui.ic('alert', 'sm') + '<span>' + (g.wired + g.list.length) + ' kör van alatta, a szabályod ' + rules.maxPerFi + '.</span></p>' : '') + (g.wired ? '<p class="note">' + g.wired + ' kör már be van kötve alá.</p>' : g.list.length ? '' : '<p class="note">Nincs alatta kör.</p>') + lines(g.list, g.key);
         }).join('') + (P.none.length ? '<h3 class="bx-h">FI nélkül</h3>' + lines(P.none, '-') : '') +
         (P.free && P.groups.length ? H.segR('Sorrend a szekrényben', 'room:ps:order', s.keep ? 'marad' : 'fi', [{ v: 'fi', t: 'FI, mögötte a körei' }, { v: 'marad', t: 'Marad a mostani' }]) : '') +
-        '<p class="note">Alapból minden kört FI alá osztok; ha valamelyiknek nem kell, állítsd át. A vezetékeket a szekrényben utána te kötöd be.</p>',
-      foot: '<div class="hs-foot">' + btn('psfillok', fresh.length ? 'Jóváhagyás, ' + fresh.length + ' új FI a szekrénybe' : busy ? 'Jóváhagyás' : P.known || !loose.length ? 'Nincs teendő' : 'Előbb add meg a számot', { main: true, off: !busy || !!loose.length || !dry.ok }) + '</div>'
+        H.segR('Belső bekötés is', 'room:ps:wire', s.nowire ? 'nem' : 'igen', [{ v: 'igen', t: 'Igen' }, { v: 'nem', t: 'Nem' }], { sub: 'a kézzel kötött vezetékekhez nem nyúl' }) +
+        '<p class="note">Alapból minden kört FI alá osztok; ha valamelyiknek nem kell, állítsd át. Javaslat, a szakmai ellenőrzés a tiéd: utána a Szekrény fülön minden vezeték átköthető.</p>',
+      foot: '<div class="hs-foot">' + btn('psfillok', !busy ? 'Nincs teendő' : ['Jóváhagyás', fresh.length && fresh.length + ' új FI', wires && wires + ' vezeték'].filter(Boolean).join(', '), { main: true, off: !busy || bad || !dry.ok }) + '</div>'
     };
   }
 
@@ -144,11 +177,12 @@
       case 'psringsok':
         if (!ui.commitOp(function (p) { return res = ET.addCircuits(p, ET.circuitGroups(p), s.pick, ui.settings()); }).ok) break;
         ui.openSheet({ kind: 'steps' }); ui.toast((res.spd ? 'Túlfeszültség-levezető, ' : '') + (res.n ? res.n + ' új kör, ' : '') + res.fits + ' szerelvény kapott kört. Visszavonható.', 5000); break;
+      case 'psask': s.ask = !s.ask; ui.render(); break;
       case 'psmax': rules.fiSet = true; if (s.bad) delete s.bad['room:ps:max']; save(); break;
       case 'psown': own = (rules.fiOwn || []).slice(); if (own.indexOf(id) >= 0) own.splice(own.indexOf(id), 1); else own.push(id); rules.fiOwn = own; s.move = {}; save(); break;
       case 'psfillok':
-        if (!ui.commitOp(function (p) { return res = ET.buildCabinet(p, planOf(p, s), ui.settings(), optionsOf(s)); }).ok) break;
-        ui.openSheet({ kind: 'steps' }); ui.toast((res.n || res.spd ? (res.spd ? 'Túlfeszültség-levezető' + (res.n ? ' és ' : '') : '') + (res.n ? res.n + ' FI-relé' : '') + ' a szekrénybe került.' : 'A beosztás elmentve.') + (res.grew ? ' Az új szekrény: ' + res.grew + '.' : '') + ' Visszavonható.', 6000); break;
+        if (!ui.commitOp(function (p) { return res = ET.acceptBoard(p, planOf(p, s), ui.settings(), optionsOf(s)); }).ok) break; id = [res.spd && 'túlfeszültség-levezető', res.sw && 'főkapcsoló', res.n && res.n + ' FI-relé', res.wires && res.wires.n && res.wires.n + ' vezeték'].filter(Boolean).join(', ');
+        ui.openSheet({ kind: 'steps' }); ui.toast((id ? 'A szekrénybe került: ' + id + '.' : 'A beosztás elmentve.') + (res.wires && !res.wires.ok ? ' A bekötés nem teljes, a hiányt az Ellenőrzés fül mutatja.' : '') + (res.grew ? ' Az új szekrény: ' + res.grew + '.' : '') + ' Visszavonható.', 6000); break;
     }
   }
   function field(s, key, v) {
@@ -157,8 +191,11 @@
     else if (k === 'fi') {
       if (v !== 'uj') s.move[id] = v; else { was = planOf(ui.plan(), s).groups.map(function (g) { return g.key; }); s.move[id] = 'uj'; planOf(ui.plan(), s).groups.some(function (g) { if (was.indexOf(g.key) >= 0) return false; s.move[id] = g.key; return true; }); }
     } else if (k === 'in') s.In = Number(v);
+    else if (k === 'wire') s.nowire = v === 'nem';
+    else if (k === 'sjoint' || k === 'sbox' || k === 'sboard') { if (!t || /^\d{1,3}$/.test(t)) { rules[ASK[k]] = t ? Number(t) : null; ui.saveSettings(); } else s.bad['room:ps:' + k] = v; }
+    else if (ASK[k]) { rules[ASK[k]] = v === '' ? null : /^[\d.]+$/.test(v) ? Number(v) : v; ui.saveSettings(); }
     else if (k === 'order') s.keep = v === 'marad';
-    else if (k === 'max') { if (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= 20) { rules.maxPerFi = Number(t); rules.fiSet = true; s.move = {}; ui.saveSettings(); } else if (t || ET.fiKnown(rules)) s.bad['room:ps:max'] = v; }
+    else if (k === 'max') { if (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= 20) { rules.maxPerFi = Number(t); rules.fiSet = true; s.move = {}; ui.saveSettings(); } else if (t) s.bad['room:ps:max'] = v; else { rules.maxPerFi = ET.DEFAULT_SETTINGS.rules.maxPerFi; rules.fiSet = false; s.move = {}; ui.saveSettings(); } }
     ui.render();
   }
 

@@ -381,7 +381,12 @@
       tipPull: 15, // m, ennél hosszabb csőnél húzódoboz
       tipBends: 2, // ennél több irányváltásnál húzódoboz
       tipGroove: 20, // mm, ennél vastagabb cső hosszú vízszintes horonyban
-      tipBath: 5 // cm, mélység a kád és a zuhany mellett
+      tipBath: 5, // cm, mélység a kád és a zuhany mellett
+      // A szekrény elkészítése előtti, kihagyható kérdések (js/board-wire.js: ET.boardAnswers); null: nincs megadva, a program nem talál ki értéket
+      wireMain: null, wireSpd: null, wireMcb: null, // mm²: betáp–kapcsok–főkapcsoló–FI és a sínek betápja; levezető N és PE; kismegszakítók bemenő vezetéke
+      mainSwitch: null, mainIn: null, mainAt: null, // főkapcsoló: 'igen' | 'nem'; A; 'elott' | 'utan' = a kapcsok előtt vagy után
+      boxMode: null, boxDepth: null, // szerelvénydoboz: 'kulon' = dugaljanként és kapcsolónként egy, a többes dugaljnál egy többes keret | 'csoport' = dugaljcsoportonként egy; 'normal' | 'mely'
+      spareJoint: null, spareBox: null, spareBoard: null // cm, vezetékráhagyás kötődobozonként, szerelvénydobozonként, az elosztónál
     },
     // új körnél előtöltött értékek típusonként
     circuitDefaults: {

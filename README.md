@@ -40,7 +40,8 @@ a telefon kezdőképernyőjére tehető, és első megnyitás után térerő né
 - Vezeték húzása pontról pontra („Erenként”), alaprajzon és 3D-ben: a meglévő csöveken megy végig, a kötődobozon egyben megy át, ahol elágazik, ott a program megköti; a kész húzás után a következő koppintás új kezdőpont; választható, hogy fázis, kapcsolt fázis, játszószál, nulla vagy föld menjen (kapcsolótól indulva a program ajánlja, utólag is átírható), és az is végpont, amin a cső csak átmegy; az egyszer kiválasztott vezetékfajta mindenhol érvényes, tételenként átírható
 - A tervezés négy lépése (kiállások és körök, csövezés, vezetékezés, szekrény): a Lakás fülön látszik, hol tartasz, és mi a következő
 - Körök javaslata a kör nélküli szerelvényekhez, vezetékek egy gombbal minden üres csőbe
-- Elosztó elkészítése a lakás köreiből: kismegszakítók és FI-relék javaslata, átnézés és jóváhagyás után kerül be; vezetéket nem köt
+- Elosztó elkészítése a lakás köreiből: kismegszakítók, FI-relék és a szekrény belső bekötése (kapcsok, levezető, FI-k, N- és PE-sínek), átnézés és jóváhagyás után, egy lépésben visszavonhatóan. Javaslat, a szakmai ellenőrzés a tiéd.
+  Előtte öt kihagyható szakmai kérdés (keresztmetszetek, körök egy FI alatt, főkapcsoló, szerelvénydoboz, ráhagyás); amire nincs válasz, azt nem találja ki, hanem jelzi. A kézzel kötött vezetékhez nem nyúl
 - Kötődoboz bekötése: látszik, melyik ér melyik csőből és körből jön; az azonos kör azonos szerepű és keresztmetszetű ereit a program köti össze, a többinél kiírja, miért nem; két koppintás összeköt, amit kézzel bontasz, bontva marad, a zárlatos kötést jelzi
 - Hosszú nyomás (toll, ujj, egér) körön, szerelvényen, dobozon, csövön: kis ablak a kör, az erek, a keresztmetszet és a bekötés állapotával, alaprajzon, 3D-ben és a listákban
 - Új kör a szerelvényről indítva a szoba nevét és a megfelelő típust kapja; az új szoba belmagassága az előzőé
@@ -62,7 +63,7 @@ tervekben nem szerepelt, ezeket az Ellenőrzés hiányként jelzi, amíg be nem 
 - Szabad elhelyezés: a készülék bármelyik szabad modulhelyre tehető, az üres hely megmarad (a feliratcsíkon is). A nyilak egy modult lépnek,
   foglalt szomszédnál helyet cserélnek; foglalt helyre húzva a szomszédok csak annyira mozdulnak, amennyire kell
 - Bekötés két ponttal, a Szekrény lapon: nyomj meg egy csatlakozópontot (a készülék felső vagy alsó sávját), aztán a másikat, és a kettő össze van kötve;
-  rögtön jöhet a következő pár. Az „Innen többet is” gombbal a kiindulás megmarad, így egy pontról sorban több is köthető. Egy vezetéket megnyomva törölhető. Magától semmi nem kötődik be, hibás kötésnél (például L és N között) üzenet mondja meg az okot
+  rögtön jöhet a következő pár. Az „Innen többet is” gombbal a kiindulás megmarad, így egy pontról sorban több is köthető. Egy vezetéket megnyomva törölhető. Magától semmi nem kötődik be (bekötési javaslatot a Lakás fülön, az „Elosztó elkészítése” lapon kérhetsz), hibás kötésnél (például L és N között) üzenet mondja meg az okot
 - Sorba kötés egy mozdulattal: a kijelölt pontról (például az FI alsó L pontjáról) ujjal vagy egérrel végighúzva a többi ponton, felengedéskor mind bekötődik.
   Kijelölés nélkül is indítható: tartsd a pontot kb. 0,25 mp-ig, amíg megnő, és húzd (0,4 mp után már a készülék emelkedik meg). Minden pontra külön vezeték megy a kiindulópontról,
   mint az „Innen többet is” gombnál. Húzás közben látszik a leendő kötés és a darabszám, a szélen a rajz görög; ami nem köthető, kimarad, és a végén üzenet sorolja fel. Egy visszavonás az egészet visszavonja
@@ -71,7 +72,7 @@ tervekben nem szerepelt, ezeket az Ellenőrzés hiányként jelzi, amíg be nem 
   Az FI-k és a köreik azonos színű, számozott jelet kapnak. A bekötetlen készüléken ✕ van. A „Vezetékek” kapcsoló a nyomtatott rajzra is hat
 - Áramút kiemelése: egy készülék közepére nyomva, amíg a szerkesztője nyitva van, a hozzá vezető vezetékek a betáptól erős színűek, a többi elhalványul;
   FI-nél, kapocsnál és kapcsolónál az általa táplált rész is látszik, nulla- vagy PE-sínnél a rákötött vezetékek
-- PEN betáp: az Adatok lapon választható; ilyenkor a szétválasztást a kapcsoknál te kötöd be
+- PEN betáp: az Adatok lapon választható; ilyenkor a szétválasztást a kapcsoknál te kötöd be, vagy a bekötési javaslattal együtt kerül be
 - Főelosztó kapcsok: 1 fázisnál L, N, PE, 3 fázisnál L1, L2, L3, N, PE, külön mozgatható készülékek, egyenként 2 modullal (átállítható)
 - Villás elosztósín (1P, 2P, 3P, 3P+N): egy sor több készülékét köti össze egyszerre; a hossza modulban állítható, a villái egyenként kihagyhatók
 - Nulla- és PE-gyűjtősín (a „Továbbiak” listában): modulhelyet nem foglal, bármelyik sor fölé, közé vagy alá húzható; több is felvehető, például FI-nként külön nullasín.
