@@ -630,10 +630,9 @@
         item('roomname', 'edit', 'Átnevezés') + item('roomcopy', 'copy', 'Másolás') + (rect ? item('roommode', 'list', byWall ? 'Méretek téglalapként' : 'Méretek falanként') : '') + (others ? item('alignnew', 'link', 'Falhoz igazítás') : '') + item('roomdel', 'trash', 'Szoba törlése', 'danger')) +
         '<div class="hs-tabs" role="tablist"><button type="button" role="tab" data-act="roomtab" data-tab="walls" data-key="act:tab:walls" aria-selected="' + (!ops && !fts) + '">Falak</button><button type="button" role="tab" data-act="roomtab" data-tab="ops" data-key="act:tab:ops" aria-selected="' + ops + '">Ajtók, ablakok' + (r.openings.length ? ' · ' + r.openings.length : '') + (opBad ? '<em aria-label="hiányzó vagy hibás adat"></em>' : '') + '</button>' + (fits.length ? '<button type="button" role="tab" data-act="roomtab" data-tab="fits" data-key="act:tab:fits" aria-selected="' + fts + '">Szerelvények · ' + fits.length + '</button>' : '') + '</div>',
       body: fts ? '<div class="op-list">' + fits.map(function (f) { return fittingRow(p, r, f); }).join('') + '</div>' : ops ? '<div class="ops">' + (r.openings.length ? '<div class="op-list">' + r.openings.map(function (o) { return openingRow(r, o); }).join('') + '</div>' : '<p class="none">Ebben a szobában még nincs ajtó vagy ablak.</p>') + '<button type="button" class="btn" data-act="opadd">' + ui.ic('plus', 'sm') + ' Ajtó, ablak, átjáró</button></div>'
-        : (bad ? fixHTML(r, bad) : '') + badText(s) + size + lengthF(s, 'Belmagasság', 'room:height', r.height, r.tops ? { sub: 'a legmagasabb pontnál' } : null) + slopeHTML(r) + sameRow(s) + fitCard(p, r)
+        : (bad ? fixHTML(r, bad) : '') + badText(s) + size + lengthF(s, 'Belmagasság', 'room:height', r.height) + sameRow(s) + fitCard(p, r)
     };
   }
-  function slopeHTML(r) { var t = ET.slopeText(r); return t ? alerts([{ level: 'warn', text: t }]) : ''; }
   // iPaddel beolvasott szobák (js/home-scan.js): fájlonként egy szoba, egy visszavonható lépésben. Az alaprajzon egymás mellé kerülnek, onnan húzhatók a helyükre
   function scanFiles(files) {
     var id = ui.plan().id; Promise.all(files.map(function (f) {

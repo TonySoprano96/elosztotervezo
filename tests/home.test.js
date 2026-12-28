@@ -2365,19 +2365,16 @@ t('Túltöltött cső: a második cső ugyanazon az úton viszi a felesleges kö
 // ---- Beolvasott szoba (js/home-scan.js): kitalált minta, a RoomVector fájljainak szerkezetével ----
 const { scanFile, scanWall, scanHole, scanAttic } = require('./scan-sample.js');
 const lens = r => r.walls.map(w => [w.len, w.turn]);
-t('Beolvasás: tetőtéri szoba elforgatva: méretek, ajtó, ablak, belmagasság, ferde falak', () => {
+t('Beolvasás: tetőtéri szoba elforgatva: méretek, ajtó, ablak, belmagasság a legmagasabb pontnál, egyszeri szöveggel', () => {
   for (const deg of [0, 17, 133, 290]) {
-    const { room: r, notes } = ET.readScan(scanAttic(deg), 'Tető'); assert.deepStrictEqual(notes, []); assert.strictEqual(r.name, 'Tető'); assert.strictEqual(r.height, 2600); assert.deepStrictEqual(lens(r), [[5000, 'jobb'], [3500, 'jobb'], [5000, 'jobb'], [3500, 'jobb']]);
+    const { room: r, notes } = ET.readScan(scanAttic(deg), 'Tető'); assert.deepStrictEqual(notes, ['A falak nem egyforma magasak, a belmagasság a legmagasabb ponté: 2,60 m.']); assert.strictEqual(r.name, 'Tető'); assert.strictEqual(r.height, 2600); assert.deepStrictEqual(lens(r), [[5000, 'jobb'], [3500, 'jobb'], [5000, 'jobb'], [3500, 'jobb']]);
     const [a, b] = r.openings; assert.deepStrictEqual([a.type, r.walls.findIndex(w => w.id === a.wall), a.left, a.width, a.height, a.hinge, a.swing], ['ajto', 0, 700, 900, 2100, null, null]);
     assert.deepStrictEqual([b.type, r.walls.findIndex(w => w.id === b.wall), b.left, b.width, b.height, b.sill], ['ablak', 1, 300, 1000, 1200, 900]);
-    assert.deepStrictEqual(r.tops.map(x => [r.walls.findIndex(w => w.id === x.wall), x.pts.map(q => [q.at, q.height])]), [[1, [[0, 2600], [1500, 2600], [3500, 800]]], [2, [[0, 800], [5000, 800]]], [3, [[0, 800], [2000, 2600], [3500, 2600]]]]);
-    const text = ET.slopeText(r); assert(/2\. fal: 0,80 m és 2,60 m között; 3\. fal: 0,80 m; 4\. fal/.test(text), text);
-    const back = opened({ rooms: [r] }).home.rooms[0]; assert.deepStrictEqual(back.tops, r.tops); const c = ET.copyRoom(r); assert.strictEqual(ET.slopeText(c), text); assert.strictEqual(c.tops[0].wall, c.walls[1].id);
   }
 });
 t('Beolvasás: L alakú szoba beugró sarokkal, egyenes mennyezettel', () => {
   const W = [[0, 0, 5, 0], [5, 0, 5, 2], [5, 2, 3, 2], [3, 2, 3, 4], [3, 4, 0, 4], [0, 4, 0, 0]].map((q, i) => scanWall('Wall' + i, q, 2.7)), { room: r, notes } = ET.readScan(scanFile(W.reverse()), 'L');
-  assert.deepStrictEqual(notes, []); assert.deepStrictEqual(lens(r), [[5000, 'jobb'], [2000, 'jobb'], [2000, 'bal'], [2000, 'jobb'], [3000, 'jobb'], [4000, 'jobb']]); assert.strictEqual(r.tops, undefined); assert.strictEqual(ET.slopeText(r), null);
+  assert.deepStrictEqual(notes, []); assert.deepStrictEqual(lens(r), [[5000, 'jobb'], [2000, 'jobb'], [2000, 'bal'], [2000, 'jobb'], [3000, 'jobb'], [4000, 'jobb']]);
 });
 t('Beolvasás: ami nem olvasható vagy nem derékszögű, arra érthető hiba jön; a kimaradt fal szóba kerül', () => {
   assert.throws(() => ET.readScan(new ArrayBuffer(10), ''), /nem USDZ/); assert.throws(() => ET.readScan(scanFile([]), ''), /három fal/);

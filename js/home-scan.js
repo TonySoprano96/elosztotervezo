@@ -5,6 +5,7 @@
    A fal testének saját tengelyei: x a szobából nézve jobbra, y felfelé, z a szoba felé; a z = 0 a fal belső felülete, a vastagság (16 cm) kifelé, jelképes.
    (Egy valódi fájlon ellenőrizve: a padló minden oldalon éppen ennyivel nagyobb a belső felületeknél.) A fal végén a sarkot kitöltő darab is van,
    ezért a szoba sarka a szomszédos belső felületek metszéspontja, nem a fal vége.
+   Tetőtéri szoba is sima szobaként jön be, a legmagasabb pont belmagasságával; ferde mennyezet nem készül (Szilveszter, 2026-12-28).
    A beolvasás pontossága centis, ezért minden méret egész centire kerekül. */
 (function (root) {
   'use strict';
@@ -37,27 +38,17 @@
 
   // ---- Egy test ----
   function numbers(s) { return (s.match(/-?\d+(?:\.\d+)?(?:e[-+]?\d+)?/gi) || []).map(Number); }
-  // { kind, half: a hossza fele, base, top, hull: a felső éle [{ x, y }], o: a közepe, x: a jobbra mutató iránya, up: a magassága } vagy null, ha nem fal és nem nyílás
+  // { kind, half: a hossza fele, base, top, o: a közepe, x: a jobbra mutató iránya, up: a magassága } vagy null, ha nem fal és nem nyílás
   function solid(file) {
     var cat = /string Category = "([a-z]+)/i.exec(file.text), kind = cat && KINDS[cat[1].toLowerCase()], pts = /point3f\[\] points = \[([^\]]*)\]/.exec(file.text), mat = /matrix4d xformOp:transform = \(([^\n]*)/.exec(file.text); if (!kind) return null;
     var unit = /metersPerUnit = ([\d.e-]+)/.exec(file.text), k = (unit ? Number(unit[1]) : 0.01) * 1000, m = mat ? numbers(mat[1]) : [], list = pts ? numbers(pts[1]) : [], p = [], i;
     if (!/upAxis = "Y"/.test(file.text) || m.length !== 16 || list.length < 9 || list.length % 3) fail('A fájl egyik falát nem tudom értelmezni (' + file.name + ').');
     for (i = 0; i < list.length; i += 3) p.push({ x: list[i] * k, y: list[i + 1] * k });
     var half = Math.min(-Math.min.apply(null, p.map(function (q) { return q.x; })), Math.max.apply(null, p.map(function (q) { return q.x; }))), up = m[13] * k; // a sarokkitöltő csak az egyik végén lóg túl
-    p = p.filter(function (q) { return Math.abs(q.x) <= half + 1; }).map(function (q) { return { x: Math.round(q.x), y: q.y + up }; });
+    p = p.filter(function (q) { return Math.abs(q.x) <= half + 1; }).map(function (q) { return { x: q.x, y: q.y + up }; });
     var ys = p.map(function (q) { return q.y; });
-    return { kind: kind, half: half, base: Math.min.apply(null, ys), top: Math.max.apply(null, ys), hull: hull(p), o: { x: m[12] * k, y: m[14] * k }, x: { x: m[0], y: m[2] } };
+    return { kind: kind, half: half, base: Math.min.apply(null, ys), top: Math.max.apply(null, ys), o: { x: m[12] * k, y: m[14] * k }, x: { x: m[0], y: m[2] } };
   }
-  // A pontok felső burka balról jobbra: a fal teteje akkor is, ha ablak van benne
-  function hull(p) {
-    var out = []; p.slice().sort(function (a, b) { return a.x - b.x || b.y - a.y; }).forEach(function (q) {
-      if (out.length && q.x === out[out.length - 1].x) return;
-      while (out.length > 1) { var a = out[out.length - 2], b = out[out.length - 1]; if ((b.x - a.x) * (q.y - a.y) - (b.y - a.y) * (q.x - a.x) < 0) break; out.pop(); }
-      out.push(q);
-    });
-    return out;
-  }
-
   // ---- A szoba ----
   // A falak sorban, a szobából nézve jobbra haladva. { list, wide: volt-e nagy hézag }
   function ring(walls) {
@@ -114,21 +105,7 @@
       if (o.kind === 'ajto') data.hinge = data.swing = null; room.openings.push(ET.newOpening(room, data));
     });
 
-    // a falak teteje, ha nem mind a belmagasságig ér
-    var tops = []; sides.forEach(function (s, i) {
-      var pts = []; s.w.forEach(function (w) { w.hull.forEach(function (h) { pts.push({ at: clamp(cm(along(i, { x: w.o.x + w.x.x * h.x, y: w.o.y + w.x.y * h.x })), room.walls[i].len), height: cm(h.y - floor) }); }); });
-      if (pts.some(function (q) { return room.height - q.height > 50; })) tops.push({ wall: room.walls[i].id, pts: pts });
-    });
-    if (tops.length) room.tops = tops;
+    if (walls.some(function (w) { return high - w.top > 50; })) notes.push('A falak nem egyforma magasak, a belmagasság a legmagasabb ponté: ' + metres(room.height) + '.');
     return { room: room, notes: notes.filter(function (x, i) { return notes.indexOf(x) === i; }) };
-  };
-
-  // A beolvasott ferde vagy alacsony falak szövege a szoba lapjára; null, ha nincs ilyen
-  ET.slopeText = function (room) {
-    var list = []; (room.tops || []).forEach(function (t) {
-      var no = room.walls.map(function (w) { return w.id; }).indexOf(t.wall) + 1, h = t.pts.map(function (q) { return q.height; }), lo = Math.min.apply(null, h), hi = Math.max.apply(null, h); if (!no) return;
-      list.push({ no: no, text: no + '. fal: ' + (hi - lo > 50 ? metres(lo) + ' és ' + metres(hi) + ' között' : metres(hi)) });
-    });
-    return list.length ? 'Ferde mennyezet. A falak beolvasott magassága: ' + list.sort(function (a, b) { return a.no - b.no; }).map(function (x) { return x.text; }).join('; ') + '. A program egyelőre mindenhol a legnagyobb belmagassággal számol, ezért a ferde résznél a szerelvények, a csövek magassága és a csőhossz eltérhet.' : null;
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

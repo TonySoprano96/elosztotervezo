@@ -11,7 +11,7 @@ a telefon kezdőképernyőjére tehető, és első megnyitás után térerő né
 ### Lakás
 
 - Szobák bediktálva, beírva vagy tollal, ujjal, egérrel rajzolva; ajtó, ablak, átjáró. A házon belül faltól falig húzott válaszfal kettéosztja a szobát
-- iPaddel beolvasott szoba (RoomVector, `.usdz`): falak, belmagasság, ajtók, ablakok; a ferde mennyezetet egyelőre csak jelzi
+- iPaddel beolvasott szoba (RoomVector, `.usdz`): falak, belmagasság, ajtók, ablakok; tetőtérnél a legnagyobb belmagassággal
 - Alaprajz, forgatható 3D nézet és szobalista; a szerelvények és a nyílások 3D-ben is húzhatók
 - Elosztó, dugalj, kapcsoló, lámpa, kiállás és kötődoboz kézzel lerakva; bármelyik eszköznél újra megfogható és arrébb tehető, a csövek követik
 - Csövek falban, aljzatban, födémben: a fal mentén, 90 fokban, az aljzatban egyenesen is; méret csövenként (16–50 mm vagy saját), hossz számolva
