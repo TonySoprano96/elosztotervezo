@@ -10,6 +10,7 @@
    Villás sín (Szilveszter, 2026-12-28): az FI-t és a mögötte álló kismegszakítókat alul villás elosztósín köti össze. A kör fázisa nem változik a sín kedvéért: ahol a sín mintája
      más vezetőt adna, ott a villa kimarad. Egy sín csak egymás melletti, ugyanahhoz az FI-hez tartozó készülékeket fog át, egy sorban. A sínek helyét úgy választja, hogy a legkevesebb vezeték
      maradjon; ami nem fér sínre, és ahol az FI nem ér a sínhez, oda vezeték megy (sávonként egy, a sín első kismegszakítójához).
+     Ha ez a vezeték a sín ugyanazon sávján több kismegszakítót táplál, több kör áramát viszi, ezért a „Betáptól az FI-kig, sínek betápja” keresztmetszetet kapja, nem az FI-től a kismegszakítókigot.
    Ami már be van kötve (kézzel, sínnel, villás sínnel), ahhoz nem nyúl, csak a hiányzót köti hozzá.
 
    Amit a program készített, azon by: 'terv' van: a vezetéken (p.wires), a gyűjtősínen (p.busbars), a villás sínen (p.bars) és az új FI-n, levezetőn, főkapcsolón. A mentést túléli; a kézzel húzott vezetéken nincs,
@@ -132,7 +133,8 @@
   /* o: { cs: { main, spd, mcb: mm² vagy null },
      only: { készülék: true } vagy hiányzik; ha megvan, csak ezeket a köröket és FI-ket köti be, a többi kör vezetékeihez és a meglévő keresztmetszetekhez nem nyúl }. Ugyanarra a tervre mindig ugyanaz az eredmény.
      Ha a program egyik sínje mellé új kör kerül, annak az FI-nek a program által tett sínjeit és fázisvezetékeit újraosztja; a megmaradó vezeték keresztmetszete nem változik.
-     A cs.main a fázis teljes útjára érvényes a betáptól az FI-kig (a levezető tetején át is, mert ott a teljes áram megy tovább) és a sínek betápjára; a cs.spd a levezető N és PE vezetékére.
+     A cs.main a fázis teljes útjára érvényes a betáptól az FI-kig (a levezető tetején át is, mert ott a teljes áram megy tovább) és a sínek betápjára, a villás sínére is: az FI-től induló vezetékre, ha a sín ugyanazon sávján
+     egynél több kismegszakítót táplál; a cs.mcb az FI-től egyetlen kismegszakítóhoz menőre; a cs.spd a levezető N és PE vezetékére.
      { ok: semmi nem maradt ki, n: új vezeték, bars: új villás sín, sized: hány meglévő, a program által kötött vezeték keresztmetszete változott, noCs: hány ilyen vezetéknek nincs megadva, lacks: [{ ids: [készülék], text: mi maradt ki és miért }] } */
   ET.wireBoard = function (p, o) {
     o = o || {}; var cs = o.cs || {}, three = p.meta.supply === '3F', pen = p.meta.earthing === 'PEN', phases = three ? PH : ['L1'], devs = ET.allDevices(p), out = { ok: true, n: 0, bars: 0, sized: 0, noCs: 0, lacks: [] }, src = {}, live = null, sw, spds, said = {}, again = {}, kept = {}, had = {};
@@ -147,9 +149,17 @@
       var x = ET.pointsOf(p, d).filter(function (x) { return (x.side === side || x.side === 'both') && (x.wire === w || x.wire === 'L' && w === (three ? ph : 'L1')); })[0]; return x ? { dev: d.id, pt: x.id } : null;
     }
     // Melyik válasz érvényes a vezetékre: a kismegszakítóé, a levezető N és PE vezetékéé, különben a betáp útjáé; a kábel erének nincs külön keresztmetszete, az a köré
+    // Több kör betápja-e: a kismegszakító pontja egy villás sín sávján van, amelyen másik kismegszakító is
+    function feeder(e) {
+      return ET.barMap(p).some(function (b) {
+        var on = b.tines.filter(function (t) { return t.state === 'on'; }), at = on.filter(function (t) { return t.dev === e.dev && t.pt === e.pt; })[0];
+        return !!at && on.some(function (t) { return t.lane === at.lane && t.dev !== e.dev && !!((ET.find(p, t.dev) || {}).dev || {}).circuit; });
+      });
+    }
     function sizeOf(a, b) {
-      var l = [a, b].map(function (e) { return { e: e, d: (ET.find(p, e.dev) || {}).dev }; }), was = [a, b].filter(function (e) { return e.dev + '|' + e.pt in kept; })[0]; if (was) return kept[was.dev + '|' + was.pt]; if (ET.isCore(a) || ET.isCore(b)) return null;
-      return l.some(function (x) { return x.d && x.d.type === 'mcb'; }) ? cs.mcb : l.some(function (x) { return x.d && x.d.type === 'spd' && /(N|PE)$/.test(x.e.pt); }) ? cs.spd : cs.main;
+      var l = [a, b].map(function (e) { return { e: e, d: (ET.find(p, e.dev) || {}).dev }; }), was = [a, b].filter(function (e) { return e.dev + '|' + e.pt in kept; })[0], many = l.some(function (x) { return x.d && x.d.type === 'mcb' && feeder(x.e); });
+      if (was && kept[was.dev + '|' + was.pt].many === many) return kept[was.dev + '|' + was.pt].cs; if (ET.isCore(a) || ET.isCore(b)) return null; // ha közben a sín betápja lett, a régi keresztmetszete már nem érvényes
+      return many ? cs.main : l.some(function (x) { return x.d && x.d.type === 'mcb'; }) ? cs.mcb : l.some(function (x) { return x.d && x.d.type === 'spd' && /(N|PE)$/.test(x.e.pt); }) ? cs.spd : cs.main;
     }
     function wire(from, to) {
       var size = sizeOf(from, to), isN = (ET.pointAt(p, to) || {}).wire === 'N', z, r;
@@ -205,8 +215,9 @@
     function reopen(f, l) {
       var bars = barsOf(f, l), fedNow = {}, hand = {}; if (!bars.length || !l.some(function (c) { var m = ET.modulesOf(c.dev), at = ET.places(p, c.r)[c.i]; return mine(c.dev) && !ET.feedOf(p, c.dev) && bars.some(function (b) { return b.bar.row === c.r && at + m >= b.bar.pos && at <= b.bar.pos + b.bar.len; }); })) return;
       l.forEach(function (c) { if (ET.rcdOf(p, c.dev) === f) fedNow[c.dev.id] = true; }); ET.barMap(p).forEach(function (b) { if (b.bar.by !== 'terv') b.tines.forEach(function (t) { if (t.state === 'on') hand[t.dev] = true; }); });
+      var fedMany = {}; l.forEach(function (c) { ET.pointsOf(p, c.dev).forEach(function (x) { var e = { dev: c.dev.id, pt: x.id }; if (used(e)) fedMany[e.dev + '|' + e.pt] = feeder(e); }); }); // melyik vezeték volt a sín betápja
       bars.forEach(function (b) { ET.removeBar(p, b.bar.id); });
-      p.wires.filter(function (w) { return w.by === 'terv' && [[w.a, w.b], [w.b, w.a]].some(function (e) { return e[0].dev === f.id && /^bL/.test(e[0].pt) && fedNow[e[1].dev] && !hand[e[1].dev] && /^bL/.test(e[1].pt) && (kept[e[1].dev + '|' + e[1].pt] = w.cs || null, true); }); }).forEach(function (w) { ET.disconnect(p, w); });
+      p.wires.filter(function (w) { return w.by === 'terv' && [[w.a, w.b], [w.b, w.a]].some(function (e) { return e[0].dev === f.id && /^bL/.test(e[0].pt) && fedNow[e[1].dev] && !hand[e[1].dev] && /^bL/.test(e[1].pt) && (kept[e[1].dev + '|' + e[1].pt] = { cs: w.cs || null, many: !!fedMany[e[1].dev + '|' + e[1].pt] }, true); }); }).forEach(function (w) { ET.disconnect(p, w); });
       l.forEach(function (c) { if (fedNow[c.dev.id] && !ET.feedOf(p, c.dev)) { again[c.dev.id] = true; c.dev.circuit.rcd = f.id; } }); live = null;
     }
     // Villás sínek az FI és a még bekötetlen körei alá; ph: a kétpólusú FI fázisa

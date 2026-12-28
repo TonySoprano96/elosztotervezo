@@ -36,6 +36,12 @@ Szilveszter válasza (2026-12-28): „Szakmai kérdések, azok mind legyenek opc
 - Ha a 2. kérdésre nincs válasz, új FI nem készül, a beosztatlan kör bekötetlen marad és hiányként látszik; FI nélkül magától soha nem köt be kört.
 - A megadott válaszokat megjegyzi, legközelebb kitöltve jönnek, átírhatók.
 
+### Villás sín (Szilveszter, 2026-12-28)
+
+- „Minden kis megszakító sinnel megy.” Ha egy FI körei nem férnek egy sorba, egyfázisúnál 1 vezeték viszi le a fázist a következő sorba, onnan megint sín.
+- Három fázisnál 3 vezeték megy le, az előző sor kismegszakítóiról vagy az FI-ről, onnan megint háromfázisú sín.
+- A még bekötetlen körök fázisa a sín mintájához igazodhat.
+
 ## Feladatok
 
 - [x] 1. „Elosztó elkészítése” gomb a lakás vezetékezése után. Egy átnézőlapon mutatja a köröket, kismegszakítókat, FI-ket, a levezetőt és a szekrény méretét. Ha egy kiállásnak nincs köre, vagy nem ér el az elosztóig, megmondja, melyik az, és odaugrik.
@@ -46,7 +52,7 @@ Szilveszter válasza (2026-12-28): „Szakmai kérdések, azok mind legyenek opc
   - Kész, ha: elfogadott elosztó után új, törölt és módosult kiállásnál a lap mindhármat külön sorolja, elfogadásig a szekrény nem változik; kézzel átírt vagy bekötött készülék érintetlen marad, és az ütközés látszik
 - [x] 4. Teljes anyagjegyzék: a mostani tételek mellé a dugalj, kapcsoló, lámpahely, gépkiállás, kötődoboz és szerelvénydoboz, darabszámmal. Vezeték keresztmetszet és szín/szerep szerint (fázis, nulla, föld, kapcsolt, váltószál). Semmi nem számolódhat kétszer.
   - Kész, ha: a darabszámok egyeznek az alaprajzzal, a szerep szerinti hosszak összege az `ET.homeMeasure` hosszával
-- [ ] 5. Teljes tervdokumentáció egy nyomtatható PDF-ben:
+- [x] 5. Teljes tervdokumentáció egy nyomtatható PDF-ben:
   1. fedlap: cég, ügyfél, cím, dátum
   2. alaprajz a kiállásokkal és körszámokkal
   3. nyomvonalrajz csőméretekkel és jelmagyarázattal
