@@ -21,6 +21,7 @@ Gyors teszt: `node tests/core.test.js` és `node tests/home.test.js` (párhuzamo
 - „A 3D és a 2D tervező és az elosztószekrény tervező 2 külön ágon fusson a vállalatirányítási appba. Ne azon belül, hanem 2 külön ágon, és össze legyenek kötve a tervdokumentációhoz.” Értelmezésünk (nem git-ág): a vállalatirányítási appban két külön rész, külön menüponttal és belépéssel: (A) alaprajz és nyomvonal, 2D és 3D; (B) elosztószekrény. Mindkettő ugyanannak a projektnek ugyanazt a tervét nyitja, és közös a tervdokumentáció. Közös adat, nincs másolat a kettő között.
 
 - „A legelső mindig a feszültséglevezetés. Utána jön a többi készülék.” (2026-12-28) Tehát a szekrényben és a bekötésben is: betáp → kapcsok → túlfeszültség-levezető → főkapcsoló (ha van) → FI-k → kismegszakítók. A főkapcsoló helyét ezért nem kell kérdezni.
+- „A két túlfeszültség-levezetőt egymással automatikusan összeköti, attól függetlenül az külön kör.” (2026-12-29) Tehát a program csak egy levezetőt köt be, a másikhoz nem nyúl, és kiírja, hogy a betápját kézzel kell megadni; egy húzás sem köt össze kettőt.
 
 ## Kérdések, amelyeket a program tesz fel
 

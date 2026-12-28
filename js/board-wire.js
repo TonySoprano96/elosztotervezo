@@ -3,6 +3,7 @@
 
    A bekötés útja az ő szabályai szerint (TERV-bekotes.md):
      betáp → kapcsok → levezető teteje → főkapcsoló (ha van) → FI-k és kombik teteje; FI alja → kismegszakító alja, ahol lehet, villás sínnel. A levezető mindig az első a kapcsok után (Szilveszter, 2026-12-28).
+     Több levezető külön kör, a program nem köti össze őket egymással (Szilveszter, 2026-12-29): csak az elsőt köti be, a többi betápját a felhasználó adja meg, addig a hiányok közt látszik.
      A kapcsokról PE és N a levezetőre, az N a kapocsról a főkapcsoló N pólusán át (ha van) az FI-k tetejére.
      PEN betápnál a szétválasztás a kapcsoknál van: PEN → PE-kapocs → N-kapocs.
      A körök kábelének PE ere a közös PE-sínre megy (a PE-kapocsról), az N ere FI-nként külön nullasínre, amely annak az FI-nek az alsó N pontjáról kap. Két FI nullája nem érhet össze (ET.neutralMix).
@@ -255,7 +256,9 @@
     else ['N', 'PE'].forEach(function (w) { src[w] = terminals(w, src[w]) || src[w]; });
 
     // Levezető: a tetejére L és PE, az aljára N; a fázis a tetejéről megy tovább
-    spds = of('spd'); spds.forEach(function (d) {
+    spds = of('spd'); var lead = spds.filter(function (d) { return !open(d); })[0] || spds[0]; // amelyik már kézzel be van kötve, az az első
+    spds.forEach(function (d) {
+      if (d !== lead) { if (open(d)) lack([d.id], name(d) + ' (' + (spds.indexOf(d) + 1) + '.): külön kör, ezért nem kötöm össze a másikkal. A betápját te kösd be.'); return; }
       var got = phases.filter(function (w) { var x = pin(d, 'top', w, 'L1'); if (!x) return false; if (give(src[w], x)) src[w] = x; return true; });
       give(src.PE, pin(d, 'top', 'PE')); give(src.N, pin(d, 'bottom', 'N')); if (got.length < phases.length) out.lacks.push({ ids: [d.id], text: name(d) + ': egyfázisú kivitel háromfázisú betápnál, csak az L1 fázisra került.' });
     });

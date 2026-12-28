@@ -3034,6 +3034,16 @@ t('Csövezés sorban: a következő cső a dobozból indul; a bekötött szerelv
   assert.strictEqual(ET.nextStart(h, 'b', 'u'), 'k'); add('k', 'u'); assert.strictEqual(ET.nextHub(h, 'b', 'k', 'u'), 'b', 'utána újra a doboz'); assert.strictEqual(ET.nextStart(h, 'b', 'd'), 'b'); assert.strictEqual(ET.nextStart(h, 'b', 'k'), null, 'ami már össze van kötve, az új kezdőpont'); assert.strictEqual(ET.nextStart(h, 'b', 'e'), null);
 });
 
+// ---- Két levezető külön kör (Szilveszter, 2026-12-29) ----
+for (const supply of ['1F', '3F']) t('Belső bekötés, két levezető, ' + supply + ': a program nem köti össze őket, a második bekötetlen marad és a hiányok közt van; a kézzel kötött marad', () => {
+  const two = () => { const p = housed(supply, 'N+PE'), a = ET.allDevices(p).find(d => d.type === 'spd'), b = ET.newDevice('spd', S, supply); assert(ET.withRoom(p, q => ET.addDevice(q, copy(b), a.id).ok || ET.addDevice(q, copy(b), null).ok)); return [p, a.id, ET.allDevices(p).filter(d => d.type === 'spd').map(d => d.id).find(x => x !== a.id)]; }, on = (p, id) => p.wires.filter(w => [w.a.dev, w.b.dev].includes(id));
+  let [p, a, b] = two(), r = accept(p, ASKED(6)); assert(r.ok); assert(on(p, a).length > 2); assert.deepStrictEqual(on(p, b), []); assert(!p.wires.some(w => [w.a.dev, w.b.dev].includes(a) && [w.a.dev, w.b.dev].includes(b)));
+  const lack = r.wires.lacks.filter(x => x.ids.includes(b)); assert.strictEqual(lack.length, 1); assert(/külön kör/.test(lack[0].text)); assert.strictEqual(r.wires.lacks.length, 1, 'minden más be van kötve'); ET.rcds(p).forEach(f => assert(ET.feedOf(p, f), 'az FI kap betápot'));
+  // a második már kézzel be van kötve a kapocsról: az marad, és akkor az elsőt nem köti hozzá
+  [p, a, b] = two(); const T = ET.terminalBlocks(p).find(d => /^L/.test(d.params.pole)), pt = (d, side) => ET.pointsOf(p, d).find(x => x.wire.charAt(0) === 'L' && (x.side === side || x.side === 'both')).id, hand = ET.connect(p, { dev: T.id, pt: pt(T, 'top') }, { dev: b, pt: pt(devOf(p, b), 'top') }); assert(hand.ok);
+  const w0 = copy(p.wires); r = accept(p, ASKED(6)); assert(r.ok); w0.forEach(w => assert(p.wires.some(x => JSON.stringify(x) === JSON.stringify(w)))); assert.deepStrictEqual(on(p, a), []); assert.deepStrictEqual(r.wires.lacks.map(x => x.ids), [[a]]);
+});
+
 // ---- Törölt kör maradék vezetéke (ET.trimWires, ET.spareWires) ----
 // Ahogy a képernyő módosít (js/app.js: commitOp): a művelet után az ET.trimWires a művelet előtti tervvel; raw: nélküle, mint egy régi, már elmentett tervnél
 const step = (p, fn) => { const was = copy(p); fn(p); return ET.trimWires(p, was); }, trunkRing = p => { const R = ET.homeCircuits(p), sock = R.list.filter(c => c.pipes.some(id => R.pipes[id].length > 1 && new Set(R.pipes[id].map(k => R.by[k].dev.circuit.cs)).size < R.pipes[id].length)); return sock.find(c => c.dev.circuit.ctype === 'dugalj') || sock[0]; };

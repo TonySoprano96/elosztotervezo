@@ -2284,11 +2284,13 @@
   function shortWhy(error) {
     return /már (össze|rá|be) van|már összeköti|kört zárna/.test(error) ? 'már be van kötve' : /fázis/.test(error) ? 'más fázis' : /különböző vezetők/.test(error) ? 'más vezető' : /foglalt/.test(error) ? 'nincs szabad furat' : 'nem köthető';
   }
+  function isSpd(id) { var f = id !== 'main' && ET.find(P, id); return !!f && f.dev.type === 'spd'; }
   function takePoint(g, hit) {
     var key = hit.bus ? hit.dev : hit.dev + '|' + hit.pt, e, no = null, a = g.from; if (g.seen[key] || hit.dev === g.src.dev) return; // a saját készülék pontjain át kell haladni, az nem kimaradás
-    g.seen[key] = true;
+    g.seen[key] = true; if (isSpd(hit.dev) && !g.spd) g.spd = isSpd(g.src.dev) ? g.src.dev : hit.dev;
     if (hit.bus) { e = { dev: hit.dev, pt: ET.freeHole(g.trial, hit.dev, hit.near) || 'f1' }; if (ET.busbarWire(g.trial, hit.dev, g.src)) no = 'már be van kötve'; else if (!ET.freeHole(g.trial, hit.dev, hit.near)) no = 'nincs szabad furat'; }
     else { e = { dev: hit.dev, pt: hit.pt }; if (ET.findBusbar(P, g.src.dev) && ET.busbarWire(g.trial, g.src.dev, e)) no = 'már be van kötve'; else if (!a) no = 'nincs szabad furat'; }
+    if (!no && isSpd(hit.dev) && g.spd !== hit.dev) no = 'külön kör'; // két levezetőt egy húzás nem köt össze (Szilveszter, 2026-12-29); koppintva továbbra is köthető
     if (!no) { var res = ET.connect(g.trial, a, e); if (!res.ok) no = shortWhy(res.error); }
     if (no) g.no.push({ e: e, why: no }); else { g.got.push({ a: a, b: e, side: hit.side || 'both' }); g.from = nextFrom(a, g.trial); }
     g.note = no ? partName(e) + ' kimarad: ' + no : pointName(e);
