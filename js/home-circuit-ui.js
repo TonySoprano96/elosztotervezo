@@ -6,7 +6,7 @@
    byCircuit: a csövek színe a köré; false: a felületé. A böngészőben marad meg (et.pipecolor). */
 (function (root) {
   'use strict';
-  var ET = root.ET, H = null, ui = null, focus = null, brush = null, byCircuit = true, last = { p: null, R: null };
+  var ET = root.ET, H = null, ui = null, focus = null, brush = null, byCircuit = true, last = { p: null, R: null }, FEW = 4; // ennyi csőnél több esetén a csövek feliratából csak az látszik, amivel épp dolga van
 
   function esc(s) { return ui.esc(s); }
   function title(c) { return c.no + '. kör' + (c.name ? ' · ' + c.name : ''); }
@@ -45,12 +45,18 @@
     var l, f; R = R || now(); if (!R || !R.on) return []; l = R.pipes[id] || []; f = current(R); if (f && l.indexOf(f.id) < 0) return null;
     return l.length > 3 ? [{ text: l.length + ' kör', c: null }] : l.map(function (x) { return { text: String(R.by[x].no), c: R.by[x] }; });
   }
+  // A „–” jel: ennek nincs köre. Csak a kör hozzárendelése közben látszik, vagy ha a körét törölték; máskor a hibalista és a szerelvény lapja mondja meg
+  function off(f, q) { return ET.needsCircuit(f) && (H.tool() === 'kor' || !!q.gone); }
+  /* Sok csőnél rejtve van-e a cső felirata. Látszik: a kijelölt csőé, a kiemelt köré, a kijelölt húzott vezeték útjáé, és közel nagyítva (near) mindé */
+  function quiet(id, near) {
+    var p = ui.plan(), s = H.picked(p), lit = root.HomePull.lit(); if (!p.home || (p.home.pipes || []).length <= FEW || near) return false; if (lit) return !lit[id]; return !(s && s.kind === 'pipe' && s.pipe === id) && !current();
+  }
   // Egy szerelvény a rajzon: { c: a köre, cls, style, mark: a jel szövege vagy null, note }
   function fitLook(f, R) {
     var q, c, u; R = R || now(); if (!R || !R.on || !(q = R.fits[f.id])) return null; c = q.circuit && R.by[q.circuit]; u = current(R);
-    return { c: c, style: c ? '--volt:var(--hc-' + c.color + ')' : '', cls: u && c !== u && f !== R.board && q.through.indexOf(u.id) < 0 ? 'hc-dim' : '', mark: c ? String(c.no) : ET.needsCircuit(f) ? '–' : null, far: !q.reach };
+    return { c: c, style: c ? '--volt:var(--hc-' + c.color + ')' : '', cls: u && c !== u && f !== R.board && q.through.indexOf(u.id) < 0 ? 'hc-dim' : '', mark: c ? String(c.no) : off(f, q) ? '–' : null, far: !q.reach };
   }
-  /* A körök számai a szerelvények mellett: tömör: be van kötve; szaggatott szélű: a csövön nem érhető el az elosztó; „–”: nincs köre.
+  /* A körök számai a szerelvények mellett: tömör: be van kötve; szaggatott szélű: a csövön nem érhető el az elosztó; „–”: nincs köre (off).
      spots: a fitSpots eredménye, free(doboz), taken: a foglalt helyek; mindegyik jel kikerül, ha kell, takarva is */
   function badges(spots, free, taken, S) {
     if (!on()) return ''; return spots.map(function (r) {
@@ -70,7 +76,7 @@
   function look3d(plan, R) {
     var f; R = R || now(); if (!R || !R.on) return null; f = current(R);
     return {
-      key: JSON.stringify([byCircuit, f && f.id, R.list.map(function (c) { return [c.id, c.no, c.color, c.fits]; }), R.pipes, R.far]),
+      key: JSON.stringify([byCircuit, H.tool() === 'kor', f && f.id, R.list.map(function (c) { return [c.id, c.no, c.color, c.fits]; }), R.pipes, R.far]),
       pipe: function (id) { var l = R.pipes[id] || [], c = f && l.indexOf(f.id) >= 0 ? f : l.length === 1 ? R.by[l[0]] : null; return { color: !byCircuit ? null : c ? '--hc-' + c.color : l.length ? '--text' : '--faint', dim: !!f && c !== f, chips: chips(id, R) }; },
       fit: function (id) { var x = ET.fittingById((plan || ui.plan()).home, id), k = x && fitLook(x, R); return k && { dim: !!k.cls, far: k.far, mark: k.cls ? null : k.mark, color: k.c ? '--hc-' + k.c.color : null }; }
     };
@@ -134,7 +140,7 @@
     var R = calc(p), c = current(R); if (!R.on) return '';
     return '<ul class="hc-items"><li class="hi-cap">Körök</li>' + R.list.filter(function (x) { return x.fits.length; }).map(function (x) { return '<li><button type="button" class="hi-row" data-act="hcfocus" data-id="' + esc(x.id) + '" data-key="item:kor:' + esc(x.id) + '" aria-pressed="' + (c === x) + '">' + badge(x) + '<span class="tx"><b>' + esc(name(x)) + '</b><span>' + sum(x) + '</span></span></button></li>'; }).join('') + '<li><button type="button" class="hi-row" data-act="hclist" data-key="item:korok"><span class="tx"><b class="hc-all">Összes kör, hozzáadás</b></span></button></li></ul>';
   }
-  function itemBadge(p, f) { var R = calc(p), q = R.fits[f.id], c = q && q.circuit && R.by[q.circuit]; return !R.on || f === R.board ? '' : c ? badge(c, q.reach ? '' : 'hc-far') : ET.needsCircuit(f) ? '<i class="hc-no hc-off">–</i>' : ''; }
+  function itemBadge(p, f) { var R = calc(p), q = R.fits[f.id], c = q && q.circuit && R.by[q.circuit]; return !R.on || f === R.board ? '' : c ? badge(c, q.reach ? '' : 'hc-far') : off(f, q) ? '<i class="hc-no hc-off">–</i>' : ''; }
   // A Körök fül sorszáma: ha a lakásban van hozzárendelés, a kör színével
   function number(p, id, no) { var R = p.home && calc(p); return R && R.on && R.by[id] ? badge(R.by[id]) : String(no); }
 
@@ -176,7 +182,7 @@
 
   root.HomeCircuits = {
     init: function (helpers) { H = helpers; ui = H.ui; byCircuit = ui.store.get('et.pipecolor') !== 'felulet'; },
-    calc: calc, badge: badge, on: on, tinted: function () { return on() && byCircuit; }, current: current, pipeLook: pipeLook, pipeAttr: pipeAttr, chips: chips, fitLook: fitLook, badges: badges, look3d: look3d,
+    calc: calc, badge: badge, on: on, tinted: function () { return on() && byCircuit; }, current: current, pipeLook: pipeLook, pipeAttr: pipeAttr, chips: chips, quiet: quiet, fitLook: fitLook, badges: badges, look3d: look3d,
     strip: strip, sayBrush: sayBrush, pill: pill, listView: listView, fitRow: fitRow, pipeRow: pipeRow, todos: todos, items: items, itemBadge: itemBadge, number: number,
     step: step, done: done, ink: ink, click: click, field: field, tapped: tapped, ready: function () { var R = now(); return !!(R && brush && R.by[brush]); },
     keep: function (p) { if (p.home) { ET.keepCircuitColors(p); ET.keepPulls(p); ET.keepJoins(p); } ET.keepCircuitLengths(p); last = { p: null, R: null }; }, // minden módosítás után (js/app.js: commitOp)

@@ -1059,7 +1059,7 @@
     function recolor() { var go = next || live; build(true); next = go; }
     function keyOf(o) { return o.look && o.look.key; }
     // ---- Egy cső útja ---- way: a kiemelt cső azonosítója; ilyenkor csak az az út látszik élénken, az elosztótól a végéig, a többi halvány
-    var way = null, path = null, flow = null, MANY = 12, NEARER = 2.2; // MANY csőnél többnél, ha már vannak körök, az egész lakáson felirat csak NEARER-szeres nagyítástól vagy egy kiemelt útnál van
+    var way = null, path = null, flow = null, MANY = 12, NEARER = 2.2, CLOSE = 3; // MANY csőnél többnél, ha már vannak körök, az egész lakáson felirat csak NEARER-szeres nagyítástól vagy egy kiemelt útnál van
     function followTo(id) { if (id === way) return; way = id; if (eng && !eng.lost()) recolor(); ask(); }
     function follow(id) { way = id && id !== way ? id : null; if (eng && !eng.lost()) recolor(); ask(); }
     /* Az egész lakáson a szín azt mutatja, melyik, az elosztóból induló csőről megy (a kép fölötti gombok színe ugyanez), nem a kört: így követhető, mi honnan jön.
@@ -1217,6 +1217,7 @@
       if (spot) taken.push([spot[0] - 22, spot[1] - 22, spot[0] + 22, spot[1] + 22]); // a jelölt helyet semmi nem takarja
       var quiet = !!o.look && !only && !way && zm < NEARER && (home.pipes || []).length > MANY; els.sort(function (a, b) { return b.big - a.big; }).forEach(function (e) {
         if (quiet && (e.legs || e.fit && e.className !== 'h3-board') ) { seen(e, false); return; }
+        if (e.legs && o.quiet && !only && !way && o.quiet(e.pipe, v.mm <= CLOSE)) { seen(e, false); return; }
         if (e.legs) { if (tag(e, false)) seen(e, true); else late.push(e); return; }
         var p = e.at && ET.home3dSpot(v, e.at), s = e.size, on = false; if (p) [0, -1, 1, -2, 2].some(function (k) {
           var x = Math.max(s[0] / 2 + 4, Math.min(w - s[0] / 2 - 4, p[0])), y = p[1] - (e.up || 0) + k * (s[1] * .75) * (e.up && k > 0 ? 2 : 1), b = [x - s[0] / 2, y - s[1] / 2, x + s[0] / 2, y + s[1] / 2];

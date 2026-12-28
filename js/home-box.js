@@ -2,7 +2,7 @@
 
    doboz.joins = [[vég, vég, …]] egy kötés legalább két vége; a vég „cső azonosítója|ér kulcsa”. Kötést csak a felhasználó készít, a program sosem.
    cső.cores = { ér kulcsa: szerep } a felhasználó által megnevezett erek; a cső mindkét végén ugyanaz.
-   Ami egyben megy át a dobozon (ugyanaz az ér a doboz két csövében), azt nem kell kötni: thru. A kézzel húzott vezeték (js/home-pull.js) elágazásánál a kötés magától látszik, az nem tárolódik.
+   Ami egyben megy át a dobozon (ugyanaz az ér a doboz két csövében), azt nem kell kötni: thru. Ahol a kézzel húzott vezeték (js/home-pull.js) háromfelé ágazik, ott kötés kell: wait; a program azt sem köti be magától (Szilveszter, 2026-12-28: kézi húzásnál „az automata kötőfelület bezavar”).
    Az erek nem tárolódnak: a cső megadott vezetékeiből (cső.wires, ha nincs, a körökből számolt javaslatból) és a rajta átmenő körökből adódnak:
      „kör.L”, „kör.N” …: a kör vezetéke; „x1.5.0”: a megadott darabszámból ennyin felül maradt ér, ennek a szerepét a program nem találja ki. */
 (function (root) {
@@ -38,8 +38,8 @@
     return { guess: !c.wires, list: list };
   };
 
-  /* A doboz: { pipes: [{ id, other: a cső másik vége, from: innen jön-e a táplálás, size, guess, circuits, cores: [az ET.pipeCores erei, end, join: a kötés sorszáma vagy -1, thru: egyben megy át, a másik vége] }] előbb a táplálók,
-       joins: [{ i: a sorszáma a tárolt listában, ends: [a meglévő erek], lost: hány ér tűnt el belőle, issues: [{ level, text }], auto: elágazás, nem tárolt }], free: hány ér nincs összekötve, az átmenők nélkül } */
+  /* A doboz: { pipes: [{ id, other: a cső másik vége, from: innen jön-e a táplálás, size, guess, circuits, cores: [az ET.pipeCores erei, end, join: a kötés sorszáma vagy -1, thru: egyben megy át, a másik vége, wait: egy húzott ér elágazásának bekötetlen végei] }] előbb a táplálók,
+       joins: [{ i: a sorszáma a tárolt listában, ends: [a meglévő erek], lost: hány ér tűnt el belőle, issues: [{ level, text }] }], free: hány ér nincs összekötve, az átmenők nélkül } */
   ET.boxView = function (p, id, R) {
     var home = p.home, f = ET.fittingById(home, id), by = {}, out = { pipes: [], joins: [], free: 0 }; if (!f) return out; R = R || ET.homeCircuits(p);
     out.pipes = pipesAt(home, id).map(function (c) {
@@ -48,11 +48,11 @@
     });
     out.pipes = out.pipes.filter(function (q) { return q.from; }).concat(out.pipes.filter(function (q) { return !q.from; }));
     (f.joins || []).forEach(function (l, i) { var ends = l.map(function (e) { return by[e]; }).filter(Boolean); ends.forEach(function (x) { x.join = i; }); out.joins.push({ i: i, ends: ends, lost: l.length - ends.length, issues: joinIssues(ends, R) }); });
-    // ugyanaz a szál két csőben: egyben megy át; háromban vagy többen, ha kézzel húzták: ott ágazik el
+    // ugyanaz a szál két csőben: egyben megy át; háromban vagy többen, ha kézzel húzták: ott ágazik el, kötésre vár
     var same = {}; out.pipes.forEach(function (q) { q.cores.forEach(function (x) { if (x.role && x.key.charAt(0) !== 'x') (same[x.key] = same[x.key] || []).push(x); }); });
     Object.keys(same).forEach(function (k) {
       var l = same[k]; if (l.length < 2 || l.some(function (x) { return x.join >= 0 || x.role !== l[0].role || x.cs !== l[0].cs; })) return; if (l.length === 2) { l[0].thru = l[1].end; l[1].thru = l[0].end; return; }
-      if (!l.every(function (x) { var c = pipeAt(home, x.pipe); return c.pulled && c.pulled[k]; })) return; l.forEach(function (x) { x.join = out.joins.length; }); out.joins.push({ i: out.joins.length, ends: l, lost: 0, issues: joinIssues(l, R), auto: true });
+      if (!l.every(function (x) { var c = pipeAt(home, x.pipe); return c.pulled && c.pulled[k]; })) return; l.forEach(function (x) { x.wait = l.map(function (y) { return y.end; }); });
     });
     out.pipes.forEach(function (q) { q.cores.forEach(function (x) { if (x.join < 0 && !x.thru) out.free++; }); }); return out;
   };
@@ -72,9 +72,9 @@
     var f = ET.fittingById(home, id), l = f && f.joins || [], x, y; if (!f || a === b) return false; function at(e) { return l.filter(function (q) { return q.indexOf(e) >= 0; })[0] || null; } x = at(a); y = at(b); if (x && x === y) return false;
     put(f, l.filter(function (q) { return q !== x && q !== y; }).concat([(x || [a]).concat(y || [b])])); return true;
   };
-  // Kötés a lapról: ami egyben ment át vagy magától ágazott el, annak minden vége bekerül, mert ott el kell vágni
+  // Kötés a lapról: ami egyben ment át, annak mindkét vége bekerül, mert ott el kell vágni; ugyanannak az elágazásnak két végére koppintva az összes
   ET.joinEnds = function (p, id, a, b, R) {
-    var V = ET.boxView(p, id, R), any = false, l = [a, b]; [a, b].forEach(function (e) { V.pipes.forEach(function (q) { q.cores.forEach(function (x) { if (x.end !== e) return; if (x.thru) l.push(x.thru); if (x.join >= 0 && V.joins[x.join].auto) V.joins[x.join].ends.forEach(function (y) { l.push(y.end); }); }); }); });
+    var V = ET.boxView(p, id, R), any = false, l = [a, b]; [[a, b], [b, a]].forEach(function (e) { V.pipes.forEach(function (q) { q.cores.forEach(function (x) { if (x.end !== e[0]) return; if (x.thru) l.push(x.thru); if (x.wait && x.wait.indexOf(e[1]) >= 0) l = l.concat(x.wait); }); }); });
     l.slice(1).forEach(function (e) { if (ET.joinCores(p.home, id, a, e)) any = true; }); return any;
   };
   ET.splitCore = function (home, id, e) { var f = ET.fittingById(home, id), l = f && f.joins || []; if (!l.some(function (q) { return q.indexOf(e) >= 0; })) return false; put(f, l.map(function (q) { return q.filter(function (x) { return x !== e; }); })); return true; };

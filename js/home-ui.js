@@ -2321,7 +2321,7 @@
     if (sc.on.mark) taken.push(boxAt(Number(X(sc.on.mark.x)), Number(Y(sc.on.mark.y)), 20, 20));
     function clear(b) { return free(b) && !taken.some(function (t) { return hits(b, t); }); }
     // a több kör közös csöve elsőbbséget kap; ha a méret nem fér ki a számok mellé, csak a számok
-    var tagged = sc.pipes.map(function (q) { return { q: q, tags: HC.chips(q.c.id) }; }).filter(function (k) { return k.tags && (k.q.c.size || k.q.c.wires || k.tags.length); }); // a kiemelt körön kívül nincs felirat
+    var tagged = sc.pipes.map(function (q) { return { q: q, tags: HC.quiet(q.c.id, c.k >= .22) ? null : HC.chips(q.c.id) }; }).filter(function (k) { return k.tags && (k.q.c.size || k.q.c.wires || k.tags.length); }); // a kiemelt körön kívül nincs felirat
     tagged.filter(function (k) { return k.tags.length > 1; }).concat(tagged.filter(function (k) { return k.tags.length < 2; })).forEach(function (k) { k.at = k.q.c.size && put(k.q, k.tags, String(k.q.c.size)) || k.tags.length && put(k.q, k.tags, '') || null; });
     tagged.forEach(function (k) { if (!k.q.c.wires) return; if (k.at) taken.splice(taken.indexOf(k.at.b), 1); var at = put(k.q, k.tags, ET.wireTag(k.q.c)); if (at) k.at = at; else if (k.at) taken.push(k.at.b); });
     tagged.forEach(function (k) { if (!k.at) k.at = k.q.c.size && put(k.q, k.tags, ET.wireTag(k.q.c), true) || k.q.c.size && put(k.q, k.tags, String(k.q.c.size), true); }); // a vonal mellett, vezetővonallal
@@ -3157,7 +3157,7 @@
     if (!hm && laid && laid.back.length && !laid.told) { laid.told = true; leavePipe(); }
     if (st && st.firstElementChild.getAttribute('data-on') !== JSON.stringify(onOf(p))) st.firstElementChild.outerHTML = stage(p); // más szoba vagy nyílás lett kiválasztva
     var pre = host && HA.preview(); // az automatikus csövezés lapja mellett az elkészülő csövek látszanak, szerkeszteni addig nem lehet
-    if (host) root.Home3D.show(pre ? pre.plan.home : p.home, { host: host, hidden: veiled, look: pre ? HW.look3d(HC.look3d(pre.plan, pre.R), pre.plan, pre.R) : HV.look3d(HW.look3d(HC.look3d())), edit: pre ? null : root.Home3DEdit, fix: todoGo, leave: function () { show('plan'); },
+    if (host) root.Home3D.show(pre ? pre.plan.home : p.home, { host: host, hidden: veiled, quiet: pre ? null : HC.quiet, look: pre ? HW.look3d(HC.look3d(pre.plan, pre.R), pre.plan, pre.R) : HV.look3d(HW.look3d(HC.look3d())), edit: pre ? null : root.Home3DEdit, fix: todoGo, leave: function () { show('plan'); },
       todos: function () { return pre ? [] : todos(p).concat(checks(p)); }, auto: function () { HA.click('haopen', host); }, room: function (id) { openS({ kind: 'room', id: id }); } }); else root.Home3D.close();
     paintTools(); fadeTools(true); document.querySelectorAll('svg.plan').forEach(place); markWall(); if (hm) markItems(hm, p);
   }
