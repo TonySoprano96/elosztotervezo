@@ -1371,10 +1371,10 @@ const HOME = { rooms: [
     const home = { ...HOUSE3(), fittings: [{ id: 'd', kind: 'dugalj', count: 1, room: 'n', name: '', circuit: null, on: 'fal', wall: 'n1', at: 2000, height: 300 }] }; await h.put(home); await h.tab('Lakás'); const was = await h.plan(); await open3(h, page);
     const look = () => page.evaluate(() => {
       const v = Home3D.view(), c = v.camera, cv = document.querySelector('.h3-view canvas'), f = v.model.fittings[0], leaf = v.model.parts.find(p => p.kind === 'lap'), P = p => v.spot(...p), pick = (p, x = 0, y = 0) => { const q = P(p), g = q && ET.home3dPick(v.model, c, q[0] + x, q[1] + y); return g && [g.kind, g.id]; };
-      return { size: [c.w, c.h, cv.clientWidth, cv.clientHeight], same: [[1000, 7400, 0], [f.x, f.y, f.z]].every(p => String(ET.home3dSpot(c, p)) === String(P(p))), fit: pick([f.x, f.y, f.z]), ring: pick([f.x, f.y, f.z], 0, 15), leaf: pick([(leaf.x0 + leaf.x1) / 2, (leaf.y0 + leaf.y1) / 2, 1900]), own: leaf.id, floor: pick([3000, 5500, 0]) };
+      return { size: [c.w, c.h, cv.clientWidth, cv.clientHeight], same: [[1000, 7400, 0], [f.x, f.y, f.z]].every(p => String(ET.home3dSpot(c, p)) === String(P(p))), fit: pick([f.x, f.y, f.z]), ring: pick([f.x, f.y, f.z], 0, 15), leaf: pick([(leaf.x0 + leaf.x1) / 2, (leaf.y0 + leaf.y1) / 2, leaf.z1]), own: leaf.id, floor: pick([3000, 5500, 0]) };
     });
     const check = async where => { const r = await look(); assert.deepStrictEqual(r.size.slice(0, 2), r.size.slice(2), where); assert(r.same); assert.deepStrictEqual([r.fit, r.ring, r.leaf, r.floor], [['szerelveny', 'd'], ['szerelveny', 'd'], ['nyilas', r.own], ['padlo', 'n']], where); };
-    await look3(page, 0, -2500); // a nyitott ajtólap a hátsó fal mögött van
+    await look3(page, 0, -2500); // a nyitott ajtólap a hátsó fal mögött van; a képen csak a padlón fekvő csíkja látszik
     await check('megnyitva'); await page.locator('.h3-view canvas').focus(); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowUp'); await h.press(page.locator('[data-h3="in"]')); await rest(page); await check('forgatva, nagyítva'); assert.deepStrictEqual(await h.plan(), was);
   });
 
