@@ -2,7 +2,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-['data', 'core', 'home-data', 'home', 'home-draw', 'home-pipe', 'home-split', 'home-circuit', 'home-wire', 'home-measure', 'home-box', 'home-lanes', 'home-same', 'home-pair', 'home-pull', 'home-info', 'home-sample', 'home-scan', 'home-plan', 'home-route', 'home-star', 'home-ring', 'home-auto', 'home-speech', 'home3d-tube', 'home3d', 'home3d-room', 'home3d-route', 'home3d-edit'].forEach(f => require('../js/' + f + '.js'));
+['data', 'core', 'home-data', 'home', 'home-zone', 'home-draw', 'home-pipe', 'home-split', 'home-circuit', 'home-wire', 'home-measure', 'home-box', 'home-lanes', 'home-same', 'home-pair', 'home-pull', 'home-info', 'home-sample', 'home-scan', 'home-plan', 'home-route', 'home-star', 'home-ring', 'home-auto', 'home-speech', 'home3d-tube', 'home3d', 'home3d-room', 'home3d-route', 'home3d-edit'].forEach(f => require('../js/' + f + '.js'));
 const ET = globalThis.ET, S = ET.mergeSettings(null), copy = o => JSON.parse(JSON.stringify(o));
 let n = 0;
 const only = process.argv.slice(2).map(s => s.toLowerCase());
@@ -2266,6 +2266,28 @@ t('Aljzatban átlósan: egy szobán belül egyenesen, a beugró sarkot kerülve,
   // L alak: a beugró sarkot egyetlen töréssel kerüli meg
   const L = { rooms: [{ id: 'r', name: 'Nappali', height: 2700, level: 0, walls: [['w1', 5000, 'jobb'], ['w2', 3000, 'jobb'], ['w3', 2000, 'bal'], ['w4', 1500, 'jobb'], ['w5', 3000, 'jobb'], ['w6', 4500, 'jobb']].map(([id, len, turn]) => ({ id, len, turn })), openings: [] }], fittings: [AF('e', 'eloszto', 'r', 'w2', 1500, 1500), AF('d', 'dugalj', 'r', 'w4', 1200, 300)] };
   const q = go(L, { way: 'egyenes', under: false }).h.pipes; assert.strictEqual(q.length, 1); assert.deepStrictEqual(q[0].runs.filter(r => r.on === 'aljzat').map(r => r.pts.length), [1]);
+});
+t('Megjelölt kád, zuhany, WC: az aljzatban futó cső kikerüli, a fürdőbe lent megy; ahová nem fér oda, oda fentről; a hely a szobával együtt marad meg', () => {
+  const o = { rooms: null, wires: true, star: true, join: true, under: true, door: 300, via: 'aljzat', light: 'fodem' }; let lent = 0;
+  const put = (home, room, kind, x, y, w, d) => (home.zones = home.zones || []).push({ id: 'z' + home.zones.length, kind, room: room.id, name: '', x, y, w, d });
+  const go = (home, m) => { const a = ET.autoHome(plan(home), { ...o, ...m }, S), h = a.plan.home, lay = ET.homeLayout(h.rooms, h.links); assert.deepStrictEqual([errs(a.res), ET.homeCircuits(a.plan).far, a.res.over, ET.zoneIssues(h, lay)], [[], [], [], []]); h.pipes.forEach(c => assert.deepStrictEqual(ET.pipeShape(h, c, lay).issues.filter(e => e.level === 'error'), [])); return { h, lay }; };
+  const inBath = g => g.h.pipes.some(c => ET.pipeShape(g.h, c, g.lay).legs.some(l => l.on === 'aljzat' && l.len > 100 && l.from.z === l.to.z && g.lay.rooms.some(i => ET.isBath(i.room) && ET.insideRoom(i.shape, l.to.x - i.x, l.to.y - i.y) && ET.insideRoom(i.shape, l.from.x - i.x, l.from.y - i.y))));
+  for (const home of [() => ET.HOUSES[0].full(), require('./flat-irregular.js'), ...[1, 3, 5].map(i => () => require('./home-random.js')(ET, i))]) for (const way of ['egyenes', 'derek']) {
+    const all = home(), mid = home(); // egy szoba közepén nagy tiltott hely, a fürdő sarkában kád
+    mid.rooms.forEach(r => { const c = ET.roomCore(ET.roomShape(r)); if (ET.isBath(r)) { put(all, r, 'kad', c.x, c.y, c.w, c.h); put(mid, r, 'kad', c.x + c.w - 700, c.y + c.h - 1200, 700, 1200); } else if (c.w > 2500 && c.h > 2500) put(mid, r, 'egyeb', c.x + c.w / 2 - 600 | 0, c.y + c.h / 2 - 600 | 0, 1200, 1200); });
+    assert.deepStrictEqual(ET.zoneIssues(mid), [], 'a próba helyei a szobában vannak'); assert(!inBath(go(all, { way })), 'ha az egész padló foglalt, fentről jön'); lent += inBath(go(mid, { way }));
+  }
+  assert(lent >= 6, 'megjelölt káddal a fürdőbe is mehet lent: ' + lent);
+  // a kézi cső a kád alatt: szól; a kilógó hely is
+  const R = { rooms: [{ id: 'r', name: 'Fürdő', height: 2700, level: 0, at: { x: 0, y: 0, rot: 0 }, walls: ET.rectWalls(3000, 2000).map((w, i) => ({ ...w, id: 'w' + (i + 1) })), openings: [] }], fittings: [AF('d1', 'dugalj', 'r', 'w1', 1500, 300), AF('d2', 'dugalj', 'r', 'w3', 1500, 300)], pipes: [{ id: 'c', a: 'd1', b: 'd2', runs: [{ on: 'aljzat', pts: [] }] }] };
+  put(R, R.rooms[0], 'kad', 1000, 600, 1700, 700); put(R, R.rooms[0], 'wc', 2900, 100, 400, 500);
+  assert.deepStrictEqual(ET.zoneIssues(R).map(e => [e.zone, e.pipe]), [['z0', 'c'], ['z1', null]]);
+  // megnyitáskor a hibás kimarad; szoba másolása, kettéosztása, az 1. fal tolása után a rajzon a helyén marad
+  const P = ET.normalize({ ...plan(copy(R)), home: { ...copy(R), zones: [{ id: 'z0', kind: 'kad', room: 'r', x: 100.4, y: 0, w: 1700, d: 700 }, { kind: 'bidé', room: 'r', x: 0, y: 900, w: 400, d: 500 }, { kind: 'wc', room: 'nincs', x: 0, y: 0, w: 1, d: 1 }, { kind: 'wc', room: 'r', x: 0, y: 0, w: null, d: 1 }] } }, S).home;
+  assert.deepStrictEqual(P.zones.map(z => [z.kind, z.name, z.x, z.w]), [['kad', '', 100, 1700], ['egyeb', 'bidé', 0, 400]]); delete P.pipes; P.fittings = [];
+  const box = () => P.zones.map(z => ET.zoneBox(ET.homeLayout(P.rooms, P.links).rooms.find(i => i.room.id === z.room), z)), was = box(); ET.moveWall(P, 'r', 'w1', 500); assert.deepStrictEqual(box(), was); assert.strictEqual(P.zones[0].y, 500);
+  const cut = ET.splitRoom(P, 'r', { line: [{ x: 2000, y: -500 }, { x: 2000, y: 2000 }] }, 100); assert(cut.ok, cut.text); assert.deepStrictEqual(box(), was); assert(P.rooms.length === 2);
+  const c = ET.copyRoom(P.rooms[0]); P.rooms.push(c); ET.copyFittings(P, P.rooms[0], c); assert(P.zones.filter(z => z.room === c.id).length === P.zones.filter(z => z.room === P.rooms[0].id).length); P.rooms = []; ET.dropFittings(P); assert.strictEqual(P.zones, undefined);
 });
 // Szilveszter, 2026-12-25: egy kész 4 szobás ház, nagy nappalival, WC-vel, amibe csak a villanyt kell berajzolni
 t('Kész alaprajz: a ház zárt, hibátlan, minden szoba elérhető, villany nincs benne; berajzolva az automatikus csövezés mindent beköt', () => {
