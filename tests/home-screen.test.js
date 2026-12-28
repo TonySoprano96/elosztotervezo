@@ -39,7 +39,7 @@ const HOME = { rooms: [
   async function t(name, device, tpl, fn) {
     if (only.length && !only.some(s => name.toLowerCase().includes(s))) return;
     if (seen++ % parts !== part - 1) return;
-    const ctx = await browser.newContext(device), page = await ctx.newPage(), errors = [];
+    const ctx = await browser.newContext({ reducedMotion: 'reduce', ...device }), page = await ctx.newPage(), errors = []; // a nézetváltás mozgását külön teszt nézi
     page.on('pageerror', e => errors.push(e.message));
     page.setDefaultTimeout(5000);
     await page.goto(URL_);
@@ -2147,6 +2147,22 @@ const HOME = { rooms: [
     await h.go('plan'); await h.act('undo'); assert.deepStrictEqual((await h.plan()).home, two); await h.act('undo'); assert.deepStrictEqual((await h.plan()).home, one); await h.act('undo'); assert.deepStrictEqual(await h.plan(), was);
   });
 
+  // Szilveszter, 2026-12-28: a nagyítás, kicsinyítés, megfordítás, nézetváltás „katasztrófa”
+  for (const [label, device] of [['fekvő iPad', PRO3], ['telefon', PHONE]]) await t('3D kamera, ' + label + ': két ujj közt a hely ott marad csípve, húzva, csavarva; csípés után a lent maradt ujj nem forgat; forgatáskor a ház nem úszik el; nézetváltáskor rövid mozgás', { ...device, reducedMotion: 'no-preference' }, 'lakas1f', async (h, page) => {
+    await h.put(HOUSE3()); await h.tab('Lakás'); await open3(h, page); const cdp = await page.context().newCDPSession(page), touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id], i) => ({ x, y, id: id ?? i })) }), P = [2500, 3000, 0], [m] = await spot3(page, [P]), at = async () => (await spot3(page, [P]))[0], off = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const two = (d, a, x = 0, y = 0) => [[m[0] + x - d * Math.cos(a), m[1] + y - d * Math.sin(a)], [m[0] + x + d * Math.cos(a), m[1] + y + d * Math.sin(a)]], a = await three(page);
+    await touch('touchStart', two(40, 0)); for (let i = 1; i <= 8; i++) await touch('touchMove', two(40 + i * 7, 0)); await rest(page); let c = await three(page); assert(c.zoom > 2.2, c.zoom); assert.strictEqual(c.yaw, a.yaw, 'sima csípés nem forgat'); assert(off(await at(), m) < 3, 'csípés: ' + await at() + ' / ' + m);
+    for (let i = 1; i <= 8; i++) await touch('touchMove', two(96, i * .1)); await rest(page); c = await three(page); assert(c.yaw > a.yaw + .5 && c.yaw < a.yaw + .81, 'csavarva forog: ' + c.yaw); assert(off(await at(), m) < 3, 'csavarás: ' + await at() + ' / ' + m);
+    for (let i = 1; i <= 8; i++) await touch('touchMove', two(96, .8, -i * 4, i * 3)); await rest(page); assert(off(await at(), [m[0] - 32, m[1] + 24]) < 3, 'tolás'); const b = await three(page);
+    await touch('touchEnd', []); const e = await pencil(page), [k1, k2] = two(96, .8, -32, 24); await e.down('egy', k1); await e.down('ketto', k2); await e.up('egy', false); await e.to('ketto', [k2[0] - 60, k2[1] - 20], 5); await rest(page); c = await three(page); assert.deepStrictEqual([c.yaw, c.pit, c.zoom, c.pan], [b.yaw, b.pit, b.zoom, b.pan], 'a lent maradt ujj nem forgat'); await e.up('ketto', false);
+    // kicsinyítés az egésznél kisebbre, ugrás nélkül
+    await touch('touchStart', two(100, 0)); let was = await at(), far = 0; for (let i = 1; i <= 12; i++) { await touch('touchMove', two(100 - i * 6, 0)); await rest(page); const q = await at(); far = Math.max(far, off(q, was)); was = q; } await touch('touchEnd', []); assert(far < 40, 'ugrik: ' + far); c = await three(page); assert(c.zoom < 1, c.zoom);
+    // Alapnézet: rövid mozgással, a végén pontosan ott; forgatva a kép közepe és a távolság állandó
+    const shots = await page.evaluate(() => new Promise(r => { const l = []; document.querySelector('[data-h3="home"]').click(); const f = () => { const v = Home3D.view(); l.push(v.zoom); l.length < 60 && performance.now() - t < 900 ? requestAnimationFrame(f) : r(l); }, t = performance.now(); requestAnimationFrame(f); })); assert(new Set(shots).size > 2, 'mozgás közben: ' + shots); c = await three(page); assert.deepStrictEqual([c.yaw, c.pit, c.zoom, c.pan], [a.yaw, a.pit, 1, [0, 0]]);
+    const cam = () => page.evaluate(() => { const v = Home3D.view().camera; return [v.d, ...v.T]; }), d = await cam(), y = m[1]; await touch('touchStart', [[60, y]]); for (let i = 1; i <= 8; i++) await touch('touchMove', [[60 + i * 25, y]]); await touch('touchEnd', []); await rest(page); assert.notStrictEqual((await three(page)).yaw, a.yaw); assert.deepStrictEqual(await cam(), d, 'forgatva se közelebb, se arrébb');
+    const n = (await three(page)).draws; await page.waitForTimeout(300); assert.strictEqual((await three(page)).draws, n, 'a mozgás végén megáll');
+  });
+
   // Szilveszter, 2026-12-28: a cső útja a vonal szerint; összekötés után is átvezethető, a szakaszai húzhatók
   for (const [label, device] of [['fekvő iPad', PRO3], ['telefon', PHONE]]) await t('3D cső útja, ' + label + ': tollal végighúzva arra megy; a kész cső kijelölve marad, új vonallal átvezethető, a köröknél húzható; ujjal is rajzolható; minden egy visszavonás', device, 'lakas1f', async (h, page) => {
     const g = await edit3(h, page, true), c = await pencil(page), was = await h.plan(), pipes = async () => (await h.plan()).home.pipes, say = () => page.locator('.h3-draw:visible p').innerText(), n = was.home.pipes.length;
@@ -2159,6 +2175,8 @@ const HOME = { rooms: [
     assert(/Másfelé menjen/.test(await say()), await say()); assert((await page.locator('.h3-knobs').getAttribute('d')).length > 10, 'látszanak a fogási helyek');
     // ugyanaz a két szerelvény, másik vonal: ugyanaz a cső megy máshová
     await stroke('toll', [D, [D[0] + 60, 0, 0], [K[0] - 60, 0, 0], K]); await c.up('toll'); await g.settle(); l = await pipes(); assert.strictEqual(l.length, n + 1); assert.strictEqual(l[n].id, id); assert.deepStrictEqual(walls(l[n]), ['a1'], JSON.stringify(l[n].runs)); const two = await h.plan();
+    // rajzolás közben is törölhető
+    await page.locator('.h3-over .hd-menu [data-h3d="del"]').tap(); await g.settle(); assert.strictEqual((await pipes()).length, n); await c.rest(); await page.locator('[data-act="undo"]').first().tap(); await g.settle(); assert.deepStrictEqual(await h.plan(), two); await c.rest(); await c.tap('ujj', await page.evaluate(id => { const v = Home3D.view(), i = v.model.pipes.findIndex(s => s.pipe === id && Math.hypot(s.to.x - s.from.x, s.to.y - s.from.y) > 500), s = v.model.pipes[i], L = v.model.lanes[i], k = ET.tubeScale(v.camera), b = document.querySelector('.h3-view canvas').getBoundingClientRect(), q = v.spot(...['x', 'y', 'z'].map((a, j) => (s.from[a] + s.to[a]) / 2 + (L ? L.p[j] + L.v[j] * k : 0))); return [b.left + q[0], b.top + q[1]]; }, id)); await g.settle(); assert(await page.locator('.h3-over .hd-menu [data-h3d="del"]').isVisible(), 'a megkoppintott cső kijelölve');
     // a kész cső szakasza ujjal is rögtön húzható
     await c.rest(); const mid = await page.evaluate(id => { const v = Home3D.view(), k = ET.tubeScale(v.camera); let b = null; v.model.pipes.forEach((s, i) => { if (s.pipe !== id) return; const L = v.model.lanes[i], l = Math.hypot(s.to.x - s.from.x, s.to.y - s.from.y); if (!b || l > b.l) b = { l, p: ['x', 'y', 'z'].map((a, j) => (s.from[a] + s.to[a]) / 2 + (L ? L.p[j] + L.v[j] * k : 0)) }; }); return b.p; }, id);
     await c.down('ujj', await g.spot(...mid)); await c.to('ujj', await g.spot(mid[0], mid[1], mid[2] - 700), 8); assert(/padlótól/.test((await g.tip() || {}).text), JSON.stringify([await g.tip(), mid])); await c.up('ujj'); await g.settle(); l = await pipes(); assert(l[n].runs[0].pts.every(q => q.height < 2000), JSON.stringify(l[n].runs)); const three = await h.plan();
@@ -2184,6 +2202,8 @@ const HOME = { rooms: [
     await page.locator('.h3-new:not(.h3-shell, .h3-line) [data-sort="dugalj"][data-n="2"]').tap(); await g.settle(); await c.tap('ujj', await at(500, 0, 1810)); await g.settle(); let l = await fits(), f = l[n]; assert.deepStrictEqual([l.length, f.kind, f.count, f.wall, f.at, f.height], [n + 1, 'dugalj', 2, 'a1', 500, 1800]); assert(!await h.sheet(), 'nem nyílik lap');
     // a letett ujjal rögtön húzható
     let p = await g.at(f.id), q = await at(1500, 0, 1800); await c.down('ujj', p); await c.to('ujj', q, 8); await c.up('ujj'); await g.settle(); l = await fits(); assert.strictEqual(l.length, n + 1); assert(l[n].at > 1300, JSON.stringify(l[n]));
+    // Szilveszter, 2026-12-28: a letett elem koppintás után a kis menüből is törölhető, a mód megmarad
+    const kill = page.locator('.h3-over .hd-menu [data-h3d="del"]'), full = await h.plan(); assert(await kill.isVisible()); await c.tap('ujj', await g.at('k')); await g.settle(); await kill.tap(); await g.settle(); l = await fits(); assert(!l.some(x => x.id === 'k'), 'a régi is törölhető'); assert(l.some(x => x.id === f.id)); assert(await page.locator('.h3-new:not(.h3-shell, .h3-line)').isVisible()); await page.locator('[data-act="undo"]').first().tap(); await g.settle(); assert.deepStrictEqual(await h.plan(), full);
     // toll: lenyomva látszik, a terv még a régi, felemelve kerül le; megszakítva nem marad utána semmi
     await tool('lampa'); const mid = await h.plan(); await c.down('toll', await at(1000, 2500, 0)); await g.settle(); assert.strictEqual((await g.live('uj-elem')).moving, true); assert.deepStrictEqual(await h.plan(), mid); assert(/faltól/.test((await g.tip()).text)); await c.cancel('toll'); await g.settle(); assert.deepStrictEqual(await h.plan(), mid); assert(!await g.live('uj-elem'));
     await c.down('toll', await at(1000, 2500, 0)); await c.to('toll', await at(1500, 2500, 0), 5); await c.up('toll'); await g.settle(); l = await fits(); assert.deepStrictEqual([l.length, l[n + 1].kind, l[n + 1].on, l[n + 1].x, l[n + 1].y], [n + 2, 'lampa', 'mennyezet', 1500, 2500]); assert(!await g.live('uj-elem'));

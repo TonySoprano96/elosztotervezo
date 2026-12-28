@@ -2033,6 +2033,11 @@
       tools: function () { return FIT_TOOLS.concat(TOOLS.slice(3)); }, icon: svgIc, kinds: function (t) { return fitTool(t) ? kindList(t) : []; }, setKind: setKind, chosen: chosen, sizeOf: function (type) { return ET.lastSize(ui.plan().home, type); }, openingAt: newOpeningAt,
       addFit: function (fit, to) { var s = placeFit({ fit: fit, to: to }); ui.release(); ui.now(); return s && s.ft; },
       addOpening: function (room, o) { ui.commitOp(function (p) { find(p, room).openings.push(o); ET.keepSize(p.home, o); return { ok: true }; }); ui.release(); ui.now(); ui.openSheet({ kind: 'opening', id: room, op: o.id, mini: true, drawn: true }); },
+      remove: function (id) { // a letétel, csőrajzolás kis menüjéből: szerelvény vagy cső
+        var p = ui.plan(), f = ET.fittingById(p.home, id), c = !f && pipeById(id), n = f ? ET.fittingName(f) : c ? 'Cső' : '', lost = f ? ET.pipeSum(p.home, ET.pipesLost(p.home, function (x) { return x.id === id; })) : ''; if (!n) return;
+        if (f) change(f.room, function (r, p) { p.home.fittings = p.home.fittings.filter(function (x) { return x.id !== id; }); }); else ui.commitOp(function (p) { return { ok: ET.removePipe(p.home, id) }; });
+        ui.toast(n + ' törölve' + (lost ? ', vele együtt: ' + lost : '') + '. Visszavonható.'); ui.release(); ui.now();
+      },
       dropRooms: function (home) { commitHome(home); ui.release(); ui.now(); }, openRoom: function (id) { openS({ kind: 'room', id: id }); }, // a húzott fal, szoba, belmagasság; a szoba lapja
       dropPipe: function (home, id) { pipeCommit(function (p) { p.home = home; return { ok: true }; }); var s = ui.sheet(); if (s && s.pipe === id) { s.pt = null; s.mark = null; s.bad = {}; s.why = {}; } ui.release(); ui.now(); },
       open: function (id, room, kind) { leaveOpening(); ui.openSheet(kind === 'cso' ? Object.assign(pipeSheet({ pipe: id }), { quiet: true }) : kind === 'nyilas' ? { kind: 'opening', id: room, op: id } : { kind: 'fitting', id: room, ft: id }); }, close: function () { leaveOpening(); if (docked()) ui.closeSheet(); else if (kept) letGo(); },
