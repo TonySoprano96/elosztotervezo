@@ -3,7 +3,9 @@
    start: innen indul a következő, vagy null; sel: a kijelölt húzások azonosítói, ezek útja élénk, a többi cső halvány. Egyik sem része a tervnek. */
 (function (root) {
   'use strict';
-  var ET = root.ET, H = null, ui = null, HC = null, start = null, sel = [], note = null, solid = false, cores = [], CORE = { L: 'fázis', N: 'nulla', PE: 'föld' }; // cores: amelyik ereket most húzza, üres: amelyik oda kell; nem része a tervnek, a böngészőben marad meg (et.wirecores)
+  var ET = root.ET, H = null, ui = null, HC = null, start = null, sel = [], note = null, solid = false, again = false, kinds = [], given = null, KIND = { L: 'fázis', K: 'kapcsolt fázis', J: 'játszószál', N: 'nulla', PE: 'föld' };
+  /* kinds: amelyik ereket húzza, üres: amelyik oda kell; a böngészőben marad meg (et.wirekinds). A fázis, a kapcsolt fázis és a játszószál közül a két végponthoz illőt a program ajánlja (wanted).
+     given: amit a felhasználó a következő húzáshoz maga választott; azt a program nem cseréli ki */
 
   function esc(s) { return ui.esc(s); }
   function home() { var p = ui.plan(); return p && p.home; }
@@ -17,18 +19,32 @@
   // A kijelölt vezeték csövei: { cső: true }, vagy null; csak húzás közben, vagy amíg nyitva van a lap, amelyen kijelölték. solid: a 3D-ben épp húz-e
   function lit() { var s = ui.sheet(), l = home() && ((H.view() === '3d' ? solid : H.tool() === 'vezetek') || s && (s.kind === 'pipe' || s.kind === 'fitting')) ? chosen() : [], o = {}; if (!l.length) return null; l.forEach(function (id) { ET.pullById(home(), id).pipes.forEach(function (x) { o[x] = true; }); }); return o; }
 
-  function coreText(l) { return l && l.length ? l.map(function (k) { return CORE[k]; }).join(', ') : ''; }
-  // Melyik ereket húzza; az alaprajzon a felületek jelmagyarázata helyén, 3D-ben a sávban
-  function kinds() {
-    return '<div class="hv-kinds" role="group" aria-label="Melyik eret húzod">' + ['', 'L', 'N', 'PE'].map(function (k) { return '<button type="button" data-act="hvcore" data-v="' + k + '" data-key="hvcore:' + k + '" aria-pressed="' + (k ? cores.indexOf(k) >= 0 : !cores.length) + '">' + (k ? '<i class="hv-dot hv-' + k + '" aria-hidden="true"></i>' + CORE[k].charAt(0).toUpperCase() + CORE[k].slice(1) : '<span>Mind<span class="hv-far">, ami kell</span></span>') + '</button>'; }).join('') + '</div>';
+  function kindText(l) { return l && l.length ? l.map(function (k) { return KIND[k]; }).join(', ') : ''; }
+  function upper(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+  function live(k) { return k === 'L' || k === 'K' || k === 'J'; }
+  function wanted(a, b) {
+    if (given) return given; if (!kinds.some(live)) return kinds; var to = a ? ET.pullLive(home(), a, b) : kinds.filter(live)[0];
+    return ET.PULL_KINDS.filter(function (k) { return k === to || !live(k) && kinds.indexOf(k) >= 0; });
   }
-  function choose(k) { cores = !k ? [] : ['L', 'N', 'PE'].filter(function (x) { return (x === k) !== (cores.indexOf(x) >= 0); }); ui.store.set('et.wirecores', cores); note = null; ui.render(); }
+  // A kijelölt, már behúzott vezeték, amelynek a fajtája a sávban átírható: csak ha épp nem folytat egy húzást
+  function edited() { var l = chosen(); return !start && l.length === 1 ? ET.pullById(home(), l[0]) : null; }
+  function chips(on, act, id) {
+    return '<div class="hv-kinds" role="group" aria-label="Melyik ér">' + [''].concat(ET.PULL_KINDS).map(function (k) { return '<button type="button" data-act="' + act + '"' + (id ? ' data-id="' + esc(id) + '"' : '') + ' data-v="' + k + '" data-key="' + act + ':' + (id || '') + k + '" aria-pressed="' + (k ? on.indexOf(k) >= 0 : !on.length) + '">' + (k ? '<i class="hv-dot hv-' + k + '" aria-hidden="true"></i><span>' + (k === 'K' ? 'Kapcsolt<span class="hv-long"> fázis</span>' : k === 'J' ? 'Játszó<span class="hv-long">szál</span>' : upper(KIND[k])) + '</span>' : '<span>Mind<span class="hv-far">, ami kell</span></span>') + '</button>'; }).join('') + '</div>';
+  }
+  // Melyik ereket húzza; az alaprajzon a felületek jelmagyarázata helyén, 3D-ben a sávban
+  function bar() { check(); var u = edited(); return chips(u ? u.kinds || [] : wanted(start), 'hvcore'); }
+  function flip(l, k) { return !k ? [] : ET.PULL_KINDS.filter(function (x) { return (x === k) !== (l.indexOf(x) >= 0); }); }
+  // A fázis, a kapcsolt fázis és a játszószál egymást váltja, a nulla és a föld hozzáadódik
+  function pickKind(l, k) { return flip(live(k) && l.indexOf(k) < 0 ? l.filter(function (x) { return !live(x); }) : l, k); }
+  function choose(k) { check(); var u = edited(); if (u) { change(u.id, k); return; } given = pickKind(wanted(start), k); keepKinds(given); note = null; ui.render(); }
+  function keepKinds(l) { kinds = l; ui.store.set('et.wirekinds', l); }
+  function change(id, k) { var u = ET.pullById(home(), id); if (!u) return; ui.commitOp(function (p) { return { ok: ET.setPullKinds(p, id, pickKind(u.kinds || [], k)) }; }); ui.render(); }
 
   // ---- Húzás; a stops a megérintett pontok sorban ----
   function pull(stops, circuit) {
-    var res; note = null; ui.commitOp(function (p) { res = ET.pullWire(p, stops, circuit, cores); return res; });
-    if (res.ok) { sel = res.made; start = stops[stops.length - 1]; var over = overfull(res.legs); if (over) ui.toast('Figyelem! ' + over, 7000); }
-    else if (res.same) { sel = res.same; start = stops[stops.length - 1]; }
+    var res; note = null; again = false; ui.commitOp(function (p) { res = ET.pullWire(p, stops, circuit, wanted); return res; });
+    if (res.ok) { given = null; sel = res.made; start = stops[stops.length - 1]; var over = overfull(res.legs); if (over) ui.toast('Figyelem! ' + over, 7000); }
+    else if (res.same) { given = null; again = true; sel = res.same; start = stops[stops.length - 1]; }
     else if (res.ask) { ui.openSheet({ kind: 'pull', stops: stops }); return res; }
     else { note = res.text; H.hint(res.text); }
     ui.render(); return res;
@@ -37,21 +53,21 @@
   // Egy koppintás vagy végighúzás eredménye. seen: a pontok, amelyeken átment
   function go(seen) {
     check(); note = null; var l = seen.slice(); if (!l.length) return null;
-    if (l.length === 1) { if (start === l[0]) { start = null; ui.render(); return null; } if (!start) { start = l[0]; sel = []; ui.render(); return null; } l.unshift(start); }
+    if (l.length === 1) { if (start === l[0]) { if (sel.length) sel = []; else start = null; ui.render(); return null; } if (!start) { start = l[0]; sel = []; ui.render(); return null; } l.unshift(start); }
     return pull(l);
   }
   // Megkoppintott cső: a benne futó vezetékek egymás után kijelölhetők
-  function next(pipe) { var l = ET.pullsIn(home(), pipe).map(function (u) { return u.id; }), i; if (!l.length) return false; i = l.indexOf(chosen()[0]); sel = [l[(i + 1) % l.length]]; start = null; note = null; ui.render(); return true; }
+  function next(pipe) { var l = ET.pullsIn(home(), pipe).map(function (u) { return u.id; }), i; if (!l.length) return false; i = l.indexOf(chosen()[0]); sel = [l[(i + 1) % l.length]]; again = false; start = null; note = null; ui.render(); return true; }
   function drop() { var l = chosen(); if (!l.length) return; ui.commitOp(function (p) { return { ok: ET.dropPull(p, l) }; }); sel = []; start = null; ui.toast('Vezeték törölve. Visszavonható.'); ui.render(); }
 
   // ---- Az alaprajz sávja és mozdulata ----
-  function tail(l) { var t = coreText(l[l.length - 1].cores); return t && ', ' + t; }
+  function tail(l) { var t = kindText(l[l.length - 1].kinds); return t && ', ' + t; }
   function text() {
     check(); var l = chosen().map(function (id) { return ET.pullById(home(), id); }); if (note) return esc(note); // 3D-ben is ez a szöveg
-    if (l.length) return 'Behúzva: ' + l.map(function (u) { return name(u.a); }).concat(name(l[l.length - 1].b)).join(' → ') + tail(l) + (start ? '. Innen folytathatod.' : '');
+    if (l.length) return (again ? 'Itt már megy: ' : 'Behúzva: ') + l.map(function (u) { return name(u.a); }).concat(name(l[l.length - 1].b)).join(' → ') + tail(l) + (start ? '. Innen folytathatod.' : '');
     return start ? 'Innen: ' + name(start) + '. Koppints oda, ameddig menjen.' : 'Koppints a kezdőpontra, vagy húzd végig a pontokon.';
   }
-  function say() { var l = chosen(); return (l.length ? badge(ET.pullById(home(), l[0])) : '') + '<span class="hc-say">' + (l.length && !note ? 'Behúzva: <span class="hv-far">' + esc(l.map(function (id) { return name(ET.pullById(home(), id).a); }).join(' → ')) + ' → </span>' + esc(name(ET.pullById(home(), l[l.length - 1]).b) + tail([ET.pullById(home(), l[l.length - 1])])) + (start ? '<span class="hv-far">. Innen folytathatod.</span>' : '') : esc(text())) + '</span>'; }
+  function say() { var l = chosen(); return (l.length ? badge(ET.pullById(home(), l[0])) : '') + '<span class="hc-say">' + (l.length && !note ? (again ? 'Itt már megy: ' : 'Behúzva: ') + '<span class="hv-far">' + esc(l.map(function (id) { return name(ET.pullById(home(), id).a); }).join(' → ')) + ' → </span>' + esc(name(ET.pullById(home(), l[l.length - 1]).b) + tail([ET.pullById(home(), l[l.length - 1])])) + (start ? '<span class="hv-far">. Innen folytathatod.</span>' : '') : esc(text())) + '</span>'; }
   function strip(t) { check(); return t !== 'vezetek' ? '' : (chosen().length && !note ? '<button type="button" class="hq-next hv-del" data-act="hvdrop" data-key="act:hvdrop">Törlés</button>' : '') + '<button type="button" class="hp-done" data-act="hvdone" data-key="act:hvdone">Kész</button>'; }
   // Ha visszafelé ér egy már érintett ponthoz, addig rövidül
   function trail(l, id) { var i = l.indexOf(id); if (i < 0) l.push(id); else l.length = i + 1; return l; }
@@ -59,7 +75,7 @@
     var h = H.pickFit(a.svg, x, y), f = h && h.q.f, l, q; a.seen = a.seen || []; a.pipe = null; note = null; if (f) { a.ink.hc = h; trail(a.seen, f.id); }
     if (!f && !a.seen.length) { a.pipe = H.pipeAt(a.svg, x, y); q = a.pipe ? ET.pullsIn(home(), a.pipe).length : 0; H.say(q ? '<b>Cső</b><small>' + q + ' behúzott vezeték, koppintva látszik, merre fut</small>' : 'Koppints egy szerelvényre vagy az elosztóra.', !q); return; }
     l = a.seen.length > 1 || !start || start === a.seen[0] ? a.seen : [start].concat(a.seen); a.ink.wire = {}; if (l.length < 2) { H.say('<b>' + esc(name(l[0])) + '</b><small>' + (start === l[0] ? 'újra koppintva máshonnan indulhatsz' : 'innen indul') + '</small>'); return; }
-    q = ET.pullPlan(ui.plan(), l, null, cores); (q.legs || []).forEach(function (g) { g.pipes.forEach(function (id) { a.ink.wire[q.was && q.was[id] || id] = true; }); });
+    q = ET.pullPlan(ui.plan(), l, null, wanted); (q.legs || []).forEach(function (g) { g.pipes.forEach(function (id) { a.ink.wire[q.was && q.was[id] || id] = true; }); });
     H.say('<b>' + l.map(function (id) { return esc(name(id)); }).join(' → ') + '</b>' + (q.text && !q.ask && !q.same ? '<small class="over">' + esc(q.text) + '</small>' : ''), !!q.gap);
   }
   function done(a) { if (a.seen && a.seen.length) go(a.seen); else if (!(a.pipe && next(a.pipe))) H.hint(home() && ET.fittings(home()).length ? a.pipe ? 'Ebben a csőben nincs kézzel húzott vezeték.' : 'Egy szerelvényre vagy az elosztóra koppints.' : 'Előbb tedd le az elosztót és a szerelvényeket.'); return null; }
@@ -67,7 +83,7 @@
 
   // ---- Lapok ----
   function rows(p, l) {
-    return l.map(function (u) { var on = sel.indexOf(u.id) >= 0; return '<div class="hc-row' + (on ? ' on' : '') + '"><button type="button" class="hc-main" data-act="hvsel" data-id="' + esc(u.id) + '" data-key="hvsel:' + esc(u.id) + '" aria-pressed="' + on + '" aria-label="' + esc(label(u)) + ', útja a rajzon">' + badge(u) + '<span class="tx"><b>' + esc(label(u)) + '</b><span>' + (u.cores ? coreText(u.cores).replace(/^./, function (c) { return c.toUpperCase(); }) + ' · ' : '') + (on ? 'az útja kiemelve' : 'koppintva látszik az útja') + '</span></span></button><button type="button" class="hc-add hv-bin" data-act="hvdel" data-id="' + esc(u.id) + '" data-key="hvdel:' + esc(u.id) + '" aria-label="' + esc(label(u)) + ' vezeték törlése">' + ui.ic('trash', 'sm') + '</button></div>'; }).join('');
+    return l.map(function (u) { var on = sel.indexOf(u.id) >= 0; return '<div class="hc-row' + (on ? ' on' : '') + '"><button type="button" class="hc-main" data-act="hvsel" data-id="' + esc(u.id) + '" data-key="hvsel:' + esc(u.id) + '" aria-pressed="' + on + '" aria-label="' + esc(label(u)) + ', útja a rajzon">' + badge(u) + '<span class="tx"><b>' + esc(label(u)) + '</b><span>' + (u.kinds ? upper(kindText(u.kinds)) + ' · ' : '') + (on ? 'az útja kiemelve' : 'koppintva látszik az útja') + '</span></span></button><button type="button" class="hc-add hv-bin" data-act="hvdel" data-id="' + esc(u.id) + '" data-key="hvdel:' + esc(u.id) + '" aria-label="' + esc(label(u)) + ' vezeték törlése">' + ui.ic('trash', 'sm') + '</button></div>' + (on ? chips(u.kinds || [], 'hvkind', u.id) : ''); }).join('');
   }
   function block(p, l, more) { return !l.length && !more ? '' : '<section class="hv-list" aria-label="Húzott vezetékek">' + (l.length ? '<h3 class="bx-h">Húzott vezetékek</h3><div class="hc-list">' + rows(p, l) + '</div>' : '') + more + '</section>'; }
   function pipeRows(p, c) { return block(p, ET.pullsIn(p.home, c.id), ''); }
@@ -83,13 +99,14 @@
       case 'hvdone': note = null; if (start) { start = null; ui.render(); break; } sel = []; H.pickTool('select'); break;
       case 'hvdrop': drop(); break;
       case 'hvcore': choose(el.getAttribute('data-v')); break;
-      case 'hvsel': sel = sel.length === 1 && sel[0] === id ? [] : [id]; ui.render(); break;
+      case 'hvkind': change(id, el.getAttribute('data-v')); break;
+      case 'hvsel': again = false; sel = sel.length === 1 && sel[0] === id ? [] : [id]; ui.render(); break;
       case 'hvdel': sel = [id]; drop(); break;
       case 'hvstart': begin(id); break;
       case 'hvring': stops = s.stops; ui.closeSheet(); pull(stops, id); break;
       case 'hvnew':
         stops = s.stops; f = stops.filter(function (x) { return ET.needsCircuit(ET.fittingById(home(), x)); }).pop() || stops[stops.length - 1];
-        ui.closeSheet(); id = ui.newCircuit(function (p, dev) { res = ET.pullWire(p, stops, dev, cores); }, ET.circuitHint(ui.plan(), f)); if (id && res && res.ok) { sel = res.made; start = stops[stops.length - 1]; } else if (res && res.text) ui.toast(res.text, 6000); break;
+        ui.closeSheet(); id = ui.newCircuit(function (p, dev) { res = ET.pullWire(p, stops, dev, wanted); }, ET.circuitHint(ui.plan(), f)); if (id && res && res.ok) { given = null; sel = res.made; start = stops[stops.length - 1]; } else if (res && res.text) ui.toast(res.text, 6000); break;
     }
   }
   // 3D: a kijelölt vezeték útja élénk
@@ -99,7 +116,7 @@
   }
 
   root.HomePull = {
-    init: function (kit) { H = kit; ui = H.ui; HC = root.HomeCircuits; var l = ui.store.get('et.wirecores'); cores = Array.isArray(l) ? ['L', 'N', 'PE'].filter(function (k) { return l.indexOf(k) >= 0; }) : []; }, strip: strip, say: say, text: text, step: step, done: done, click: click, view: view, pipeRows: pipeRows, fitRows: fitRows, lit: lit, look3d: look3d, kinds: kinds, choose: choose, go: go, next: next, drop: drop, trail: trail,
-    start: function () { check(); return start; }, space: function (on) { solid = on; }, picked: function () { return chosen().length > 0; }, bad: function () { return !!note; }, warn: function (t) { note = t; }, reset: function () { start = null; sel = []; note = null; }
+    init: function (kit) { H = kit; ui = H.ui; HC = root.HomeCircuits; var l = ui.store.get('et.wirekinds') || ui.store.get('et.wirecores'); kinds = ET.PULL_KINDS.filter(function (k) { return Array.isArray(l) && l.indexOf(k) >= 0; }); }, strip: strip, say: say, text: text, step: step, done: done, click: click, view: view, pipeRows: pipeRows, fitRows: fitRows, lit: lit, look3d: look3d, kinds: bar, choose: choose, go: go, next: next, drop: drop, trail: trail,
+    start: function () { check(); return start; }, space: function (on) { solid = on; }, picked: function () { return chosen().length > 0; }, bad: function () { return !!note; }, warn: function (t) { note = t; }, reset: function () { start = null; sel = []; note = given = null; again = false; }
   };
 })(window);

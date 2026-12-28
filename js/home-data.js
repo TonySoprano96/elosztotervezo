@@ -83,7 +83,7 @@
   // Ráhagyás a csőre és a vezetékre, %. Forrás: a felhasználó, 2026-12-22 (TERV.md). Tervenként átírható (p.home.spare).
   ET.HOME_SPARE = 20;
   // Egy ér szerepe a kötődobozban. A színek a rajz színei (a fázis, nulla, föld az ET.WIRE_LOOK-é), nem előírás.
-  ET.CORE_ROLES = { L: 'Fázis', L1: 'Fázis L1', L2: 'Fázis L2', L3: 'Fázis L3', N: 'Nulla', PE: 'Föld', K: 'Kapcsolt', J: 'Játszószál' };
+  ET.CORE_ROLES = { L: 'Fázis', L1: 'Fázis L1', L2: 'Fázis L2', L3: 'Fázis L3', N: 'Nulla', PE: 'Föld', K: 'Kapcsolt fázis', J: 'Játszószál' };
   // Ennél több vezetéket egy tételben nem fogad el. Nem szakmai érték, csak elírás-szűrő.
   ET.WIRE_MAX = 200;
 
