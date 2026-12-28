@@ -339,7 +339,7 @@
   function newCircuit(fn, hint, quiet) {
     var dev = ET.newDevice('mcb', settings, P.meta.supply), res;
     if (hint) ET.hintCircuit(dev, hint, settings);
-    res = commitOp(function (p) { var r = ET.addDevice(p, dev, sel); if (r.ok && fn) fn(p, dev.id); return r; });
+    res = commitOp(function (p) { var r = ET.addDevice(p, dev, sel); if (r.ok) ET.spreadPhases(p, [dev.id]); if (r.ok && fn) fn(p, dev.id); return r; });
     if (!res.ok) { toast(ET.roomProblem(P, dev), 6000); return null; } tellPacked(res); if (!quiet) openSheet({ kind: 'device', id: dev.id }); return dev.id;
   }
   function lakasTab() { return HomeUI.tab(P); }
@@ -1449,7 +1449,7 @@
   function addDevice(type) {
     var dev = ET.newDevice(type, settings, P.meta.supply);
     if (type === 'fokapocs') dev.params.pole = ET.nextPole(P); // egymás után felvéve összeáll a készlet
-    var res = commitOp(function (p) { return ET.addDevice(p, dev, sel); });
+    var res = commitOp(function (p) { var r = ET.addDevice(p, dev, sel); if (r.ok && dev.circuit) ET.spreadPhases(p, [dev.id]); return r; });
     if (!res.ok) { toast(ET.roomProblem(P, dev), 6000); return; }
     sel = dev.id; tellPacked(res);
     if (ET.isCircuit(dev)) openSheet({ kind: 'device', id: dev.id }); else closeSheet();
@@ -1615,8 +1615,9 @@
         if (key.indexOf('room:') === 0) { HomeUI.field(key, val); break; }
         if (key.indexOf('set:') === 0) { setp(settings, key.slice(4), val); saveSettings(); scheduleRender(); break; }
         if (key === 'meta.supply') {
-          var done = commitOp(function (p) { return ET.setSupply(p, val); }), over = done.over;
-          if (over.length || done.cut) toast(cutText(done.cut) + (!over.length ? '' : 'Figyelem: a további fázisok főelosztó kapcsai is bekerültek, a(z) ' + over.map(function (r) { return (r + 1) + '.'; }).join(', ') + ' sorban így nem fér el minden készülék.'), 6000);
+          var done = commitOp(function (p) { return ET.switchSupply(p, val, settings); }), over = done.over || [], left = done.left || [];
+          var kinds = left.map(function (d) { return ET.typeOf(d).name; }).filter(function (x, i, l) { return l.indexOf(x) === i; }).join(', ');
+          if (over.length || done.cut || done.grew || left.length) toast(cutText(done.cut) + (done.grew ? 'A készülékek nem fértek el, ezért a szekrény nagyobb lett: ' + done.grew + '. ' : '') + (left.length ? 'A már bekötött vagy cikkszámmal megadott készülék nem váltott át: ' + kinds + '. Ezt te cseréld. ' : '') + (!over.length ? '' : 'Figyelem: a további fázisok főelosztó kapcsai is bekerültek, a(z) ' + over.map(function (r) { return (r + 1) + '.'; }).join(', ') + ' sorban így nem fér el minden készülék.'), 6000);
           break;
         }
         if (key === 'meta.earthing') { var gone = commitOp(function (p) { return ET.setEarthing(p, val); }).cut; if (gone) toast(cutText(gone), 6000); break; }

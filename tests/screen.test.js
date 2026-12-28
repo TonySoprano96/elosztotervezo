@@ -1256,7 +1256,7 @@ const takesFeed = d => d.type !== 'vakfedel' && d.type !== 'npeblokk' && !(d.typ
       await h.press(page.getByRole('button', { name: '3F', exact: true })); await h.settle(); await goTab(h, page, 'szekreny');
       assert.deepStrictEqual(await poles(page), L3F);
       await h.press(page.locator('.chip[data-type="fi"]')); await h.settle();
-      const now = (await h.rows()).flat(); assert.deepStrictEqual(now.map(d => [d.type, d.params.pole, d.feed]), [['fokapocs', 'L1', null], ['fokapocs', 'L2', null], ['fokapocs', 'L3', null], ['fokapocs', 'N', null], ['fokapocs', 'PE', null], ['fi', undefined, null], ['spd', undefined, null]]); assert.deepStrictEqual(await wiresOf(page), []); await checkWires(h, page);
+      const now = (await h.rows()).flat(); assert.deepStrictEqual(now.map(d => [d.type, d.params.pole, d.feed]), [['fokapocs', 'L1', null], ['fokapocs', 'L2', null], ['fokapocs', 'L3', null], ['fokapocs', 'N', null], ['fokapocs', 'PE', null], ['spd', undefined, null], ['fi', undefined, null]]); assert.strictEqual(now[6].params.poles, '4P', '3 fázisnál az új FI 4 pólusú'); assert.deepStrictEqual(await wiresOf(page), []); await checkWires(h, page);
     });
   }
 
@@ -1572,8 +1572,8 @@ placed: ends.every(t => pts.some(d => d.key === t.key && t.x > d.b.left && t.x <
 
     // 2. készülékek hozzáadása: vezeték nélkül kerülnek be
     const add = async t => { const old = (await h.ids()).flat(); await h.press(page.locator('.chip[data-type="' + t + '"]')); await h.settle(); return (await h.rows()).flat().find(d => !old.includes(d.id)); };
-    const fi1 = await add('fi'); assert.strictEqual(fi1.feed, null);
-    await h.tap(fi1.id); await field('params.poles').selectOption('4P'); await page.locator('#toast.on').waitFor();
+    const fi1 = await add('fi'); assert.deepStrictEqual([fi1.feed, fi1.params.poles], [null, '4P']); assert.deepStrictEqual(await h.ids(), [blocks, [fi1.id], []], 'a 4P FI az első sorban nem fér el');
+    await h.tap(fi1.id); await field('params.poles').selectOption('2P'); await h.settle(); await h.press(h.btn('Mozgatás balra')); await h.settle(); assert.deepStrictEqual(await h.ids(), [[...blocks, fi1.id], [], []]); await field('params.poles').selectOption('4P'); await page.locator('#toast.on').waitFor();
     assert(/a sorban így nem fér el/.test(await said(page)), 'nem szólt a túltelt sorról'); await h.settle();
     await h.press(h.btn('Mozgatás jobbra')); await h.settle(); await h.close(); // a 4P FI átlép a következő sorba
     assert.deepStrictEqual(await h.ids(), [blocks, [fi1.id], []]);
@@ -1595,7 +1595,7 @@ placed: ends.every(t => pts.some(d => d.key === t.key && t.x > d.b.left && t.x <
     assert((await page.locator('.strip-top').allTextContents()).join().includes('2 Tűzhely'));
     // második FI a többi típus közül
     await h.press(page.locator('.chip[data-act="addmenu"]')); await h.press(page.locator('.type[data-type="fi"]')); await h.settle();
-    const fi2 = (await h.rows()).flat().find(x => x.type === 'fi' && x.id !== fi1.id); assert.strictEqual(fi2.feed, null); assert.deepStrictEqual(await wiresOf(page), []);
+    const fi2 = (await h.rows()).flat().find(x => x.type === 'fi' && x.id !== fi1.id); if (!(await h.open())) await h.tap(fi2.id); await field('params.poles').selectOption('2P'); await h.settle(); await h.close(); assert.strictEqual(fi2.feed, null); assert.deepStrictEqual(await wiresOf(page), []);
 
     // 4. mozgatás ujjal: a második FI és a lámpakör a harmadik sorba; a kötés nem változik
     const drag = async (id, row, before, first) => {
