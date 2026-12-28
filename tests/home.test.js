@@ -2,7 +2,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-['data', 'core', 'home-data', 'home', 'home-draw', 'home-pipe', 'home-split', 'home-circuit', 'home-wire', 'home-measure', 'home-box', 'home-lanes', 'home-same', 'home-pair', 'home-sample', 'home-plan', 'home-route', 'home-star', 'home-ring', 'home-auto', 'home-speech', 'home3d-tube', 'home3d', 'home3d-room', 'home3d-route', 'home3d-edit'].forEach(f => require('../js/' + f + '.js'));
+['data', 'core', 'home-data', 'home', 'home-draw', 'home-pipe', 'home-split', 'home-circuit', 'home-wire', 'home-measure', 'home-box', 'home-lanes', 'home-same', 'home-pair', 'home-sample', 'home-scan', 'home-plan', 'home-route', 'home-star', 'home-ring', 'home-auto', 'home-speech', 'home3d-tube', 'home3d', 'home3d-room', 'home3d-route', 'home3d-edit'].forEach(f => require('../js/' + f + '.js'));
 const ET = globalThis.ET, S = ET.mergeSettings(null), copy = o => JSON.parse(JSON.stringify(o));
 let n = 0;
 const only = process.argv.slice(2).map(s => s.toLowerCase());
@@ -2360,6 +2360,33 @@ t('Túltöltött cső: a második cső ugyanazon az úton viszi a felesleges kö
   const all = () => p.home.pipes.filter(x => x.id !== 'p2').flatMap(x => x.wires).reduce((n, w) => n + w.n, 0), n0 = all(); assert.strictEqual(ET.splitPipe(p, 'p1'), 1); const add = p.home.pipes[2]; assert.deepStrictEqual([add.a, add.b, add.size], ['e', 'd1', 16]); assert(add.circuit); assert.strictEqual(all(), n0, 'ér nem vész el');
   const R = ET.homeCircuits(p); assert.deepStrictEqual(R.pipes[add.id], [add.circuit]); assert.strictEqual(R.pipes.p1.length, 1); assert.notStrictEqual(R.pipes.p1[0], add.circuit); assert.deepStrictEqual(R.far, ET.homeCircuits(p).far); for (const x of [c, add]) assert.notStrictEqual(ET.pipeFill(x.size, x.wires).state, 'nem');
   assert.strictEqual(ET.splitPipe(p, 'p1'), 0); assert.strictEqual(ET.splitPipe(p, 'nincs'), 0);
+});
+
+// ---- Beolvasott szoba (js/home-scan.js): kitalált minta, a RoomVector fájljainak szerkezetével ----
+const { scanFile, scanWall, scanHole, scanAttic } = require('./scan-sample.js');
+const lens = r => r.walls.map(w => [w.len, w.turn]);
+t('Beolvasás: tetőtéri szoba elforgatva: méretek, ajtó, ablak, belmagasság, ferde falak', () => {
+  for (const deg of [0, 17, 133, 290]) {
+    const { room: r, notes } = ET.readScan(scanAttic(deg), 'Tető'); assert.deepStrictEqual(notes, []); assert.strictEqual(r.name, 'Tető'); assert.strictEqual(r.height, 2600); assert.deepStrictEqual(lens(r), [[5000, 'jobb'], [3500, 'jobb'], [5000, 'jobb'], [3500, 'jobb']]);
+    const [a, b] = r.openings; assert.deepStrictEqual([a.type, r.walls.findIndex(w => w.id === a.wall), a.left, a.width, a.height, a.hinge, a.swing], ['ajto', 0, 700, 900, 2100, null, null]);
+    assert.deepStrictEqual([b.type, r.walls.findIndex(w => w.id === b.wall), b.left, b.width, b.height, b.sill], ['ablak', 1, 300, 1000, 1200, 900]);
+    assert.deepStrictEqual(r.tops.map(x => [r.walls.findIndex(w => w.id === x.wall), x.pts.map(q => [q.at, q.height])]), [[1, [[0, 2600], [1500, 2600], [3500, 800]]], [2, [[0, 800], [5000, 800]]], [3, [[0, 800], [2000, 2600], [3500, 2600]]]]);
+    const text = ET.slopeText(r); assert(/2\. fal: 0,80 m és 2,60 m között; 3\. fal: 0,80 m; 4\. fal/.test(text), text);
+    const back = opened({ rooms: [r] }).home.rooms[0]; assert.deepStrictEqual(back.tops, r.tops); const c = ET.copyRoom(r); assert.strictEqual(ET.slopeText(c), text); assert.strictEqual(c.tops[0].wall, c.walls[1].id);
+  }
+});
+t('Beolvasás: L alakú szoba beugró sarokkal, egyenes mennyezettel', () => {
+  const W = [[0, 0, 5, 0], [5, 0, 5, 2], [5, 2, 3, 2], [3, 2, 3, 4], [3, 4, 0, 4], [0, 4, 0, 0]].map((q, i) => scanWall('Wall' + i, q, 2.7)), { room: r, notes } = ET.readScan(scanFile(W.reverse()), 'L');
+  assert.deepStrictEqual(notes, []); assert.deepStrictEqual(lens(r), [[5000, 'jobb'], [2000, 'jobb'], [2000, 'bal'], [2000, 'jobb'], [3000, 'jobb'], [4000, 'jobb']]); assert.strictEqual(r.tops, undefined); assert.strictEqual(ET.slopeText(r), null);
+});
+t('Beolvasás: ami nem olvasható vagy nem derékszögű, arra érthető hiba jön; a kimaradt fal szóba kerül', () => {
+  assert.throws(() => ET.readScan(new ArrayBuffer(10), ''), /nem USDZ/); assert.throws(() => ET.readScan(scanFile([]), ''), /három fal/);
+  const sq = [[0, 0, 4, 0], [4, 0, 4, 3], [4, 3, 0, 3], [0, 3, 0, 0]]; assert.throws(() => ET.readScan(scanFile([[0, 0, 4, 0], [4, 0, 5, 3], [5, 3, 0, 3], [0, 3, 0, 0]].map((q, i) => scanWall('Wall' + i, q, 2.7))), ''), /ferde alaprajzú/);
+  const out = ET.readScan(scanFile(sq.concat([[1, 1.5, 2, 1.5]]).map((q, i) => scanWall('Wall' + i, q, 2.7))), ''); assert.strictEqual(out.room.walls.length, 4); assert(/1 falat nem/.test(out.notes[0]));
+});
+t('Beolvasás: két szoba a közös ajtónál fogva összeáll, a másik odafordul', () => {
+  const home = { rooms: [ET.readScan(scanAttic(0), 'A').room, ET.readScan(scanAttic(90), 'B').room], links: [] }, [a, b] = home.rooms; ET.linkDoors(home, a.openings[0].id, b.openings[0].id).thick = 100;
+  const lay = ET.homeLayout(home.rooms, home.links); assert.strictEqual(lay.doors[0].joined, true); assert.deepStrictEqual(lay.issues.filter(e => e.level === 'error'), []); assert.strictEqual((lay.rooms[1].rot - lay.rooms[0].rot + 4) % 4, 2);
 });
 
 console.log(n + ' lakásteszt rendben.');

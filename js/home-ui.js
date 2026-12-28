@@ -565,7 +565,7 @@
   }
   function addView() {
     var svg = function (d) { return '<svg viewBox="0 0 48 40" aria-hidden="true"><path d="' + d + '"/></svg>'; };
-    return { head: head('Új szoba', ''), body: '<div class="shapes"><button type="button" data-act="roomadd" data-shape="rect">' + svg('M5 6H43V34H5Z') + '<b>Téglalap</b><span>hossz, szélesség</span></button><button type="button" data-act="roomadd" data-shape="walls">' + svg('M5 4H43V22H27V36H5Z') + '<b>Más alakú</b><span>falanként</span></button></div>' };
+    return { head: head('Új szoba', ''), body: '<div class="shapes"><button type="button" data-act="roomadd" data-shape="rect">' + svg('M5 6H43V34H5Z') + '<b>Téglalap</b><span>hossz, szélesség</span></button><button type="button" data-act="roomadd" data-shape="walls">' + svg('M5 4H43V22H27V36H5Z') + '<b>Más alakú</b><span>falanként</span></button><button type="button" data-act="roomscan">' + svg('M5 13V5H14M34 5H43V13M43 27V35H34M14 35H5V27M14 14H34V26H14Z') + '<b>Beolvasás</b><span>iPados .usdz fájl</span></button></div>' };
   }
   function helpView() {
     return { head: head('Súgó', ''), body: '<ul class="help"><li><b>Szoba közepe:</b> koppintásra a szoba adatai.</li><li><b>Szoba, Falak:</b> a szobát húzással, a falakat sarokról sarokra koppintva rajzolod. A pontos méret utána beírható.</li><li><b>Kijelölés:</b> koppintásra az adatok; nyomva tartva a szoba, a fal, az ajtó és az ablak arrébb húzható. A kiválasztott szoba falain és az ajtó, ablak két végén lévő pont rögtön húzható. A falra koppintva új ajtó, ablak vagy átjáró.</li><li><b>Méretszám:</b> koppints a fal vagy a kiválasztott nyílás méretére, és írd át helyben. A 4,2 és a 420 ugyanaz.</li><li><b>Kis menü:</b> a kiválasztott elem mellett; a lap bezárása után is ott marad, amíg üres helyre nem koppintasz.</li><li><b>Mágnes:</b> a rajz a falakhoz és az 5 cm-es rácshoz igazodik. Kikapcsolva szabadon rajzolsz.</li><li><b>Két ujj:</b> nagyítás és mozgatás. Két ujjal koppintva visszavonás, hárommal újra. Gépen görgő és húzás.</li>' +
@@ -630,9 +630,26 @@
         item('roomname', 'edit', 'Átnevezés') + item('roomcopy', 'copy', 'Másolás') + (rect ? item('roommode', 'list', byWall ? 'Méretek téglalapként' : 'Méretek falanként') : '') + (others ? item('alignnew', 'link', 'Falhoz igazítás') : '') + item('roomdel', 'trash', 'Szoba törlése', 'danger')) +
         '<div class="hs-tabs" role="tablist"><button type="button" role="tab" data-act="roomtab" data-tab="walls" data-key="act:tab:walls" aria-selected="' + (!ops && !fts) + '">Falak</button><button type="button" role="tab" data-act="roomtab" data-tab="ops" data-key="act:tab:ops" aria-selected="' + ops + '">Ajtók, ablakok' + (r.openings.length ? ' · ' + r.openings.length : '') + (opBad ? '<em aria-label="hiányzó vagy hibás adat"></em>' : '') + '</button>' + (fits.length ? '<button type="button" role="tab" data-act="roomtab" data-tab="fits" data-key="act:tab:fits" aria-selected="' + fts + '">Szerelvények · ' + fits.length + '</button>' : '') + '</div>',
       body: fts ? '<div class="op-list">' + fits.map(function (f) { return fittingRow(p, r, f); }).join('') + '</div>' : ops ? '<div class="ops">' + (r.openings.length ? '<div class="op-list">' + r.openings.map(function (o) { return openingRow(r, o); }).join('') + '</div>' : '<p class="none">Ebben a szobában még nincs ajtó vagy ablak.</p>') + '<button type="button" class="btn" data-act="opadd">' + ui.ic('plus', 'sm') + ' Ajtó, ablak, átjáró</button></div>'
-        : (bad ? fixHTML(r, bad) : '') + badText(s) + size + lengthF(s, 'Belmagasság', 'room:height', r.height) + sameRow(s) + fitCard(p, r)
+        : (bad ? fixHTML(r, bad) : '') + badText(s) + size + lengthF(s, 'Belmagasság', 'room:height', r.height, r.tops ? { sub: 'a legmagasabb pontnál' } : null) + slopeHTML(r) + sameRow(s) + fitCard(p, r)
     };
   }
+  function slopeHTML(r) { var t = ET.slopeText(r); return t ? alerts([{ level: 'warn', text: t }]) : ''; }
+  // iPaddel beolvasott szobák (js/home-scan.js): fájlonként egy szoba, egy visszavonható lépésben. Az alaprajzon egymás mellé kerülnek, onnan húzhatók a helyükre
+  function scanFiles(files) {
+    var id = ui.plan().id; Promise.all(files.map(function (f) {
+      var name = f.name.normalize('NFC').replace(/\.[^.]*$/, '').trim();
+      return f.arrayBuffer().then(function (b) { return ET.readScan(b, name); }).catch(function (e) { return { error: name + ': ' + (e instanceof RangeError ? 'A fájl sérült.' : e.message) }; });
+    })).then(function (list) {
+      if (!ui.plan() || ui.plan().id !== id) return; var good = list.filter(function (x) { return x.room; }), text = list.map(function (x) { return x.error || x.notes.join(' '); }).filter(Boolean).join(' ');
+      if (good.length) {
+        ui.commitOp(function (p) { p.home = p.home || { rooms: [] }; good.forEach(function (x) { p.home.rooms.push(x.room); }); return { ok: true }; }); cam = null;
+        if (good.length === 1) openS({ kind: 'room', id: good[0].room.id }); else ui.closeSheet();
+        text = (good.length > 1 ? good.length + ' szoba beolvasva, húzd őket a helyükre.' : 'Szoba beolvasva, a méretek átírhatók.') + (text ? ' ' + text : '');
+      }
+      ui.toast(text, 8000);
+    });
+  }
+  document.getElementById('scan').addEventListener('change', function (e) { var l = Array.prototype.slice.call(e.target.files || []); e.target.value = ''; if (l.length) scanFiles(l); });
   // Egy nyílás a szoba lapján, a hibáival; megnyomva a lapja nyílik
   function openingRow(r, o) {
     var twin = ET.twinOf(ui.plan().home, o.id), bad = ET.openingIssues(r, o), level = bad.some(function (x) { return x.level === 'error'; }) ? 'error' : bad.length ? 'warn' : '';
@@ -1253,6 +1270,7 @@
       case 'todo3d': { var seen3 = todos(ui.plan())[Number(el.getAttribute('data-i'))]; ui.closeSheet(); show('3d'); if (seen3 && !root.Home3D.aim(seen3)) ui.toast('Ez még nem látszik 3D-ben, mert hiányzik a helye.'); break; }
       case 'todogo': todoGo(todos(ui.plan())[Number(el.getAttribute('data-i'))]); break;
       case 'roomnew': ui.openSheet({ kind: 'newroom' }); break;
+      case 'roomscan': document.getElementById('scan').click(); break;
       case 'more': s.menu = !s.menu; ui.render(); break;
       case 'room': openS({ kind: 'room', id: id }); break;
       case 'roomtab': s.tab = el.getAttribute('data-tab'); ui.render(); break;

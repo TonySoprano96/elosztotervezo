@@ -844,7 +844,18 @@ const HOME = { rooms: [
   for (const [label, device] of ALL) await t('szobák nézet, ' + label + ': összesít, soronként a méret vagy a hiányzó adat; a + Szoba alakot kérdez', device, 'lakas1f', async (h, page) => {
     await h.put(FLAT4()); await h.tab('Lakás'); await h.go('rooms'); assert.deepStrictEqual(await page.locator('.hm-sum > div').evaluateAll(l => l.map(e => e.textContent)), ['44,94 m²alapterület', '4szoba', '3 + 2ajtó + ablak']);
     assert.deepStrictEqual(await page.$$eval('.room', l => l.map(r => [...r.querySelectorAll('.tx > *, .v')].map(e => e.textContent).join(' | '))), ['Előszoba | 4,00 × 1,50 m | 6,00 m²', 'Nappali | L alakú, 6 fal | 19,50 m²', 'Fürdő | Hiányzik a belmagasság | 4,32 m²', 'Háló | 4,20 × 3,60 m | 15,12 m²']); await tidy(page, 'szobák');
-    await h.act('roomnew'); assert.deepStrictEqual(await page.locator('[data-act="roomadd"] b').allInnerTexts(), ['Téglalap', 'Más alakú']); await tidy(page, 'új szoba'); await h.act('close'); assert.strictEqual((await h.rooms()).length, 4); await h.add(0); assert.strictEqual((await h.rooms()).length, 5); await tidy(page, 'üres új szoba');
+    await h.act('roomnew'); assert.deepStrictEqual(await page.locator('[data-act="roomadd"] b').allInnerTexts(), ['Téglalap', 'Más alakú']); assert.strictEqual(await page.locator('[data-act="roomscan"] b').innerText(), 'Beolvasás'); await tidy(page, 'új szoba'); await h.act('close'); assert.strictEqual((await h.rooms()).length, 4); await h.add(0); assert.strictEqual((await h.rooms()).length, 5); await tidy(page, 'üres új szoba');
+  });
+
+  for (const [label, device] of [['telefon', PHONE], ['iPad', IPAD]]) await t('beolvasás, ' + label + ': több fájl egyszerre, egy visszavonás; hibás fájl csak szól', device, 'lakas1f', async (h, page) => {
+    const { scanAttic } = require('./scan-sample.js'), file = (name, b) => ({ name, mimeType: 'model/vnd.usdz+zip', buffer: Buffer.from(b) });
+    const pick = async list => { await h.act('roomnew'); const [c] = await Promise.all([page.waitForEvent('filechooser'), h.press(page.locator('[data-act="roomscan"]'))]); await c.setFiles(list); await page.waitForFunction(() => document.querySelector('#toast').classList.contains('on')); await h.settle(); };
+    await h.tab('Lakás'); await pick([file('rossz.usdz', 'nem az')]); assert(/rossz: Ez nem USDZ/.test(await page.locator('#toast').innerText())); assert.strictEqual((await h.rooms()).length, 0); await h.act('close');
+    await page.evaluate(() => document.querySelector('#toast').classList.remove('on')); await pick([file('Háló.usdz'.normalize('NFD'), scanAttic(17))]);
+    assert.deepStrictEqual((await h.rooms()).map(r => [r.name, r.height, r.walls[0][0], r.walls[1][0]]), [['Háló', 2600, 5000, 3500]]); assert(/Ferde mennyezet/.test(await page.locator('#sheet').innerText())); await tidy(page, 'beolvasott szoba'); await h.act('close');
+    await page.evaluate(() => document.querySelector('#toast').classList.remove('on')); await pick([file('A.usdz', scanAttic(0)), file('B.usdz', scanAttic(90))]); assert.strictEqual((await h.rooms()).length, 3); assert(/2 szoba beolvasva/.test(await page.locator('#toast').innerText()));
+    await h.act('undo'); assert.strictEqual((await h.rooms()).length, 1); await h.act('redo'); assert.strictEqual((await h.rooms()).length, 3);
+    assert.strictEqual(await page.locator('.home-plan').count(), 1); if (process.env.KEP) await page.screenshot({ path: process.env.KEP + '-' + label + '.png' });
   });
 
   await t('alaprajz, telefon: sötét módban a falak világosak, a szoba lapja és a diktálás is olvasható', { ...PHONE, colorScheme: 'dark' }, 'lakas1f', async (h, page) => {

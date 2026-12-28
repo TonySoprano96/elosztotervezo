@@ -7,7 +7,9 @@
             spare: a tervben átírt ráhagyás, % (ET.HOME_SPARE), wtype: a lakás vezetékeinek fajtája, az ET.WIRE_TYPES egyike – mindkettő csak akkor van, ha a felhasználó megadta
             fittings: [szerelvény], heights: { eszköz: a tervben átírt alapmagasság } – mindkettő csak akkor van, ha a felhasználó megadta
    szoba  = { id, name, height: belmagasság, level: szint (0 = földszint), walls: [fal], openings: [nyílás],
-              at: { x, y: az 1. fal eleje, rot: 0–3 negyedfordulat } a kézzel rajzolt helye az alaprajzon; hiányzik, ha nem rajzolták }
+              at: { x, y: az 1. fal eleje, rot: 0–3 negyedfordulat } a kézzel rajzolt helye az alaprajzon; hiányzik, ha nem rajzolták,
+              tops: [{ wall: a fal azonosítója, pts: [{ at: a fal bal sarkától, height: a padlótól }] }] a fal felső éle balról jobbra, csak beolvasott szobánál (js/home-scan.js),
+              azokról a falakról, amelyek nem végig a belmagasságig érnek (tetőtér); egyelőre csak a szoba lapja írja ki, a 3D és a csövezés nem számol vele }
    fal    = { id, len: hossz, turn: a fal végén lévő sarok iránya, 'jobb' vagy 'bal',
               valasz: 'válaszfal/szakasz', csak a szoba kettéosztásakor húzott válaszfalnál; a két oldalán lévő szobák falain ugyanaz (js/home-split.js) }
             A falak abban a sorrendben állnak, ahogy a szobából a falakra nézve balról jobbra körbeérünk (felülről nézve az
@@ -108,6 +110,10 @@
       return w;
     });
     r.openings = objects(r.openings); r.openings.forEach(function (o) { fixOpening(o, ids, walls); });
+    if (r.tops !== undefined) {
+      r.tops = objects(r.tops).filter(function (t) { t.wall = walls[text(t.wall)]; t.pts = objects(t.pts).filter(function (q) { q.at = whole(q.at, 0); q.height = whole(q.height, 0); return q.at !== null && q.height !== null; }); return t.wall && t.pts.length; });
+      if (!r.tops.length) delete r.tops;
+    }
     return walls;
   }
   function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
@@ -222,7 +228,7 @@
   ET.copyRoom = function (room) {
     var r = ET.util.clone(room), ids = Object.create(null);
     r.walls.forEach(function (w) { var id = uid(); ids[w.id] = id; w.id = id; delete w.valasz; });
-    r.openings.forEach(function (o) { delete o.id; o.wall = ids[o.wall] || null; });
+    r.openings.forEach(function (o) { delete o.id; o.wall = ids[o.wall] || null; }); (r.tops || []).forEach(function (t) { t.wall = ids[t.wall]; });
     delete r.id; delete r.at; if (r.name) r.name += ' (másolat)';
     fixRoom(r, Object.create(null)); return r;
   };
