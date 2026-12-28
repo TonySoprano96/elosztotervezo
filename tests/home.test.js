@@ -1638,6 +1638,24 @@ t('3D cső a végighúzott vonal szerint: a falakra áll, 90 fokban, reszkető k
   const e = ET.home3dRoute(h, m.lay, { a: L.id, b: d.id }, [], {}); assert(e.runs || e.text); assert.strictEqual(JSON.stringify(h), text, 'a terv érintetlen');
 });
 
+// Szilveszter képe, 2026-12-28: a konyha falán összevissza hurkolódó félkész cső
+t('3D félkész cső: a hurok és az oda-vissza rész kimarad; a vonalán visszafelé húzva odáig rövidül', () => {
+  const h = DRAG3(), text = JSON.stringify(h), m = ET.home3dHome(h, null), a = h.fittings.find(f => f.on === 'fal'), w = a.wall, W = h.rooms.find(r => r.id === a.room).walls.find(x => x.id === w).len, P = (at, height) => ({ room: a.room, wall: w, at, height }), run = l => [{ on: 'fal', pts: l.map(q => P(...q)) }], X = a.at, Z = a.height, S = X < W / 2 ? 1 : -1;
+  const clean = l => ET.pipeUntangle(h, m.lay, { a: a.id, b: null, runs: run(l) }), len = r => ET.pipeShape(h, { a: a.id, b: null, runs: r }, m.lay).legs.reduce((s, g) => s + Math.abs(g.from.x - g.to.x) + Math.abs(g.from.y - g.to.y) + Math.abs(g.from.z - g.to.z), 0), ends = r => { const q = r[r.length - 1].pts.slice(-1)[0]; return [q.at, q.height]; };
+  const straight = [[X, 2400], [X + S * 1500, 2400]]; assert.deepStrictEqual(clean(straight), run(straight), 'a jó cső nem változik');
+  let r = clean([[X, 2400], [X + S * 900, 2400], [X + S * 900, 2000], [X + S * 500, 2000], [X + S * 500, 2600], [X + S * 1500, 2600]]); assert.deepStrictEqual(ends(r), [X + S * 1500, 2600]); assert.strictEqual(len(r), 2600 - Z + 1500, 'hurok: ' + JSON.stringify(r));
+  r = clean([[X, 2400], [X + S * 1500, 2400], [X + S * 700, 2400]]); assert.deepStrictEqual(ends(r), [X + S * 700, 2400]); assert.strictEqual(len(r), 2400 - Z + 700, 'oda-vissza: ' + JSON.stringify(r));
+  // huszonöt találomra koppintott pont: nem marad benne önmagát keresztező rész
+  let n = 7; const rnd = k => (n = (n * 1103515245 + 12345) % 2147483648) % k, l = [[X, 2400]]; for (let i = 0; i < 25; i++) { const q = l[l.length - 1]; l.push(i % 2 ? [q[0], 300 + 10 * rnd(220)] : [100 + 10 * rnd((W - 200) / 10), q[1]]); }
+  r = clean(l); assert.deepStrictEqual(ends(r), l[l.length - 1]); const L = ET.pipeShape(h, { a: a.id, b: null, runs: r }, m.lay).legs; assert(L.length <= 12, L.length + ' szakasz');
+  assert.deepStrictEqual(ET.pipeUntangle(h, m.lay, { a: a.id, b: null, runs: r }), r, 'másodszorra már nem változik');
+  // rövidítés: a vonal a cső végén indul, és rajta megy visszafelé
+  const s = m.lay.rooms.find(x => x.id === a.room) || {}, side = ET.wallSides(m.lay).find(x => x.id === w), at3 = (u, z) => { const v = side.start + side.step * u; return side.axis === 'x' ? [v, side.at, z] : [side.at, v, z]; };
+  const c = ET.home3dCamera(m.box, { yaw: -.45, pit: .6, zoom: 1.5, pan: [0, 0] }, 1194, 700), line = (p, q) => Array.from({ length: 21 }, (x, i) => ET.home3dSpot(c, at3(p[0] + (q[0] - p[0]) * i / 20, p[1] + (q[1] - p[1]) * i / 20)));
+  r = ET.home3dTrim(h, m.lay, c, { a: a.id, runs: run(straight) }, line([X + S * 1500, 2400], [X + S * 600, 2400])); assert(r && !r.same); assert(Math.abs(ends(r.runs)[0] - (X + S * 600)) <= 20, JSON.stringify(r)); assert.strictEqual(ends(r.runs)[1], 2400); assert(s);
+  assert.strictEqual(ET.home3dTrim(h, m.lay, c, { a: a.id, runs: run(straight) }, line([X + S * 1500, 600], [X + S * 600, 600])), null, 'mellette nem rövidít'); assert.strictEqual(JSON.stringify(h), text, 'a terv érintetlen');
+});
+
 t('3D fal, szoba, belmagasság: a fal a szomszéddal és az elemeivel mozog, a kész méretekhez igazodik; a szoba odébb húzható; a magasság a többihez igazodik', () => {
   const h = DRAG3(); Object.assign(h.rooms[1], { height: 2500 }); const text = JSON.stringify(h), m = ET.home3dHome(h, null), c = ET.home3dCamera(m.box, { yaw: -.45, pit: .95, zoom: 1, pan: [0, 0] }, 1194, 700), room = (r, id) => r.home.rooms.find(x => x.id === id), lens = r => r.walls.map(w => w.len);
   const pull = (part, id, wall, p, q, snap = true, cam = c) => { const g = ET.home3dGrabRoom(m, h, cam, { part, room: id, wall }, { x: p[0], y: p[1], z: p[2] }); return ET.home3dAimRoom(g, ...ET.home3dSpot(cam, q), snap); };

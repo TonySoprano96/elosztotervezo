@@ -152,7 +152,7 @@
     saveProject(); scheduleRender();
     return res;
   }
-  function undo() { typingKey = null; if (!hist.length) return; fut.push(JSON.stringify(P)); P = JSON.parse(hist.pop()); saveProject(); if (sel && !ET.find(P, sel)) sel = null; if (sheet && sheet.id && !shown(sheet.id)) closeSheet(); scheduleRender(); toast('Visszavonva'); }
+  function undo() { if (window.Home3DEdit && Home3DEdit.back()) return; typingKey = null; if (!hist.length) return; fut.push(JSON.stringify(P)); P = JSON.parse(hist.pop()); saveProject(); if (sel && !ET.find(P, sel)) sel = null; if (sheet && sheet.id && !shown(sheet.id)) closeSheet(); scheduleRender(); toast('Visszavonva'); }
   function redo() { typingKey = null; if (!fut.length) return; hist.push(JSON.stringify(P)); P = JSON.parse(fut.pop()); saveProject(); if (sheet && sheet.id && !shown(sheet.id)) closeSheet(); scheduleRender(); }
   // Két ujjal koppintva visszavonás, hárommal újra
   function tapStep(back) {

@@ -3,7 +3,9 @@
    ET.home3dStroke(modell, home, kamera, vonal: [[sx, sy], …], { a, b: a két szerelvény azonosítója, b lehet null }) → { vias: [{ on, room, wall, at, height } vagy { on, room, x, y }] }
      A vonalat a falakra illeszti: egy fal a lábánál, a csövezés magasságában vagy a felületén is végighúzható, a képen a legközelebbi számít. Ami minden faltól messze van, a födémben (ha a cső egyik vége
      a mennyezeten van), különben az aljzatban megy.
-   ET.home3dRoute(home, elrendezés, { a, b }, vias, { straight }) → { runs }, vagy { text }: a cső a pontokon át, 90 fokban, a falban a csövezés magasságában. Ami pont nélkül is ugyanarra megy, abból a pont kimarad. */
+   ET.home3dRoute(home, elrendezés, { a, b }, vias, { straight }) → { runs }, vagy { text }: a cső a pontokon át, 90 fokban, a falban a csövezés magasságában. Ami pont nélkül is ugyanarra megy, abból a pont kimarad.
+   ET.pipeUntangle(home, elrendezés, { a, b, runs }) → runs: hurok és oda-vissza menő rész nélkül: ahol a cső egy falon vagy felületen önmagát keresztezi vagy visszafordul, a köztes rész kimarad (a szobát körbejáró út marad).
+   ET.home3dTrim(home, elrendezés, kamera, { a, runs }, vonal) → null, vagy { runs, from }: a félkész csövön kezdődő vonal odáig rövidíti a csövet, ahol elhagyja (from: a vonal ettől a pontjától megy új irányba). */
 (function (root) {
   'use strict';
   var ET = root.ET, FAR = 34, STEP = 12, SHORT = 250; // képpont: ennél messzebb a vonal már nem a falé; ilyen sűrűn nézi; mm: ennél rövidebb érintés nem számít
@@ -109,6 +111,62 @@
     if (!A) return { text: 'Ez a szerelvény már nincs a tervben.' }; base = build(vias); if (base.text) { bad = base.text; for (i = 0; i < vias.length && base.text; i++) { l = vias.slice(); l.splice(i, 1); base = build(l); if (!base.text) vias = l; } if (base.text) return { text: bad }; }
     l = vias.slice(); r = shape(base.runs); for (i = B ? l.length - 1 : l.length - 2; i >= 0; i--) { var less = l.slice(), q, s; less.splice(i, 1); q = build(less); if (q.text) continue; s = shape(q.runs); if (s.known <= r.known + 60 && s.issues.length <= r.issues.length && near(r.legs, s.legs) && near(s.legs, r.legs)) { l = less; base = q; r = s; } }
     return { runs: tidy(home, base.runs, shape), vias: l };
+  };
+  // A cső megállói sorban, a futásuk számával; a leg(i) az i. és a következő megálló közti rész, ha egy falon vagy egy felületen megy: { on, wall, p, q: [u, v] }
+  function chain(home, lay, d) {
+    var A = ET.fittingById(home, d.a), B = d.b ? ET.fittingById(home, d.b) : null, S = [{ q: A, on: A.on, r: -1 }], last = d.runs.length - 1;
+    d.runs.forEach(function (g, r) { g.pts.forEach(function (q) { S.push({ q: q, on: g.on, r: r }); }); }); if (B && last >= 0) S.push({ q: B, on: B.on, r: last, end: true });
+    function uv(x, on) { var p; if (x.on !== on) return null; if (on === 'fal') return num(x.q.at) && num(x.q.height) ? [x.q.at, x.q.height] : null; p = ET.pipeSpot(lay, x.q); return p && [p.x, p.y]; }
+    function leg(i) {
+      var a = S[i], b = S[i + 1], on = b && d.runs[b.r].on, p, q; if (!b || b.r - a.r > 1 || on === 'fal' && a.q.wall !== b.q.wall || !(p = uv(a, on)) || !(q = uv(b, on))) return null;
+      return Math.abs(p[0] - q[0]) <= 10 || Math.abs(p[1] - q[1]) <= 10 ? { on: on, wall: on === 'fal' ? b.q.wall : null, room: b.q.room, p: p, q: q } : null;
+    }
+    return { S: S, leg: leg };
+  }
+  // A megállók 1–i része, utána az X az r futásban, aztán a t. megállótól a többi
+  function splice(d, S, i, X, r, t) {
+    var runs = [], tail = t < S.length ? S[t].r : -1; d.runs.forEach(function (g, k) {
+      var pts = S.filter(function (x, n) { return x.r === k && n > 0 && !x.end && (n <= i || n >= t); }).map(function (x) { return x.q; }), head = S.filter(function (x, n) { return x.r === k && n > 0 && n <= i; }).length; if (X && k === r) pts.splice(head, 0, X);
+      if (k > r && (tail < 0 || k < tail)) return; var l = runs[runs.length - 1]; if (l && l.on === g.on && k > r) l.pts = l.pts.concat(pts); else runs.push({ on: g.on, pts: pts });
+    });
+    if (!d.b) while (runs.length && !runs[runs.length - 1].pts.length) runs.pop(); return runs;
+  }
+  function spotAt(home, lay, g, u, v) { if (g.on === 'fal') return { room: g.room, wall: g.wall, at: Math.round(u), height: Math.round(v) }; var r = ET.aimPipe(home, lay, g.on, { x: u, y: v }, { snap: false, tol: 0, reach: 300, near: [] }); return r && r.place; }
+  function meet(g, h) { // hol találkozik két rész: [u, v] a g-n, vagy null
+    var a = Math.abs(g.p[0] - g.q[0]) > Math.abs(g.p[1] - g.q[1]) ? 0 : 1, c = Math.abs(h.p[0] - h.q[0]) > Math.abs(h.p[1] - h.q[1]) ? 0 : 1, o = 1 - a, lo = Math.min(g.p[a], g.q[a]), hi = Math.max(g.p[a], g.q[a]), l = Math.min(h.p[c], h.q[c]), k = Math.max(h.p[c], h.q[c]), x = [];
+    if (a === c) { if (Math.abs(g.p[o] - h.p[o]) > 10 || k < lo || l > hi) return null; x[a] = clamp(h.q[a], lo, hi); x[o] = g.p[o]; return x; }
+    if (h.p[a] < lo || h.p[a] > hi || g.p[o] < l || g.p[o] > k) return null; x[a] = h.p[a]; x[o] = g.p[o]; return x;
+  }
+  // A hurok legfeljebb két falat érint; amelyik a szobát járja körbe, azt szándékosan rajzolták
+  function local(S, i, j) { var on = {}; S.slice(i, j + 2).forEach(function (x) { on[x.on === 'fal' ? x.q.wall : x.on] = 1; }); return Object.keys(on).length <= 2; }
+  ET.pipeUntangle = function (home, lay, d) {
+    var runs = ET.util.clone(d.runs), n, i, j, c, G, X, m, done, a, b, any = false; if (!ET.fittingById(home, d.a)) return runs;
+    for (n = 0; n < 300; n++) {
+      d = { a: d.a, b: d.b, runs: runs }; c = chain(home, lay, d); G = c.S.map(function (x, k) { return c.leg(k); }); done = true;
+      for (i = 0; i < G.length && done; i++) {
+        if (!G[i]) continue; a = [G[i].q[0] - G[i].p[0], G[i].q[1] - G[i].p[1]];
+        if (!a[0] && !a[1] && !c.S[i + 1].end) { runs = splice(d, c.S, i, null, c.S[i + 1].r, i + 2); done = false; break; } // kétszer ugyanott
+        for (j = G.length - 1; j > i; j--) {
+          if (!G[j] || G[j].on !== G[i].on || G[j].wall !== G[i].wall) continue; b = [G[j].q[0] - G[j].p[0], G[j].q[1] - G[j].p[1]];
+          if (j === i + 1) { if (!(a[0] * b[0] + a[1] * b[1] < 0 && Math.abs(a[0] * b[1] - a[1] * b[0]) <= 10 * Math.max(Math.abs(a[0]), Math.abs(a[1])))) continue; runs = splice(d, c.S, i, null, c.S[i + 1].r, i + 2); done = false; break; } // visszafordul
+          m = local(c.S, i, j) && meet(G[i], G[j]); X = m && spotAt(home, lay, G[i], m[0], m[1]); if (!X) continue; runs = splice(d, c.S, i, X, c.S[i + 1].r, j + 1); done = false; break; // hurok
+        }
+      }
+      if (done) break; any = true;
+    }
+    return any ? tidy(home, runs, function (l) { return ET.pipeShape(home, { a: d.a, b: d.b || null, runs: l }, lay); }) : runs;
+  };
+
+  var HUG = 24; // képpont: ennyire a félkész cső mellett a vonal még azon megy
+  ET.home3dTrim = function (home, lay, cam, d, line) {
+    var c = d.runs.length ? chain(home, lay, { a: d.a, b: null, runs: d.runs }) : null, sides = ET.wallSides(lay), P, k = -1, best = null, i, j, g, s, p, X, t; if (!c) return null;
+    P = c.S.map(function (x) { var q = ET.pipeSpot(lay, Object.assign({}, x.q, { on: x.on })), h = x.on === 'fal' ? x.q.height : x.on === 'aljzat' ? 0 : roomOf(home, x.q.room).height; return q && num(h) ? [q.x, q.y, h] : null; });
+    function near(e) { var r = null; for (var n = 0; n + 1 < P.length; n++) { var a = P[n] && ET.home3dSpot(cam, P[n]), b = P[n + 1] && ET.home3dSpot(cam, P[n + 1]), l, u, m; if (!a || !b) continue; l = Math.pow(b[0] - a[0], 2) + Math.pow(b[1] - a[1], 2); u = l ? clamp(((e[0] - a[0]) * (b[0] - a[0]) + (e[1] - a[1]) * (b[1] - a[1])) / l, 0, 1) : 0; m = Math.hypot(a[0] + (b[0] - a[0]) * u - e[0], a[1] + (b[1] - a[1]) * u - e[1]); if (m <= HUG && (!r || m <= r.d)) r = { d: m, n: n, u: u }; } return r; }
+    for (i = 0; i < line.length; i++) { g = near(line[i]); if (!g) break; best = g; k = i; } if (!best) return null;
+    i = best.n; g = c.S[i + 1]; p = [0, 1, 2].map(function (n) { return P[i][n] + (P[i + 1][n] - P[i][n]) * best.u; }); t = Math.hypot(P[i + 1][0] - p[0], P[i + 1][1] - p[1], P[i + 1][2] - p[2]); if (i === P.length - 2 && t < 100) return { runs: d.runs, from: k, same: true };
+    if (!i && Math.hypot(P[0][0] - p[0], P[0][1] - p[1], P[0][2] - p[2]) < 100) return { runs: [], from: k };
+    if (g.on === 'fal') { s = sides.filter(function (x) { return x.id === g.q.wall; })[0]; X = { room: g.q.room, wall: g.q.wall, at: Math.round(clamp(((s.axis === 'x' ? p[0] : p[1]) - s.start) * s.step, 0, s.hi - s.lo) / 10) * 10, height: Math.round(p[2] / 10) * 10 }; } else X = spotAt(home, lay, { on: g.on }, p[0], p[1]);
+    return X ? { runs: ET.pipeUntangle(home, lay, { a: d.a, b: null, runs: splice({ runs: d.runs }, c.S, i, X, g.r, c.S.length) }), from: k } : null;
   };
   // Az egyenes szakasz közepén maradt pontok kimaradnak
   function tidy(home, runs, shape) {

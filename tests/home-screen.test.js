@@ -2179,6 +2179,28 @@ const HOME = { rooms: [
   });
 
   // Szilveszter, 2026-12-28: a cső útja a vonal szerint; összekötés után is átvezethető, a szakaszai húzhatók
+  for (const [label, device] of [['fekvő iPad', PRO3], ['telefon', PHONE]]) await t('3D félkész cső, ' + label + ': firkálva sem hurkolódik, a rákoppintás nem ad hozzá, visszahúzva rövidül, Törlés és Elvetés gombbal eldobható, a terv nem változik', device, 'lakas1f', async (h, page) => {
+    const g = await edit3(h, page, true), c = await pencil(page), was = await h.plan(), say = () => page.locator('.h3-draw:visible p').innerText(), btn = k => page.locator('.h3-draw:visible [data-h3d="' + k + '"]'), len = async () => { const x = /Eddig ([\d,]+) m/.exec(await say()); return x ? parseFloat(x[1].replace(',', '.')) : 0; }, path = () => page.locator('.h3-plan').getAttribute('d'), legs = async () => ((await path()) || '').split('M').length - 1;
+    await page.locator('.chip[data-room="a"]').tap(); await g.settle(); await page.locator('[data-h3="pipe"]').tap(); await g.settle(); assert(await btn('end').isVisible()); assert(!await btn('drop').isVisible());
+    const D = await page.evaluate(() => { const f = Home3D.view().model.fittings.find(x => x.id === 'd'); return [f.x, f.y, f.z]; }), wall = (y, z) => [0, y, z];
+    const stroke = async pts => { const l = []; for (const p of pts) l.push(await g.spot(...p)); await c.down('toll', l[0]); for (const q of l.slice(1)) await c.to('toll', q, 6); await c.up('toll'); await g.settle(); };
+    // firkáló vonal a hátsó falon, hurkokkal
+    const scrib = [D, [60, 0, 1200]]; for (let i = 0; i < 14; i++) scrib.push(wall(500 + i * 170 + (i % 2 ? 500 : 0), 700 + (i * 7 % 5) * 280)); scrib.push(wall(3000, 700)); await stroke(scrib);
+    assert(/^Félkész cső/.test(await say()), await say()); assert(/addig nem kerül a tervbe/.test(await say())); assert(await legs() <= 6, await legs() + ' szakasz a firkából: ' + await path()); assert(!await btn('end').isVisible(), 'félkész csőnél nincs Kész'); assert(await btn('drop').isVisible()); assert.deepStrictEqual(await h.plan(), was);
+    const box = await btn('drop').boundingBox(), vp = page.viewportSize(); assert(box.height >= 44 && box.x >= 0 && box.x + box.width <= vp.width, JSON.stringify(box));
+    // a félkész csőre koppintva nem lesz hosszabb
+    const end = async () => page.evaluate(() => { const l = document.querySelector('.h3-plan').getAttribute('d').split('M').filter(Boolean).map(s => s.match(/-?[\d.]+/g).map(Number)), q = l[l.length - 1], b = document.querySelector('.h3-view canvas').getBoundingClientRect(); return [b.left + (q[0] + q[2]) / 2, b.top + (q[1] + q[3]) / 2]; }); // az utolsó szakasz közepe
+    const full = await len(), d0 = await path(), E = await end(); for (let i = 0; i < 4; i++) { await c.tap('toll', [E[0] + i, E[1] - i]); await g.settle(); } assert.strictEqual(await path(), d0, 'koppintás a félkész csövön'); assert(/rövidül/.test(await say()), await say());
+    // toll után az ujj koppintása sem rajzol
+    await c.rest(); await c.tap('ujj', await g.spot(3500, 2500, 0)); await g.settle(); assert.strictEqual(await path(), d0, 'ujj a toll után'); await c.rest(); await page.screenshot({ path: '/tmp/felkesz-' + (device === PHONE ? 'telefon' : 'ipad') + '.png' });
+    // a vonalán visszafelé húzva rövidül
+    const back = await page.evaluate(() => { const l = document.querySelector('.h3-plan').getAttribute('d').split('M').filter(Boolean).map(s => s.match(/-?[\d.]+/g).map(Number)), q = l[l.length - 1], b = document.querySelector('.h3-view canvas').getBoundingClientRect(); return [[b.left + q[2], b.top + q[3]], [b.left + (q[0] + q[2]) / 2, b.top + (q[1] + q[3]) / 2]]; });
+    await c.down('toll', back[0]); await c.to('toll', back[1], 8); await c.up('toll'); await g.settle(); const cut = await len(); assert(cut < full && cut > 0, full + ' → ' + cut); assert(await legs() <= 6);
+    await btn('back').tap(); await g.settle(); assert.strictEqual(await path(), d0, 'a Vissza az utolsó lépést veszi vissza');
+    // eldobás: a sávból, aztán a cső végén lévő kis menüből
+    await btn('drop').tap(); await g.settle(); assert.strictEqual(await path(), ''); assert(await btn('end').isVisible()); assert(/^Egy szerelvénytől/.test(await say()), await say());
+    await c.rest(); await stroke(scrib.slice(0, 5)); assert(/^Félkész/.test(await say()), await say()); assert(!await page.locator('.h3-over .hd-menu').isVisible(), 'a menü nem takar, amíg nem koppint rá'); await c.rest(); await c.tap('ujj', await end()); await g.settle(); await page.locator('.h3-over .hd-menu [data-h3d="drop"]').tap(); await g.settle(); assert.strictEqual(await path(), ''); await btn('end').tap(); await g.settle(); assert.deepStrictEqual(await h.plan(), was, 'a terv nem változott');
+  });
   for (const [label, device] of [['fekvő iPad', PRO3], ['telefon', PHONE]]) await t('3D cső útja, ' + label + ': tollal végighúzva arra megy; a kész cső kijelölve marad, új vonallal átvezethető, a köröknél húzható; ujjal is rajzolható; minden egy visszavonás', device, 'lakas1f', async (h, page) => {
     const g = await edit3(h, page, true), c = await pencil(page), was = await h.plan(), pipes = async () => (await h.plan()).home.pipes, say = () => page.locator('.h3-draw:visible p').innerText(), n = was.home.pipes.length;
     const place = id => page.evaluate(id => { const f = Home3D.view().model.fittings.find(x => x.id === id); return [f.x, f.y, f.z]; }, id), walls = p => [...new Set(p.runs.filter(r => r.on === 'fal').flatMap(r => r.pts.map(q => q.wall)))];
