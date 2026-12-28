@@ -1256,7 +1256,7 @@ const takesFeed = d => d.type !== 'vakfedel' && d.type !== 'npeblokk' && !(d.typ
       await h.press(page.getByRole('button', { name: '3F', exact: true })); await h.settle(); await goTab(h, page, 'szekreny');
       assert.deepStrictEqual(await poles(page), L3F);
       await h.press(page.locator('.chip[data-type="fi"]')); await h.settle();
-      const now = (await h.rows()).flat(); assert.deepStrictEqual(now.map(d => [d.type, d.params.pole, d.feed]), [['fokapocs', 'L1', null], ['fokapocs', 'L2', null], ['fokapocs', 'L3', null], ['fokapocs', 'N', null], ['fokapocs', 'PE', null], ['fi', undefined, null]]); assert.deepStrictEqual(await wiresOf(page), []); await checkWires(h, page);
+      const now = (await h.rows()).flat(); assert.deepStrictEqual(now.map(d => [d.type, d.params.pole, d.feed]), [['fokapocs', 'L1', null], ['fokapocs', 'L2', null], ['fokapocs', 'L3', null], ['fokapocs', 'N', null], ['fokapocs', 'PE', null], ['fi', undefined, null], ['spd', undefined, null]]); assert.deepStrictEqual(await wiresOf(page), []); await checkWires(h, page);
     });
   }
 
@@ -1564,7 +1564,10 @@ placed: ends.every(t => pts.some(d => d.key === t.key && t.x > d.b.left && t.x <
     let p = await plan();
     assert.deepStrictEqual([p.meta.customer, p.meta.address, p.meta.supply, p.meta.mainFuse, p.meta.simultaneity, p.cabinet.rows, p.cabinet.modules], ['Próba Péter', 'Minta utca 1.', '3F', 25, 0.5, 3, 12]);
     await h.press(page.getByRole('link', { name: 'Tovább a szekrényhez' })); await page.waitForSelector('.dev');
-    assert.deepStrictEqual((await h.rows()).map(r => r.map(d => [d.type, d.params.ph, d.params.pole, d.feed])), [['L1', 'L2', 'L3', 'N', 'PE'].map(x => ['fokapocs', '3F', x, null]), [], []]);
+    assert.deepStrictEqual((await h.rows()).map(r => r.map(d => [d.type, d.params.ph, d.params.pole, d.feed])), [['L1', 'L2', 'L3', 'N', 'PE'].map(x => ['fokapocs', '3F', x, null]), [['spd', undefined, undefined, null]], []]);
+    // a túlfeszültség-levezető alapból benne van, a betápot követi, és törölhető; törlés után nem kerül vissza
+    const spd = (await h.rows())[1][0]; assert.strictEqual(spd.params.poles, '3P+N'); await h.tap(spd.id); await h.press(h.btn('Törlés')); await h.settle();
+    assert.deepStrictEqual((await h.rows()).map(r => r.length), [5, 0, 0]); assert.strictEqual((await plan()).meta.noSpd, true);
     const blocks = (await h.ids())[0], block = blocks[0];
 
     // 2. készülékek hozzáadása: vezeték nélkül kerülnek be
@@ -1887,8 +1890,8 @@ placed: ends.every(t => pts.some(d => d.key === t.key && t.x > d.b.left && t.x <
       await h.press(page.getByRole('button', { name: supply, exact: true })); await h.settle(); await h.press(page.locator('[data-key="meta.earthing"][data-val="' + mode + '"]')); await h.settle();
       await page.selectOption('[data-key="cab.rows"]', '4'); await h.settle(); let p = await plan();
       assert.deepStrictEqual([p.meta.customer, p.meta.supply, p.meta.earthing, p.cabinet.rows, p.cabinet.modules, p.wires, p.bars || []], ['Próba Péter', supply, mode, 4, 12, [], []]);
-      await tab('Szekrény'); await page.waitForSelector('.dev'); assert.deepStrictEqual((await h.rows()).map(r => r.map(d => [d.type, d.params.pole, d.pos])), [poles.map((x, i) => ['fokapocs', x, 2 * i]), [], [], []]);
-      const K = Object.fromEntries((await devs()).map(d => [d.params.pole, d.id]));
+      await tab('Szekrény'); await page.waitForSelector('.dev'); assert.deepStrictEqual((await h.rows()).map(r => r.map(d => [d.type, d.params.pole, d.pos])), three ? [poles.map((x, i) => ['fokapocs', x, 2 * i]), [['spd', undefined, 0]], [], []] : [poles.map((x, i) => ['fokapocs', x, 2 * i]).concat([['spd', undefined, 6]]), [], [], []]); // a levezető alapból benne van
+      const spd = (await devs()).find(d => d.type === 'spd').id, K = Object.fromEntries((await devs()).filter(d => d.type === 'fokapocs').map(d => [d.params.pole, d.id]));
 
       // 2. készülékek hozzáadása, és mind a saját helyére: soronként ujjal húzva, a soron belül a gombokkal is; közben üres helyek maradnak
       const add = async (kind, set = {}) => { const old = (await h.ids()).flat(); await h.press(page.locator('.chip[data-act="addmenu"]')); await h.press(page.locator('.type[data-type="' + kind + '"]')); await h.settle(); const d = (await devs()).find(x => !old.includes(x.id)); assert.strictEqual(d.type, kind); assert.strictEqual(d.feed, null); if (Object.keys(set).length) { if (!(await h.open())) await h.tap(d.id); for (const k in set) { const x = field(k); if (await x.evaluate(e => e.tagName) === 'SELECT') { await x.selectOption(set[k]); await h.settle(); } else await type(x, set[k]); } } if (await h.open()) await h.close(); return d.id; };
@@ -1900,7 +1903,6 @@ placed: ends.every(t => pts.some(d => d.key === t.key && t.x > d.b.left && t.x <
         }
         await h.tap(id); for (let [, c] = await where(id), n = 0; c !== col; [, c] = await where(id)) { assert(n++ < 24); await h.press(h.btn(c < col ? 'Mozgatás jobbra' : 'Mozgatás balra')); await h.settle(); } await h.close(); assert.deepStrictEqual(await where(id), [row, col]);
       };
-      const spd = await add('spd');
       const fi1 = await add('fi', { 'params.poles': three ? '4P' : '2P' }); await place(fi1, 2, 1); await place(spd, 1, 2); const w = three ? 4 : 2;
       const c = []; for (const [i, name] of ['Nappali', 'Konyha', 'Fürdő'].entries()) { c.push(await add('mcb', { 'circuit.name': name, 'circuit.length': '12', ...(three ? { 'circuit.phase': Ls[i] } : {}) })); await place(c[i], 2, 1 + w + i); }
       const fi2 = await add('fi', { 'params.poles': '2P' }); await place(fi2, 3, 3); const lamp = await add('mcb', { 'circuit.ctype': 'vilagitas', 'circuit.name': 'Lámpák', 'circuit.length': '15', ...(three ? { 'circuit.phase': 'L2' } : {}) }); await place(lamp, 3, 9);

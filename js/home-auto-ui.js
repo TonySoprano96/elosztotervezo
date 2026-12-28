@@ -106,7 +106,7 @@
   function ringText(a) {
     var count = {}, old = ET.circuits(ui.plan()).map(function (c) { return c.dev.id; }); if (!wires) return '';
     ET.circuits(a.plan).forEach(function (c) { var k = c.dev.params.char + c.dev.params.In; if (old.indexOf(c.dev.id) < 0) count[k] = (count[k] || 0) + 1; });
-    return '<span>' + (a.rings ? a.rings + ' új kör (' + Object.keys(count).map(function (k) { return count[k] + ' × ' + k; }).join(', ') + '), a kismegszakítók a szekrénybe kerülnek. ' : '') + (a.joined ? a.joined + ' szerelvény kap kört. ' : '') + (a.filled ? a.filled + ' korábbi, üres csőbe is kerül vezeték. ' : '') + '</span>' + (a.grew ? '<span>A szekrény nagyobb lesz: ' + esc(a.grew) + '.</span>' : '');
+    return '<span>' + (a.rings ? a.rings + ' új kör (' + Object.keys(count).map(function (k) { return count[k] + ' × ' + k; }).join(', ') + '), a kismegszakítók a szekrénybe kerülnek. ' : '') + (a.spd ? 'A hiányzó túlfeszültség-levezető is bekerül a szekrénybe. ' : '') + (a.joined ? a.joined + ' szerelvény kap kört. ' : '') + (a.filled ? a.filled + ' korábbi, üres csőbe is kerül vezeték. ' : '') + '</span>' + (a.grew ? '<span>A szekrény nagyobb lesz: ' + esc(a.grew) + '.</span>' : '');
   }
   var MODES = [{ v: 'uj', t: 'Új' }, { v: 'fel', t: 'Felújítás' }], BOXES = [{ v: 'szoba', t: 'Egy szobára' }, { v: 'ag', t: 'Egy ágra' }, { v: 'kor', t: 'Egy körre' }];
   function set(key, v) { opt[key] = v; ui.store.set('et.auto', Object.assign({ v: 7 }, opt)); ui.render(); }

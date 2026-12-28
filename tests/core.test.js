@@ -722,7 +722,7 @@ t('Főelosztó kapocs: 1F-nél 3, 3F-nél 5 külön készülék, egyenként 2 mo
 
 t('Főelosztó kapocs: az új terv és a sablonok kapocs, FI-relék sorrendje; vezeték nélkül indulnak, bekötve hibajelzés nélkül', () => {
   const blank = ET.newProject(S, ET.NEW_PLAN);
-  assert.deepStrictEqual(types(blank), [['fokapocs', 'fokapocs', 'fokapocs'], []]); assert.deepStrictEqual(names(blank), P1);
+  assert.deepStrictEqual(types(blank), [['fokapocs', 'fokapocs', 'fokapocs', 'spd'], []]); assert.deepStrictEqual(names(blank), P1);
   assert.deepStrictEqual(ET.terminalBlocks(blank).map(d => d.feed), [null, null, null]); assert.deepStrictEqual(blank.wires, []);
   [['fi', 'fokapcsolo'], ['kombi', 'mcb']].forEach(([a, b]) => {
     const x = ET.newDevice(a, S, '1F'), y = ET.newDevice(b, S, '1F');
@@ -736,6 +736,18 @@ t('Főelosztó kapocs: az új terv és a sablonok kapocs, FI-relék sorrendje; v
     const res = ET.analyze(p, S);
     assert.deepStrictEqual(res.issues, []); assert(res.stats.reservePct >= S.rules.reserve);
   });
+});
+
+t('Túlfeszültség-levezető: új tervben alapból benne van; a betáp váltását követi; törlés után nem kerül vissza', () => {
+  const p = ET.newProject(S, ET.NEW_PLAN), spd = () => ET.allDevices(p).filter(d => d.type === 'spd'), id = spd()[0].id, start = JSON.stringify(p);
+  assert.deepStrictEqual([spd().length, spd()[0].params.poles, spd()[0].pos, ET.needsSpd(p)], [1, '1P+N', 6, false]); assert(!titles(p).includes('Nincs túlfeszültség-védelem'));
+  // 12 modulos sorban a 3F levezető a kapcsok mellett már nem fér el: a második sorba kerül
+  assert.deepStrictEqual(ET.setSupply(p, '3F').over, []); checkPlaces(p); let f = ET.find(p, id); assert.deepStrictEqual([f.r, f.dev.params.poles], [1, '3P+N']); ET.setSupply(p, '1F'); checkPlaces(p); assert.strictEqual(ET.find(p, id).dev.params.poles, '1P+N');
+  // a konkrét gyártmány és a bekötött levezető marad, a vezetéke is
+  const q = JSON.parse(start); ET.find(q, id).dev.article = 'X1'; ET.setSupply(q, '3F'); assert.strictEqual(ET.find(q, id).dev.params.poles, '1P+N');
+  const w = JSON.parse(start); assert(ET.connect(w, { dev: ET.terminalBlocks(w)[0].id, pt: 'L1' }, { dev: id, pt: 'tL' }).ok); assert.strictEqual(ET.setSupply(w, '3F').cut, 0); assert.strictEqual(ET.find(w, id).dev.params.poles, '1P+N'); assert.strictEqual(w.wires.length, 1);
+  assert(ET.removeDevice(p, id).ok); assert.deepStrictEqual([spd().length, ET.needsSpd(p), ET.needsSpd(reopen(p))], [0, false, false]);
+  const old = reopen({ ...JSON.parse(start), rows: [ET.terminalBlocks(JSON.parse(start)), []] }); assert.strictEqual(ET.needsSpd(old), true); assert.strictEqual(ET.needsSpd(ET.newProject(S)), false, 'kapocs nélküli tervbe magától nem kerül');
 });
 
 t('Főelosztó kapocs: a sablonok kör–FI párosítása ugyanaz, mint a kapocs előtt', () => {

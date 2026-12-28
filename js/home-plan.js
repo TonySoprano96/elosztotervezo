@@ -4,6 +4,7 @@
    Itt minden javaslat: a terv csak az ET.addCircuits, az ET.offerAll és az ET.buildCabinet hívásakor változik. Vezetéket a szekrényben egyik sem köt.
    A kör tervezett FI-je a kör saját circuit.rcd mezője: az FI azonosítója; 'none': szándékosan FI nélkül; 'auto': még nincs eldöntve.
    A bekötött körnél a vezeték dönt (ET.rcdOf), a circuit.rcd nem számít.
+   Ha a szekrényből hiányzik a túlfeszültség-levezető, az ET.addCircuits (új körrel) és az ET.buildCabinet azt is beteszi a főelosztó kapcsok mögé (ET.needsSpd).
    Beállítások: rules.maxPerFi, rules.fiSet: a felhasználó megadta-e már, rules.fiOwn: [körtípus], amelyik mindig külön FI-re kerül. */
 (function (root) {
   'use strict';
@@ -40,6 +41,14 @@
     return out;
   };
 
+  // ---- Túlfeszültség-levezető ----
+  // Az új levezető, ha kell a szekrénybe; különben null
+  function newSpd(p, settings) { return ET.needsSpd(p) ? ET.newDevice('spd', settings, p.meta.supply) : null; }
+  // A kapcsok mögé; ha már van vezeték a szekrényben, az első szabad helyre, hogy semmi ne mozduljon
+  function putSpd(q, spd) {
+    if (!spd) return true; var t = ET.terminalBlocks(q); return ET.addDevice(q, clone(spd), (q.wires || []).length ? null : t[t.length - 1].id).ok;
+  }
+
   // ---- Körök a kör nélküli szerelvényekhez ----
   /* Szobánként egy világítási és egy dugaljkör, minden kiállás és egyéb külön. Ha a szobában már van ilyen típusú kör, azt ajánlja.
      [{ key, room, fits: [szerelvény], ctype, name, three, to: a javasolt meglévő kör vagy null = új kör }] */
@@ -64,15 +73,16 @@
     groups.forEach(function (g) { var v = to[g.key]; if (v.charAt(0) === '>' && to[v.slice(1)] !== 'uj') to[g.key] = 'uj'; }); return to;
   }
   ET.circuitChoice = function (groups, pick) { return sorted(groups, pick || {}); };
-  /* Az új körök kismegszakítói a szekrénybe és a hozzárendelés. { ok, n: új kör, fits: hány szerelvény kapott kört, grew: a megnőtt szekrény neve vagy null } */
+  /* Az új körök kismegszakítói a szekrénybe és a hozzárendelés. { ok, n: új kör, fits: hány szerelvény kapott kört, grew: a megnőtt szekrény neve vagy null, spd: levezető is került-e be } */
   ET.addCircuits = function (p, groups, pick, settings) {
-    var to = sorted(groups, pick || {}), devs = {}, list = [], res, n = 0;
+    var to = sorted(groups, pick || {}), devs = {}, list = [], res, n = 0, spd;
     groups.forEach(function (g) {
       if (to[g.key] !== 'uj') return; var dev = ET.hintCircuit(ET.newDevice('mcb', settings, p.meta.supply), g, settings); devs[g.key] = dev.id; list.push(dev);
     });
-    res = ET.withRoom(p, function (q) { return list.every(function (d) { return ET.addDevice(q, clone(d), null).ok; }); }); if (!res.ok) return res;
+    spd = list.length ? newSpd(p, settings) : null;
+    res = ET.withRoom(p, function (q) { return putSpd(q, spd) && list.every(function (d) { return ET.addDevice(q, clone(d), null).ok; }); }); if (!res.ok) return res;
     groups.forEach(function (g) { var v = to[g.key]; if (!v) return; n += ET.assignCircuit(p, g.fits, v === 'uj' ? devs[g.key] : v.charAt(0) === '>' ? devs[v.slice(1)] : v); });
-    return { ok: list.length > 0 || n > 0, n: list.length, fits: n, grew: res.grew };
+    return { ok: list.length > 0 || n > 0, n: list.length, fits: n, grew: res.grew, spd: !!spd };
   };
 
   // ---- Hely a szekrényben ----
@@ -126,16 +136,16 @@
     if (out.none.some(function (c) { return c.dev.circuit.rcd !== 'none'; })) out.change = true; return out;
   };
   /* A jóváhagyott javaslat: az új FI-k a szekrénybe, a körök tervezett FI-je. o: { In: az új FI-k névleges árama, sort: az FI után a hozzá tartozó körök }.
-     Vezetéket nem köt; ha már van vezeték a szekrényben, semmit nem rak odébb. { ok, n: új FI, grew } */
+     Vezetéket nem köt; ha már van vezeték a szekrényben, semmit nem rak odébb. { ok, n: új FI, grew, spd: levezető is került-e be } */
   ET.buildCabinet = function (p, plan, settings, o) {
-    var fresh = {}, res; plan.groups.forEach(function (g) { if (g.fi || !g.list.length) return; var d = fresh[g.key] = ET.newDevice('fi', settings, p.meta.supply); d.params.poles = p.meta.supply === '3F' ? '4P' : '2P'; if (o.In) d.params.In = o.In; if (g.b) d.params.rtype = 'B'; });
+    var fresh = {}, res, spd = newSpd(p, settings); plan.groups.forEach(function (g) { if (g.fi || !g.list.length) return; var d = fresh[g.key] = ET.newDevice('fi', settings, p.meta.supply); d.params.poles = p.meta.supply === '3F' ? '4P' : '2P'; if (o.In) d.params.In = o.In; if (g.b) d.params.rtype = 'B'; });
     res = ET.withRoom(p, function (q) {
       plan.groups.forEach(function (g) { g.list.forEach(function (c) { ET.find(q, c.dev.id).dev.circuit.rcd = g.fi ? g.fi.id : fresh[g.key].id; }); }); plan.none.forEach(function (c) { ET.find(q, c.dev.id).dev.circuit.rcd = 'none'; });
-      if (!o.sort || !plan.free) return Object.keys(fresh).every(function (k) { return ET.addDevice(q, clone(fresh[k]), null).ok; });
-      var line = []; plan.groups.forEach(function (g) { line.push(g.fi ? ET.find(q, g.fi.id).dev : clone(fresh[g.key])); g.list.forEach(function (c) { line.push(ET.find(q, c.dev.id).dev); }); });
+      if (!o.sort || !plan.free) return putSpd(q, spd) && Object.keys(fresh).every(function (k) { return ET.addDevice(q, clone(fresh[k]), null).ok; });
+      var line = spd ? [clone(spd)] : []; plan.groups.forEach(function (g) { line.push(g.fi ? ET.find(q, g.fi.id).dev : clone(fresh[g.key])); g.list.forEach(function (c) { line.push(ET.find(q, c.dev.id).dev); }); });
       ET.circuits(q).forEach(function (c) { if (line.indexOf(c.dev) < 0) line.push(c.dev); }); return lineUp(q, line);
     });
-    return { ok: res.ok, n: Object.keys(fresh).length, grew: res.grew };
+    return { ok: res.ok, n: Object.keys(fresh).length, grew: res.grew, spd: !!spd };
   };
   // A megadott készülékek a megadott sorrendben, a többi után; a kivettek helyére a sor többi készüléke balra húzódik; egy sorból a következőbe lépve nem fordul vissza
   function lineUp(q, line) {

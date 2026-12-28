@@ -244,9 +244,22 @@
         var o = ET.ownData(d); if (OWN.some(function (k) { return o[k] && o[k] !== own[k]; })) return;
         var f = ET.find(p, d.id), row = p.rows[f.r], m = ET.modulesOf(d), end = d.pos + m;
         row.splice(f.i, 1);
-        // a közvetlenül mögötte álló kapcsok visszazárnak, a többi készülék a helyén marad
-        for (var j = f.i; row[j] && row[j].type === 'fokapocs' && row[j].pos === end; j++) { end += ET.modulesOf(row[j]); row[j].pos -= m; }
+        // a közvetlenül mögötte álló kapcsok és a levezető visszazárnak, a többi készülék a helyén marad
+        for (var j = f.i; row[j] && (row[j].type === 'fokapocs' || row[j].type === 'spd') && row[j].pos === end; j++) { end += ET.modulesOf(row[j]); row[j].pos -= m; }
       });
+    });
+  }
+
+  // A levezető kivitele a betáphoz igazítva, betápváltáskor; csak ET.reflow-n belül hívható. A cikkszámmal megadott és a már bekötött levezető marad, hogy vezeték ne vesszen el.
+  // Ha a sorában a nagyobb szélességével már nem fér el, egy másik sorba kerül, ahol van hely.
+  function matchSpd(p) {
+    var want = p.meta.supply === '3F' ? '3P+N' : '1P+N';
+    ET.allDevices(p).forEach(function (d) {
+      if (d.type !== 'spd' || d.article || d.params.poles === want || (p.wires || []).some(function (w) { return w.a.dev === d.id || w.b.dev === d.id; })) return;
+      var f = ET.find(p, d.id), r = 0; d.params.poles = want; if (d.kept) { delete d.width; delete d.kept; }
+      if (!isOver(p, p.rows[f.r])) return;
+      while (r < p.cabinet.rows && (r === f.r || !ET.fits(p, r, d))) r++; if (r >= p.cabinet.rows) return;
+      p.rows[f.r].splice(f.i, 1); p.rows[r] = p.rows[r] || []; insert(p, r, p.rows[r].length, d, 0);
     });
   }
 
@@ -257,7 +270,7 @@
       over = ET.reflow(p, function () {
         var change = p.meta.supply !== supply;
         p.meta.supply = supply;
-        if (change) matchTerminals(p);
+        if (change) { matchTerminals(p); matchSpd(p); }
         syncTerminals(p);
         if (supply === '1F') ET.allDevices(p).forEach(function (d) { if (d.circuit) d.circuit.phase = 'L1'; });
       });
@@ -272,6 +285,7 @@
 
   // meta.earthing: hogyan érkezik a betáp: 'PEN' = közös vezetőn, 'N+PE' = már szétválasztva. Ettől függnek a betáp pontjai, ellenőrzés nem épül rá.
   // v: 2 = a szélességek a felhasználó táblázata szerint; v: 3 = vezetékek pontról pontra (p.wires). A korábbi tervet az ET.normalize alakítja át.
+  // meta.noSpd: true = a felhasználó kitörölte a túlfeszültség-levezetőt, ezért a program magától nem teszi vissza (ET.needsSpd).
   ET.newProject = function (settings, tpl) {
     var p = {
       v: 3, id: uid(), created: Date.now(), updated: Date.now(),
@@ -516,8 +530,12 @@
     var fed = ET.allDevices(p).filter(function (d) { return d !== f.dev && ET.feedOf(p, d) && ((p.bars || []).length || ET.feedOf(p, d) === f.dev.id); }), cut = wireOp(p, function () {
       ET.reflow(p, function () { p.rows[f.r].splice(f.i, 1); }); // a többi a helyén marad
     });
+    if (f.dev.type === 'spd' && !hasSpd(p)) p.meta.noSpd = true;
     return { ok: true, dev: f.dev, unwired: nowOpen(p, fed), cut: cut };
   };
+  function hasSpd(p) { return ET.allDevices(p).some(function (d) { return d.type === 'spd'; }); }
+  // Magától bekerül-e a túlfeszültség-levezető: van főelosztó kapocs, levezető nincs, és nem a felhasználó törölte ki
+  ET.needsSpd = function (p) { return !p.meta.noSpd && !hasSpd(p) && ET.terminalBlocks(p).length > 0; };
   function fedDirectly(p, dev) { return ET.allDevices(p).filter(function (d) { return d !== dev && ET.feedOf(p, d) === dev.id; }); }
   // A megszűnt forrás után maradt készülékek közül a bekötetlenek; a helye szerint sem kaphatnak máshonnan betápot
   function nowOpen(p, fed) {
