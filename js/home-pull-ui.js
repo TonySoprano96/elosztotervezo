@@ -3,7 +3,8 @@
    start: innen indul a következő, vagy null; sel: a kijelölt húzások azonosítói, ezek útja élénk, a többi cső halvány. Egyik sem része a tervnek. */
 (function (root) {
   'use strict';
-  var ET = root.ET, H = null, ui = null, HC = null, start = null, sel = [], note = null, solid = false, again = false, kinds = [], given = null, last = null, KIND = { L: 'fázis', K: 'kapcsolt fázis', J: 'játszószál', N: 'nulla', PE: 'föld' };
+  var ET = root.ET, H = null, ui = null, HC = null, start = null, sel = [], note = null, solid = false, again = false, made = false, kinds = [], given = null, last = null, KIND = { L: 'fázis', K: 'kapcsolt fázis', J: 'játszószál', N: 'nulla', PE: 'föld' };
+  /* A kész húzás után start üres: a következő koppintás új kezdőpont. made: a kijelölt vezeték most készült, ezért a gombok a következő húzásra szólnak, nem az átírására */
   /* kinds: amelyik ereket húzza, üres: amelyik oda kell; a böngészőben marad meg (et.wirekinds). A fázis, a kapcsolt fázis és a játszószál közül a két végponthoz illőt a program ajánlja (wanted).
      given: amit a felhasználó a következő húzáshoz maga választott; azt a program nem cseréli ki, dobozon át folytatva sem. last: az utolsó húzás pontjai; más eret választva a végpontra újra koppintani is elég */
 
@@ -27,7 +28,7 @@
     return ET.PULL_KINDS.filter(function (k) { return k === to || !live(k) && kinds.indexOf(k) >= 0; });
   }
   // A kijelölt, már behúzott vezeték, amelynek a fajtája a sávban átírható: csak ha épp nem folytat egy húzást
-  function edited() { var l = chosen(); return !start && l.length === 1 ? ET.pullById(home(), l[0]) : null; }
+  function edited() { var l = chosen(); return !start && !made && l.length === 1 ? ET.pullById(home(), l[0]) : null; }
   function chips(on, act, id) {
     return '<div class="hv-kinds" role="group" aria-label="Melyik ér">' + [''].concat(ET.PULL_KINDS).map(function (k) { return '<button type="button" data-act="' + act + '"' + (id ? ' data-id="' + esc(id) + '"' : '') + ' data-v="' + k + '" data-key="' + act + ':' + (id || '') + k + '" aria-pressed="' + (k ? on.indexOf(k) >= 0 : !on.length) + '">' + (k ? '<i class="hv-dot hv-' + k + '" aria-hidden="true"></i><span>' + (k === 'K' ? 'Kapcsolt<span class="hv-long"> fázis</span>' : k === 'J' ? 'Játszó<span class="hv-long">szál</span>' : upper(KIND[k])) + '</span>' : '<span>Mind<span class="hv-far">, ami kell</span></span>') + '</button>'; }).join('') + '</div>';
   }
@@ -43,18 +44,20 @@
 
   // ---- Húzás; a stops a megérintett pontok sorban ----
   function pull(stops, circuit) {
-    var res; note = null; again = false; last = stops; ui.commitOp(function (p) { res = ET.pullWire(p, stops, circuit, wanted); return res; });
-    if (res.ok) { if (ET.fittingById(home(), stops[stops.length - 1]).kind !== 'doboz') given = null; sel = res.made; start = stops[stops.length - 1]; var over = overfull(res.legs); if (over) ui.toast('Figyelem! ' + over, 7000); }
-    else if (res.same) { given = null; again = true; sel = res.same; start = stops[stops.length - 1]; }
+    var res; note = null; again = false; made = true; last = stops; ui.commitOp(function (p) { res = ET.pullWire(p, stops, circuit, wanted); return res; });
+    if (res.ok) { if (ET.fittingById(home(), stops[stops.length - 1]).kind !== 'doboz') given = null; sel = res.made; start = null; var over = overfull(res.legs); if (over) ui.toast('Figyelem! ' + over, 7000); }
+    else if (res.same) { given = null; again = true; sel = res.same; start = null; }
     else if (res.ask) { ui.openSheet({ kind: 'pull', stops: stops }); return res; }
     else { note = res.text; H.hint(res.text); }
     ui.render(); return res;
   }
   function overfull(legs) { var e = null; legs.forEach(function (g) { g.pipes.forEach(function (id) { var c = home().pipes.filter(function (x) { return x.id === id; })[0]; e = e || (ET.fillIssues(c)[0] || {}).text; }); }); return e; }
+  // Ahonnan rendszerint tovább megy a vezeték: ott az újabb koppintás új kezdőpont. Lámpánál, dugaljnál más eret választva a végére koppintani is elég, ugyanaz az út még egyszer
+  function onward(id) { var K = ET.FITTINGS[ET.fittingById(home(), id).kind].tool; return K === 'kapcsolo' || K === 'doboz' || K === 'eloszto'; }
   // Egy koppintás vagy végighúzás eredménye. seen: a pontok, amelyeken átment
   function go(seen) {
     check(); note = null; var l = seen.slice(); if (!l.length) return null;
-    if (l.length === 1) { if (start === l[0]) { if (given && sel.length && last && last[last.length - 1] === start) return pull(last); if (sel.length) sel = []; else start = null; ui.render(); return null; } if (!start) { start = l[0]; sel = []; ui.render(); return null; } l.unshift(start); }
+    if (l.length === 1) { if (!start && made && given && sel.length && last && last[last.length - 1] === l[0] && (again || !onward(l[0]))) return pull(last); if (start === l[0]) { start = null; ui.render(); return null; } if (!start) { start = l[0]; sel = []; ui.render(); return null; } l.unshift(start); }
     return pull(clean(l));
   }
   // Végighúzva útba eshet egy szerelvény, amelyhez a vezeték nem mehet (más kör, nincs csöve): ha a két vége közt nélküle megy, kimarad
@@ -65,7 +68,7 @@
   // A végighúzott vonal csak a kezdőpontot érte el: onnan indul, és megmondja, mi hiányzik
   function loose(id) { check(); start = id; sel = []; note = 'A vonal vége nem ért szerelvényhez. Innen: ' + name(id) + '. Húzd vagy koppints pontosan oda, ameddig menjen.'; ui.render(); }
   // Megkoppintott cső: a benne futó vezetékek egymás után kijelölhetők
-  function next(pipe) { var l = ET.pullsIn(home(), pipe).map(function (u) { return u.id; }), i; if (!l.length) return false; i = l.indexOf(chosen()[0]); sel = [l[(i + 1) % l.length]]; again = false; start = null; note = null; ui.render(); return true; }
+  function next(pipe) { var l = ET.pullsIn(home(), pipe).map(function (u) { return u.id; }), i; if (!l.length) return false; i = l.indexOf(chosen()[0]); sel = [l[(i + 1) % l.length]]; again = made = false; start = null; note = null; ui.render(); return true; }
   function drop() { var l = chosen(); if (!l.length) return; ui.commitOp(function (p) { return { ok: ET.dropPull(p, l) }; }); sel = []; start = null; ui.toast('Vezeték törölve. Visszavonható.'); ui.render(); }
 
   // ---- Az alaprajz sávja és mozdulata ----
@@ -76,10 +79,10 @@
   }
   function text() {
     check(); var l = chosen().map(function (id) { return ET.pullById(home(), id); }); if (note) return esc(note); // 3D-ben is ez a szöveg
-    if (l.length) return (again ? 'Ez már be van húzva: ' : 'Behúzva: ') + l.map(function (u) { return name(u.a); }).concat(name(l[l.length - 1].b)).join(' → ') + tail(l) + (!start ? '' : again ? '. Más érhez válassz lent, és koppints újra ide.' : '. Innen folytathatod.');
+    if (l.length) return (again ? 'Ez már be van húzva: ' : 'Behúzva: ') + l.map(function (u) { return name(u.a); }).concat(name(l[l.length - 1].b)).join(' → ') + tail(l) + (!made ? '' : again ? '. Más érhez válassz lent, és koppints újra ide.' : '. Jöhet a következő kezdőpont.');
     return start ? 'Innen: ' + name(start) + '. Koppints oda, ameddig menjen.' : 'Koppints a kezdőpontra, vagy húzd végig a pontokon.';
   }
-  function say() { var l = chosen(); return (l.length ? badge(ET.pullById(home(), l[0])) : '') + '<span class="hc-say">' + (l.length && !note ? (again ? 'Már bent van: ' : 'Behúzva: ') + '<span class="hv-far">' + esc(l.map(function (id) { return name(ET.pullById(home(), id).a); }).join(' → ')) + ' → </span>' + esc(name(ET.pullById(home(), l[l.length - 1]).b) + tail([ET.pullById(home(), l[l.length - 1])])) + (start ? '<span class="hv-far">. ' + (again ? 'Másik érhez válassz, és koppints újra ide.' : 'Innen folytathatod.') + '</span>' : '') : esc(text())) + '</span>'; }
+  function say() { var l = chosen(); return (l.length ? badge(ET.pullById(home(), l[0])) : '') + '<span class="hc-say">' + (l.length && !note ? (again ? 'Már bent van: ' : 'Behúzva: ') + '<span class="hv-far">' + esc(l.map(function (id) { return name(ET.pullById(home(), id).a); }).join(' → ')) + ' → </span>' + esc(name(ET.pullById(home(), l[l.length - 1]).b) + tail([ET.pullById(home(), l[l.length - 1])])) + (made ? '<span class="hv-far">. ' + (again ? 'Másik érhez válassz, és koppints újra ide.' : 'Jöhet a következő kezdőpont.') + '</span>' : '') : esc(text())) + '</span>'; }
   function strip(t) { check(); return t !== 'vezetek' ? '' : (chosen().length && !note ? '<button type="button" class="hq-next hv-del" data-act="hvdrop" data-key="act:hvdrop">Törlés</button>' : '') + '<button type="button" class="hp-done" data-act="hvdone" data-key="act:hvdone">Kész</button>'; }
   // Ha visszafelé ér egy már érintett ponthoz, addig rövidül
   function trail(l, id) { var i = l.indexOf(id); if (i < 0) l.push(id); else l.length = i + 1; return l; }
@@ -112,13 +115,13 @@
       case 'hvdrop': drop(); break;
       case 'hvcore': choose(el.getAttribute('data-v')); break;
       case 'hvkind': change(id, el.getAttribute('data-v')); break;
-      case 'hvsel': again = false; sel = sel.length === 1 && sel[0] === id ? [] : [id]; ui.render(); break;
+      case 'hvsel': again = made = false; sel = sel.length === 1 && sel[0] === id ? [] : [id]; ui.render(); break;
       case 'hvdel': sel = [id]; drop(); break;
       case 'hvstart': begin(id); break;
       case 'hvring': stops = s.stops; ui.closeSheet(); pull(stops, id); break;
       case 'hvnew':
         stops = s.stops; f = stops.filter(function (x) { return ET.needsCircuit(ET.fittingById(home(), x)); }).pop() || stops[stops.length - 1];
-        ui.closeSheet(); id = ui.newCircuit(function (p, dev) { res = ET.pullWire(p, stops, dev, wanted); }, ET.circuitHint(ui.plan(), f)); if (id && res && res.ok) { given = null; sel = res.made; start = stops[stops.length - 1]; } else if (res && res.text) ui.toast(res.text, 6000); break;
+        ui.closeSheet(); id = ui.newCircuit(function (p, dev) { res = ET.pullWire(p, stops, dev, wanted); }, ET.circuitHint(ui.plan(), f)); if (id && res && res.ok) { given = null; sel = res.made; start = null; made = true; } else if (res && res.text) ui.toast(res.text, 6000); break;
     }
   }
   // 3D: a kijelölt vezeték útja élénk
@@ -129,6 +132,6 @@
 
   root.HomePull = {
     init: function (kit) { H = kit; ui = H.ui; HC = root.HomeCircuits; var l = ui.store.get('et.wirekinds') || ui.store.get('et.wirecores'); kinds = ET.PULL_KINDS.filter(function (k) { return Array.isArray(l) && l.indexOf(k) >= 0; }); }, strip: strip, say: say, text: text, step: step, done: done, click: click, view: view, pipeRows: pipeRows, fitRows: fitRows, lit: lit, look3d: look3d, kinds: bar, choose: choose, go: go, loose: loose, next: next, drop: drop, trail: trail,
-    start: function () { check(); return start; }, space: function (on) { solid = on; }, picked: function () { return chosen().length > 0; }, bad: function () { return !!note; }, warn: function (t) { note = t; }, reset: function () { start = null; sel = []; note = given = last = null; again = false; }
+    start: function () { check(); return start; }, space: function (on) { solid = on; }, picked: function () { return chosen().length > 0; }, bad: function () { return !!note; }, warn: function (t) { note = t; }, reset: function () { start = null; sel = []; note = given = last = null; again = made = false; }
   };
 })(window);

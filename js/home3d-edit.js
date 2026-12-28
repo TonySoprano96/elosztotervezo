@@ -376,9 +376,9 @@
   /* Mi van az ujj alatt: { id, room, kind, part }, vagy null. Előbb a kijelölt nyílás fogópontja (a szerelvény, amelyiken az ujj pontosan rajta áll, megelőzi, ha nem magán a ponton van), azután a pontos találat,
      végül a kijelölt nyílás közepe: a kicsire zsugorodott is megfogható. A közös ajtónak az a szobája számít, amelyik felől látszik */
   function touched(x, y) {
-    var v = root.Home3D.view(), b = canvas().getBoundingClientRect(), hit = under(x, y), id = api.picked(), q = v && id && openingOf(v.model, api.home(), id), sure = !!hit && hit.kind === 'szerelveny' && !hit.off, near = null, t, s, c;
+    var v = root.Home3D.view(), b = canvas().getBoundingClientRect(), hit = under(x, y), id = fresh ? fresh.last : api.picked(), q = v && id && openingOf(v.model, api.home(), id), sure = !!hit && hit.kind === 'szerelveny' && !hit.off, near = null, t, s, c;
     if (q) {
-      gripsOf(v, id).forEach(function (g) { var d = Math.hypot(b.left + g.x - x, b.top + g.y - y); if (d <= 22 && (!near || d < near.d)) near = { d: d, part: g.part }; }); if (near && !(sure && near.d > KNOB)) return { id: id, room: q.room.id, kind: 'nyilas', part: near.part };
+      if (!fresh) gripsOf(v, id).forEach(function (g) { var d = Math.hypot(b.left + g.x - x, b.top + g.y - y); if (d <= 22 && (!near || d < near.d)) near = { d: d, part: g.part }; }); if (near && !(sure && near.d > KNOB)) return { id: id, room: q.room.id, kind: 'nyilas', part: near.part };
       c = ET.home3dSpot(v.camera, edgeAt(q, null).p); if (!sure && (hit && hit.item === q.row || c && Math.hypot(b.left + c[0] - x, b.top + c[1] - y) <= 22)) return { id: id, room: q.room.id, kind: 'nyilas', part: null };
     }
     if (!hit) return null; if (hit.kind === 'cso') return { id: hit.id, room: hit.room, kind: 'cso', part: null, tube: hit }; if (hit.kind === 'nyilas' && hit.item.twin && !v.model.only) { s = sideOf(v.model, hit.item.room, hit.item.wall); t = ET.twinOf(api.home(), hit.id); if (s && t && facing(s, ET.home3dRay(v.camera, x - b.left, y - b.top)) < 0) return { id: t.opening.id, room: t.room.id, kind: 'nyilas', part: null }; }
@@ -392,8 +392,9 @@
       held = { x: x, y: y, px: x, py: y, id: what ? NEW : null, shell: what, part: what && what.part === 'magas' ? 'teteje' : null, on: false, dirty: false, touch: type !== 'mouse' }; return true;
     }
     if (fresh) {
-      var own = under(x, y); own = own && own.kind === 'szerelveny' && (own.id === fresh.last || type === 'pen' && !own.off) ? own : null; held = null; if (!own && type !== 'pen') return false;
-      if (own) { held = { x: x, y: y, px: x, py: y, id: own.id, part: null, tube: null, on: false, dirty: false, touch: type !== 'mouse' }; return true; }
+      var own = under(x, y); own = own && own.kind === 'szerelveny' && (own.id === fresh.last || type === 'pen' && !own.off) ? own : null; if (!own && !fresh.from && opened(fresh.last)) { own = touched(x, y); own = own && own.kind === 'nyilas' && own.id === fresh.last ? own : null; } held = null; // a most letett ajtó, ablak
+      if (!own && type !== 'pen') return false;
+      if (own) { held = { x: x, y: y, px: x, py: y, id: own.id, part: own.part || null, tube: null, on: false, dirty: false, touch: type !== 'mouse' }; return true; }
       held = { x: x, y: y, px: x, py: y, id: NEW, fresh: true, on: true, dirty: true, touch: true, box: canvas().getBoundingClientRect() }; held.g = { from: {}, mates: [], op: !ET.FITTINGS[whatNew().kind] }; root.Home3D.ask(); return true;
     }
     if (draw) {
@@ -477,7 +478,7 @@
     if (z) { d = putPipe(a, z, d); if (d) return bad(d); } else { if (draw.a !== a) { draw.back = []; draw.runs = []; draw.vias = null; } draw.a = a; setDraft(d, w); root.Home3D.follow(null); } root.Home3D.ask();
   }
   function swap() { var c = lastPipe(), runs = c && ET.pipeOther(api.home(), c.id), d = runs && putPipe(c.a, c.b, runs); if (d) draw.say = { t: d, bad: true }; root.Home3D.ask(); }
-  /* ---- Új elem letétele ---- fresh: null, vagy { from: a nyílás egyik széle { room, wall, at }, ha még nincs mérete, last: a legutóbb letett szerelvény, say: { t, bad } }; az eszköz (gear) a nézetváltás után is megmarad.
+  /* ---- Új elem letétele ---- fresh: null, vagy { from: a nyílás egyik széle { room, wall, at }, ha még nincs mérete, last: a legutóbb letett vagy megkoppintott szerelvény, nyílás, say: { t, bad } }; az eszköz (gear) a nézetváltás után is megmarad.
      Tollal lenyomva halványan látszik, hová kerül, és felemeléskor kerül oda; ujjal, egérrel koppintva, közben forgatható a kép. Ami már ott van, azt a toll megfogja; a legutóbb letett ujjal is húzható */
   var fresh = null, gear = 'dugalj', NEW = 'uj-elem';
   /* ---- Vezeték húzása ---- a cső rajzolásának mozdulataival: két koppintás, vagy a szerelvénytől végighúzva a pontokon; a kiindulópont, a kijelölés és a szöveg az alaprajzéval közös (js/home-pull-ui.js) */
@@ -488,6 +489,8 @@
     if (line.length > 1 && seen.length === 1 && !end) W.loose(seen[0]); else if (seen.length) W.go(seen); else { hit = under(line[0][0], line[0][1]); if (!(hit && hit.kind === 'cso' && W.next(hit.id))) W.warn('Szerelvényre, elosztóra vagy egy bevezetékezett csőre koppints.'); } root.Home3D.ask();
   }
   function adding(on) { if (on) drawing(false); fresh = on ? { from: null, last: null, say: null } : null; stop(); if (on) { api.close(); root.Home3D.follow(null); } root.Home3D.ask(); }
+  // A most letett vagy megkoppintott nyílás szobája, ha még megvan. Letétel közben a széleinek nincs fogópontja, hogy a következő helyét ne takarja
+  function opened(id) { return id && api.home().rooms.filter(function (r) { return r.openings.some(function (o) { return o.id === id; }); })[0] || null; }
   function whatNew() { return ET.OPENINGS[gear] ? { type: gear } : api.chosen(gear); }
   // Mi lenne belőle, ha most itt engedné el: { r: a helye, home: a terv másolata vele, o: a nyílás } vagy { why }; a nyílásnak, amíg nincs mérete, két széle kell
   function planNew(x, y) {
@@ -507,16 +510,17 @@
   }
   function putNew(h) {
     var q = h.plan, r = q.r, id; fresh.say = null; if (q.why) fresh.say = { t: q.why, bad: true };
-    if (q.edge) fresh.from = q.edge; else if (q.o) { r = r.to.room; fresh = null; api.addOpening(r, q.o); }
+    if (q.edge) fresh.from = q.edge; else if (q.o) { fresh.from = null; fresh.last = api.addOpening(r.to.room, q.o); }
     else if (q.home) { id = api.addFit(whatNew(), r.to); if (id) fresh.last = id; } root.Home3D.ask();
   }
   function newTap(x, y) {
     var b = canvas().getBoundingClientRect(), v = root.Home3D.view(), hit = under(x, y), f, q; if (hit && hit.kind === 'szerelveny') { f = v.model.fittings.filter(function (t) { return t.id === hit.id; })[0]; q = f && ET.home3dSpot(v.camera, [f.x, f.y, f.z]); if (!hit.off || q && Math.hypot(q[0] + b.left - x, q[1] + b.top - y) <= 16) { fresh.last = hit.id; fresh.say = fresh.from = null; root.Home3D.ask(); return; } } // ami már ott van: kijelöli, törölhető, húzható
+    if (hit && hit.kind === 'nyilas' && ET.OPENINGS[gear] && !fresh.from && (q = touched(x, y))) { fresh.last = q.id; fresh.say = null; root.Home3D.ask(); return; }
     putNew({ plan: planNew(x - b.left, y - b.top) });
   }
   function newText() {
     if (fresh.say) return fresh.say.t; var op = ET.OPENINGS[gear], K = !op && ET.FITTINGS[api.chosen(gear).kind];
-    if (op) return fresh.from ? 'Most a másik szélére koppints.' : api.sizeOf(gear) ? 'Koppints a falra, ahová kerül.' : 'Koppints a falon az egyik szélére, azután a másikra.';
+    if (op) return fresh.from ? 'Most a másik szélére koppints.' : opened(fresh.last) ? 'Húzható, törölhető; vagy koppints a következő helyére.' : api.sizeOf(gear) ? 'Koppints a falra, ahová kerül.' : 'Koppints a falon az egyik szélére, azután a másikra.';
     return fresh.last ? 'Húzható, törölhető; vagy koppints a következő helyére.' : K.ceil ? 'Koppints a falra, vagy a padlóra: fölé, a mennyezetre kerül.' : 'Koppints a falra, ahová kerül.';
   }
   function newBar() {
@@ -667,12 +671,12 @@
   var DROP = '<button type="button" class="danger" data-h3d="drop"><span>Törlés</span></button>';
   function ownMenu(e) {
     if (e.target.closest('[data-h3d="drop"]')) { e.stopPropagation(); dropDraft(); return; }
-    var b = e.target.closest('[data-h3d]'), id = fresh ? fresh.last : draw && draw.last, f = id && ET.fittingById(api.home(), id); if (!b || !id) return; e.stopPropagation();
-    if (b.getAttribute('data-h3d') === 'info') { if (fresh) { adding(false); api.open(id, f && f.room, 'szerelveny'); } else drawing(false); return; }
+    var b = e.target.closest('[data-h3d]'), id = fresh ? fresh.last : draw && draw.last, f = id && ET.fittingById(api.home(), id), r; if (!b || !id) return; e.stopPropagation();
+    if (b.getAttribute('data-h3d') === 'info') { if (fresh) { r = opened(id); adding(false); api.open(id, f ? f.room : r && r.id, f ? 'szerelveny' : 'nyilas'); } else drawing(false); return; }
     if (fresh) { fresh.last = null; fresh.say = null; } else { draw.last = null; draw.say = null; root.Home3D.follow(null); } api.remove(id); root.Home3D.ask();
   }
   function paint(v, busy) {
-    var host = document.querySelector('.h3-over'); if (!host) return; var L = layer(host), h = held && held.on && !held.stroke && (held.res || held.why) ? held : null, id = h ? h.id : wires ? root.HomePull.start() : draw ? draw.a || lastPipe() && draw.last : fresh ? ET.fittingById(api.home(), fresh.last) && fresh.last : shell ? null : api.picked(), tube = !!id && v.model.pipes.some(function (g) { return g.pipe === id; }), o = id && (tube ? tubeOutline(v, id) : ET.home3dOutline(v.model, v.camera, id)), W = v.camera.w, H = v.camera.h, home = h ? h.home || h.base || api.home() : id && api.home(), f = id && ET.fittingById(home, id), op = o && !f && openingOf(v.model, home, id), bad = tube ? h && h.res && ET.pipeIssues(home, h.res.pipe, v.model.lay).filter(function (e) { return e.level === 'error'; })[0] || null : f ? badOf(home, f) : op ? badOpening(op) : null, grips = op ? ET.home3dGrips(v.model, home, v.camera, id) : [], hard, g, d, x, y, s, html, at;
+    var host = document.querySelector('.h3-over'); if (!host) return; var L = layer(host), h = held && held.on && !held.stroke && (held.res || held.why) ? held : null, id = h ? h.id : wires ? root.HomePull.start() : draw ? draw.a || lastPipe() && draw.last : fresh ? (ET.fittingById(api.home(), fresh.last) || !fresh.from && opened(fresh.last)) && fresh.last : shell ? null : api.picked(), tube = !!id && v.model.pipes.some(function (g) { return g.pipe === id; }), o = id && (tube ? tubeOutline(v, id) : ET.home3dOutline(v.model, v.camera, id)), W = v.camera.w, H = v.camera.h, home = h ? h.home || h.base || api.home() : id && api.home(), f = id && ET.fittingById(home, id), op = o && !f && openingOf(v.model, home, id), bad = tube ? h && h.res && ET.pipeIssues(home, h.res.pipe, v.model.lay).filter(function (e) { return e.level === 'error'; })[0] || null : f ? badOf(home, f) : op ? badOpening(op) : null, grips = op && !fresh ? ET.home3dGrips(v.model, home, v.camera, id) : [], hard, g, d, x, y, s, html, at;
     set(L.draw, 'hidden', !draw); if (draw) { checkDraw(); d = drawText(); if (L.draw.firstChild.textContent !== d) L.draw.firstChild.textContent = d; L.draw.classList.toggle('bad', !!(draw.say && draw.say.bad)); x = !draw.a && lastPipe(); set(L.draw.children[1], 'hidden', !draw.a); set(L.draw.children[3], 'hidden', draft()); set(L.draw.children[4], 'hidden', !draft()); d = x && JSON.stringify([x.id, x.runs]); if (L.way !== d) { L.way = d; L.other = !!x && !!ET.pipeOther(api.home(), x.id); } set(L.draw.children[2], 'hidden', !x || !L.other); } d = planned(v); set(L.plan0, 'd', d); set(L.plan, 'd', d); d = held && held.on && held.stroke ? 'M' + held.stroke.map(function (p) { return one(p[0] - held.box.left) + ' ' + one(p[1] - held.box.top); }).join('L') : ''; set(L.trail, 'd', d); d = !held && draftLegs(v).pop(); set(L.knobs, 'd', d ? knob(d[1][0], d[1][1]) : tube && !held ? knobsOf(v, id) : '');
     set(L.fresh, 'hidden', !fresh); if (fresh) { d = newText(); if (L.fresh.firstChild.textContent !== d) L.fresh.firstChild.textContent = d; L.fresh.classList.toggle('bad', !!(fresh.say && fresh.say.bad)); d = newBar(); if (L.bar !== d) { x = L.fresh.querySelector('.h3-gear'); x = x ? x.scrollLeft : 0; L.bar = L.fresh.lastChild.innerHTML = d; L.fresh.querySelector('.h3-gear').scrollLeft = x; } }
     set(L.wire, 'hidden', !wires); if (wires) { d = root.HomePull.text(); if (L.wire.firstChild.textContent !== d) L.wire.firstChild.textContent = d; L.wire.classList.toggle('bad', root.HomePull.bad()); set(L.wire.children[1], 'hidden', !root.HomePull.picked()); d = root.HomePull.kinds(); if (L.cores !== d) L.cores = L.wire.lastChild.innerHTML = d; }
