@@ -133,6 +133,9 @@
       if (!num(f.x) || !num(f.y)) { put.push(function () { f.room = partOf(f.room).made; }); return; }
       hit = here(f, f.room); if (!hit) { stop('szerelveny', verb + name + END); return; } put.push(function () { f.x = hit.p.x; f.y = hit.p.y; f.room = hit.part.made; });
     });
+    ET.zones(home).forEach(function (z) { // a megjelölt hely a rajzon marad, abban a részben, ahol a közepe van
+      if (!ids[z.room]) return; var b = ET.zoneBox(ids[z.room], z), q = spot(z.room, { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }, true); put.push(function () { ET.setZoneBox(q.place, z, b); z.room = q.made; });
+    });
     ET.pipePoints(home).forEach(function (q) {
       if (!ids[q.room]) return; var hit, w, end;
       if (!('wall' in q)) { if (!num(q.x) || !num(q.y)) put.push(function () { q.room = partOf(q.room).made; }); else { hit = here(q, q.room, true); put.push(function () { q.x = hit.p.x; q.y = hit.p.y; q.room = hit.part.made; }); } return; }

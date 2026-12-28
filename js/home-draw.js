@@ -106,7 +106,9 @@
     onWall(q).forEach(function (f) { f.at += kq * d; }); corners();
     if (i === 0 || i === n - 1) { // az 1. fal eleje is mozdult: a mennyezeti szerelvény és az aljzat, födém töréspontja ettől mér, de a helyén marad
       var spots = fits.filter(function (f) { return num(f.x) && num(f.y); }).map(function (f) { return { f: f, at: ET.fittingPlace(it, { on: 'mennyezet', x: f.x, y: f.y }) }; });
+      var marks = ET.zones(home).filter(function (z) { return z.room === id; }).map(function (z) { return { z: z, box: ET.zoneBox(it, z) }; });
       r.at.x += out.x * d; r.at.y += out.y * d;
+      marks.forEach(function (m) { ET.setZoneBox({ x: it.x + out.x * d, y: it.y + out.y * d, rot: it.rot }, m.z, m.box); });
       spots.forEach(function (s) { var v = ET.roomPoint({ x: it.x + out.x * d, y: it.y + out.y * d, rot: it.rot }, s.at); s.f.x = v.x; s.f.y = v.y; });
     }
     ET.followHome(home, was, id); return d;

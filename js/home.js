@@ -36,6 +36,8 @@
             A runs az a-tól a b-ig sorban a felületek, mindegyiken a letett töréspontok; pont nélkül egyenesen megy. A falban:
               { id, room, wall, at: a fal bal sarkától, height: a kész padlótól }, az aljzatban és a födémben { id, room, x, y }, mint a mennyezeti szerelvénynél.
             A felületváltás függőleges része és a hossz ezekből számolódik: ET.pipeShape (js/home-pipe.js).
+   hely   = { id, kind: az ET.ZONES egyike (kád, zuhany, WC, más), room, name, x, y: a bal felső sarka a szobában, mint a mennyezeti szerelvénynél, w: mérete az 1. fal mentén, d: befelé }
+            – p.home.zones, csak ha a felhasználó megjelölt ilyet: alatta az aljzatban nem mehet cső (js/home-zone.js)
    húzás  = { id, a, b: két szerelvény azonosítója, circuit: a kör készülékének azonosítója, pipes: [a csövek azonosítói a-tól b-ig] } kézzel végighúzott vezeték (js/home-pull.js)
             – p.home.pulls, csak ha a felhasználó húzott vezetéket
    kötés  = két szobát illeszt egymáshoz. A sorrendjük számít: ellentmondásnál a korábban megadott érvényes.
@@ -211,6 +213,7 @@
     var where = Object.create(null); p.home.rooms = objects(p.home.rooms);
     p.home.rooms.forEach(function (r) { var was = text(r.id), walls = fixRoom(r, ids); if (was && !where[was]) where[was] = { room: r, walls: walls }; });
     fixPipes(p.home, ids, where, fixFittings(p.home, ids, where));
+    ET.fixZones(p.home, ids, where);
     if (p.home.thick !== undefined && (p.home.thick = whole(p.home.thick, 0)) === null) delete p.home.thick;
     fixSizes(p.home); if (p.home.spare !== undefined && (p.home.spare = whole(p.home.spare, 0)) === null) delete p.home.spare; if (p.home.wtype !== undefined && !has(ET.WIRE_TYPES, p.home.wtype)) delete p.home.wtype;
     if (Array.isArray(p.home.links)) ET.fixLinks(p.home, ids); else delete p.home.links;
@@ -266,6 +269,7 @@
   };
   // Akinek a szobája vagy a fala megszűnt, az is törlődik; a töröltek listáját adja vissza
   ET.dropFittings = function (home) {
+    ET.dropZones(home);
     if (!home.fittings) return []; var gone = [];
     home.fittings = home.fittings.filter(function (f) {
       var r = home.rooms.filter(function (x) { return x.id === f.room; })[0], ok = r && (f.on !== 'fal' || f.wall === null || wallIndex(r, f.wall) >= 0); if (!ok) gone.push(f); return ok;
@@ -275,6 +279,7 @@
   // A from szoba szerelvényei a másolatában (to) is; az elosztó nem, és a másolat még egyik körhöz sem tartozik; a kapcsolópárjai új betűt kapnak.
   // A cső akkor másolódik, ha mindkét vége másolódott, és végig ebben a szobában megy
   ET.copyFittings = function (home, from, to) {
+    ET.copyZones(home, from, to);
     var twin = Object.create(null), pair = Object.create(null); function wallTo(id) { var i = wallIndex(from, id); return i < 0 ? null : to.walls[i].id; }
     ET.fittings(home).filter(function (f) { return f.room === from.id && !ET.FITTINGS[f.kind].single; }).forEach(function (f) {
       var c = ET.util.clone(f); twin[f.id] = c.id = uid(); c.room = to.id; c.circuit = null; delete c.joins; delete c.loose; if (c.pair) c.pair = pair[f.pair] = pair[f.pair] || ET.nextPair(home); if (f.on === 'fal') c.wall = wallTo(f.wall); home.fittings.push(c);
