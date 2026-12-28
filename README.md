@@ -14,6 +14,7 @@ a telefon kezdőképernyőjére tehető, és első megnyitás után térerő né
 - iPaddel beolvasott szoba (RoomVector, `.usdz`): falak, belmagasság, ajtók, ablakok; tetőtérnél a legnagyobb belmagassággal
 - Alaprajz, forgatható 3D nézet és szobalista; a szerelvények és a nyílások 3D-ben is húzhatók
 - Elosztó, dugalj, kapcsoló, lámpa, kiállás és kötődoboz kézzel lerakva; bármelyik eszköznél újra megfogható és arrébb tehető, a csövek követik
+- Klíma, főzőlap (egy- vagy háromfázisú) és sütő saját jellel: saját kört kapnak, a kismegszakító és a keresztmetszet a teljesítményükhöz igazodik, kézi húzásnál és az automatikánál is; egyfázisú betápnál a háromfázisú főzőlapra szól
 - Csövek falban, aljzatban, födémben: a fal mentén, 90 fokban, az aljzatban egyenesen is; méret csövenként (16–50 mm vagy saját), hossz számolva
 - Vezetékek csövenként: darab és keresztmetszet, telítettség a felhasználó táblázata szerint (`js/home-data.js`, `ET.PIPE_FILL`), javaslat a körökből
 - Körök hozzárendelése a szerelvényekhez, körönkénti szín és kiemelés
@@ -34,7 +35,8 @@ a telefon kezdőképernyőjére tehető, és első megnyitás után térerő né
 - Amit egy ablaknál, ajtónál vagy szobánál magasságnak beírsz, a többi ugyanolyan is megkapja; a külön átírt marad, a „Csak ennél” gomb visszaveszi, a Beállításokban kikapcsolható
 - Az automatikus csövezés dobozos módja is választható: szobánként egy gerinccső és egy kötődoboz; itt választható a közös gerinc (egy cső az első kötődobozig, onnan a többi szoba) és a felfűzött dugalj
 - Cső és vezeték hossza szakaszonként, a megadott csőméret, érszám és vezetékfajta szerint; átírható ráhagyással az anyagjegyzékbe és a kör kábelhosszába kerül. A kézzel beírt hosszt nem írja felül
-- Vezeték húzása pontról pontra, alaprajzon és 3D-ben: a meglévő csöveken megy végig, a kötődobozon egyben megy át, ahol elágazik, ott a program megköti; a kész húzás után a következő koppintás új kezdőpont; választható, hogy fázis, kapcsolt fázis, játszószál, nulla vagy föld menjen (kapcsolótól indulva a program ajánlja, utólag is átírható), és az is végpont, amin a cső csak átmegy; az egyszer kiválasztott vezetékfajta mindenhol érvényes, tételenként átírható
+- Bekötés egy koppintással, alaprajzon és 3D-ben: a lámpára, kapcsolóra vagy dugaljra koppintva az elosztótól minden ere bekerül a meglévő csövekbe, a lámpáé a kapcsolójával együtt; a körszám szegélye zöld, ha kész, narancs, ha még hiányzik valami; ahol nincs cső, ott a „Cső ide” gomb berajzolja. Csövezéskor a dobozból indulva egymás után csak a célokra kell koppintani
+- Vezeték húzása pontról pontra („Erenként”), alaprajzon és 3D-ben: a meglévő csöveken megy végig, a kötődobozon egyben megy át, ahol elágazik, ott a program megköti; a kész húzás után a következő koppintás új kezdőpont; választható, hogy fázis, kapcsolt fázis, játszószál, nulla vagy föld menjen (kapcsolótól indulva a program ajánlja, utólag is átírható), és az is végpont, amin a cső csak átmegy; az egyszer kiválasztott vezetékfajta mindenhol érvényes, tételenként átírható
 - A tervezés négy lépése (kiállások és körök, csövezés, vezetékezés, szekrény): a Lakás fülön látszik, hol tartasz, és mi a következő
 - Körök javaslata a kör nélküli szerelvényekhez, vezetékek egy gombbal minden üres csőbe
 - Szekrény összeállítása a lakás köreiből: kismegszakítók és FI-relék javaslata, átnézés és jóváhagyás után kerül be; vezetéket nem köt

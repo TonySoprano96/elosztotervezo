@@ -421,7 +421,7 @@
     q.home = out.res.home; if (o.wires) out.filled = ET.offerAll(q).n;
     if (full) out.res.notes.unshift({ level: 'error', text: 'Az új körök kismegszakítói a legnagyobb szekrényben sem férnek el, ezért kör nem készült.', room: null, fitting: null, focus: null });
     if (weak.length && !full) out.res.notes.push({ level: 'warn', text: weak.length + ' kiállásnak nincs neve, ezért a Beállítások „Egyéb” körét kapja (' + settings.circuitDefaults.egyeb.char + settings.circuitDefaults.egyeb.In + '). Ha tűzhely, bojler, mosógép vagy hasonló, írd be a nevét, és abból tudni fogja.', room: weak[0].room, fitting: weak[0].fits[0], focus: null });
-    ET.fittings(q.home).filter(function (f) { return f.kind === 'kiallas3' && (!o.rooms || o.rooms.indexOf(f.room) >= 0); }).slice(0, p.meta.supply === '3F' ? 0 : 1).forEach(function (f) { out.res.notes.push({ level: 'warn', text: 'Háromfázisú kiállás van a rajzon, de a terv betápja egyfázisú, ezért egyfázisú kört kap. A betáp az Adatok fülön állítható.', room: f.room, fitting: f.id, focus: null }); });
+    ET.fittings(q.home).filter(function (f) { return ET.FITTINGS[f.kind].three && (!o.rooms || o.rooms.indexOf(f.room) >= 0); }).slice(0, p.meta.supply === '3F' ? 0 : 1).forEach(function (f) { out.res.notes.push({ level: 'warn', text: 'Háromfázisú ' + ((ET.FITTINGS[f.kind].gep || {}).noun || 'kiállás') + ' van a rajzon, de a terv betápja egyfázisú, ezért egyfázisú kört kap. A betáp az Adatok fülön állítható.', room: f.room, fitting: f.id, focus: null }); });
     out.any = out.doors.length + out.under.length + out.joined + out.filled + out.res.boxes.length + out.res.spines.length + out.res.branches.length > 0; return out;
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

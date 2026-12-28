@@ -229,7 +229,7 @@
      w: a fél szélesség, d: a mélység, svg: a jel, cap: [szöveg, y, méret] */
   function fitSymbol(f) {
     function c(y, r) { return '<circle cy="' + y + '" r="' + r + '"/>'; }
-    var stem = f.on === 'fal', y;
+    var stem = f.on === 'fal', K = ET.FITTINGS[f.kind], y;
     if (f.kind === 'eloszto') return { w: 17, d: 14, svg: '<path class="hf-face" d="M-16 1H16V13H-16Z"/><path class="hf-fill" d="M-16 13L16 1V13Z"/>' };
     if (f.kind === 'dugalj') return { w: 8.5, d: f.count > 1 ? 19 : 14, svg: '<path d="M0 0V5M-7.5 5H7.5M-7 12A7 7 0 0 1 7 12"/>', cap: f.count > 1 ? [String(f.count), 14, 10] : null };
     if (ET.FITTINGS[f.kind].tool === 'kapcsolo') { // a kar végén a vonás: egy pólus
@@ -240,7 +240,10 @@
     if (f.kind === 'lampa') out.svg += '<circle class="hf-face" cy="' + y + '" r="7.2"/><path d="M-5 ' + (y - 5) + 'l10 10M5 ' + (y - 5) + 'l-10 10"/>';
     else if (f.kind === 'doboz') out.svg += '<circle class="hf-face" cy="' + y + '" r="6.5"/><circle class="hf-fill" cy="' + y + '" r="2.2"/>';
     else if (f.kind === 'egyeb') { out.svg += '<path class="hf-face" d="M0 ' + (y - 8) + 'l8 8l-8 8l-8-8Z"/>'; out.cap = [(f.name.charAt(0) || '?').toUpperCase(), y, 9]; }
-    else { out.w = 11; out.svg += '<rect class="hf-face" x="-10" y="' + (y - 6.5) + '" width="20" height="13" rx="6.5"/>'; out.cap = [f.kind === 'kiallas3' ? '3F' : '1F', y, 9]; }
+    else if (f.kind === 'klima') { out.w = 13; out.svg = (stem ? '' : '<g transform="translate(0 -9)">') + '<rect class="hf-face" x="-13" y="1" width="26" height="9" rx="2"/><path d="M-9 7H9M-7 13q2 2.5 0 5M0 13q2 2.5 0 5M7 13q2 2.5 0 5"/>' + (stem ? '' : '</g>'); }
+    else if (/^fozolap/.test(f.kind)) { out.w = 11; out.d = 21; out.svg = '<rect class="hf-face" x="-11" y="1" width="22" height="20" rx="2"/><circle cx="-7.4" cy="4.6" r="1.9"/><circle cx="7.4" cy="4.6" r="1.9"/><circle cx="-7.4" cy="17.4" r="1.9"/><circle cx="7.4" cy="17.4" r="1.9"/>'; out.cap = [K.three ? '3F' : '1F', 11, 8]; }
+    else if (f.kind === 'suto') { out.w = 10; out.svg = '<rect class="hf-face" x="-10" y="1" width="20" height="18" rx="2"/><path d="M-10 6.5H10M-6 3.8h.01M0 3.8h.01M6 3.8h.01"/><rect x="-6" y="9.5" width="12" height="6" rx="1"/>'; }
+    else { out.w = 11; out.svg += '<rect class="hf-face" x="-10" y="' + (y - 6.5) + '" width="20" height="13" rx="6.5"/>'; out.cap = [K.three ? '3F' : '1F', y, 9]; }
     return out;
   }
   // A jel a helyén. off: ennyivel beljebb kezdődik, mert a fal tövében már van egy másik
@@ -1385,12 +1388,16 @@
     { id: 'atjaro', name: 'Átjáró', icon: '<path d="M2 12h5M17 12h5M7 8v8M17 8v8"/><path d="M10 12h.01M14 12h.01"/>', say: 'Koppints a falra, vagy húzd ki a szélességét.' }
   ];
   // A Villany csoport eszközei. A fajta (sorolás) a sáv alatti sorban választható, a legutóbbi megmarad
+  var KIND_ICONS = (function (hob, stub) { return {
+    klima: '<rect x="2" y="5" width="20" height="8" rx="2"/><path d="M6 10h12M7 16q1.5 2 0 4M12 16q1.5 2 0 4M17 16q1.5 2 0 4"/>', fozolap3: hob, fozolap1: hob,
+    suto: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 8h16M8 5.5h.01M12 5.5h.01M16 5.5h.01"/><rect x="7.5" y="11" width="9" height="6.5" rx="1"/>', kiallas1: stub, kiallas3: stub
+  }; })('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="2"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/><circle cx="16" cy="16" r="2"/>', '<path d="M12 3v5"/><rect x="3" y="8" width="18" height="12" rx="6"/><path d="M8 14.5c1.3-3 2.7-3 4 0s2.7 3 4 0"/>');
   var FIT_TOOLS = [
     { id: 'eloszto', name: 'Elosztó', icon: '<path d="M3 6h18v12H3z"/><path d="M3 18L21 6v12z" fill="currentColor"/>', say: 'Koppints a falra, ahová az elosztó kerül.' },
     { id: 'dugalj', name: 'Dugalj', icon: '<path d="M12 3v6M4 9h16M5 18a7 7 0 0114 0"/>', say: 'Koppints a falra, ahová a dugalj kerül.' },
     { id: 'kapcsolo', name: 'Kapcsoló', icon: '<circle cx="8.5" cy="15.5" r="3.5"/><path d="M11 13l7-8 3.5 3"/>', say: 'Koppints a falra, ahová a kapcsoló kerül.' },
     { id: 'lampa', name: 'Lámpa', icon: '<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>', say: 'Koppints a mennyezetre (a szoba belsejére) vagy a falra.' },
-    { id: 'kiallas', name: 'Kiállás', icon: '<path d="M12 3v5"/><rect x="3" y="8" width="18" height="12" rx="6"/><path d="M8 14.5c1.3-3 2.7-3 4 0s2.7 3 4 0"/>', say: 'Koppints a falra vagy a mennyezetre.' },
+    { id: 'kiallas', name: 'Gépek', icon: KIND_ICONS.fozolap3, say: 'Válaszd ki a gépet, és koppints a falra, ahová kerül.' },
     { id: 'doboz', name: 'Doboz', icon: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/>', say: 'Koppints a falra vagy a mennyezetre.' }
   ];
   var PIPE_TOOL = { id: 'cso', name: 'Cső', icon: '<path d="M4 20v-8a5 5 0 015-5h11" stroke-width="3"/><path d="M4 20h.01M20 7h.01" stroke-width="6"/>', say: 'Koppints arra a szerelvényre vagy az elosztóra, ahonnan a cső indul.' };
@@ -1408,7 +1415,7 @@
     var t = curTool(); if (t === 'vezetek') return HV.kinds(); if (t === 'cso' || t === 'select' && group === 'villany' || tapsOnly(t)) return pipeKinds(t); if (!fitTool(t)) return '';
     if (stamp) return '<div class="hf-kinds"><span>Másolat: <b>' + ui.esc(ET.fittingName(stamp)) + '</b></span><button type="button" data-act="ftnostamp" data-key="act:ftnostamp">Mégse</button></div>';
     var list = kindList(t);
-    return list.length < 2 ? '' : '<div class="hf-kinds" role="radiogroup" aria-label="' + (list[0].n ? 'Sorolás' : 'Fajta') + '">' + list.map(function (x) { return '<button type="button" role="radio" data-act="ftkind" data-v="' + x.v + '"' + (x.n ? ' data-n="' + x.n + '"' : '') + ' data-key="ftkind:' + x.v + (x.n || '') + '" aria-checked="' + x.on + '">' + x.t + '</button>'; }).join('') + '</div>';
+    return list.length < 2 ? '' : '<div class="hf-kinds' + (KIND_ICONS[list[0].v] ? ' hf-gep' : '') + '" role="radiogroup" aria-label="' + (list[0].n ? 'Sorolás' : 'Fajta') + '">' + list.map(function (x) { return '<button type="button" role="radio" data-act="ftkind" data-v="' + x.v + '"' + (x.n ? ' data-n="' + x.n + '"' : '') + ' data-key="ftkind:' + x.v + (x.n || '') + '" aria-checked="' + x.on + '">' + (KIND_ICONS[x.v] ? svgIc(KIND_ICONS[x.v]) + '<span>' + x.t + '</span>' : x.t) + '</button>'; }).join('') + '</div>';
   }
   // Egy eszköz választható fajtái vagy sorolásai: [{ v: fajta, n: darab, t: felirat, on: ez a kiválasztott }]; a 3D eszközsávja is ezt mutatja
   function kindList(t) {
@@ -1889,7 +1896,7 @@
     g.innerHTML = '<path d="' + lines(fine, big) + '"/><path class="big" d="' + lines(big) + '"/>';
   }
   function drawInk(svg, c, S) {
-    var g = svg.querySelector('.hd-ink'); if (!g) return; S = S || sizeOf(svg); c = c || camOf(svg, S); var walls = mode() === 'walls', k = act && act.ink || ghost && ghost.ink || (walls && pen.length ? { path: pen, dots: pen, hits: pen[0].cuts && pen[0].cuts.length && (pen.length < 2 || pen[0].room) ? [pen[0]] : [], outs: [], dims: [], guides: [] } : mode() === 'cso' && laid && !idle() ? laidInk() : null), html = '';
+    var g = svg.querySelector('.hd-ink'); if (!g) return; S = S || sizeOf(svg); c = c || camOf(svg, S); var walls = mode() === 'walls', k = act && act.ink || ghost && ghost.ink || (walls && pen.length ? { path: pen, dots: pen, hits: pen[0].cuts && pen[0].cuts.length && (pen.length < 2 || pen[0].room) ? [pen[0]] : [], outs: [], dims: [], guides: [] } : mode() === 'cso' && laid ? laidInk() : null), html = '';
     svg.parentNode.classList.toggle('hd-busy', !!k); if (!k) { g.innerHTML = ''; return; }
     function X(mm) { return ((mm - c.x) * c.k + S.w / 2).toFixed(1); } function Y(mm) { return ((mm - c.y) * c.k + S.h / 2).toFixed(1); }
     function L(a, b, cls) { return '<line class="' + cls + '" x1="' + X(a.x) + '" y1="' + Y(a.y) + '" x2="' + X(b.x) + '" y2="' + Y(b.y) + '"/>'; }
@@ -2110,16 +2117,21 @@
     var rect = ET.isRect(r) && r.walls[0].len !== null && r.walls[1].len !== null, far = function (len, v) { return rect && v !== null && len - v >= 0 ? 'a szemközti faltól ' + metres(len - v) : ''; };
     return row(upper(the(1)) + ' faltól', B(the(1) + ' faltól', 'y', f.y, 'm'), { sub: s.mini ? '' : far(rect && r.walls[1].len, f.y) }) + row(upper(the(r.walls.length)) + ' faltól', B(the(r.walls.length) + ' faltól', 'x', f.x, 'm'), { sub: s.mini ? '' : far(rect && r.walls[0].len, f.x) });
   }
+  // Gépnél, amíg nincs köre: milyen vezeték és kismegszakító kell hozzá
+  function needRow(p, f) {
+    if (!ET.FITTINGS[f.kind].gep || f.circuit) return ''; var d = ET.hintCircuit(ET.newDevice('mcb', ui.settings(), p.meta.supply), ET.circuitHint(p, f.id), ui.settings());
+    return row('Vezeték hozzá', '<span class="hv">' + (ET.is3P(d) ? 5 : 3) + ' × ' + ui.esc(ET.csText(d.circuit.cs)) + ', ' + d.params.char + d.params.In + '</span>', { sub: 'saját körrel, ' + String(d.circuit.power).replace('.', ',') + ' kW-hoz' });
+  }
   function fittingView(p, s) {
     var f = ET.fittingById(p.home, s.ft), r = f && find(p, f.room); if (!r) return null; editing = s; s.id = r.id;
-    var K = ET.FITTINGS[f.kind], bad = ET.fittingIssues(p.home, f).filter(function (e) { return e.code !== 'magassag'; }), board = ET.boardOf(p.home);
+    var K = ET.FITTINGS[f.kind], bad = ET.fittingIssues(p.home, f).filter(function (e) { return e.code !== 'magassag'; }), board = ET.boardOf(p.home), odd = ET.phaseNote(p, f); if (odd) bad = bad.concat({ level: 'warn', text: odd });
     var count = K.count ? segR('Sorolás', 'room:ft:count', String(f.count), Array.apply(null, { length: K.count }).map(function (x, i) { return { v: String(i + 1), t: String(i + 1) }; })).replace('hseg', 'hseg hf-count') : '';
     var kinds = Object.keys(ET.FITTINGS).filter(function (k) { return k === f.kind || (f.on === 'fal' || ET.FITTINGS[k].ceil) && (k !== 'eloszto' || !board); });
     var core = f.on === 'fal' ? '' : '<button type="button" class="btn" data-act="ftmid">' + svgIc('<path d="M12 3v18M3 12h18"/>') + ' A szoba közepére</button>';
     if (s.mini) return { head: miniHead('<h2>' + ui.esc(ET.fittingName(f)) + '</h2>', roomName(r), 'ftdel'), body: alerts(bad) + count + HB.button(p, f) + (f.kind === 'egyeb' ? nameRow(f) : '') + placeRows(s, r, f) + (f.on === 'fal' ? heightRow(p, s, r, f) : core) + fitWhy(s) };
     return {
       head: head(ET.fittingName(f), roomName(r) + (f.on === 'fal' ? '' : ', mennyezet')),
-      body: alerts(bad) + (f.kind === 'eloszto' && ET.pipesAt(p.home, f.id) ? row('Beérkező csövek', '<span class="hv">' + ET.pipesAt(p.home, f.id) + ' db</span>') : '') + (kinds.length > 1 ? selectR('Fajta', 'room:ft:kind', f.kind, kinds.map(function (k) { return { v: k, t: ET.FITTINGS[k].name }; })) : '') + count + HB.button(p, f) + HC.fitRow(p, s, f) + HQ.fitRow(f) + HV.fitRows(p, f) + placeRows(s, r, f) + core + (f.on === 'fal' ? heightRow(p, s, r, f) : '') + fitWhy(s) + nameRow(f),
+      body: alerts(bad) + (f.kind === 'eloszto' && ET.pipesAt(p.home, f.id) ? row('Beérkező csövek', '<span class="hv">' + ET.pipesAt(p.home, f.id) + ' db</span>') : '') + (kinds.length > 1 ? selectR('Fajta', 'room:ft:kind', f.kind, kinds.map(function (k) { return { v: k, t: ET.FITTINGS[k].name }; })) : '') + count + HB.button(p, f) + needRow(p, f) + HC.fitRow(p, s, f) + HQ.fitRow(f) + HV.fitRows(p, f) + placeRows(s, r, f) + core + (f.on === 'fal' ? heightRow(p, s, r, f) : '') + fitWhy(s) + nameRow(f),
       foot: '<div class="hs-foot"><button type="button" class="btn del" data-act="ftdel" data-key="act:Törlés" aria-label="Törlés">' + ui.ic('trash') + '</button>' + (K.single ? '' : '<button type="button" class="btn" data-act="ftcopy" data-key="act:Másolás">' + ui.ic('copy', 'sm') + ' Másolás</button>') +
         '<button type="button" class="btn primary" data-act="' + (s.back ? 'ftback' : 'close') + '" data-key="act:Kész">Kész</button></div>'
     };
@@ -2391,12 +2403,12 @@
     return [P.on === 'fal' ? P.room : null, laid.ask].map(function (id) { return id && byId(home.rooms, id); }).filter(function (r) { return r && r.height === null; })[0] || null;
   }
   function laidShape(home, lay, d, to) { return ET.pipeShape(home, { a: d.a, b: to || null, runs: d.runs }, lay); }
-  // Az imént rajzolt cső elkészült: a következő koppintás új cső kezdőpontja, az eszköz bekapcsolva marad
+  /* Az imént rajzolt cső elkészült, az eszköz bekapcsolva marad. laid.a ilyenkor a hub (ET.nextHub): a következő, még be nem csövezett szerelvényre koppintva onnan megy oda a cső; ami már össze van kötve vele, az új kezdőpont */
   function idle() { return !!laid && !!laid.last && !laid.back.length; }
-  function laidInk() { var p = ui.plan(), lay = layout(p); return { outs: [], dims: [], guides: [], pipe: { size: bore, shape: laidShape(p.home, lay, laid), from: ET.pipeSpot(lay, ET.fittingById(p.home, laid.a)) } }; }
+  function laidInk(from) { var p = ui.plan(), lay = layout(p), d = { a: from || laid.a, runs: laid.runs }; return { outs: [], dims: [], guides: [], pipe: { size: bore, shape: laidShape(p.home, lay, d), from: ET.pipeSpot(lay, ET.fittingById(p.home, d.a)) } }; }
   function laidText() {
     var p = ui.plan(), n = count(laid), r = askRoom(); if (r) return '<span class="over">Hiányzik a belmagasság: ' + ui.esc(label(p, r)) + '.</span> Írd be a „?” mezőbe.'; if (n) return '<span>Eddig <b>' + about(laidShape(p.home, layout(p), laid).known) + '</b></span> Következő pont, vagy a végén szerelvény.';
-    return idle() ? '<span>Kész: <b>' + about(laid.len) + '</b></span> Jöhet a következő cső kezdő szerelvénye.' : 'Innen indul: ' + ui.esc(ET.fittingName(ET.fittingById(p.home, laid.a))) + '. Koppints tovább.';
+    return idle() ? '<span>Kész: <b>' + about(laid.len) + '</b></span> Tovább innen: ' + ui.esc(ET.fittingName(ET.fittingById(p.home, laid.a))) + '. Hová menjen a következő?' : 'Innen indul: ' + ui.esc(ET.fittingName(ET.fittingById(p.home, laid.a))) + '. Koppints tovább.';
   }
   // Ami a rajzoláskor derül ki: az első hiba szövege, vagy ''. A félkész végről nem szól
   function wrong(shape) { var e = shape.issues.filter(function (x) { return !QUIET[x.code] && x.code !== 'nulla' && x.level === 'error'; })[0] || shape.issues.filter(function (x) { return x.code === 'magassag'; })[0]; return e ? '<small class="over">' + ui.esc(upper(e.text.split('. ')[0].replace(/\.$/, ''))) + '</small>' : ''; }
@@ -2404,19 +2416,20 @@
   function sayPipe(shape, was, more) { say('<b>' + about(shape.known) + '</b>' + (wrong(shape) || '<small>' + (was === null ? '' : '+' + about(Math.max(0, shape.known - was)) + ' ') + more + '</small>')); }
   function aimOn(a, on, p, near) { return ET.aimPipe(a.base, a.lay, on, p, { snap: snapOn, tol: a.tol, reach: BAND / camOf(a.svg, sizeOf(a.svg)).k, near: near, prefer: near.map(function (q) { return q && q.wall; }) }); }
   function stepPipe(a, p, x, y) {
-    var hit = pickFit(a.svg, x, y), f = hit && hit.q.f, on = surf, way, got, was, d, stops, step; a.start = a.end = a.next = a.stop = null;
-    if (!laid || idle()) {
+    var hit = pickFit(a.svg, x, y), f = hit && hit.q.f, on = surf, way, got, was, d, stops, step, from; a.start = a.end = a.next = a.stop = null;
+    from = f && idle() && ET.nextStart(a.base, laid.a, f.id); // a dobozból tovább, visszalépés nélkül
+    if (!laid || idle() && !from) {
       if (!hit && a === ghost && pipeUnder(a.svg, x, y, null, null)) { say('<b>Cső</b><small>koppintva a lapja, húzva odébb tolható</small>'); return; }
       if (!f) { say(ET.fittings(a.base).length > 1 ? 'Előbb a kezdő szerelvényre koppints.' : 'Előbb tegyél le legalább két szerelvényt.', true); return; }
       a.start = f.id; a.ink.pipe = { from: ET.pipeSpot(a.lay, f) }; say('<b>' + ui.esc(ET.fittingName(f)) + '</b><small>innen indul</small>'); return;
     }
-    d = { a: laid.a, runs: laid.runs }; was = laidShape(a.base, a.lay, d).known; a.ink.pipe = laidInk().pipe; stops = ET.pipeStops(a.base, d);
+    d = { a: from || laid.a, runs: laid.runs }; was = laidShape(a.base, a.lay, d).known; a.ink.pipe = laidInk(d.a).pipe; stops = ET.pipeStops(a.base, d);
     if (f && f.id === laid.a) { say(count(laid) ? 'Ide nem érkezhet: innen indult a cső.' : '<b>' + ui.esc(ET.fittingName(f)) + '</b><small>innen indul</small>', !!count(laid)); return; }
     if (f) {
       if (f.on !== 'fal') on = 'fodem'; // a mennyezeti szerelvényhez csak a födémben lehet érkezni
       way = wayOf(a.base, on, stops[stops.length - 1], f, true); if (way.text) { a.stop = way; say(ui.esc(way.text), true); return; }
       step = goOn(a, d, on, f, true, way); if (step.text) return;
-      d.runs = step.runs; a.end = { b: f.id, runs: d.runs, other: step.other }; a.ink.pipe.shape = laidShape(a.base, a.lay, d, f.id); a.ink.pipe.end = ET.pipeSpot(a.lay, f); a.end.len = a.ink.pipe.shape.known;
+      d.runs = step.runs; a.end = { a: d.a, b: f.id, runs: d.runs, other: step.other }; a.ink.pipe.shape = laidShape(a.base, a.lay, d, f.id); a.ink.pipe.end = ET.pipeSpot(a.lay, f); a.end.len = a.ink.pipe.shape.known;
       sayPipe(a.ink.pipe.shape, null, ui.esc(ET.fittingName(f)) + (on !== surf ? ', ' + SURF[on].on : '') + ' a vége'); return;
     }
     got = aimOn(a, on, p, [stops[stops.length - 1]]); if (!got) { say('Itt nincs szoba. Koppints egy szobába vagy a falára.', true); return; }
@@ -2444,13 +2457,13 @@
   }
   function donePipe(a) {
     var res, home = ui.plan().home, f, data; boreOpen = false;
-    if (!laid || idle()) {
+    if (!laid || idle() && !a.end) {
       if (!a.start) { hint(ET.fittings(home).length > 1 ? PIPE_TOOL.say : 'A cső két szerelvény között megy. Előbb tedd le a helyére az elosztót és a dugaljat.'); return null; }
-      f = ET.fittingById(home, a.start); laid = { a: a.start, runs: [], back: [], prev: laid }; if (f.on !== 'fal') setSurf('fodem');
+      f = ET.fittingById(home, a.start); laid = { a: a.start, runs: [], back: [], prev: laid, hub: laid && laid.hub }; if (f.on !== 'fal') setSurf('fodem');
     } else if (a.end) {
-      data = { a: laid.a, b: a.end.b, runs: a.end.runs }; if (bore !== null) data.size = bore; if (data.runs.some(function (r) { return r.on === 'aljzat'; })) data.way = floor();
+      data = { a: a.end.a, b: a.end.b, runs: a.end.runs }; if (bore !== null) data.size = bore; if (data.runs.some(function (r) { return r.on === 'aljzat'; })) data.way = floor();
       var key = 'hpturn' + ++turns; res = pipeCommit(function (p) { return ET.addPipe(p.home, data); }, key); if (!res.ok) { hint(res.text); return null; }
-      laid = { a: a.end.b, runs: [], back: [], prev: laid, last: res.pipe.id, len: a.end.len, turn: a.end.other && { runs: a.end.other, key: key, now: JSON.stringify(res.pipe.runs) } };
+      home = ET.nextHub(ui.plan().home, laid.hub, data.a, data.b); laid = { a: home, hub: home, runs: [], back: [], prev: laid, last: res.pipe.id, len: a.end.len, turn: a.end.other && { runs: a.end.other, key: key, now: JSON.stringify(res.pipe.runs) } };
     } else if (a.next) { laid.back.push(laid.runs); laid.runs = a.next; laid.other = a.other; laid.told = false; }
     else if (a.stop) { laid.ask = a.stop.room; hint(a.stop.text); }
     ui.render(); return null;
@@ -2484,6 +2497,12 @@
     var was = {}, fresh; pipeErrors(ui.plan().home).forEach(function (e) { was[e.id] = true; }); var res = ui.commitOp(fn, key); if (!res.ok) return res;
     fresh = pipeErrors(ui.plan().home).filter(function (e) { return !was[e.id]; });
     if (fresh.length) setTimeout(function () { ui.toast('Figyelem! ' + fresh[0].text + (fresh.length > 1 ? ' És még ' + (fresh.length - 1) + '.' : ''), 7000); }, 0); return res;
+  }
+
+  // Két szerelvény közé a szokásos úton menő cső, a hiányzó cső pótlásához (js/home-pull-ui.js). A hiba szövege, vagy ''
+  function joinPipe(a, b) {
+    var p = ui.plan(), lay = layout(p), B = ET.fittingById(p.home, b), step = ET.home3dStep(p.home, { a: a, runs: [] }, B, { below: below(), straight: floor() === 'egyenes', lay: lay }), data, res; if (step.text) return step.text;
+    data = { a: a, b: b, runs: ET.pipeUntangle(p.home, lay, { a: a, b: b, runs: step.runs }) }; if (bore !== null) data.size = bore; if (data.runs.some(function (r) { return r.on === 'aljzat'; })) data.way = floor(); res = pipeCommit(function (p) { return ET.addPipe(p.home, data); }); return res.ok ? '' : res.text;
   }
 
   // ---- Pont húzása ----
@@ -3174,7 +3193,7 @@
 
   HC.link = function () {
     var kit = { ui: ui, head: head, row: row, segR: segR, selectR: selectR, openPipe: function (id) { openPipe({ pipe: id }); showPipe(id); }, label: label, find: find, picked: picked, pickFit: pickFit, pipeAt: function (svg, x, y) { var h = pipeUnder(svg, x, y, null, null); return h && h.d <= FINGER ? h.pipe : null; }, pickTool: function (id) { if (tapsOnly(id)) group = 'villany'; pickTool(id); }, tool: curTool, villany: function () { return group === 'villany'; }, boxAt: boxAt,
-      infoAt: infoAt, abort: function () { if (quit) quit(); }, say: say, hint: hint, broad: broad, leave: leaveOpening, view: function () { return view; }, show: show, calc: HC.calc,
+      joinPipe: joinPipe, infoAt: infoAt, abort: function () { if (quit) quit(); }, say: say, hint: hint, broad: broad, leave: leaveOpening, view: function () { return view; }, show: show, calc: HC.calc,
       sizeSeg: sizeSeg, readSize: readSize, SIZE_HELP: SIZE_HELP, about: about, go: todoGo, screenOf: screenOf, pipeLines: pipeLines, lanesOf: lanesOf, fitSVG: fitSVG, fitZoom: fitZoom }; HC.init(kit); HW.init(kit); HA.init(kit); HB.init(kit); HS.init(kit); HQ.init(kit); HV.init(kit); root.HomeInfo.init(kit);
   };
   root.HomeUI = { wide: broad, owns: function (s) { return docks(s) || s.kind === 'dict'; }, docks: docks, init: function (helpers) { ui = helpers; snapOn = ui.store.get('et.snap') !== false; itemsOn = ui.store.get('et.items') !== false; penSeen = ui.store.get('et.pen') === true; fingerOn = ui.store.get('et.penfinger') === true; kindOf = ui.store.get('et.fitkind') || {}; surf = SURF[ui.store.get('et.pipeon')] ? ui.store.get('et.pipeon') : 'aljzat'; bore = ET.pipeSizeOf(ui.store.get('et.pipesize')); HC.link(); init3d(); listen(); }, tab: tab, sheet: sheetView, field: field, keep: keep, click: click, find: find, paint: paint, forget: forgetDraft };

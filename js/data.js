@@ -351,6 +351,7 @@
   };
   ET.CIRCUIT_ORDER = ['vilagitas', 'dugalj', 'furdo', 'kulter', 'tuzhely', 'bojler', 'klima', 'ev', 'motor', 'egyeb'];
   ET.CS = CS;
+  ET.MCB_IN = IN_MCB;
   ET.CABLES = ['NYM-J', 'NYY-J', 'MT', 'H07V-K', 'NYCY', 'Egyéb'];
 
   // Kábel terhelhetősége (A), réz, PVC, falban védőcsőben (B2 szerelési mód) –
