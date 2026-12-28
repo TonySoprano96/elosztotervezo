@@ -29,8 +29,8 @@
       var todo = [{ pipe: start.pipe, key: start.core.key, from: f.id }], seen = {}, stop = null, role = start.core.role, ring = start.core.circuit;
       while (todo.length) {
         var q = todo.shift(), to = q.pipe.a === q.from ? q.pipe.b : q.pipe.a, g = ET.fittingById(home, to), k = q.pipe.id + '|' + q.key, x, V, next; if (seen[k + to]) continue; seen[k + to] = true; if (!g) continue;
-        if (role === 'K' ? ET.isSwitch(g) : role === 'J' ? turn(g) && g !== f : g.kind === 'eloszto') return '';
-        if (g.kind === 'eloszto') { stop = stop || { at: to }; continue; }
+        if (role === 'K' ? ET.isSwitch(g) : role === 'J' ? turn(g) && g !== f : ET.isBoard(g)) return '';
+        if (ET.isBoard(g)) { stop = stop || { at: to }; continue; }
         if (g.kind === 'doboz') {
           V = box(to); x = null; V.pipes.forEach(function (l) { l.cores.forEach(function (c) { if (c.end === k) x = c; }); }); next = !x ? [] : x.thru ? [x.thru] : x.join < 0 ? [] : V.joins.filter(function (j) { return j.i === x.join; })[0].ends.map(function (c) { return c.end; }).filter(function (e) { return e !== k; });
           if (!next.length) stop = stop || { at: to, box: true };
@@ -75,7 +75,7 @@
     if (what.end) { c = pipe(what.end.slice(0, what.end.indexOf('|'))); return c ? endInfo(c, what.end, what.fit) : null; }
     if (what.pull) { u = ET.pullById(home, what.pull); return u ? pullInfo(u) : null; }
     if (what.pipe) { c = pipe(what.pipe); return c ? pipeInfo(c) : null; }
-    f = ET.fittingById(home, what.fit); if (!f) return null; return f.kind === 'eloszto' ? boardInfo(f) : f.kind === 'doboz' ? boxInfo(f) : fitInfo(f);
+    f = ET.fittingById(home, what.fit); if (!f) return null; return ET.isBoard(f) ? boardInfo(f) : f.kind === 'doboz' ? boxInfo(f) : fitInfo(f);
 
     function pipe(id) { return (home.pipes || []).filter(function (q) { return q.id === id; })[0] || null; }
     function base(o) { return Object.assign({ ring: null, title: '', sub: '', rows: [], ok: null, say: '', miss: [] }, o); }
@@ -88,7 +88,7 @@
       var o = base({ ring: r.id, title: r.no + '. ' + brand(r), sub: type(r) + (r.dev.params.In ? ' · ' + (r.dev.params.char || '') + r.dev.params.In : '') }), all = [], bad = [], n = 0;
       r.pipes.forEach(function (id) { all = all.concat(inPipe(pipe(id), r.id)); }); if (all.length) o.rows.push({ k: 'Erek', roles: sorted(all.map(function (y) { return y.role; }).filter(Boolean)) }); o.rows.push({ k: 'Vezeték', v: all.length ? sizes(all) : given(r) });
       if (!r.fits.length) { o.ok = false; o.say = 'Még nincs szerelvénye'; return o; }
-      o.rows.push({ k: 'Honnan hová', v: 'Elosztó → ' + some(r.fits.map(function (id) { return ET.placeText(home, id); }), 3) });
+      o.rows.push({ k: 'Honnan hová', v: (r.night ? 'Kis elosztó → ' : 'Elosztó → ') + some(r.fits.map(function (id) { return ET.placeText(home, id); }), 3) });
       r.fits.forEach(function (id) { var g = ET.fittingById(home, id), s; if (g.kind === 'doboz') return; n++; s = T.state(id); if (!s.ok) bad.push(ET.placeText(home, id) + ': ' + s.miss[0].charAt(0).toLowerCase() + s.miss[0].slice(1)); });
       o.ok = n > 0 && !bad.length; o.say = o.ok ? 'Be van kötve' : !n ? 'Még csak doboz van benne' : n - bad.length + ' / ' + n + ' szerelvény van bekötve'; o.miss = bad.slice(0, 4).concat(bad.length > 4 ? ['és még ' + (bad.length - 4) + ' szerelvény'] : []); return o;
     }
@@ -115,7 +115,7 @@
       if (by['']) o.miss.push(by[''].wait.length + ' ér köre és szerepe nincs megadva.'); o.ok = !wait && !o.miss.length; o.say = o.ok ? 'Minden rendben, nincs bekötetlen ér' : wait ? wait + ' ér nincs megkötve' : 'Hibás kötés'; return o;
     }
     function boardInfo(g) {
-      var o = base({ title: ET.fittingName(g), sub: roomOf(g) }), l = R.list.filter(function (r) { return r.fits.length; }), lack = l.filter(function (r) { return !ringInfo(r).ok; }); l.forEach(function (r) { o.rows.push({ k: 'Kör', v: brand(r) + (lack.indexOf(r) < 0 ? ' · bekötve' : ' · nincs készen'), ring: r.id }); });
+      var o = base({ title: ET.fittingName(g), sub: roomOf(g) }), l = R.list.filter(function (r) { return r.fits.length && r.night === (g.kind === 'kiselo'); }), lack = l.filter(function (r) { return !ringInfo(r).ok; }); l.forEach(function (r) { o.rows.push({ k: 'Kör', v: brand(r) + (lack.indexOf(r) < 0 ? ' · bekötve' : ' · nincs készen'), ring: r.id }); });
       if (l.length) { o.ok = !lack.length; o.say = o.ok ? 'Minden kör be van kötve' : l.length - lack.length + ' / ' + l.length + ' kör van bekötve'; } else o.say = 'Még egy körnek sincs szerelvénye'; return o;
     }
     function pullInfo(q) {

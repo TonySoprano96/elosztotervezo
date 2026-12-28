@@ -38,6 +38,7 @@
             A felületváltás függőleges része és a hossz ezekből számolódik: ET.pipeShape (js/home-pipe.js).
    hely   = { id, kind: az ET.ZONES egyike (kád, zuhany, WC, más), room, name, x, y: a bal felső sarka a szobában, mint a mennyezeti szerelvénynél, w: mérete az 1. fal mentén, d: befelé }
             – p.home.zones, csak ha a felhasználó megjelölt ilyet: alatta az aljzatban nem mehet cső (js/home-zone.js); 3D-ben is látszik és szerkeszthető, a magassága és a formája csak rajzi
+   olcsó áram = p.home.night: a bojler külön kis elosztójának készülékei, csak ha van ilyen (js/home-night.js); a helye egy 'kiselo' szerelvény
    húzás  = { id, a, b: két szerelvény azonosítója, circuit: a kör készülékének azonosítója, pipes: [a csövek azonosítói a-tól b-ig] } kézzel végighúzott vezeték (js/home-pull.js)
             – p.home.pulls, csak ha a felhasználó húzott vezetéket
    kötés  = két szobát illeszt egymáshoz. A sorrendjük számít: ellentmondásnál a korábban megadott érvényes.
@@ -217,6 +218,7 @@
     if (p.home.thick !== undefined && (p.home.thick = whole(p.home.thick, 0)) === null) delete p.home.thick;
     fixSizes(p.home); if (p.home.spare !== undefined && (p.home.spare = whole(p.home.spare, 0)) === null) delete p.home.spare; if (p.home.wtype !== undefined && !has(ET.WIRE_TYPES, p.home.wtype)) delete p.home.wtype;
     if (Array.isArray(p.home.links)) ET.fixLinks(p.home, ids); else delete p.home.links;
+    if (ET.fixNight) ET.fixNight(p); // js/home-night.js
   };
 
   // Új szoba és új nyílás a megadott adatokból; ami nincs megadva, az null. room: ahová a nyílás kerül
@@ -263,8 +265,8 @@
   ET.countEnd = function (n) { return { 3: 'as', 5: 'ös' }[n] || 'es'; };
   // Felsorolás darabszámmal: „elosztó, 3 dugalj, 1 lámpa”
   ET.fittingSum = function (list) {
-    return [['eloszto', 'elosztó'], ['dugalj', 'dugalj'], ['kapcsolo', 'kapcsoló'], ['lampa', 'lámpa'], ['kiallas', 'gép vagy kiállás'], ['doboz', 'doboz vagy egyéb']].map(function (t) {
-      var n = list.filter(function (f) { return ET.FITTINGS[f.kind].tool === t[0]; }).length; return !n ? '' : t[0] === 'eloszto' ? t[1] : n + ' ' + t[1];
+    return [['eloszto', 'elosztó'], ['kiselo', 'kis elosztó'], ['dugalj', 'dugalj'], ['kapcsolo', 'kapcsoló'], ['lampa', 'lámpa'], ['kiallas', 'gép vagy kiállás'], ['doboz', 'doboz vagy egyéb']].map(function (t) {
+      var n = list.filter(function (f) { return ET.FITTINGS[f.kind].tool === t[0]; }).length; return !n ? '' : /elo/.test(t[0]) ? t[1] : n + ' ' + t[1];
     }).filter(Boolean).join(', ');
   };
   // Akinek a szobája vagy a fala megszűnt, az is törlődik; a töröltek listáját adja vissza

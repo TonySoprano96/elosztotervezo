@@ -9,7 +9,7 @@
   'use strict';
   var ET = root.ET, N = ET.CIRCUIT_COLORS = 10; // ennyi szín van a css/app.css-ben (--hc-0 …); utána ismétlődnek, a kör száma akkor is más
 
-  function circuits(p) { return p && p.rows ? ET.circuits(p) : []; }
+  function circuits(p) { return p && p.rows ? ET.homeRings(p) : []; }
   function living(p) { var m = Object.create(null); circuits(p).forEach(function (c) { m[c.dev.id] = c; }); return m; }
   function colorAt(home, id) { var v = home && home.colors && Object.prototype.hasOwnProperty.call(home.colors, id) ? home.colors[id] : null; return typeof v === 'number' && v >= 0 && v % 1 === 0 ? v % N : null; }
 
@@ -28,13 +28,13 @@
   };
   // Minden módosítás után: az új kör színe is rögzül, a törölté felszabadul. Ha még nincs hozzárendelés, nem ír semmit
   ET.keepCircuitColors = function (p) {
-    if (!p.home || !p.home.colors) return; var c = ET.circuitColors(p), o = {}; Object.keys(c).forEach(function (id) { o[id] = c[id]; }); p.home.colors = o;
+    if (p.home) ET.keepNight(p); if (!p.home || !p.home.colors) return; var c = ET.circuitColors(p), o = {}; Object.keys(c).forEach(function (id) { o[id] = c[id]; }); p.home.colors = o;
   };
 
   /* A megadott szerelvények köre: to a kör azonosítója vagy null. A megváltozottak számát adja vissza; nem létező körhöz és elosztóhoz nem rendel */
   ET.assignCircuit = function (p, ids, to) {
     var home = p.home, n = 0; if (!home || to !== null && !living(p)[to]) return 0;
-    ET.fittings(home).forEach(function (f) { if (ids.indexOf(f.id) < 0 || !ET.takesCircuit(f) || (f.circuit || null) === to) return; f.circuit = to; n++; });
+    ET.fittings(home).forEach(function (f) { if (ids.indexOf(f.id) < 0 || !ET.takesCircuit(f) || (f.circuit || null) === to || f.kind !== 'bojler' && ET.isNight(p, to)) return; f.circuit = to; n++; });
     if (!n) return 0; if (!ET.hasCircuits(home)) delete home.colors; else { home.colors = home.colors || {}; ET.keepCircuitColors(p); } return n;
   };
 
@@ -94,21 +94,22 @@
        ups:   { cső: melyik végén jön bele a táplálás (szerelvény) }, csak amelyiken kör megy
        off:   [a körhöz nem rendelt szerelvények], far: [amelyik nem ér el az elosztóig] – az elosztó és a kör nélküli doboz nincs köztük */
   ET.homeCircuits = function (p, lay, shapeOf) {
-    var home = p.home, out = { on: !!home && ET.hasCircuits(home), list: [], by: Object.create(null), fits: Object.create(null), pipes: Object.create(null), ups: Object.create(null), off: [], far: [], board: null }, color, best = {}, board, all;
+    var home = p.home, out = { on: !!home && ET.hasCircuits(home), list: [], by: Object.create(null), fits: Object.create(null), pipes: Object.create(null), ups: Object.create(null), off: [], far: [], board: null }, color, best = {}, board, all, kis, far = {};
     if (!home) return out; color = ET.circuitColors(p); all = ET.fittings(home); board = out.board = ET.boardOf(home) || null;
-    circuits(p).forEach(function (c) { var q = { id: c.dev.id, no: c.no, name: c.dev.circuit.name || '', dev: c.dev, color: color[c.dev.id], fits: [], pipes: [], run: null }; out.list.push(q); out.by[q.id] = q; });
+    circuits(p).forEach(function (c) { var q = { id: c.dev.id, no: c.no, name: c.dev.circuit.name || '', dev: c.dev, color: color[c.dev.id], night: !!c.night, fits: [], pipes: [], run: null }; out.list.push(q); out.by[q.id] = q; });
     (home.pipes || []).forEach(function (c) { out.pipes[c.id] = []; });
     if (board && home.pipes && home.pipes.length) { if (!shapeOf) { lay = lay || ET.homeLayout(home.rooms, home.links); shapeOf = function (c) { return ET.pipeShape(home, c, lay); }; } best = ways(home, board, shapeOf); }
+    kis = ET.nightBox(home); if (kis && home.pipes && home.pipes.length) { if (!shapeOf) { lay = lay || ET.homeLayout(home.rooms, home.links); shapeOf = function (c) { return ET.pipeShape(home, c, lay); }; } far = ways(home, kis, shapeOf); } // az olcsó áram köre a kis elosztóból indul
     all.forEach(function (f) {
-      var c = f.circuit && out.by[f.circuit] || null, q = out.fits[f.id] = { circuit: c ? c.id : null, gone: !!f.circuit && !c, reach: !!best[f.id] || f === board, through: [] };
+      var c = f.circuit && out.by[f.circuit] || null, q = out.fits[f.id] = { circuit: c ? c.id : null, gone: !!f.circuit && !c, reach: !!(c && c.night ? far : best)[f.id] || f === board || f === kis, through: [] };
       if (f === board) return; if (c) c.fits.push(f.id); else if (ET.needsCircuit(f)) out.off.push(f.id); if (!q.reach && (c || ET.needsCircuit(f))) out.far.push(f.id);
     });
     // külön gerincek: azonos két vég közt a kör a saját csövén megy
     var split = (home.pipes || []).filter(function (x) { return x.circuit && out.by[x.circuit]; }); function ends(x) { return x.a < x.b ? x.a + '|' + x.b : x.b + '|' + x.a; }
     out.list.forEach(function (c) {
-      var own = {}, best2 = best, seen = {}; if (split.length && c.fits.length && board) { split.forEach(function (x) { if (x.circuit === c.id) own[ends(x)] = true; }); best2 = ways(home, board, shapeOf, function (x) { return x.circuit && out.by[x.circuit] ? x.circuit !== c.id : !!own[ends(x)]; }); }
+      var own = {}, start = c.night ? kis : board, best2 = c.night ? far : best, seen = {}; if (!c.night && split.length && c.fits.length && board) { split.forEach(function (x) { if (x.circuit === c.id) own[ends(x)] = true; }); best2 = ways(home, board, shapeOf, function (x) { return x.circuit && out.by[x.circuit] ? x.circuit !== c.id : !!own[ends(x)]; }); }
       c.fits.forEach(function (id) {
-        for (var b = best2[id]; b && b.pipe && !seen[b.pipe]; b = best2[b.prev]) { seen[b.pipe] = true; if (!out.ups[b.pipe]) out.ups[b.pipe] = b.prev; out.pipes[b.pipe].push(c.id); if (b.prev !== board.id && out.fits[b.prev].through.indexOf(c.id) < 0) out.fits[b.prev].through.push(c.id); }
+        for (var b = best2[id]; b && b.pipe && !seen[b.pipe]; b = best2[b.prev]) { seen[b.pipe] = true; if (!out.ups[b.pipe]) out.ups[b.pipe] = b.prev; out.pipes[b.pipe].push(c.id); if (b.prev !== start.id && out.fits[b.prev].through.indexOf(c.id) < 0) out.fits[b.prev].through.push(c.id); }
       });
       if (c.fits.length && c.fits.every(function (id) { return best2[id] && !best2[id].lost; })) c.run = Math.max.apply(null, c.fits.map(function (id) { return best2[id].len; }));
       c.pipes = (home.pipes || []).filter(function (x) { return seen[x.id]; }).map(function (x) { return x.id; });

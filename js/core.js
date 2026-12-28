@@ -1924,7 +1924,7 @@
       }
       items[key].qty += qty;
     }
-    var devs = ET.allDevices(p);
+    var devs = ET.allDevices(p).concat(ET.nightDevices ? ET.nightDevices(p) : []);
     var order = ['fokapocs', 'fosorkapocs', 'npeblokk', 'fokapcsolo', 'spd', 'fi', 'kombi', 'mcb'];
     devs.slice().sort(function (a, b) {
       var ia = order.indexOf(a.type), ib = order.indexOf(b.type);
@@ -1936,6 +1936,7 @@
     var autoArt = {};
     if (enc) { add(enc.name, 1, 'db', 'Tartozékok'); autoArt[enc.name] = enc.ref; }
     else add('Elosztószekrény ' + cab.rows + '×' + M + ' modul, ' + String(cab.mount).toLowerCase() + ', ' + cab.ip, 1, 'db', 'Tartozékok');
+    if (ET.nightCase) add(ET.nightCase(p), 1, 'db', 'Tartozékok'); // js/home-night.js
     var circs = ET.circuits(p).length;
     // Kézzel felvett gyűjtősín: furatszámonként egy tétel; abból a fajtából az automatikus ilyenkor nem kell
     ET.BUSBAR_ORDER.forEach(function (kind) {

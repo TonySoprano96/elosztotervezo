@@ -21,7 +21,7 @@
   function pipeAt(home, id) { return pipesOf(home).filter(function (c) { return c.id === id; })[0] || null; }
   function fit(home, id) { return ET.fittingById(home, id); }
   function pulls(home) { return home && home.pulls || []; }
-  function devOf(p, id) { return ET.circuits(p).filter(function (c) { return c.dev.id === id; })[0] || null; }
+  function devOf(p, id) { return ET.homeRings(p).filter(function (c) { return c.dev.id === id; })[0] || null; }
   function csOf(dev) { var cs = Number(dev.circuit.cs) || null; return ET.WIRE_SIZES.indexOf(cs) < 0 ? null : cs; }
   function turn(f) { return f.kind === 'valto' || f.kind === 'kereszt'; }
   function other(c, id) { return c.a === id ? c.b : c.a; }

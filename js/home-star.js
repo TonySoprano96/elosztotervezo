@@ -54,9 +54,9 @@
   function groups(K, miss) {
     var by = {}, out = []; function sort(f) { return ET.pairable(f) || f.on !== 'fal'; }
     function id(f) { return (f.circuit || f.room + (sort(f) || f.kind === 'dugalj' ? '' : f.id)) + (sort(f) ? '|v' : '|d'); }
-    if (K.o.join) id = function (f) { return (K.o.own && K.alone(f) ? f.id : '') + (sort(f) ? 'v' : 'd'); }; // egy hálózat az összes körnek, külön a világításé; K.o.own: a saját körű gép külön, az elosztótól
+    if (K.o.join) id = function (f) { return sort(f) ? 'v' : 'd'; }; // egy hálózat az összes körnek, külön a világításé
     miss.forEach(function (f) { var k = id(f), g = by[k]; if (!g) out.push(g = by[k] = { lamp: sort(f), from: [], fits: [] }); g.fits.push(f); });
-    ET.fittings(K.home).forEach(function (f) { var g = f.kind !== 'eloszto' && f.kind !== 'doboz' && by[id(f)]; if (g && !has(g.fits, f) && K.J.same(f.id, K.board.id) && K.knows(f)) g.from.push(f); });
+    ET.fittings(K.home).forEach(function (f) { var g = !ET.isBoard(f) && f.kind !== 'doboz' && by[id(f)]; if (g && !has(g.fits, f) && K.J.same(f.id, K.board.id) && K.knows(f)) g.from.push(f); });
     return out;
   }
   /* A csövek sorrendje: [[honnan, hová]]. D(a, b): mennyire van messze két szerelvény; box(ids, ára, ár(hely)): kötődoboz, ha megéri, különben null;
@@ -108,9 +108,9 @@
 
   /* Közös csövek (K.o.join; Szilveszter, 2026-12-25: „az egy csövön mehet az egész”): ami egy irányba megy, az egy cső, a benne lévő körök vezetékeihez méretezve. Minden szerelvény a már bekötöttek
      közül a legközelebbiről kap, akkor is, ha az más körön van; az átmenő kör vezetéke a szerelvénydobozon csak áthalad. ok(a, i): mehet-e az i az a-ról: az a-tól az elosztóig minden csőben elfér-e (MAX) az i köre is, és
-     nincs-e már az a-n túl sok cső. A korábban bekötött szerelvényről csak a saját köre mehet tovább, mert a meglévő csövekhez a program nem nyúl */
+     nincs-e már az a-n túl sok cső; a saját körű gépről nem megy tovább cső. A korábban bekötött szerelvényről csak a saját köre mehet tovább, mert a meglévő csövekhez a program nem nyúl */
   function shares(K) {
-    var kinds = {}, fits = {}, seen = {}; ET.circuits(K.p).forEach(function (c) { var cs = Number(c.dev.circuit.cs); kinds[c.dev.id] = { n: ET.is3P(c.dev) ? 5 : 3, cs: has(ET.WIRE_SIZES, cs) ? cs : 2.5 }; }); ET.fittings(K.home).forEach(function (f) { fits[f.id] = f; });
+    var kinds = {}, fits = {}, seen = {}; ET.homeRings(K.p).forEach(function (c) { var cs = Number(c.dev.circuit.cs); kinds[c.dev.id] = { n: ET.is3P(c.dev) ? 5 : 3, cs: has(ET.WIRE_SIZES, cs) ? cs : 2.5 }; }); ET.fittings(K.home).forEach(function (f) { fits[f.id] = f; });
     function of(i) { var f = fits[i]; return f.circuit || f.room + (ET.pairable(f) ? '|v' : '|d'); }
     function full(l) { var k = l.slice().sort().join(); if (seen[k] === undefined) seen[k] = ET.pipeFill(K.o.branch || ET.ROUTE.maxSpine, ET.wireList(l.map(function (c) { return Object.assign({}, kinds[c] || { n: 3, cs: 2.5 }); }))).state !== 'elfer'; return seen[k]; }
     return function () {
@@ -118,7 +118,7 @@
       return {
         of: of,
         ok: function (a, i) {
-          var c = of(i), v; if (a === K.board.id) return true; if (up[a] === undefined) return of(a) === c; if (only[a] && only[a] !== c || count[a] >= (fits[a].on === 'fal' ? JACK : HUB)) return false;
+          var c = of(i), v; if (a === K.board.id) return true; if (up[a] !== undefined && K.alone(fits[a])) return false; if (up[a] === undefined) return of(a) === c; if (only[a] && only[a] !== c || count[a] >= (fits[a].on === 'fal' ? JACK : HUB)) return false;
           for (v = a; up[v] !== undefined; v = up[v]) if (!has(on[v], c) && full(on[v].concat(c))) return false; return true;
         },
         put: function (a, i) {
@@ -150,6 +150,11 @@
       us[p.s.id].push(lo, hi); us[p.s.id] = us[p.s.id].filter(function (u) { return u >= p.s.lo && u <= p.s.hi; }); (low[p.s.id] = low[p.s.id] || []).push({ z: p.z, lo: lo, hi: hi }); return true;
     }
     var con = W.contacts.filter(function (c) { return us[c.a.id] && us[c.b.id]; });
+    // Ha a közös falon egyik oldalon sincs semmi, akkor is át lehessen fúrni: a két végéhez közel
+    con.forEach(function (c) {
+      function mid(u) { return u >= c.lo + NEAR && u <= c.hi - NEAR; } if (us[c.a.id].some(mid) || us[c.b.id].some(mid)) return;
+      [c.lo + INSET, c.hi - INSET].filter(mid).forEach(function (u) { us[c.a.id].push(u); us[c.b.id].push(u); });
+    });
     function tidy(o) { Object.keys(o).forEach(function (k) { o[k] = o[k].sort(asc).filter(function (v, i, l) { return !i || v !== l[i - 1]; }); }); }
     [0, 1].forEach(function () { con.forEach(function (c) {
       var a = us[c.a.id].slice(), b = us[c.b.id].slice(), ha = c.a.room.height, hb = c.b.room.height, za = zs[c.a.id].slice(), zb = zs[c.b.id].slice(); function mid(u) { return u > c.lo && u < c.hi; }

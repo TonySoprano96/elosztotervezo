@@ -47,7 +47,7 @@
     var home = p.home, f = ET.fittingById(home, id), by = {}, out = { pipes: [], joins: [], free: 0 }; if (!f) return out; R = R || ET.homeCircuits(p);
     out.pipes = pipesAt(home, id).map(function (c) {
       var other = c.a === id ? c.b : c.a, g = ET.fittingById(home, other), q = ET.pipeCores(p, c, R), up = R.ups[c.id];
-      return { id: c.id, other: other, from: up ? up !== id : !!g && g.kind === 'eloszto', size: c.size || null, guess: q.guess, circuits: R.pipes[c.id] || [], cores: q.list.map(function (x) { x.end = c.id + '|' + x.key; x.pipe = c.id; x.join = -1; x.mate = g; by[x.end] = x; return x; }) };
+      return { id: c.id, other: other, from: up ? up !== id : !!g && ET.isBoard(g), size: c.size || null, guess: q.guess, circuits: R.pipes[c.id] || [], cores: q.list.map(function (x) { x.end = c.id + '|' + x.key; x.pipe = c.id; x.join = -1; x.mate = g; by[x.end] = x; return x; }) };
     });
     out.pipes = out.pipes.filter(function (q) { return q.from; }).concat(out.pipes.filter(function (q) { return !q.from; }));
     (f.joins || []).forEach(function (l, i) { var ends = l.map(function (e) { return by[e]; }).filter(Boolean); ends.forEach(function (x) { x.join = i; }); out.joins.push({ i: i, ends: ends, lost: l.length - ends.length, auto: false }); });

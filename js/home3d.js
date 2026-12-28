@@ -157,6 +157,7 @@
     function drop(col, r0, r1, z0, z1) { var R = Math.max(r0, r1); list.push({ kind: 'szerelveny', id: f.id, temp: temp, x0: p.x - R, x1: p.x + R, y0: p.y - R, y1: p.y + R, z0: z - z1, z1: z - z0 }); last(col).round = { ax: 2, r0: r1, r1: r0 }; } // z0, z1: a mennyezettől lefelé, r0 fent
     var tool = ET.FITTINGS[f.kind].tool, big = ET.FITTINGS[f.kind].three ? 1.35 : 1;
     if (tool === 'eloszto') { slab('board', -200, 200, 0, 110, -280, 280, true); slab('frame', -178, 178, 110, 120, -255, 255, true); slab('dark', -140, 140, 120, 124, 60, 170, true); slab('dark', -140, 140, 120, 124, -100, 10, true); slab('metal', 145, 160, 120, 138, -30, 30); }
+    else if (tool === 'kiselo') { slab('board', -130, 130, 0, 90, -110, 110, true); slab('frame', -115, 115, 90, 98, -95, 95, true); slab('dark', -90, 90, 98, 102, -25, 35, true); }
     else if (tool === 'dugalj') { slab('frame', -36 * n - 6, 36 * n + 6, 0, 12, -42, 42, true); for (i = 0; i < n; i++) { disc('metal', 27, 27, 12, 14, (i - (n - 1) / 2) * 72); disc('dark', 21, 21, 14, 15, (i - (n - 1) / 2) * 72); } }
     else if (tool === 'kapcsolo') { slab('frame', -42, 42, 0, 12, -42, 42, true); if (f.kind === 'csillar') { slab('frame', -29, -2, 12, 19, -29, 29, true); slab('frame', 2, 29, 12, 19, -29, 29, true); } else slab('frame', -29, 29, 12, 19, -29, 29, true); }
     else if (tool === 'lampa') { if (wall) { disc('metal', 55, 55, 0, 22); disc('lamp', 70, 105, 22, 130); } else { drop('metal', 60, 60, 0, 25); drop('dark', 7, 7, 25, 330); drop('lamp', 70, 165, 330, 480); } }

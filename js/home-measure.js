@@ -48,7 +48,7 @@
   ET.circuitRun = function (p, id, R) { var c = p.home && R.by[id]; return !c || c.run === null ? null : Math.round(ET.withSpare(p.home, c.run) / 10) / 100; };
   /* Minden módosítás után: az üres és a korábban is a rajzból vett hossz (circuit.lengthFrom === 'rajz') a rajzé lesz; a kézzel beírthoz nem nyúl */
   ET.keepCircuitLengths = function (p, R) {
-    var list = ET.circuits(p).filter(function (c) { return c.dev.circuit.lengthFrom === 'rajz' || !Number(c.dev.circuit.length); }), n = 0; if (!list.length || !p.home && !list.some(function (c) { return c.dev.circuit.lengthFrom; })) return 0;
+    var list = ET.homeRings(p).filter(function (c) { return c.dev.circuit.lengthFrom === 'rajz' || !Number(c.dev.circuit.length); }), n = 0; if (!list.length || !p.home && !list.some(function (c) { return c.dev.circuit.lengthFrom; })) return 0;
     if (p.home) R = R || ET.homeCircuits(p);
     list.forEach(function (c) { var q = c.dev.circuit, v = p.home ? ET.circuitRun(p, c.dev.id, R) : null; if (v === null) { if (q.lengthFrom) { delete q.lengthFrom; q.length = 0; n++; } return; } if (q.length !== v || !q.lengthFrom) n++; q.length = v; q.lengthFrom = 'rajz'; });
     return n;

@@ -232,6 +232,7 @@
     var stem = f.on === 'fal', K = ET.FITTINGS[f.kind], y;
     if (f.kind === 'eloszto') return { w: 17, d: 14, svg: '<path class="hf-face" d="M-16 1H16V13H-16Z"/><path class="hf-fill" d="M-16 13L16 1V13Z"/>' };
     if (f.kind === 'dugalj') return { w: 8.5, d: f.count > 1 ? 19 : 14, svg: '<path d="M0 0V5M-7.5 5H7.5M-7 12A7 7 0 0 1 7 12"/>', cap: f.count > 1 ? [String(f.count), 14, 10] : null };
+    if (f.kind === 'kiselo') return { w: 12, d: 11, svg: '<path class="hf-face" d="M-11 1H11V10H-11Z"/><path class="hf-fill" d="M-11 10L11 1V10Z"/>' };
     if (ET.FITTINGS[f.kind].tool === 'kapcsolo') { // a kar végén a vonás: egy pólus
       var arm = function (x, s) { return 'M' + 2.2 * x + ' ' + (10 + 2.4 * s) + 'L' + 6.6 * x + ' ' + (10 + 7.6 * s) + 'l' + 3 * x + ' ' + -2.5 * s; }, d = { kapcsolo: arm(1, 1), csillar: arm(1, 1) + arm(-1, 1), valto: arm(1, 1) + arm(-1, -1), kereszt: arm(1, 1) + arm(-1, -1) + arm(-1, 1) + arm(1, -1) }[f.kind];
       return { w: 10, d: 19, svg: '<path d="M0 0V7' + d + '"/><circle class="hf-face" cy="10" r="3.1"/>' };
@@ -243,6 +244,7 @@
     else if (f.kind === 'klima') { out.w = 13; out.svg = (stem ? '' : '<g transform="translate(0 -9)">') + '<rect class="hf-face" x="-13" y="1" width="26" height="9" rx="2"/><path d="M-9 7H9M-7 13q2 2.5 0 5M0 13q2 2.5 0 5M7 13q2 2.5 0 5"/>' + (stem ? '' : '</g>'); }
     else if (/^fozolap/.test(f.kind)) { out.w = 11; out.d = 21; out.svg = '<rect class="hf-face" x="-11" y="1" width="22" height="20" rx="2"/><circle cx="-7.4" cy="4.6" r="1.9"/><circle cx="7.4" cy="4.6" r="1.9"/><circle cx="-7.4" cy="17.4" r="1.9"/><circle cx="7.4" cy="17.4" r="1.9"/>'; out.cap = [K.three ? '3F' : '1F', 11, 8]; }
     else if (f.kind === 'suto') { out.w = 10; out.svg = '<rect class="hf-face" x="-10" y="1" width="20" height="18" rx="2"/><path d="M-10 6.5H10M-6 3.8h.01M0 3.8h.01M6 3.8h.01"/><rect x="-6" y="9.5" width="12" height="6" rx="1"/>'; }
+    else if (f.kind === 'bojler') { out.w = 9; out.svg = '<rect class="hf-face" x="-9" y="1" width="18" height="20" rx="6"/><path d="M-4.5 9q2.2-2.5 4.5 0t4.500 0M-4.5 14q2.2-2.5 4.5 0t4.500 0"/>'; }
     else { out.w = 11; out.svg += '<rect class="hf-face" x="-10" y="' + (y - 6.5) + '" width="20" height="13" rx="6.5"/>'; out.cap = [K.three ? '3F' : '1F', y, 9]; }
     return out;
   }
@@ -1395,7 +1397,7 @@
   // A Villany csoport eszközei. A fajta (sorolás) a sáv alatti sorban választható, a legutóbbi megmarad
   var KIND_ICONS = (function (hob, stub) { return {
     klima: '<rect x="2" y="5" width="20" height="8" rx="2"/><path d="M6 10h12M7 16q1.5 2 0 4M12 16q1.5 2 0 4M17 16q1.5 2 0 4"/>', fozolap3: hob, fozolap1: hob,
-    suto: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 8h16M8 5.5h.01M12 5.5h.01M16 5.5h.01"/><rect x="7.5" y="11" width="9" height="6.5" rx="1"/>', kiallas1: stub, kiallas3: stub
+    suto: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 8h16M8 5.5h.01M12 5.5h.01M16 5.5h.01"/><rect x="7.5" y="11" width="9" height="6.5" rx="1"/>', bojler: '<rect x="6" y="2.500" width="12" height="16" rx="4"/><path d="M9 8.500q1.500-1.500 3 0t3 0M9 12.500q1.500-1.500 3 0t3 0M10 18.500v3M14 18.500v3"/>', kiallas1: stub, kiallas3: stub
   }; })('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="2"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/><circle cx="16" cy="16" r="2"/>', '<path d="M12 3v5"/><rect x="3" y="8" width="18" height="12" rx="6"/><path d="M8 14.5c1.3-3 2.7-3 4 0s2.7 3 4 0"/>');
   var FIT_TOOLS = [
     { id: 'eloszto', name: 'Elosztó', icon: '<path d="M3 6h18v12H3z"/><path d="M3 18L21 6v12z" fill="currentColor"/>', say: 'Koppints a falra, ahová az elosztó kerül.' },
@@ -2146,16 +2148,24 @@
     if (f.kind === 'eloszto') return segR('Betáp', 'meta.supply', now, [{ v: '1F', t: '1 fázis' }, { v: '3F', t: '3 fázis' }]);
     return ET.FITTINGS[f.kind].three && now !== '3F' ? '<button type="button" class="btn hf-supply" data-act="seg" data-key="meta.supply" data-val="3F">' + ui.ic('bolt', 'sm') + ' Átváltás 3 fázisra</button>' : '';
   }
+  // Olcsó áram (js/home-night.js): a bojlernél választó, a kis elosztó lapján a készülékei
+  function nightRows(p, f) {
+    if (f.kind === 'bojler') return segR('Olcsó áram', 'room:ft:night', ET.isNight(p, f.circuit) ? 'van' : 'nincs', [{ v: 'nincs', t: 'Nincs' }, { v: 'van', t: 'Van' }], { sub: ET.isNight(p, f.circuit) ? 'külön kis elosztóról, külön csővel' : 'a főelosztóról megy' });
+    if (f.kind !== 'kiselo') return ''; return ET.nightDevices(p).map(function (d) {
+      var T = ET.TYPES[d.type], k = d.type === 'spd' ? 'cls' : 'In', F = T.fields.filter(function (x) { return x.key === k; })[0];
+      return selectR(T.name, 'room:ft:nt:' + d.id + ':' + k, String(d.params[k]), F.options.map(function (v) { return { v: String(v), t: k === 'In' ? (d.type === 'mcb' ? d.params.char : '') + v + ' A' : String(v) }; }));
+    }).join('') + '<p class="hc-via">Legalább ' + ET.nightModules(p) + ' modulos kis doboz kell hozzá. A mérőtől jövő betápja nincs a rajzon. A méretek a program alapértékei, ellenőrizd őket.</p>';
+  }
   function fittingView(p, s) {
     var f = ET.fittingById(p.home, s.ft), r = f && find(p, f.room); if (!r) return null; editing = s; s.id = r.id;
     var K = ET.FITTINGS[f.kind], bad = ET.fittingIssues(p.home, f).filter(function (e) { return e.code !== 'magassag'; }), board = ET.boardOf(p.home), odd = ET.phaseNote(p, f); if (odd) bad = bad.concat({ level: 'warn', text: odd });
     var count = K.count ? segR('Sorolás', 'room:ft:count', String(f.count), Array.apply(null, { length: K.count }).map(function (x, i) { return { v: String(i + 1), t: String(i + 1) }; })).replace('hseg', 'hseg hf-count') : '';
-    var kinds = Object.keys(ET.FITTINGS).filter(function (k) { return k === f.kind || (f.on === 'fal' || ET.FITTINGS[k].ceil) && (k !== 'eloszto' || !board); });
+    var kinds = Object.keys(ET.FITTINGS).filter(function (k) { return k === f.kind || (f.on === 'fal' || ET.FITTINGS[k].ceil) && (k !== 'eloszto' || !board) && k !== 'kiselo'; }); if (f.kind === 'kiselo') kinds = [];
     var core = f.on === 'fal' ? '' : '<button type="button" class="btn" data-act="ftmid">' + svgIc('<path d="M12 3v18M3 12h18"/>') + ' A szoba közepére</button>';
-    if (s.mini) return { head: miniHead('<h2>' + ui.esc(ET.fittingName(f)) + '</h2>', roomName(r), 'ftdel'), body: alerts(bad) + supplyRow(p, f) + count + HB.button(p, f) + (f.kind === 'egyeb' ? nameRow(f) : '') + placeRows(s, r, f) + (f.on === 'fal' ? heightRow(p, s, r, f) : core) + fitWhy(s) };
+    if (s.mini) return { head: miniHead('<h2>' + ui.esc(ET.fittingName(f)) + '</h2>', roomName(r), 'ftdel'), body: alerts(bad) + supplyRow(p, f) + nightRows(p, f) + count + HB.button(p, f) + (f.kind === 'egyeb' ? nameRow(f) : '') + placeRows(s, r, f) + (f.on === 'fal' ? heightRow(p, s, r, f) : core) + fitWhy(s) };
     return {
       head: head(ET.fittingName(f), roomName(r) + (f.on === 'fal' ? '' : ', mennyezet')),
-      body: alerts(bad) + supplyRow(p, f) + (f.kind === 'eloszto' && ET.pipesAt(p.home, f.id) ? row('Beérkező csövek', '<span class="hv">' + ET.pipesAt(p.home, f.id) + ' db</span>') : '') + (kinds.length > 1 ? selectR('Fajta', 'room:ft:kind', f.kind, kinds.map(function (k) { return { v: k, t: ET.FITTINGS[k].name }; })) : '') + count + HB.button(p, f) + needRow(p, f) + HC.fitRow(p, s, f) + HQ.fitRow(f) + HV.fitRows(p, f) + placeRows(s, r, f) + core + (f.on === 'fal' ? heightRow(p, s, r, f) : '') + fitWhy(s) + nameRow(f),
+      body: alerts(bad) + supplyRow(p, f) + nightRows(p, f) + (ET.isBoard(f) && ET.pipesAt(p.home, f.id) ? row('Beérkező csövek', '<span class="hv">' + ET.pipesAt(p.home, f.id) + ' db</span>') : '') + (kinds.length > 1 ? selectR('Fajta', 'room:ft:kind', f.kind, kinds.map(function (k) { return { v: k, t: ET.FITTINGS[k].name }; })) : '') + count + HB.button(p, f) + needRow(p, f) + HC.fitRow(p, s, f) + HQ.fitRow(f) + HV.fitRows(p, f) + placeRows(s, r, f) + core + (f.on === 'fal' ? heightRow(p, s, r, f) : '') + fitWhy(s) + nameRow(f),
       foot: '<div class="hs-foot"><button type="button" class="btn del" data-act="ftdel" data-key="act:Törlés" aria-label="Törlés">' + ui.ic('trash') + '</button>' + (K.single ? '' : '<button type="button" class="btn" data-act="ftcopy" data-key="act:Másolás">' + ui.ic('copy', 'sm') + ' Másolás</button>') +
         '<button type="button" class="btn primary" data-act="' + (s.back ? 'ftback' : 'close') + '" data-key="act:Kész">Kész</button></div>'
     };
@@ -2183,6 +2193,11 @@
       ui.commitOp(function (p) { var h = p.home.heights || {}, to = mm === ET.FITTING_HEIGHTS[t] ? null : mm; if ((h[t] || null) === to) return { ok: false }; if (to) h[t] = to; else delete h[t]; if (Object.keys(h).length) p.home.heights = h; else delete p.home.heights; return { ok: true }; }); ui.render(); return;
     }
     f = ET.fittingById(p.home, s.ft); r = f && find(p, f.room); if (!r) return;
+    if (key === 'night') {
+      var got = null; ui.commitOp(function (q) { got = ET.setNight(q, f.id, v === 'van', ui.settings()); return got; }); ui.render();
+      if (got && got.why) ui.toast(got.why); else if (got && got.ok) ui.toast(v !== 'van' ? 'A bojler a főelosztóról megy. A csövét húzd be újra.' : got.made ? 'Kis elosztó került a főelosztó mellé. Húzd oda, ahová kell.' : 'A bojler a kis elosztóról megy.', 5000); return;
+    }
+    if (key.indexOf('nt:') === 0) { len = key.split(':'); ui.commitOp(function (q) { var d = ET.nightDevices(q).filter(function (x) { return x.id === len[1]; })[0], to = len[2] === 'In' ? Number(v) : v; if (!d || d.params[len[2]] === to) return { ok: false }; d.params[len[2]] = to; return { ok: true }; }); ui.render(); return; }
     if (key === 'name') { changeFit(s, { name: v.trim() }); return; }
     if (key === 'count') { changeFit(s, { count: Number(v) }); return; }
     if (key === 'kind') { set.kind = v; if (ET.FITTINGS[v].count) set.count = f.count || 1; if (f.on === 'fal' && f.height === null) set.height = ET.defaultHeight(p.home, v, f); changeFit(s, set); return; }
@@ -2996,7 +3011,7 @@
         r.openings.slice().sort(function (a, b) { return (order.indexOf(a.type) + 4) % 4 - (order.indexOf(b.type) + 4) % 4; }).map(function (o) {
           var twin = ET.twinOf(h, o.id); return R('opening', o.id, r.id, (byId(TOOLS, o.type) || byId(TOOLS, 'atjaro')).icon, openingName(o) + (twin ? ' → ' + label(p, twin.room) : ''), wallText(r, o.wall) + ' · ' + (o.width === null ? '? m' : metres(o.width)), worst(ET.openingIssues(r, o))); }).join('') +
         ET.fittings(h).filter(function (f) { return f.room === r.id; }).map(function (f) {
-          return R('fitting', f.id, r.id, fitTool(ET.FITTINGS[f.kind].tool).icon, ET.fittingName(f) + (f.name && f.kind !== 'egyeb' ? ' – ' + f.name : ''), f.on === 'fal' ? wallText(r, f.wall) + ' · ' + (f.height === null ? '? cm' : cm(f.height)) + ' magasan' : 'mennyezeten', worst(ET.fittingIssues(h, f)), HC.itemBadge(p, f)); }).join('') +
+          return R('fitting', f.id, r.id, (fitTool(ET.FITTINGS[f.kind].tool) || FIT_TOOLS[0]).icon, ET.fittingName(f) + (f.name && f.kind !== 'egyeb' ? ' – ' + f.name : ''), f.on === 'fal' ? wallText(r, f.wall) + ' · ' + (f.height === null ? '? cm' : cm(f.height)) + ' magasan' : 'mennyezeten', worst(ET.fittingIssues(h, f)), HC.itemBadge(p, f)); }).join('') +
         ET.zones(h).filter(function (z) { return z.room === r.id; }).map(function (z) { return R('zone', z.id, r.id, HZ.TOOL.icon, ET.zoneName(z), num(z.w) + ' × ' + metres(z.d), ''); }).join('') + '</ul>';
     }).join('') + (pipes.length ? '<ul><li class="hi-cap">Csövek</li>' + pipes.map(function (c) {
       var s = ET.pipeShape(h, c, lay), f = ET.fittingById(h, c.a); return R('pipe', c.id, f ? f.room : '', PIPE_TOOL.icon, ET.pipeName(h, c), [ET.pipeText(c), s.len === null ? 'hossza ? m' : about(s.len) + ', ráhagyással ' + about(ET.withSpare(h, s.len))].filter(Boolean).join(' · '), ET.pipeIssues(h, c, lay, s).some(function (e) { return e.level === 'error'; }) ? 'error' : ''); }).join('') + '</ul>' + HB.sumsButton() : '') + HC.items(p) + '</div></aside>';

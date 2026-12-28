@@ -9,7 +9,7 @@
    ezért a sor utolsó dugalja fölé nem kell („van 4 dugalj, 3 fölé doboz, a 4. a 3-ból jön ki”). o.count = { szoba: hány doboz legyen }: a szobára külön megadva; a többiben:
      o.chain 'doboz': minden dugalj és kapcsoló fölött, amelyiken túl még van dugalj vagy kapcsoló (a lámpa miatt nem kerül doboz a sor végére); o.fork 'doboz': csak ott, ahol a doboz legalább FORK csövet megspórol; különben egyetlen, a szoba ajtaja melletti kapcsoló fölött, ha nincs, ott, ahonnan a legrövidebbek a csövek.
    Egy doboznál a dugaljak: o.chain 'lanc': az azonos körűek egymás után, az egyiktől vissza fel, arrébb, majd le a következőhöz; különben mindhez külön cső a dobozból. A kapcsoló alatti dugalj mindig a kapcsolótól kap; ha egy szobában csak egy szerelvény van, oda doboz nélkül megy a cső.
-   K.o.own: a saját körű gép (főzőlap, sütő, klíma, kiállás) saját csövet kap az elosztótól; o.apart = { szoba: true }: csak ott, mert a közös csőbe nem fér (js/home-auto.js: ET.autoHome).
+   A saját körű gép (főzőlap, sütő, klíma, bojler) is a szoba közös csövében megy, ahhoz méretezve (Szilveszter, 2026-12-28); o.apart = { szoba: true }: ott külön csövet kap az elosztótól, mert nem fér el (js/home-auto.js: ET.autoHome).
 
    o.join (Szilveszter, 2026-12-25: „az egy csövön mehet az egész”): ami egy irányba megy, az egy cső. A szoba csöve egy már bekötött szoba dobozából megy tovább, ha az közelebb van, mint az elosztó, és a vezetékek elférnek.
 
@@ -57,7 +57,7 @@
       return ways[k] = r && r.len <= NEXT && r.pts.every(function (q) { return (q.room === a.room || q.room === b.room) && q.height <= Math.max(a.height, b.height); }) && !blocked([a].concat(r.pts, b)) ? r : null;
     }
     // Elfér-e ezeknek a szobáknak minden köre egy csőben, a legnagyobb megengedettben (a program választotta méretnél kényelmesen, mert magától szoros helyett nagyobbat venne); more: a kapcsolók szálaira kettő ráhagyva, mert az átmenetnél azok is ott futnak. A kész csöveket az ET.autoHome is ellenőrzi
-    var devs = {}, room1 = {}; ET.circuits(K.p).forEach(function (c) { devs[c.dev.id] = c.dev; });
+    var devs = {}, room1 = {}; ET.homeRings(K.p).forEach(function (c) { devs[c.dev.id] = c.dev; });
     function together(l, more) {
       var k = l.slice().sort().join('|') + (more ? '+' : ''), sum = {}, seen = {}, w; if (room1[k] !== undefined) return room1[k]; if ((K.o.crowd || []).some(function (c) { return c.every(function (r) { return has(l, r); }); })) return room1[k] = false; todo.forEach(function (f) { var d = devs[f.circuit], cs = d && Number(d.circuit.cs); if (!d || seen[f.circuit] || !has(l, place(f)) || ET.WIRE_SIZES.indexOf(cs) < 0) return; seen[f.circuit] = true; sum[cs] = (sum[cs] || (more && cs === 1.5 ? 2 : 0)) + (ET.is3P(d) ? 5 : 3); });
       w = ET.wireList(Object.keys(sum).map(function (cs) { return { n: sum[cs], cs: Number(cs) }; })); return room1[k] = !w || has(K.o.branch ? ['elfer', 'szoros'] : ['elfer'], ET.pipeFill(K.o.branch || ET.ROUTE.maxSpine, w).state);
@@ -107,7 +107,7 @@
 
       // Egy szoba terve: a szerelvényei és a doboza; null: doboz nélkül is megvan
       function single(r) {
-        var fits = todo.filter(function (f) { if (place(f) !== r) return false; if ((K.o.own || K.o.apart && K.o.apart[r]) && alone(f)) { direct.push(f); return false; } return true; }), old = hubs.filter(function (h) { return h.room === r; }), main = mains[r], cand, b = null, u, over;
+        var fits = todo.filter(function (f) { if (place(f) !== r) return false; if (K.o.apart && K.o.apart[r] && alone(f)) { direct.push(f); return false; } return true; }), old = hubs.filter(function (h) { return h.room === r; }), main = mains[r], cand, b = null, u, over;
         if (!fits.length) return null; if (!old.length && fits.length < 2) { if (K.o.join) return { id: fits[0].id, v: G.T[fits[0].id], room: r, fits: fits, leaf: true }; direct.push(fits[0]); return null; }
         var over1 = fits.filter(column); cand = old.length ? old.map(function (h) { return { id: h.id, v: G.T[h.id], old: true }; }) : (main && top(main) >= 0 ? [main] : over1.length ? over1 : fits).map(top).filter(function (v, i, l) { return v >= 0 && l.indexOf(v) === i && G.N[v].s.room.id === r; }).map(function (v) { return { id: 'sz_' + r, v: v }; });
         cand.forEach(function (c) { var d = c.old ? 0 : D(B, c.v); fits.forEach(function (f) { d += D(c.v, G.T[f.id]); }); if (!b || d < b.d) { b = c; b.d = d; } }); if (!b) { direct = direct.concat(fits); return null; }
@@ -162,7 +162,7 @@
         main.forEach(function (x) { if (!column(x.f) || x.f.room !== b.room) return; var v = top(x.f); if (v >= 0 && v !== b.v && v !== G.T[x.f.id] && has(x.w, v) && !cand.some(function (c) { return c.v === v; }) && clear(v)) cand.push({ v: v, id: 'du_' + x.f.id, w: walk(b.v, v) }); });
         function from(w, l) { var at = null; l.forEach(function (c) { var i = w.indexOf(c.v); if (i > 0 && (!at || i > at.i)) at = { i: i, c: c }; }); return at ? at.c : b; }
         function length(l) { return main.reduce(function (s, x) { return s + D(from(x.w, l).v, G.T[x.f.id]); }, 0) + l.reduce(function (s, c) { return s + D(from(c.w.slice(0, -1), l).v, c.v); }, 0); }
-        if (want === 'mind') on = cand.filter(function (c) { return main.some(function (x) { return column(x.f) && has(x.w, c.v) && top(x.f) !== c.v; }); });
+        if (want === 'mind') on = cand.filter(function (c) { return main.some(function (x) { return x.f.on === 'fal' && has(x.w, c.v) && top(x.f) !== c.v; }); }); // a gép is továbbmenő ág: a közös csőben jön a dugalj fölötti dobozig
         else for (now = length(on); want === 'ag' || on.length + b.has < want; now = best.d) {
           best = null; cand.forEach(function (c) { if (has(on, c)) return; var d = length(on.concat(c)); if (!best || d < best.d) best = { c: c, d: d }; }); if (!best || want === 'ag' && now - best.d < FORK) break; on.push(best.c);
         }

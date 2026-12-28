@@ -26,6 +26,7 @@
      gep: { noun, ctype, size } névvel ellátott készülék: a köre neve és típusa ebből adódik; size: a kismegszakító és a keresztmetszet a teljesítményhez nő (ET.hintCircuit) */
   ET.FITTINGS = {
     eloszto: { name: 'Elosztószekrény', tool: 'eloszto', single: true },
+    kiselo: { name: 'Kis elosztó, olcsó áram', tool: 'kiselo', single: true },
     dugalj: { name: 'Dugalj', tool: 'dugalj', count: 5 },
     kapcsolo: { name: 'Egypólusú kapcsoló', short: 'Egypólusú', tool: 'kapcsolo' },
     csillar: { name: 'Csillárkapcsoló', short: 'Csillár', tool: 'kapcsolo' },
@@ -36,6 +37,7 @@
     fozolap3: { name: 'Főzőlap, háromfázisú', short: 'Főzőlap 3F', tool: 'kiallas', three: true, gep: { noun: 'főzőlap', ctype: 'tuzhely', size: true } },
     fozolap1: { name: 'Főzőlap, egyfázisú', short: 'Főzőlap 1F', tool: 'kiallas', gep: { noun: 'főzőlap', ctype: 'tuzhely', size: true } },
     suto: { name: 'Sütő', tool: 'kiallas', gep: { noun: 'sütő', ctype: 'dugalj' } },
+    bojler: { name: 'Bojler', tool: 'kiallas', gep: { noun: 'bojler', ctype: 'bojler' } },
     kiallas1: { name: 'Egyfázisú kiállás', short: 'Kiállás 1F', tool: 'kiallas', ceil: true },
     kiallas3: { name: 'Háromfázisú kiállás', short: 'Kiállás 3F', tool: 'kiallas', ceil: true, three: true },
     doboz: { name: 'Kötődoboz', tool: 'doboz', ceil: true },

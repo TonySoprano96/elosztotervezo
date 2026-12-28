@@ -20,7 +20,7 @@
     if (!t.closest('#sheet, #app .hm, #app .ctable')) return null; el = t.closest('[data-end], [data-ft], [data-pipe], [data-id]'); if (!el) return null; s = ui.sheet();
     if ((id = el.getAttribute('data-end'))) return s && s.ft ? { place: 'lap', what: { end: id, fit: s.ft } } : null;
     id = el.getAttribute('data-ft') || el.getAttribute('data-pipe') || el.getAttribute('data-id'); if (!id) return null;
-    m = ET.circuits(p).some(function (c) { return c.dev.id === id; }) ? { ring: id } : ET.fittingById(p.home, id) ? { fit: id } : (p.home.pipes || []).some(function (c) { return c.id === id; }) ? { pipe: id } : ET.pullById(p.home, id) ? { pull: id } : null; return m && { place: 'lap', what: m };
+    m = ET.homeRings(p).some(function (c) { return c.dev.id === id; }) ? { ring: id } : ET.fittingById(p.home, id) ? { fit: id } : (p.home.pipes || []).some(function (c) { return c.id === id; }) ? { pipe: id } : ET.pullById(p.home, id) ? { pull: id } : null; return m && { place: 'lap', what: m };
   }
 
   // ---- Az ablak ----

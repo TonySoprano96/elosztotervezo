@@ -99,7 +99,7 @@
     var home = p.home, a = ET.fittingById(home, c.a), b = ET.fittingById(home, c.b), box = a && a.kind === 'doboz' ? a : b && b.kind === 'doboz' ? b : null, f = box === a ? b : a, id, mates, kind, N; if (!a || !b) return null; if (a.kind === 'doboz' && b.kind === 'doboz') return between(c); if ((R.pipes[c.id] || []).length !== 1 && !box) return null;
     function pipes(x) { return home.pipes.filter(function (q) { return q.a === x.id || q.b === x.id; }); }
     if (!box) return hung(a, b) || hung(b, a) || chained(a, b); if (!f || !ET.pairable(f)) return null;
-    id = R.fits[f.id] && R.fits[f.id].circuit; if (!id || id !== ring || pipes(f).some(function (q) { var x = q === c ? null : ET.fittingById(home, q.a === f.id ? q.b : q.a); return x && (ET.pairable(x) || x.kind === 'doboz' || x.kind === 'eloszto') && !(f.kind === 'lampa' && x.kind === 'lampa'); })) return null; N = nets();
+    id = R.fits[f.id] && R.fits[f.id].circuit; if (!id || id !== ring || pipes(f).some(function (q) { var x = q === c ? null : ET.fittingById(home, q.a === f.id ? q.b : q.a); return x && (ET.pairable(x) || x.kind === 'doboz' || ET.isBoard(x)) && !(f.kind === 'lampa' && x.kind === 'lampa'); })) return null; N = nets();
     mates = R.by[id].fits.map(function (x) { return ET.fittingById(home, x); }).filter(function (x) { return ET.pairable(x) && (!f.pair || x.pair === f.pair); });
     function here(x) { return !!N.at[x.id] && N.net[N.at[x.id]] === N.net[box.id]; } // ugyanabból a dobozból, vagy a vele csővel összekötött dobozok egyikéből
     if ((f.kind === 'valto' || f.kind === 'kereszt') && !mates.every(here)) return null; if (f.kind === 'lampa' && !mates.some(function (x) { return x.kind !== 'lampa' && here(x); })) return null;
@@ -117,7 +117,7 @@
        váltó és kereszt közt 2 váltószál, az utolsó váltótól a lámpához 1 kapcsolt. Ha egyik pár sem válik szét, null: a kör szokásos erei */
     function between(c) {
       var N = nets(), up = R.ups[c.id], down = up === c.a ? c.b : c.a, over = {}, l = [down], fits = R.by[ring] ? R.by[ring].fits.map(function (x) { return ET.fittingById(home, x); }) : [], groups = {}, more = [], live = false, rest = false, seen = {}, start, d; if (!up || ET.is3P(R.by[ring].dev)) return null;
-      over[down] = true; while (l.length) { var v = l.pop(); home.pipes.forEach(function (q) { var x = q === c ? null : q.a === v ? q.b : q.b === v ? q.a : null, y = x && ET.fittingById(home, x); if (y && y.kind !== 'eloszto' && !over[x] && (R.pipes[q.id] || []).indexOf(ring) >= 0) { over[x] = true; l.push(x); } }); }
+      over[down] = true; while (l.length) { var v = l.pop(); home.pipes.forEach(function (q) { var x = q === c ? null : q.a === v ? q.b : q.b === v ? q.a : null, y = x && ET.fittingById(home, x); if (y && !ET.isBoard(y) && !over[x] && (R.pipes[q.id] || []).indexOf(ring) >= 0) { over[x] = true; l.push(x); } }); }
       if (over[up]) return null; fits.forEach(function (x) { if (!ET.isSwitch(x) && over[x.id]) { rest = true; if (x.kind !== 'lampa') live = true; } if (ET.pairable(x) && N.at[x.id] && N.net[N.at[x.id]] === N.net[c.a]) (groups[x.pair || 0] = groups[x.pair || 0] || []).push(x); });
       for (start = up; !seen[start]; ) { seen[start] = true; (N.links[start] || []).some(function (e) { if (R.ups[e.id] === e.to && !seen[e.to] && (R.pipes[e.id] || []).indexOf(ring) >= 0) { start = e.to; return true; } return false; }); } d = steps(N, start);
       Object.keys(groups).forEach(function (g) {
@@ -133,7 +133,7 @@
     function leaves(l) { return l.kind === 'lampa' && l.pair ? pipes(l).map(function (q) { return ET.fittingById(home, q.a === l.id ? q.b : q.a); }).filter(function (x) { return x && ET.isSwitch(x) && x.pair === l.pair && pipes(x).length === 1; }) : []; }
     function hung(l, x) {
       var on = leaves(l); if (!on.length) return null; if (on.indexOf(x) >= 0) return !turn(x) || ET.fittings(home).every(function (y) { return !turn(y) || y.pair !== l.pair || on.indexOf(y) >= 0; }) ? ET.END_CORES[x.kind] : null;
-      return x.pair !== l.pair && (x.kind === 'eloszto' || ET.pairable(x)) ? ['L', 'N', 'PE'] : null;
+      return x.pair !== l.pair && (ET.isBoard(x) || ET.pairable(x)) ? ['L', 'N', 'PE'] : null;
     }
     function turn(x) { return x.kind === 'valto' || x.kind === 'kereszt'; }
     function lives(list) { var n = list.some(turn) ? 1 : 0, out = []; list.forEach(function (x) { if (!turn(x)) n += x.kind === 'csillar' ? 2 : 1; }); while (out.length < n) out.push('K'); return out; }
