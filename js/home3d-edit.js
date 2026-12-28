@@ -386,7 +386,7 @@
   }
 
   function down(x, y, type) {
-    if (wires) { held = null; if (type !== 'pen' && !endAt(x, y, 22)) return false; held = { x: x, y: y, px: x, py: y, id: NEW, wire: true, stroke: [[x, y]], on: false, dirty: false, touch: type !== 'mouse' }; return true; }
+    if (wires) { held = null; if (type !== 'pen' && !endAt(x, y, 30)) return false; held = { x: x, y: y, px: x, py: y, id: NEW, wire: true, stroke: [[x, y]], on: false, dirty: false, touch: type !== 'mouse' }; return true; }
     if (shell) {
       var what = shellAt(x, y, type === 'pen' ? 12 : 22), same = what && shell.pick && what.room === shell.pick.room && what.wall === shell.pick.wall; held = null; if (type !== 'pen' && !same) return false;
       held = { x: x, y: y, px: x, py: y, id: what ? NEW : null, shell: what, part: what && what.part === 'magas' ? 'teteje' : null, on: false, dirty: false, touch: type !== 'mouse' }; return true;
@@ -484,8 +484,8 @@
   var wires = false;
   function wiring(on) { if (on) { adding(false); drawing(false); shaping(false); } wires = !!on; root.HomePull.space(wires); stop(); if (on) { api.close(); root.Home3D.follow(null); } else root.HomePull.reset(); api.refresh(); root.Home3D.ask(); }
   function putWire(line) {
-    var W = root.HomePull, seen = [], far = 0, hit; line.forEach(function (p, i) { var f; if (i && i < line.length - 1 && Math.hypot(p[0] - line[far][0], p[1] - line[far][1]) < 6) return; far = i; f = endAt(p[0], p[1], i && i < line.length - 1 ? 14 : 22); if (f && seen[seen.length - 1] !== f.id) W.trail(seen, f.id); });
-    if (seen.length) W.go(seen); else { hit = under(line[0][0], line[0][1]); if (!(hit && hit.kind === 'cso' && W.next(hit.id))) W.warn('Szerelvényre, elosztóra vagy egy bevezetékezett csőre koppints.'); } root.Home3D.ask();
+    var W = root.HomePull, seen = [], far = 0, hit, end = null; line.forEach(function (p, i) { var f; if (i && i < line.length - 1 && Math.hypot(p[0] - line[far][0], p[1] - line[far][1]) < 6) return; far = i; f = endAt(p[0], p[1], i && i < line.length - 1 ? 14 : 30); end = f; if (f && seen[seen.length - 1] !== f.id) W.trail(seen, f.id); });
+    if (line.length > 1 && seen.length === 1 && !end) W.loose(seen[0]); else if (seen.length) W.go(seen); else { hit = under(line[0][0], line[0][1]); if (!(hit && hit.kind === 'cso' && W.next(hit.id))) W.warn('Szerelvényre, elosztóra vagy egy bevezetékezett csőre koppints.'); } root.Home3D.ask();
   }
   function adding(on) { if (on) drawing(false); fresh = on ? { from: null, last: null, say: null } : null; stop(); if (on) { api.close(); root.Home3D.follow(null); } root.Home3D.ask(); }
   function whatNew() { return ET.OPENINGS[gear] ? { type: gear } : api.chosen(gear); }

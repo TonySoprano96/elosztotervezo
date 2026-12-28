@@ -171,7 +171,7 @@
     var home = p.home, l = stops.filter(function (id, i) { return i === 0 || id !== stops[i - 1]; }).map(function (id) { return fit(home, id); }), last = l.length - 1, rings = [], out = { legs: [], circuit: null, pairs: [] }, lens, part, bad = null, dev, a, b, legs = [];
     if (last < 1 || l.some(function (f) { return !f; })) return { text: 'Két különböző pont kell a vezetékhez.' }; function name(f) { return ET.fittingName(f); }
     l.forEach(function (f) { if (ET.needsCircuit(f) && f.circuit && devOf(p, f.circuit) && rings.indexOf(f.circuit) < 0) rings.push(f.circuit); });
-    if (rings.length > 1) return { text: 'Külön körön vannak (' + rings.map(function (id) { return devOf(p, id).no + '.'; }).join(' és ') + '). Előbb tedd őket egy körre a lapjukon.' };
+    if (rings.length > 1) return { text: 'Nem egy körön vannak: ' + l.filter(function (f) { return ET.needsCircuit(f) && rings.indexOf(f.circuit) >= 0; }).map(function (f) { return name(f) + ' ' + devOf(p, f.circuit).no + '. kör'; }).join(', ') + '. Előbb tedd őket egy körre a lapjukon.' };
     lens = measure(home); part = [l[0]]; l.slice(1).forEach(function (f, i) { part.push(f); if (f.kind !== 'doboz' || i === last - 1) { legs.push(part); part = [f]; } });
     circuit = rings[0] || circuit || null;
     legs.some(function (g) {
@@ -214,8 +214,9 @@
   };
   /* Melyik „élő” ér illik a két végpont közé: 'K' kapcsoló és lámpa közt, 'J' két váltó vagy kereszt közt, különben 'L'. b nélkül: mi jöhet a szerelvényből kiindulva; a váltóból előbb a játszószál, ha már van, a kapcsolt */
   ET.pullLive = function (home, a, b) {
-    var x = fit(home, a), y = b && fit(home, b), sw = ET.isSwitch(x) ? x : y && ET.isSwitch(y) ? y : null; if (!x) return 'L';
+    var x = fit(home, a), y = b && fit(home, b), sw = ET.isSwitch(x) ? x : y && ET.isSwitch(y) ? y : null, z; if (!x) return 'L';
     if (y && y.kind !== 'doboz' && x.kind !== 'doboz') return ET.isSwitch(x) && ET.isSwitch(y) && turn(x) && turn(y) ? 'J' : sw && (x.kind === 'lampa' || y.kind === 'lampa') || x.kind === 'lampa' && y.kind === 'lampa' ? 'K' : 'L';
+    if (y && !sw) { z = x.kind === 'doboz' ? y : x; return z.pair && z.kind !== 'doboz' && ET.fittings(home).some(function (f) { return f.pair === z.pair && ET.isSwitch(f); }) ? 'K' : 'L'; } // doboz és párosított lámpa közt
     if (!ET.isSwitch(x)) return 'L'; return turn(x) && !ET.pullsAt(home, x.id).some(function (u) { var o = fit(home, u.a === x.id ? u.b : u.a); return o && ET.isSwitch(o); }) ? 'J' : 'K';
   };
   ET.dropPull = function (p, ids) { var home = p.home, l = pulls(home).filter(function (u) { return ids.indexOf(u.id) < 0; }); if (l.length === pulls(home).length) return false; home.pulls = l; ET.keepPulls(p); return true; };

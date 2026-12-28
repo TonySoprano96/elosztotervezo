@@ -3,9 +3,9 @@
    start: innen indul a következő, vagy null; sel: a kijelölt húzások azonosítói, ezek útja élénk, a többi cső halvány. Egyik sem része a tervnek. */
 (function (root) {
   'use strict';
-  var ET = root.ET, H = null, ui = null, HC = null, start = null, sel = [], note = null, solid = false, again = false, kinds = [], given = null, KIND = { L: 'fázis', K: 'kapcsolt fázis', J: 'játszószál', N: 'nulla', PE: 'föld' };
+  var ET = root.ET, H = null, ui = null, HC = null, start = null, sel = [], note = null, solid = false, again = false, kinds = [], given = null, last = null, KIND = { L: 'fázis', K: 'kapcsolt fázis', J: 'játszószál', N: 'nulla', PE: 'föld' };
   /* kinds: amelyik ereket húzza, üres: amelyik oda kell; a böngészőben marad meg (et.wirekinds). A fázis, a kapcsolt fázis és a játszószál közül a két végponthoz illőt a program ajánlja (wanted).
-     given: amit a felhasználó a következő húzáshoz maga választott; azt a program nem cseréli ki */
+     given: amit a felhasználó a következő húzáshoz maga választott; azt a program nem cseréli ki, dobozon át folytatva sem. last: az utolsó húzás pontjai; más eret választva a végpontra újra koppintani is elég */
 
   function esc(s) { return ui.esc(s); }
   function home() { var p = ui.plan(); return p && p.home; }
@@ -35,15 +35,16 @@
   function bar() { check(); var u = edited(); return chips(u ? u.kinds || [] : wanted(start), 'hvcore'); }
   function flip(l, k) { return !k ? [] : ET.PULL_KINDS.filter(function (x) { return (x === k) !== (l.indexOf(x) >= 0); }); }
   // A fázis, a kapcsolt fázis és a játszószál egymást váltja, a nulla és a föld hozzáadódik
-  function pickKind(l, k) { return flip(live(k) && l.indexOf(k) < 0 ? l.filter(function (x) { return !live(x); }) : l, k); }
-  function choose(k) { check(); var u = edited(); if (u) { change(u.id, k); return; } given = pickKind(wanted(start), k); keepKinds(given); note = null; ui.render(); }
+  // A világító egyetlen gomb újra megnyomva is az marad; a „Mind” külön gomb
+  function pickKind(l, k) { return live(k) && l.length === 1 && l[0] === k ? l : flip(live(k) && l.indexOf(k) < 0 ? l.filter(function (x) { return !live(x); }) : l, k); }
+  function choose(k) { check(); var u = edited(); if (u) { change(u.id, k); return; } var l = wanted(start); given = !given && live(k) && l.indexOf(k) >= 0 ? l : pickKind(l, k); keepKinds(given); note = null; ui.render(); }
   function keepKinds(l) { kinds = l; ui.store.set('et.wirekinds', l); }
   function change(id, k) { var u = ET.pullById(home(), id); if (!u) return; ui.commitOp(function (p) { return { ok: ET.setPullKinds(p, id, pickKind(u.kinds || [], k)) }; }); ui.render(); }
 
   // ---- Húzás; a stops a megérintett pontok sorban ----
   function pull(stops, circuit) {
-    var res; note = null; again = false; ui.commitOp(function (p) { res = ET.pullWire(p, stops, circuit, wanted); return res; });
-    if (res.ok) { given = null; sel = res.made; start = stops[stops.length - 1]; var over = overfull(res.legs); if (over) ui.toast('Figyelem! ' + over, 7000); }
+    var res; note = null; again = false; last = stops; ui.commitOp(function (p) { res = ET.pullWire(p, stops, circuit, wanted); return res; });
+    if (res.ok) { if (ET.fittingById(home(), stops[stops.length - 1]).kind !== 'doboz') given = null; sel = res.made; start = stops[stops.length - 1]; var over = overfull(res.legs); if (over) ui.toast('Figyelem! ' + over, 7000); }
     else if (res.same) { given = null; again = true; sel = res.same; start = stops[stops.length - 1]; }
     else if (res.ask) { ui.openSheet({ kind: 'pull', stops: stops }); return res; }
     else { note = res.text; H.hint(res.text); }
@@ -53,21 +54,32 @@
   // Egy koppintás vagy végighúzás eredménye. seen: a pontok, amelyeken átment
   function go(seen) {
     check(); note = null; var l = seen.slice(); if (!l.length) return null;
-    if (l.length === 1) { if (start === l[0]) { if (sel.length) sel = []; else start = null; ui.render(); return null; } if (!start) { start = l[0]; sel = []; ui.render(); return null; } l.unshift(start); }
-    return pull(l);
+    if (l.length === 1) { if (start === l[0]) { if (given && sel.length && last && last[last.length - 1] === start) return pull(last); if (sel.length) sel = []; else start = null; ui.render(); return null; } if (!start) { start = l[0]; sel = []; ui.render(); return null; } l.unshift(start); }
+    return pull(clean(l));
   }
+  // Végighúzva útba eshet egy szerelvény, amelyhez a vezeték nem mehet (más kör, nincs csöve): ha a két vége közt nélküle megy, kimarad
+  function clean(l) {
+    if (l.length < 3) return l; var q = ET.pullPlan(ui.plan(), l, null, wanted), few; if (!q.text || q.ask || q.same) return l;
+    few = l.filter(function (id, i) { return !i || i === l.length - 1 || ET.fittingById(home(), id).kind === 'doboz'; }); q = ET.pullPlan(ui.plan(), few, null, wanted); return !q.text || q.ask || q.same ? few : l;
+  }
+  // A végighúzott vonal csak a kezdőpontot érte el: onnan indul, és megmondja, mi hiányzik
+  function loose(id) { check(); start = id; sel = []; note = 'A vonal vége nem ért szerelvényhez. Innen: ' + name(id) + '. Húzd vagy koppints pontosan oda, ameddig menjen.'; ui.render(); }
   // Megkoppintott cső: a benne futó vezetékek egymás után kijelölhetők
   function next(pipe) { var l = ET.pullsIn(home(), pipe).map(function (u) { return u.id; }), i; if (!l.length) return false; i = l.indexOf(chosen()[0]); sel = [l[(i + 1) % l.length]]; again = false; start = null; note = null; ui.render(); return true; }
   function drop() { var l = chosen(); if (!l.length) return; ui.commitOp(function (p) { return { ok: ET.dropPull(p, l) }; }); sel = []; start = null; ui.toast('Vezeték törölve. Visszavonható.'); ui.render(); }
 
   // ---- Az alaprajz sávja és mozdulata ----
-  function tail(l) { var t = kindText(l[l.length - 1].kinds); return t && ', ' + t; }
+  // Ha már bent volt, mindent felsorol, ami a két pont közt megy
+  function tail(l) {
+    var u = l[l.length - 1], all = again ? ET.pullsAt(home(), u.a).filter(function (x) { return x.a === u.b || x.b === u.b; }) : [u], t = kindText(ET.PULL_KINDS.filter(function (k) { return all.some(function (x) { return x.kinds && x.kinds.indexOf(k) >= 0; }); }));
+    if (again && all.some(function (x) { return !x.kinds; })) t = 'minden, ami kell' + (t ? ', és ' + t : ''); return t && ', ' + t;
+  }
   function text() {
     check(); var l = chosen().map(function (id) { return ET.pullById(home(), id); }); if (note) return esc(note); // 3D-ben is ez a szöveg
-    if (l.length) return (again ? 'Itt már megy: ' : 'Behúzva: ') + l.map(function (u) { return name(u.a); }).concat(name(l[l.length - 1].b)).join(' → ') + tail(l) + (start ? '. Innen folytathatod.' : '');
+    if (l.length) return (again ? 'Ez már be van húzva: ' : 'Behúzva: ') + l.map(function (u) { return name(u.a); }).concat(name(l[l.length - 1].b)).join(' → ') + tail(l) + (!start ? '' : again ? '. Más érhez válassz lent, és koppints újra ide.' : '. Innen folytathatod.');
     return start ? 'Innen: ' + name(start) + '. Koppints oda, ameddig menjen.' : 'Koppints a kezdőpontra, vagy húzd végig a pontokon.';
   }
-  function say() { var l = chosen(); return (l.length ? badge(ET.pullById(home(), l[0])) : '') + '<span class="hc-say">' + (l.length && !note ? (again ? 'Itt már megy: ' : 'Behúzva: ') + '<span class="hv-far">' + esc(l.map(function (id) { return name(ET.pullById(home(), id).a); }).join(' → ')) + ' → </span>' + esc(name(ET.pullById(home(), l[l.length - 1]).b) + tail([ET.pullById(home(), l[l.length - 1])])) + (start ? '<span class="hv-far">. Innen folytathatod.</span>' : '') : esc(text())) + '</span>'; }
+  function say() { var l = chosen(); return (l.length ? badge(ET.pullById(home(), l[0])) : '') + '<span class="hc-say">' + (l.length && !note ? (again ? 'Már bent van: ' : 'Behúzva: ') + '<span class="hv-far">' + esc(l.map(function (id) { return name(ET.pullById(home(), id).a); }).join(' → ')) + ' → </span>' + esc(name(ET.pullById(home(), l[l.length - 1]).b) + tail([ET.pullById(home(), l[l.length - 1])])) + (start ? '<span class="hv-far">. ' + (again ? 'Másik érhez válassz, és koppints újra ide.' : 'Innen folytathatod.') + '</span>' : '') : esc(text())) + '</span>'; }
   function strip(t) { check(); return t !== 'vezetek' ? '' : (chosen().length && !note ? '<button type="button" class="hq-next hv-del" data-act="hvdrop" data-key="act:hvdrop">Törlés</button>' : '') + '<button type="button" class="hp-done" data-act="hvdone" data-key="act:hvdone">Kész</button>'; }
   // Ha visszafelé ér egy már érintett ponthoz, addig rövidül
   function trail(l, id) { var i = l.indexOf(id); if (i < 0) l.push(id); else l.length = i + 1; return l; }
@@ -116,7 +128,7 @@
   }
 
   root.HomePull = {
-    init: function (kit) { H = kit; ui = H.ui; HC = root.HomeCircuits; var l = ui.store.get('et.wirekinds') || ui.store.get('et.wirecores'); kinds = ET.PULL_KINDS.filter(function (k) { return Array.isArray(l) && l.indexOf(k) >= 0; }); }, strip: strip, say: say, text: text, step: step, done: done, click: click, view: view, pipeRows: pipeRows, fitRows: fitRows, lit: lit, look3d: look3d, kinds: bar, choose: choose, go: go, next: next, drop: drop, trail: trail,
-    start: function () { check(); return start; }, space: function (on) { solid = on; }, picked: function () { return chosen().length > 0; }, bad: function () { return !!note; }, warn: function (t) { note = t; }, reset: function () { start = null; sel = []; note = given = null; again = false; }
+    init: function (kit) { H = kit; ui = H.ui; HC = root.HomeCircuits; var l = ui.store.get('et.wirekinds') || ui.store.get('et.wirecores'); kinds = ET.PULL_KINDS.filter(function (k) { return Array.isArray(l) && l.indexOf(k) >= 0; }); }, strip: strip, say: say, text: text, step: step, done: done, click: click, view: view, pipeRows: pipeRows, fitRows: fitRows, lit: lit, look3d: look3d, kinds: bar, choose: choose, go: go, loose: loose, next: next, drop: drop, trail: trail,
+    start: function () { check(); return start; }, space: function (on) { solid = on; }, picked: function () { return chosen().length > 0; }, bad: function () { return !!note; }, warn: function (t) { note = t; }, reset: function () { start = null; sel = []; note = given = last = null; again = false; }
   };
 })(window);
