@@ -2928,6 +2928,33 @@ const HOME = { rooms: [
     await h.act('undo'); await h.settle(); assert.strictEqual((await types()).length, rings); await h.act('redo'); await h.settle(); if (!await page.locator('.ps-steps').count()) await steps(); await tap('.ps-steps a.btn'); assert(/szekreny/.test(page.url())); assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); /*kép:szekreny*/
   });
 
+  // ---- Elosztó elkészítése: gomb, átnézőlap, hiányok (js/home-plan-ui.js) ----
+  for (const [label, device] of [['telefon', PHONE], ['fekvő iPad', { ...IPAD, viewport: { width: 1180, height: 820 } }]]) await t('elosztó elkészítése, ' + label + ': a gomb az átnézőlapot nyitja, a számai egyeznek az elfogadott szekrénnyel, egy lépésben visszavonható; a hiányra koppintva a rajzon odaugrik', device, 'lakas1f', async (h, page) => {
+    const load = async lacks => { const r = await page.evaluate(lacks => { // a berendezett 4 szobás ház, az egész lakás elkészítése után
+      const s = JSON.parse(localStorage.getItem('et.settings')) || {}, S = ET.mergeSettings(null), k = 'et.p.' + location.hash.split('/')[2]; let p = ET.newProject(S, ET.NEW_PLAN); s.rules = { ...s.rules, maxPerFi: 6, fiSet: true }; localStorage.setItem('et.settings', JSON.stringify(s)); p.home = ET.HOUSES[0].full();
+      const id = k.slice(5); p = ET.autoHome(p, { rooms: null, wires: true, under: true, door: 300, star: true, join: true, via: 'fal', light: 'fal', way: 'egyenes', fork: 'mind', line: 'kulon', pass: true }, S).plan; p.id = id; const out = {};
+      if (lacks) { const l = p.home.fittings.filter(f => f.kind === 'dugalj' && p.home.pipes.filter(c => c.a === f.id || c.b === f.id).length === 1), of = f => ({ id: f.id, name: ET.fittingName(f), room: ET.roomLabel(p.home.rooms, p.home.rooms.find(r => r.id === f.room)) }); l[0].circuit = null; p.home.pipes = p.home.pipes.filter(c => c.a !== l[1].id && c.b !== l[1].id); out.off = of(l[0]); out.far = of(l[1]); const more = p.home.fittings.filter(f => l.slice(0, 2).indexOf(f) < 0 && f.kind !== 'doboz' && f.circuit).slice(0, lacks); if (more.length !== lacks) throw new Error('kevés szerelvény'); more.forEach(f => { f.circuit = null; }); }
+      localStorage.setItem(k, JSON.stringify(p)); location.hash = '#/p/' + id + '/lakas'; return out; }, lacks); await page.reload(); await page.waitForSelector('.home-plan'); await villany(h, page); return r; };
+    const tap = async s => { const l = typeof s === 'string' ? page.locator(s).first() : s; await l.scrollIntoViewIfNeeded(); await h.press(l); await h.settle(); };
+    const small = async () => assert.deepStrictEqual(await page.locator('#sheet :is(button, select, input)').evaluateAll(l => l.filter(e => e.offsetParent && !e.closest('label')).filter(e => { const b = e.getBoundingClientRect(); return b.height < 43.9 || b.width < 43.9; }).map(e => e.outerHTML.slice(0, 120))), []);
+    const val = name => page.locator('.ps-review > div', { has: page.locator('dt', { hasText: new RegExp('^' + name + '$') }) }).locator('dd').innerText();
+    await load(0); const pill = page.locator('.ps-pill'); assert.strictEqual(await pill.innerText(), 'Elosztó elkészítése'); const b = await pill.boundingBox(); assert(b.height >= 44 && b.x >= 0 && b.x + b.width <= device.viewport.width); await tidy(page, 'gomb'); await tap(pill); assert.strictEqual(await page.locator('.ps-review').count(), 1); await tap('#sheet [data-act="close"]');
+    // a lépések lapján is ez a gomb
+    await tap('[data-act="hclist"]'); await tap('#sheet [data-act="psopen"]'); assert.strictEqual(await page.locator('.ps-now [data-act="psfill"]').innerText(), 'Elosztó elkészítése'); await tap('.ps-now [data-act="psfill"]'); await tidy(page, 'átnézőlap'); await small(); /*kép:atnezo*/
+    const was = await h.plan(), rings = Number((await val('Áramkör')).split('\n')[0]), breakers = await val('Kismegszakító'), fis = parseInt(await val('FI-relé'), 10), cab = (await val('Szekrény')).split('\n')[0]; assert(/^van/.test(await val('Túlfeszültség-levezető'))); assert(/nagyobb lesz/.test(await val('Szekrény'))); assert.strictEqual(await page.locator('.ps-lacks').count(), 0);
+    await tap('[data-act="psfillok"]'); const p = await h.plan(), devs = p.rows.flat(), n = {}; devs.filter(d => d.type === 'mcb').forEach(d => { const k = d.params.char + d.params.In; n[k] = (n[k] || 0) + 1; });
+    assert.strictEqual(devs.filter(d => d.circuit).length, rings); assert.deepStrictEqual(breakers.split(', ').sort(), Object.keys(n).map(k => n[k] + ' × ' + k).sort()); assert.strictEqual(devs.filter(d => d.type === 'fi').length, fis); assert.strictEqual(await page.evaluate(c => ET.cabinetName(c), p.cabinet), cab); assert.deepStrictEqual(p.wires, was.wires);
+    await h.act('undo'); await h.settle(); const back = await h.plan(); assert.deepStrictEqual([back.rows, back.cabinet], [was.rows, was.cabinet]);
+    // hiányok: névvel, koppintásra a rajzon
+    const L = await load(1), open = async () => { await tap('[data-act="hclist"]'); await tap('#sheet [data-act="psopen"]'); await tap('.ps-steps [data-act="psfill"]'); }, row = id => page.locator('.ps-lacks [data-act="psgo"][data-id="' + id + '"]'); await open(); await tidy(page, 'hiányok'); await small(); /*kép:hianyok*/ assert.strictEqual(await page.locator('.ps-lacks .op-row').count(), 3); assert(!await page.locator('[data-act="psfillok"]').isDisabled(), 'a hiány nem tilt');
+    for (const [x, why] of [[L.off, 'nincs köre'], [L.far, 'nem ér el az elosztóig']]) {
+      if (!await page.locator('.ps-lacks').count()) await open(); const text = await row(x.id).innerText(); assert(text.includes(x.name) && text.includes(x.room) && text.includes(why), text); await tap(row(x.id));
+      assert.strictEqual(await page.locator('.ps-lacks').count(), 0); const on = page.locator('.home-plan .hf-sym.on[data-ft="' + x.id + '"]'); assert.strictEqual(await on.count(), 1, 'kijelölve'); const at = await on.boundingBox(); assert(at.x >= 0 && at.y >= 0 && at.x + at.width <= device.viewport.width && at.y + at.height <= device.viewport.height, 'a képernyőn'); await tap('#sheet [data-act="close"]');
+    }
+    // hosszú lista: először az első öt
+    await load(8); await open(); assert.strictEqual(await page.locator('.ps-lacks .op-row').count(), 5); await tap('[data-act="pslacks"]'); assert.strictEqual(await page.locator('.ps-lacks .op-row').count(), 10); await tidy(page, 'minden hiány');
+  });
+
   await browser.close();
   if (only.length && !seen) { console.error('Nincs ilyen nevű teszt: ' + only.join(', ')); process.exit(1); }
   console.log(n + ' képernyőteszt rendben' + (parts > 1 ? ' (' + part + '/' + parts + '. rész, összesen ' + seen + ' teszt).' : '.'));

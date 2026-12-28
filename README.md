@@ -40,7 +40,7 @@ a telefon kezdőképernyőjére tehető, és első megnyitás után térerő né
 - Vezeték húzása pontról pontra („Erenként”), alaprajzon és 3D-ben: a meglévő csöveken megy végig, a kötődobozon egyben megy át, ahol elágazik, ott a program megköti; a kész húzás után a következő koppintás új kezdőpont; választható, hogy fázis, kapcsolt fázis, játszószál, nulla vagy föld menjen (kapcsolótól indulva a program ajánlja, utólag is átírható), és az is végpont, amin a cső csak átmegy; az egyszer kiválasztott vezetékfajta mindenhol érvényes, tételenként átírható
 - A tervezés négy lépése (kiállások és körök, csövezés, vezetékezés, szekrény): a Lakás fülön látszik, hol tartasz, és mi a következő
 - Körök javaslata a kör nélküli szerelvényekhez, vezetékek egy gombbal minden üres csőbe
-- Szekrény összeállítása a lakás köreiből: kismegszakítók és FI-relék javaslata, átnézés és jóváhagyás után kerül be; vezetéket nem köt
+- Elosztó elkészítése a lakás köreiből: kismegszakítók és FI-relék javaslata, átnézés és jóváhagyás után kerül be; vezetéket nem köt
 - Kötődoboz bekötése: látszik, melyik ér melyik csőből és körből jön; az azonos kör azonos szerepű és keresztmetszetű ereit a program köti össze, a többinél kiírja, miért nem; két koppintás összeköt, amit kézzel bontasz, bontva marad, a zárlatos kötést jelzi
 - Hosszú nyomás (toll, ujj, egér) körön, szerelvényen, dobozon, csövön: kis ablak a kör, az erek, a keresztmetszet és a bekötés állapotával, alaprajzon, 3D-ben és a listákban
 - Új kör a szerelvényről indítva a szoba nevét és a megfelelő típust kapja; az új szoba belmagassága az előzőé

@@ -2056,6 +2056,36 @@ t('Túlfeszültség-levezető: a korábbi tervből hiányzót az új körök és
   });
 });
 
+// ---- Elosztó elkészítése: átnézőlap az elfogadás előtt (ET.boardReview, ET.homeLacks) ----
+const FULL = supply => { const p = ET.newProject(S, ET.NEW_PLAN); p.home = ET.HOUSES[0].full(); if (supply === '3F') ET.switchSupply(p, '3F', S); return p; }, FULLOPT = { rooms: null, wires: true, under: true, door: 300, star: true, join: true, via: 'fal', light: 'fal', way: 'egyenes', fork: 'mind', line: 'kulon', pass: true };
+const kinds = p => { const n = {}; ET.allDevices(p).forEach(d => { n[d.type] = (n[d.type] || 0) + 1; }); return n; };
+t('Elosztó átnézése, berendezett 4 szobás ház: az összesítő számai egyeznek az elfogadás utáni szekrénnyel, egy- és három fázison; a terv nem változik', () => {
+  for (const supply of ['1F', '3F']) for (const spd of [true, false]) {
+    const p = ET.autoHome(FULL(supply), FULLOPT, S).plan, was0 = ET.homeSteps(p).map(s => s.done); assert.deepStrictEqual(was0, [true, true, true, false]);
+    if (!spd) { ET.removeDevice(p, ET.allDevices(p).find(d => d.type === 'spd').id); delete p.meta.noSpd; } const was = copy(p), P = ET.fiPlan(p, RULES(6)), o = { In: 40, sort: true }, v = ET.boardReview(p, P, S, o); assert.deepStrictEqual(p, was, 'az átnézés nem módosít');
+    assert.deepStrictEqual(v.lacks, { board: true, list: [] }); assert.strictEqual(v.spd, spd ? 'van' : 'uj'); assert(v.ok); assert.strictEqual(v.was, ET.cabinetName(p.cabinet));
+    const r = ET.buildCabinet(p, P, S, o), k = kinds(p); assert(r.ok); assert.strictEqual(v.rings, ET.circuits(p).length); assert.strictEqual(v.breakers.reduce((s, b) => s + b.n, 0), k.mcb); assert.deepStrictEqual([v.fi.old, v.fi.fresh], [0, k.fi]); assert.strictEqual(k.spd, 1); assert.strictEqual(v.cabinet, ET.cabinetName(p.cabinet)); assert.strictEqual(v.grew, !!r.grew); assert.deepStrictEqual(p.wires, was.wires, 'vezetéket nem köt');
+    v.breakers.forEach(b => assert.strictEqual(ET.circuits(p).filter(c => (ET.is3P(c.dev) ? '3P ' : '') + c.dev.params.char + c.dev.params.In === b.name).length, b.n, b.name));
+    // elfogadás után újra megnyitva: minden meglévő, nincs mit megnövelni
+    const w = ET.boardReview(p, ET.fiPlan(p, RULES(6)), S, o); assert.deepStrictEqual([w.fi, w.spd, w.grew, w.cabinet, w.breakers], [{ old: k.fi, fresh: 0 }, 'van', false, v.cabinet, v.breakers]);
+  }
+});
+
+t('Elosztó átnézése: ha nem fér el, azt jelzi; a kis elosztó körei nincsenek a számokban', () => {
+  const q = ringed(Array(14).fill('dugalj'), { rows: 8, modules: 2 }), v = ET.boardReview(q, ET.fiPlan(q, RULES(6)), S, { In: 40, sort: true }); assert.deepStrictEqual([v.ok, v.grew, v.cabinet], [false, false, v.was]);
+  const p = FULL(), f = ET.fittings(p.home).find(x => x.kind === 'bojler') || p.home.fittings[p.home.fittings.push({ ...ET.fittings(p.home).find(x => x.kind === 'dugalj'), id: 'boj', kind: 'bojler', count: undefined, height: 1500 }) - 1]; assert(ET.setNight(p, f.id, true, S).ok);
+  const a = ET.autoHome(p, FULLOPT, S).plan, w = ET.boardReview(a, ET.fiPlan(a, RULES(6)), S, { In: 40, sort: true }); assert.strictEqual(w.night, 1); assert.strictEqual(w.rings, ET.circuits(a).length); assert.strictEqual(w.rings + 1, ET.homeRings(a).length); assert.strictEqual(w.fi.old + w.fi.fresh, ET.fiPlan(a, RULES(6)).groups.length); assert.strictEqual(w.spd, 'van');
+  a.home.pipes = a.home.pipes.filter(c => c.a !== f.id && c.b !== f.id); const l = ET.homeLacks(a).list.find(x => x.id === f.id); assert.deepStrictEqual([l.off, l.far, l.night], [false, true, true]);
+});
+
+t('Elosztó átnézése, hiányok: a kör nélküli és az el nem ért kiállás névvel és szobával; elosztó nélkül az elosztó hiányzik, nem a csövek', () => {
+  const p = ET.autoHome(FULL(), FULLOPT, S).plan, label = id => ET.roomLabel(p.home.rooms, p.home.rooms.find(r => r.id === ET.fittingById(p.home, id).room)), leaf = p.home.fittings.filter(f => f.kind === 'dugalj' && p.home.pipes.filter(c => c.a === f.id || c.b === f.id).length === 1), [a, b] = leaf;
+  a.circuit = null; b.name = 'hűtő'; p.home.pipes = p.home.pipes.filter(c => c.a !== b.id && c.b !== b.id); const l = ET.homeLacks(p); assert.strictEqual(l.board, true);
+  assert.deepStrictEqual(l.list.map(x => [x.id, x.room, x.name, x.where, x.off, x.far]).sort(), [[a.id, a.room, ET.fittingName(a), label(a.id), true, false], [b.id, b.room, ET.fittingName(b) + ' „hűtő”', label(b.id), false, true]].sort());
+  assert(ET.boardReview(p, ET.fiPlan(p, RULES(6)), S, { In: 40, sort: true }).ok, 'a hiány nem tiltja az elfogadást');
+  p.home.fittings = p.home.fittings.filter(f => f.kind !== 'eloszto'); const m = ET.homeLacks(p); assert.strictEqual(m.board, false); assert.deepStrictEqual(m.list.map(x => [x.id, x.off, x.far]), [[a.id, true, false]]); assert.deepStrictEqual(ET.homeLacks(bareP(undefined)), { board: false, list: [] });
+});
+
 t('Vezetékek az összes csőbe: csak az üresekbe, a kézzel megadott marad', () => {
   const p = plan(RUN()), c = ET.circuits(p).find(x => x.dev.circuit.cs === 2.5).dev; ET.assignCircuit(p, ['d1', 'd2'], c.id); p.home.pipes[0].wires = [{ n: 7, cs: 1.5 }];
   let st = ET.homeSteps(p); assert.deepStrictEqual(st.map(x => x.id), ['kiallas', 'cso', 'vezetek', 'szekreny']); assert.deepStrictEqual([st[0].done, st[1].done, st[2].done, st[2].bare], [true, true, false, ['p2']]);

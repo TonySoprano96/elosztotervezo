@@ -167,6 +167,26 @@
     });
     return { ok: res.ok, n: Object.keys(fresh).length, grew: res.grew, spd: !!spd };
   };
+  /* Átnézőlap az elfogadás előtt. Nem módosít: ugyanazt az ET.buildCabinet hívást egy másolaton hajtja végre, és az ottani szekrényt számolja össze, ezért nem térhet el az eredménytől.
+     { ok: elfér-e, rings: hány kör, breakers: [{ name: 'B16' | '3P B16' | 'FI + B16', n, kombi }], fi: { old: meglévő, fresh: új },
+       spd: 'van' | 'uj' | null = nincs és nem is kerül be, was és cabinet: a szekrény neve most és utána, grew: nagyobb lesz-e, night: a kis elosztó körei (a többi számban nincsenek benne), lacks: ET.homeLacks } */
+  ET.boardReview = function (p, plan, settings, o) {
+    var q = clone(p), r = plan.change || ET.needsSpd(p) ? ET.buildCabinet(q, plan, settings, o) : { ok: true, grew: null }, out = { ok: r.ok, breakers: [], was: ET.cabinetName(p.cabinet), cabinet: ET.cabinetName(q.cabinet), grew: !!r.grew }, by = {}, all = ET.circuits(q), fis = ET.rcds(q).length;
+    all.forEach(function (c) {
+      var d = c.dev, kombi = d.type === 'kombi', name = (kombi ? 'FI + ' : '') + (ET.is3P(d) ? '3P ' : '') + d.params.char + d.params.In; if (!by[name]) out.breakers.push(by[name] = { name: name, n: 0, kombi: kombi }); by[name].n++;
+    });
+    out.rings = all.length; out.fi = { old: ET.rcds(p).length }; out.fi.fresh = fis - out.fi.old; out.spd = !ET.allDevices(q).some(function (d) { return d.type === 'spd'; }) ? null : r.ok && r.spd ? 'uj' : 'van';
+    out.night = ET.homeRings(p).length - ET.circuits(p).length; out.lacks = ET.homeLacks(p); return out;
+  };
+  /* Ami a rajzon hiányzik a szekrényhez. { board: van-e elosztó a rajzon, list: [{ id: szerelvény, room, name, where: a szoba neve, off: nincs köre, far: nem ér el az elosztóig, night: a kis elosztóig kellene elérnie }] }.
+     Elosztó nélkül a far mindenhol hamis: akkor az elosztó hiányzik, nem a csövek */
+  ET.homeLacks = function (p, R) {
+    if (!p.home) return { board: false, list: [] }; R = R || ET.homeCircuits(p); var home = p.home, board = !!R.board;
+    return { board: board, list: ET.fittings(home).filter(function (f) { return R.off.indexOf(f.id) >= 0 || board && R.far.indexOf(f.id) >= 0; }).map(function (f) {
+      var r = home.rooms.filter(function (x) { return x.id === f.room; })[0];
+      return { id: f.id, room: f.room, name: ET.fittingName(f) + (f.name && f.kind !== 'egyeb' ? ' „' + f.name + '”' : ''), where: r ? ET.roomLabel(home.rooms, r) : '', off: R.off.indexOf(f.id) >= 0, far: board && R.far.indexOf(f.id) >= 0, night: ET.isNight(p, f.circuit) };
+    }) };
+  };
   // A megadott készülékek a megadott sorrendben, a többi után; a kivettek helyére a sor többi készüléke balra húzódik; egy sorból a következőbe lépve nem fordul vissza
   function lineUp(q, line) {
     var r = 0; ET.reflow(q, function () { q.rows = q.rows.map(function (row) { var gone = 0; return row.filter(function (d) { if (line.indexOf(d) >= 0) { gone += ET.modulesOf(d); return false; } d.pos -= gone; return true; }); }); });

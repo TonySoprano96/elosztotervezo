@@ -20,7 +20,7 @@ Gyors teszt: `node tests/core.test.js` és `node tests/home.test.js` (párhuzamo
 - Ha az alaprajz később változik, a program megmutatja, mi változna az elosztóban (új, törölt, módosult), és csak az elfogadásom után írja át. Amit kézzel módosítottam vagy kötöttem be, ahhoz nem nyúl; ütközésnél szól.
 - „A 3D és a 2D tervező és az elosztószekrény tervező 2 külön ágon fusson a vállalatirányítási appba. Ne azon belül, hanem 2 külön ágon, és össze legyenek kötve a tervdokumentációhoz.” Értelmezésünk (nem git-ág): a vállalatirányítási appban két külön rész, külön menüponttal és belépéssel: (A) alaprajz és nyomvonal, 2D és 3D; (B) elosztószekrény. Mindkettő ugyanannak a projektnek ugyanazt a tervét nyitja, és közös a tervdokumentáció. Közös adat, nincs másolat a kettő között.
 
-## Kérdések (2026-12-28-án feltéve; válasz nélkül a 2. és a 4. feladat nem indulhat)
+## Kérdések, amelyeket a program tesz fel
 
 1. A szekrényen belüli vezetékek keresztmetszete
 2. Hány kör lehet egy FI alatt (most 6), és mi menjen külön FI-re
@@ -28,14 +28,18 @@ Gyors teszt: `node tests/core.test.js` és `node tests/home.test.js` (párhuzamo
 4. Milyen szerelvénydobozt és keretet számoljon a dugaljakhoz
 5. Dobozonként és a szekrénynél mennyi vezetékráhagyás legyen (a 20% mellett)
 
-Válaszok: még nincsenek.
+Szilveszter válasza (2026-12-28): „Szakmai kérdések, azok mind legyenek opcionálisak. Kérdezze meg mindre a kérdést, mielőtt elkészíteném automatikusan az elosztót.” Tehát:
+- Nincs beégetett érték. A program az elosztó elkészítése előtt mind az ötöt megkérdezi, egyik sem kötelező, bármelyik kihagyható.
+- Kihagyott válasznál nem talál ki értéket, és nem áll meg: ami a válasz nélkül is elkészül, az elkészül, a hiány jelezve van az átnézőlapon, a kötési listán és a dokumentációban („keresztmetszet nincs megadva”).
+- Ha a 2. kérdésre nincs válasz, új FI nem készül, a beosztatlan kör bekötetlen marad és hiányként látszik; FI nélkül magától soha nem köt be kört.
+- A megadott válaszokat megjegyzi, legközelebb kitöltve jönnek, átírhatók.
 
 ## Feladatok
 
-- [ ] 1. „Elosztó elkészítése” gomb a lakás vezetékezése után. Egy átnézőlapon mutatja a köröket, kismegszakítókat, FI-ket, a levezetőt és a szekrény méretét. Ha egy kiállásnak nincs köre, vagy nem ér el az elosztóig, megmondja, melyik az, és odaugrik.
+- [x] 1. „Elosztó elkészítése” gomb a lakás vezetékezése után. Egy átnézőlapon mutatja a köröket, kismegszakítókat, FI-ket, a levezetőt és a szekrény méretét. Ha egy kiállásnak nincs köre, vagy nem ér el az elosztóig, megmondja, melyik az, és odaugrik.
   - Kész, ha: a berendezett 4 szobás háznál az `ET.autoHome` után a gomb látszik, az átnézőlap számai egyeznek az elfogadás utáni szekrénnyel, az elfogadás egy lépésben visszavonható; kör nélküli és el nem ért kiállásnál a lap névvel felsorolja, és koppintásra a rajzon odaugrik
-- [ ] 2. Belső bekötés javaslata: betáp, kapcsok, főkapcsoló és levezető (ha van), FI-k, kismegszakítók, N- és PE-sínek. Egy- és háromfázisú betápnál, PEN és N + PE módban is. Külön, képernyő nélkül tesztelhető függvény legyen, és az `ET.connect` szabályain menjen át.
-  - Kész, ha: elfogadás után az egyvonalas rajzon nincs bekötetlen készülék, és a kötési lista teljes
+- [ ] 2. Belső bekötés javaslata: betáp, kapcsok, főkapcsoló és levezető (ha van), FI-k, kismegszakítók, N- és PE-sínek. Egy- és háromfázisú betápnál, PEN és N + PE módban is. Külön, képernyő nélkül tesztelhető függvény legyen, és az `ET.connect` szabályain menjen át. Előtte a „Kérdések” szakasz öt kérdése, mind kihagyható.
+  - Kész, ha: a kérdések az átnézőlapon az elfogadás előtt megválaszolhatók és kihagyhatók; ha minden kör FI-je eldőlt, elfogadás után az egyvonalas rajzon nincs bekötetlen készülék, és a kötési lista teljes
 - [ ] 3. Változáskövetés az alaprajz és az elosztó között a fenti döntés szerint. Minden körnél látszik, melyik kismegszakító és melyik kiállások tartoznak össze, mindkét irányból koppintva.
   - Kész, ha: elfogadott elosztó után új, törölt és módosult kiállásnál a lap mindhármat külön sorolja, elfogadásig a szekrény nem változik; kézzel átírt vagy bekötött készülék érintetlen marad, és az ütközés látszik
 - [ ] 4. Teljes anyagjegyzék: a mostani tételek mellé a dugalj, kapcsoló, lámpahely, gépkiállás, kötődoboz és szerelvénydoboz, darabszámmal. Vezeték keresztmetszet és szín/szerep szerint (fázis, nulla, föld, kapcsolt, váltószál). Semmi nem számolódhat kétszer.
