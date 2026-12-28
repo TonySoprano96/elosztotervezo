@@ -34,7 +34,7 @@
         if (g.kind === 'doboz') {
           V = box(to); x = null; V.pipes.forEach(function (l) { l.cores.forEach(function (c) { if (c.end === k) x = c; }); }); next = !x ? [] : x.thru ? [x.thru] : x.join < 0 ? [] : V.joins.filter(function (j) { return j.i === x.join; })[0].ends.map(function (c) { return c.end; }).filter(function (e) { return e !== k; });
           if (!next.length) stop = stop || { at: to, box: true };
-          next.forEach(function (e) { var i = e.indexOf('|'), c = home.pipes.filter(function (y) { return y.id === e.slice(0, i); })[0]; if (c) todo.push({ pipe: c, key: e.slice(i + 1), from: to }); }); continue;
+          next.forEach(function (e) { var i = e.indexOf('|'), c = home.pipes.filter(function (y) { return y.id === e.slice(0, i); })[0]; if (!c) return; if (c.wires) todo.push({ pipe: c, key: e.slice(i + 1), from: to }); else stop = stop || { at: to }; }); continue;
         }
         next = endsAt(to).filter(function (y) { return y.pipe !== q.pipe && y.core.role === role && y.core.circuit === ring; }); if (!next.length) stop = stop || { at: to };
         next.forEach(function (y) { todo.push({ pipe: y.pipe, key: y.core.key, from: to }); });
@@ -107,12 +107,12 @@
     }
     function boxInfo(g) {
       var V = ET.boxView(p, g.id, R), by = {}, wait = 0, o = base({ title: g.name || ET.fittingName(g), sub: roomOf(g) }), real = V.pipes.filter(function (q) { return pipe(q.id).wires; });
-      real.forEach(function (q) { q.cores.forEach(function (y) { var k = y.circuit || ''; by[k] = by[k] || { thru: 0, done: 0, wait: [] }; if (y.join >= 0) by[k].done++; else if (y.thru) by[k].thru++; else { by[k].wait.push(y.role); wait++; } }); });
+      real.forEach(function (q) { q.cores.forEach(function (y) { var k = y.circuit || ''; by[k] = by[k] || { thru: 0, done: 0, wait: [] }; if (y.join >= 0) by[k].done++; else if (y.thru) by[k].thru++; else { by[k].wait.push(y.role); wait++; if (y.role && y.circuit) o.miss.push(R.by[y.circuit].no + '. kör, ' + NAME[y.role] + ': ' + y.why.charAt(0).toLowerCase() + y.why.slice(1)); } }); });
       R.list.forEach(function (r) { var b = by[r.id]; if (b) o.rows.push({ k: 'Kör', v: brand(r) + ' · ' + (b.wait.length ? b.wait.length + ' ér nincs megkötve' : b.done ? 'megkötve' : 'egyben megy át'), ring: r.id }); });
       if (!real.length) { o.ok = false; o.say = V.pipes.length ? 'Még nincs benne vezeték' : 'Nem ér hozzá cső'; return o; }
       o.rows.push({ k: 'Kötés', v: V.joins.length ? V.joins.length + ' db' : 'nincs' }); V.joins.forEach(function (j) { j.issues.forEach(function (e) { if (e.level === 'error') o.miss.push(e.text); }); });
-      R.list.forEach(function (r) { var b = by[r.id], known = b && sorted(b.wait.filter(Boolean)); if (known && known.length) o.miss.push(r.no + '. ' + brand(r) + ': a ' + known.map(function (k) { return NAME[k]; }).join(', a ') + ' nincs megkötve.'); });
-      if (by['']) o.miss.push(by[''].wait.length + ' ér köre és szerepe nincs megadva.'); o.ok = !wait && !o.miss.length; o.say = o.ok ? 'Minden rendben, nincs bekötetlen ér' : wait ? wait + ' ér vár kötésre' : 'Hibás kötés'; return o;
+      o.miss = uniq(o.miss);
+      if (by['']) o.miss.push(by[''].wait.length + ' ér köre és szerepe nincs megadva.'); o.ok = !wait && !o.miss.length; o.say = o.ok ? 'Minden rendben, nincs bekötetlen ér' : wait ? wait + ' ér nincs megkötve' : 'Hibás kötés'; return o;
     }
     function boardInfo(g) {
       var o = base({ title: ET.fittingName(g), sub: roomOf(g) }), l = R.list.filter(function (r) { return r.fits.length; }), lack = l.filter(function (r) { return !ringInfo(r).ok; }); l.forEach(function (r) { o.rows.push({ k: 'Kör', v: brand(r) + (lack.indexOf(r) < 0 ? ' · bekötve' : ' · nincs készen'), ring: r.id }); });
@@ -126,7 +126,7 @@
     }
     function endInfo(q, end, id) {
       var V = ET.boxView(p, id, R), y = null, r, o; V.pipes.forEach(function (l) { l.cores.forEach(function (z) { if (z.end === end) y = z; }); }); if (!y) return null; r = R.by[y.circuit];
-      o = base({ ring: r ? r.id : null, title: upper(ET.coreWord(y.role)), sub: ET.placeText(home, q.a) + ' → ' + ET.placeText(home, q.b), ok: y.join >= 0 || !!y.thru, say: y.join >= 0 ? 'Meg van kötve' : y.thru ? 'Egyben megy át' : 'Nincs megkötve' }); if (r) o.rows.push({ k: 'Kör', v: brand(r), ring: r.id }); o.rows.push({ k: 'Vezeték', v: sizes([y]) }); if (!y.role) o.miss.push('A szerepe nincs megadva.'); return o;
+      o = base({ ring: r ? r.id : null, title: upper(ET.coreWord(y.role)), sub: ET.placeText(home, q.a) + ' → ' + ET.placeText(home, q.b), ok: y.join >= 0 || !!y.thru, say: y.join >= 0 ? 'Meg van kötve' : y.thru ? 'Egyben megy át' : 'Nincs megkötve' }); if (r) o.rows.push({ k: 'Kör', v: brand(r), ring: r.id }); o.rows.push({ k: 'Vezeték', v: sizes([y]) }); if (y.why) o.miss.push(y.why); return o;
     }
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

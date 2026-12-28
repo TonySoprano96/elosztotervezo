@@ -164,7 +164,7 @@
     if (hit.end === 'b') two.runs = wall; else if (hit.end === 'a') c.runs = wall;
     else { two.runs = [{ on: 'fal', pts: r.pts.slice(hit.i) }].concat(two.runs.slice(hit.run + 1)); c.runs = c.runs.slice(0, hit.run).concat({ on: 'fal', pts: r.pts.slice(0, hit.i) }); }
     pulls(home).forEach(function (u) { var at = u.a, l = []; u.pipes.forEach(function (x) { var q = pipeAt(home, x), fwd = q && q.a === at; if (x === c.id) l = l.concat(fwd ? [c.id, two.id] : [two.id, c.id]); else l.push(x); if (q) at = other(q, at); }); u.pipes = l; });
-    if (far && far.joins) far.joins = far.joins.map(function (l) { return l.map(function (e) { return e.indexOf(c.id + '|') === 0 ? two.id + e.slice(c.id.length) : e; }); });
+    function moved(l) { return l.map(function (e) { return e.indexOf(c.id + '|') === 0 ? two.id + e.slice(c.id.length) : e; }); } if (far && far.joins) far.joins = far.joins.map(moved); if (far && far.loose) far.loose = moved(far.loose);
     c.b = id; home.pipes.splice(home.pipes.indexOf(c) + 1, 0, two); was[two.id] = was[c.id] || c.id;
   }
   function plan(p, stops, circuit, kinds) {

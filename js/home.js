@@ -21,6 +21,7 @@
               on: 'mennyezet': x, y: a helye a szobában: x az 1. fal mentén annak bal sarkától, y az 1. faltól befelé (a szoba elforgatásától független) }
               pair: a kapcsolópár száma (1: A, 2: B), csak kapcsolónál és lámpánál, ha megvan: az azonos számúak tartoznak össze (js/home-pair.js)
               joins: [[vég, …]] csak kötődoboznál, ha a felhasználó összekötött benne vezetékeket; a vég „cső azonosítója|ér kulcsa” (js/home-box.js)
+              loose: [vég, …] csak kötődoboznál: amit a felhasználó felbontott, azt a program nem köti vissza
               A szobához és a falhoz képest van megadva, ezért velük együtt mozog és fordul.
    cső    = { id, a, b: két szerelvény azonosítója (csomópont), runs: [{ on: 'fal' | 'aljzat' | 'fodem', pts: [töréspont] }], size: a cső mérete, egész mm; nincs ilyen mező, ha még nincs megadva,
             follow: true, ha a méretet a program állította be a benne futó vezetékekhez: ilyenkor velük együtt változik (ET.fitPipe); a kézzel megadott méretnél nincs ilyen mező,
@@ -180,6 +181,7 @@
   }
   // Egy ér egyszer szerepel, egy kötésnek legalább két vége van
   function fixJoins(f) {
+    if (f.loose !== undefined) { f.loose = f.kind !== 'doboz' || !Array.isArray(f.loose) ? [] : f.loose.filter(function (e, i, l) { return typeof e === 'string' && /^[^|]+\|.+$/.test(e) && l.indexOf(e) === i; }); if (!f.loose.length) delete f.loose; }
     if (f.joins === undefined) return; var seen = Object.create(null);
     f.joins = f.kind !== 'doboz' || !Array.isArray(f.joins) ? [] : f.joins.map(function (l) { return (Array.isArray(l) ? l : []).filter(function (e) { if (typeof e !== 'string' || !/^[^|]+\|.+$/.test(e) || seen[e]) return false; seen[e] = true; return true; }); }).filter(function (l) { return l.length > 1; });
     if (!f.joins.length) delete f.joins;
@@ -273,7 +275,7 @@
   ET.copyFittings = function (home, from, to) {
     var twin = Object.create(null), pair = Object.create(null); function wallTo(id) { var i = wallIndex(from, id); return i < 0 ? null : to.walls[i].id; }
     ET.fittings(home).filter(function (f) { return f.room === from.id && !ET.FITTINGS[f.kind].single; }).forEach(function (f) {
-      var c = ET.util.clone(f); twin[f.id] = c.id = uid(); c.room = to.id; c.circuit = null; delete c.joins; if (c.pair) c.pair = pair[f.pair] = pair[f.pair] || ET.nextPair(home); if (f.on === 'fal') c.wall = wallTo(f.wall); home.fittings.push(c);
+      var c = ET.util.clone(f); twin[f.id] = c.id = uid(); c.room = to.id; c.circuit = null; delete c.joins; delete c.loose; if (c.pair) c.pair = pair[f.pair] = pair[f.pair] || ET.nextPair(home); if (f.on === 'fal') c.wall = wallTo(f.wall); home.fittings.push(c);
     });
     (home.pipes || []).slice().forEach(function (c) {
       if (!twin[c.a] || !twin[c.b] || c.runs.some(function (r) { return r.pts.some(function (q) { return q.room !== from.id; }); })) return;
