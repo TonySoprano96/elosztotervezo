@@ -33,7 +33,7 @@
     todo.concat(hubs).forEach(function (f) { var v = G.T[f.id]; if (v !== B && !has(terms, v)) terms.push(v); }); if (!terms.length) return;
     function rnd() { seed = seed * 16807 % 2147483647; return seed / 2147483647; }
     // Saját körű kiállás (tűzhely, bojler): kötés nélkül, egyenesen az elosztóból
-    function alone(f) { return /^kiallas/.test(f.kind) && (!f.circuit || !ET.fittings(K.home).some(function (x) { return x !== f && x.circuit === f.circuit; })); }
+    function alone(f) { return ET.FITTINGS[f.kind].tool === 'kiallas' && (!f.circuit || !ET.fittings(K.home).some(function (x) { return x !== f && x.circuit === f.circuit; })); }
     // A szoba ajtó melletti kapcsolója: e fölé kerül a doboz. Ajtó nélkül az első
     var mains = {}, ways = {}; if (ONE) rooms.forEach(function (r) {
       var best = null, room = K.home.rooms.filter(function (x) { return x.id === r; })[0]; todo.forEach(function (f) {

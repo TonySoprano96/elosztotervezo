@@ -14,6 +14,7 @@ a telefon kezdőképernyőjére tehető, és első megnyitás után térerő né
 - iPaddel beolvasott szoba (RoomVector, `.usdz`): falak, belmagasság, ajtók, ablakok; tetőtérnél a legnagyobb belmagassággal
 - Alaprajz, forgatható 3D nézet és szobalista; a szerelvények és a nyílások 3D-ben is húzhatók
 - Elosztó, dugalj, kapcsoló, lámpa, kiállás és kötődoboz kézzel lerakva; bármelyik eszköznél újra megfogható és arrébb tehető, a csövek követik
+- Klíma, főzőlap (egy- vagy háromfázisú) és sütő saját jellel: saját kört kapnak, a kismegszakító és a keresztmetszet a teljesítményükhöz igazodik, kézi húzásnál és az automatikánál is; egyfázisú betápnál a háromfázisú főzőlapra szól
 - Csövek falban, aljzatban, födémben: a fal mentén, 90 fokban, az aljzatban egyenesen is; méret csövenként (16–50 mm vagy saját), hossz számolva
 - Vezetékek csövenként: darab és keresztmetszet, telítettség a felhasználó táblázata szerint (`js/home-data.js`, `ET.PIPE_FILL`), javaslat a körökből
 - Körök hozzárendelése a szerelvényekhez, körönkénti szín és kiemelés

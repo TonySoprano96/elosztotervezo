@@ -43,11 +43,26 @@
   var OWN_TYPES = [[/bojler|vízmeleg/, 'bojler'], [/klíma/, 'klima'], [/tűzhely|főzőlap/, 'tuzhely'], [/tölt/, 'ev'], [/mos[oó]g|szárító|sütő|mikró|hűtő|fagyasztó/, 'dugalj']], TYPE_NOUN = { vilagitas: 'világítás', furdo: 'dugalj', dugalj: 'dugalj', egyeb: 'kiállás' };
   ET.circuitHint = function (p, id, taken) { // taken: { név: 1 }, a még csak javasolt körök nevei
     var home = p.home, f = ET.fittingById(home, id); if (!f) return null;
-    var room = home.rooms.filter(function (r) { return r.id === f.room; })[0], place = room && room.name || '', own = (f.name || '').trim(), low = own.toLowerCase(), tool = ET.FITTINGS[f.kind].tool, type, name, used = Object.assign({}, taken), n = 1;
-    type = tool === 'lampa' || tool === 'kapcsolo' ? 'vilagitas' : tool === 'dugalj' ? /fürd/i.test(place) ? 'furdo' : 'dugalj' : (OWN_TYPES.filter(function (t) { return t[0].test(low); })[0] || [])[1] || 'egyeb';
-    name = own || (f.kind === 'doboz' || f.kind === 'egyeb' ? place : (place ? place + ' ' : '') + TYPE_NOUN[type]); name = name.charAt(0).toUpperCase() + name.slice(1);
+    var room = home.rooms.filter(function (r) { return r.id === f.room; })[0], place = room && room.name || '', own = (f.name || '').trim(), low = own.toLowerCase(), tool = ET.FITTINGS[f.kind].tool, gep = ET.FITTINGS[f.kind].gep, type, name, out, used = Object.assign({}, taken), n = 1;
+    type = gep ? gep.ctype : tool === 'lampa' || tool === 'kapcsolo' ? 'vilagitas' : tool === 'dugalj' ? /fürd/i.test(place) ? 'furdo' : 'dugalj' : (OWN_TYPES.filter(function (t) { return t[0].test(low); })[0] || [])[1] || 'egyeb';
+    name = own || (f.kind === 'doboz' || f.kind === 'egyeb' ? place : (place ? place + ' ' : '') + (gep ? gep.noun : TYPE_NOUN[type])); name = name.charAt(0).toUpperCase() + name.slice(1);
     circuits(p).forEach(function (c) { used[c.dev.circuit.name] = 1; }); own = name; while (name && used[name]) name = own + ' ' + ++n;
-    return { ctype: type, name: name, three: f.kind === 'kiallas3' && p.meta.supply === '3F' };
+    out = { ctype: type, name: name, three: !!ET.FITTINGS[f.kind].three && p.meta.supply === '3F' }; if (gep && gep.size) out.size = true; return out;
+  };
+  /* A javaslat (ET.circuitHint) a kör kismegszakítójára: típus, név, pólusszám. A kábel és a kismegszakító a Beállításokból jön; hint.size-nál, ha a kör teljesítményéhez
+     kicsi a kismegszakító, a legkisebb elég nagy, hozzá pedig a legkisebb keresztmetszet, amelyik az ET.IZ táblázat és a saját szabály (rules.maxMcb) szerint is elbírja */
+  ET.hintCircuit = function (dev, hint, settings) {
+    ET.applyCircuitDefaults(dev, hint.ctype, settings); dev.circuit.name = hint.name; if (hint.three) { dev.params.poles = '3P'; dev.circuit.phase = '3F'; } if (!hint.size) return dev;
+    var I = ET.currentOf(dev), own = (settings.rules || {}).maxMcb || {}, col = ET.is3P(dev) ? 1 : 0, In = Number(dev.params.In), cs = Number(dev.circuit.cs), up, wide;
+    if (I > In) { up = ET.MCB_IN.filter(function (v) { return v >= I; })[0]; if (up) In = dev.params.In = up; }
+    wide = ET.WIRE_SIZES.filter(function (v) { return v >= cs && ET.IZ[v] && ET.IZ[v][col] >= In && !(Number(own[v]) < In); })[0]; if (wide) dev.circuit.cs = wide; return dev;
+  };
+  // A szerelvény fázisszáma és a betáp vagy a köre ellentmond-e: a mondat, vagy null. Csak szól
+  ET.phaseNote = function (p, f) {
+    var K = ET.FITTINGS[f.kind], c = f.circuit && living(p)[f.circuit];
+    if (K.three && p.meta.supply !== '3F') return 'Háromfázisú ' + (K.gep ? K.gep.noun : 'kiállás') + ', de a terv betápja egyfázisú, ezért csak egyfázisú kört kaphat. A betáp az Adatok fülön állítható.';
+    if (c && K.three && !ET.is3P(c.dev)) return 'Háromfázisú, de a köre (' + (c.dev.circuit.name || c.no + '. kör') + ') egyfázisú.';
+    return c && f.kind === 'fozolap1' && ET.is3P(c.dev) ? 'Egyfázisú, de a köre (' + (c.dev.circuit.name || c.no + '. kör') + ') háromfázisú.' : null;
   };
 
   // Az elosztótól minden szerelvényig a legrövidebb út: { szerelvény: { prev: honnan, pipe: melyik csövön } }; az elosztóé üres

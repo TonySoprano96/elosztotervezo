@@ -43,16 +43,17 @@
   // ---- Körök a kör nélküli szerelvényekhez ----
   /* Szobánként egy világítási és egy dugaljkör, minden kiállás és egyéb külön. Ha a szobában már van ilyen típusú kör, azt ajánlja.
      [{ key, room, fits: [szerelvény], ctype, name, three, to: a javasolt meglévő kör vagy null = új kör }] */
+  function sortOf(f) { var tool = ET.FITTINGS[f.kind].tool; return tool === 'dugalj' ? 'dugalj' : tool === 'lampa' || tool === 'kapcsolo' ? 'feny' : null; } // a sütő saját köre dugalj típusú, de a szoba dugaljai nem arra kerülnek
   ET.circuitGroups = function (p, R) {
     var out = [], by = {}, taken = {}; R = R || ET.homeCircuits(p);
     R.off.forEach(function (id) {
-      var f = ET.fittingById(p.home, id), tool = ET.FITTINGS[f.kind].tool, sort = tool === 'dugalj' ? 'dugalj' : tool === 'lampa' || tool === 'kapcsolo' ? 'feny' : null, room = ET.loadRoom(p.home, f), key = sort ? room + '|' + sort : id;
+      var f = ET.fittingById(p.home, id), sort = sortOf(f), room = ET.loadRoom(p.home, f), key = sort ? room + '|' + sort : id;
       if (!by[key]) out.push(by[key] = { key: key, room: room, sort: sort, fits: [] }); by[key].fits.push(id);
     });
     out.forEach(function (g) {
       var plain = g.fits.filter(function (id) { return !(ET.fittingById(p.home, id).name || '').trim(); })[0], h = ET.circuitHint(p, g.sort && plain || g.fits[0], taken);
-      if (h.name) taken[h.name] = 1; g.ctype = h.ctype; g.name = h.name; g.three = h.three; g.to = null;
-      if (g.sort) R.list.some(function (c) { if (c.dev.circuit.ctype !== g.ctype || !c.fits.some(function (id) { return ET.fittingById(p.home, id).room === g.room; })) return false; g.to = c.id; return true; });
+      if (h.name) taken[h.name] = 1; g.ctype = h.ctype; g.name = h.name; g.three = h.three; g.size = h.size; g.to = null;
+      if (g.sort) R.list.some(function (c) { if (c.dev.circuit.ctype !== g.ctype || !c.fits.some(function (id) { var f = ET.fittingById(p.home, id); return f.room === g.room && sortOf(f) === g.sort; })) return false; g.to = c.id; return true; });
     });
     return out;
   };
@@ -67,8 +68,7 @@
   ET.addCircuits = function (p, groups, pick, settings) {
     var to = sorted(groups, pick || {}), devs = {}, list = [], res, n = 0;
     groups.forEach(function (g) {
-      if (to[g.key] !== 'uj') return; var dev = ET.newDevice('mcb', settings, p.meta.supply); ET.applyCircuitDefaults(dev, g.ctype, settings); dev.circuit.name = g.name;
-      if (g.three) { dev.params.poles = '3P'; dev.circuit.phase = '3F'; } devs[g.key] = dev.id; list.push(dev);
+      if (to[g.key] !== 'uj') return; var dev = ET.hintCircuit(ET.newDevice('mcb', settings, p.meta.supply), g, settings); devs[g.key] = dev.id; list.push(dev);
     });
     res = ET.withRoom(p, function (q) { return list.every(function (d) { return ET.addDevice(q, clone(d), null).ok; }); }); if (!res.ok) return res;
     groups.forEach(function (g) { var v = to[g.key]; if (!v) return; n += ET.assignCircuit(p, g.fits, v === 'uj' ? devs[g.key] : v.charAt(0) === '>' ? devs[v.slice(1)] : v); });

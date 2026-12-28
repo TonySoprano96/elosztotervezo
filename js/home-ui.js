@@ -229,7 +229,7 @@
      w: a fél szélesség, d: a mélység, svg: a jel, cap: [szöveg, y, méret] */
   function fitSymbol(f) {
     function c(y, r) { return '<circle cy="' + y + '" r="' + r + '"/>'; }
-    var stem = f.on === 'fal', y;
+    var stem = f.on === 'fal', K = ET.FITTINGS[f.kind], y;
     if (f.kind === 'eloszto') return { w: 17, d: 14, svg: '<path class="hf-face" d="M-16 1H16V13H-16Z"/><path class="hf-fill" d="M-16 13L16 1V13Z"/>' };
     if (f.kind === 'dugalj') return { w: 8.5, d: f.count > 1 ? 19 : 14, svg: '<path d="M0 0V5M-7.5 5H7.5M-7 12A7 7 0 0 1 7 12"/>', cap: f.count > 1 ? [String(f.count), 14, 10] : null };
     if (ET.FITTINGS[f.kind].tool === 'kapcsolo') { // a kar végén a vonás: egy pólus
@@ -240,7 +240,10 @@
     if (f.kind === 'lampa') out.svg += '<circle class="hf-face" cy="' + y + '" r="7.2"/><path d="M-5 ' + (y - 5) + 'l10 10M5 ' + (y - 5) + 'l-10 10"/>';
     else if (f.kind === 'doboz') out.svg += '<circle class="hf-face" cy="' + y + '" r="6.5"/><circle class="hf-fill" cy="' + y + '" r="2.2"/>';
     else if (f.kind === 'egyeb') { out.svg += '<path class="hf-face" d="M0 ' + (y - 8) + 'l8 8l-8 8l-8-8Z"/>'; out.cap = [(f.name.charAt(0) || '?').toUpperCase(), y, 9]; }
-    else { out.w = 11; out.svg += '<rect class="hf-face" x="-10" y="' + (y - 6.5) + '" width="20" height="13" rx="6.5"/>'; out.cap = [f.kind === 'kiallas3' ? '3F' : '1F', y, 9]; }
+    else if (f.kind === 'klima') { out.w = 13; out.svg = (stem ? '' : '<g transform="translate(0 -9)">') + '<rect class="hf-face" x="-13" y="1" width="26" height="9" rx="2"/><path d="M-9 7H9M-7 13q2 2.5 0 5M0 13q2 2.5 0 5M7 13q2 2.5 0 5"/>' + (stem ? '' : '</g>'); }
+    else if (/^fozolap/.test(f.kind)) { out.w = 11; out.d = 21; out.svg = '<rect class="hf-face" x="-11" y="1" width="22" height="20" rx="2"/><circle cx="-7.4" cy="4.6" r="1.9"/><circle cx="7.4" cy="4.6" r="1.9"/><circle cx="-7.4" cy="17.4" r="1.9"/><circle cx="7.4" cy="17.4" r="1.9"/>'; out.cap = [K.three ? '3F' : '1F', 11, 8]; }
+    else if (f.kind === 'suto') { out.w = 10; out.svg = '<rect class="hf-face" x="-10" y="1" width="20" height="18" rx="2"/><path d="M-10 6.5H10M-6 3.8h.01M0 3.8h.01M6 3.8h.01"/><rect x="-6" y="9.5" width="12" height="6" rx="1"/>'; }
+    else { out.w = 11; out.svg += '<rect class="hf-face" x="-10" y="' + (y - 6.5) + '" width="20" height="13" rx="6.5"/>'; out.cap = [K.three ? '3F' : '1F', y, 9]; }
     return out;
   }
   // A jel a helyén. off: ennyivel beljebb kezdődik, mert a fal tövében már van egy másik
@@ -1389,12 +1392,16 @@
     HZ.TOOL
   ];
   // A Villany csoport eszközei. A fajta (sorolás) a sáv alatti sorban választható, a legutóbbi megmarad
+  var KIND_ICONS = (function (hob, stub) { return {
+    klima: '<rect x="2" y="5" width="20" height="8" rx="2"/><path d="M6 10h12M7 16q1.5 2 0 4M12 16q1.5 2 0 4M17 16q1.5 2 0 4"/>', fozolap3: hob, fozolap1: hob,
+    suto: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 8h16M8 5.5h.01M12 5.5h.01M16 5.5h.01"/><rect x="7.5" y="11" width="9" height="6.5" rx="1"/>', kiallas1: stub, kiallas3: stub
+  }; })('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="2"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/><circle cx="16" cy="16" r="2"/>', '<path d="M12 3v5"/><rect x="3" y="8" width="18" height="12" rx="6"/><path d="M8 14.5c1.3-3 2.7-3 4 0s2.7 3 4 0"/>');
   var FIT_TOOLS = [
     { id: 'eloszto', name: 'Elosztó', icon: '<path d="M3 6h18v12H3z"/><path d="M3 18L21 6v12z" fill="currentColor"/>', say: 'Koppints a falra, ahová az elosztó kerül.' },
     { id: 'dugalj', name: 'Dugalj', icon: '<path d="M12 3v6M4 9h16M5 18a7 7 0 0114 0"/>', say: 'Koppints a falra, ahová a dugalj kerül.' },
     { id: 'kapcsolo', name: 'Kapcsoló', icon: '<circle cx="8.5" cy="15.5" r="3.5"/><path d="M11 13l7-8 3.5 3"/>', say: 'Koppints a falra, ahová a kapcsoló kerül.' },
     { id: 'lampa', name: 'Lámpa', icon: '<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>', say: 'Koppints a mennyezetre (a szoba belsejére) vagy a falra.' },
-    { id: 'kiallas', name: 'Kiállás', icon: '<path d="M12 3v5"/><rect x="3" y="8" width="18" height="12" rx="6"/><path d="M8 14.5c1.3-3 2.7-3 4 0s2.7 3 4 0"/>', say: 'Koppints a falra vagy a mennyezetre.' },
+    { id: 'kiallas', name: 'Gépek', icon: KIND_ICONS.fozolap3, say: 'Válaszd ki a gépet, és koppints a falra, ahová kerül.' },
     { id: 'doboz', name: 'Doboz', icon: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/>', say: 'Koppints a falra vagy a mennyezetre.' }
   ];
   var PIPE_TOOL = { id: 'cso', name: 'Cső', icon: '<path d="M4 20v-8a5 5 0 015-5h11" stroke-width="3"/><path d="M4 20h.01M20 7h.01" stroke-width="6"/>', say: 'Koppints arra a szerelvényre vagy az elosztóra, ahonnan a cső indul.' };
@@ -1412,7 +1419,7 @@
     var t = curTool(); if (t === 'vezetek') return HV.kinds(); if (t === 'zona') return HZ.kinds(); if (t === 'cso' || t === 'select' && group === 'villany' || tapsOnly(t)) return pipeKinds(t); if (!fitTool(t)) return '';
     if (stamp) return '<div class="hf-kinds"><span>Másolat: <b>' + ui.esc(ET.fittingName(stamp)) + '</b></span><button type="button" data-act="ftnostamp" data-key="act:ftnostamp">Mégse</button></div>';
     var list = kindList(t);
-    return list.length < 2 ? '' : '<div class="hf-kinds" role="radiogroup" aria-label="' + (list[0].n ? 'Sorolás' : 'Fajta') + '">' + list.map(function (x) { return '<button type="button" role="radio" data-act="ftkind" data-v="' + x.v + '"' + (x.n ? ' data-n="' + x.n + '"' : '') + ' data-key="ftkind:' + x.v + (x.n || '') + '" aria-checked="' + x.on + '">' + x.t + '</button>'; }).join('') + '</div>';
+    return list.length < 2 ? '' : '<div class="hf-kinds' + (KIND_ICONS[list[0].v] ? ' hf-gep' : '') + '" role="radiogroup" aria-label="' + (list[0].n ? 'Sorolás' : 'Fajta') + '">' + list.map(function (x) { return '<button type="button" role="radio" data-act="ftkind" data-v="' + x.v + '"' + (x.n ? ' data-n="' + x.n + '"' : '') + ' data-key="ftkind:' + x.v + (x.n || '') + '" aria-checked="' + x.on + '">' + (KIND_ICONS[x.v] ? svgIc(KIND_ICONS[x.v]) + '<span>' + x.t + '</span>' : x.t) + '</button>'; }).join('') + '</div>';
   }
   // Egy eszköz választható fajtái vagy sorolásai: [{ v: fajta, n: darab, t: felirat, on: ez a kiválasztott }]; a 3D eszközsávja is ezt mutatja
   function kindList(t) {
@@ -2126,16 +2133,21 @@
     var rect = ET.isRect(r) && r.walls[0].len !== null && r.walls[1].len !== null, far = function (len, v) { return rect && v !== null && len - v >= 0 ? 'a szemközti faltól ' + metres(len - v) : ''; };
     return row(upper(the(1)) + ' faltól', B(the(1) + ' faltól', 'y', f.y, 'm'), { sub: s.mini ? '' : far(rect && r.walls[1].len, f.y) }) + row(upper(the(r.walls.length)) + ' faltól', B(the(r.walls.length) + ' faltól', 'x', f.x, 'm'), { sub: s.mini ? '' : far(rect && r.walls[0].len, f.x) });
   }
+  // Gépnél, amíg nincs köre: milyen vezeték és kismegszakító kell hozzá
+  function needRow(p, f) {
+    if (!ET.FITTINGS[f.kind].gep || f.circuit) return ''; var d = ET.hintCircuit(ET.newDevice('mcb', ui.settings(), p.meta.supply), ET.circuitHint(p, f.id), ui.settings());
+    return row('Vezeték hozzá', '<span class="hv">' + (ET.is3P(d) ? 5 : 3) + ' × ' + ui.esc(ET.csText(d.circuit.cs)) + ', ' + d.params.char + d.params.In + '</span>', { sub: 'saját körrel, ' + String(d.circuit.power).replace('.', ',') + ' kW-hoz' });
+  }
   function fittingView(p, s) {
     var f = ET.fittingById(p.home, s.ft), r = f && find(p, f.room); if (!r) return null; editing = s; s.id = r.id;
-    var K = ET.FITTINGS[f.kind], bad = ET.fittingIssues(p.home, f).filter(function (e) { return e.code !== 'magassag'; }), board = ET.boardOf(p.home);
+    var K = ET.FITTINGS[f.kind], bad = ET.fittingIssues(p.home, f).filter(function (e) { return e.code !== 'magassag'; }), board = ET.boardOf(p.home), odd = ET.phaseNote(p, f); if (odd) bad = bad.concat({ level: 'warn', text: odd });
     var count = K.count ? segR('Sorolás', 'room:ft:count', String(f.count), Array.apply(null, { length: K.count }).map(function (x, i) { return { v: String(i + 1), t: String(i + 1) }; })).replace('hseg', 'hseg hf-count') : '';
     var kinds = Object.keys(ET.FITTINGS).filter(function (k) { return k === f.kind || (f.on === 'fal' || ET.FITTINGS[k].ceil) && (k !== 'eloszto' || !board); });
     var core = f.on === 'fal' ? '' : '<button type="button" class="btn" data-act="ftmid">' + svgIc('<path d="M12 3v18M3 12h18"/>') + ' A szoba közepére</button>';
     if (s.mini) return { head: miniHead('<h2>' + ui.esc(ET.fittingName(f)) + '</h2>', roomName(r), 'ftdel'), body: alerts(bad) + count + HB.button(p, f) + (f.kind === 'egyeb' ? nameRow(f) : '') + placeRows(s, r, f) + (f.on === 'fal' ? heightRow(p, s, r, f) : core) + fitWhy(s) };
     return {
       head: head(ET.fittingName(f), roomName(r) + (f.on === 'fal' ? '' : ', mennyezet')),
-      body: alerts(bad) + (f.kind === 'eloszto' && ET.pipesAt(p.home, f.id) ? row('Beérkező csövek', '<span class="hv">' + ET.pipesAt(p.home, f.id) + ' db</span>') : '') + (kinds.length > 1 ? selectR('Fajta', 'room:ft:kind', f.kind, kinds.map(function (k) { return { v: k, t: ET.FITTINGS[k].name }; })) : '') + count + HB.button(p, f) + HC.fitRow(p, s, f) + HQ.fitRow(f) + HV.fitRows(p, f) + placeRows(s, r, f) + core + (f.on === 'fal' ? heightRow(p, s, r, f) : '') + fitWhy(s) + nameRow(f),
+      body: alerts(bad) + (f.kind === 'eloszto' && ET.pipesAt(p.home, f.id) ? row('Beérkező csövek', '<span class="hv">' + ET.pipesAt(p.home, f.id) + ' db</span>') : '') + (kinds.length > 1 ? selectR('Fajta', 'room:ft:kind', f.kind, kinds.map(function (k) { return { v: k, t: ET.FITTINGS[k].name }; })) : '') + count + HB.button(p, f) + needRow(p, f) + HC.fitRow(p, s, f) + HQ.fitRow(f) + HV.fitRows(p, f) + placeRows(s, r, f) + core + (f.on === 'fal' ? heightRow(p, s, r, f) : '') + fitWhy(s) + nameRow(f),
       foot: '<div class="hs-foot"><button type="button" class="btn del" data-act="ftdel" data-key="act:Törlés" aria-label="Törlés">' + ui.ic('trash') + '</button>' + (K.single ? '' : '<button type="button" class="btn" data-act="ftcopy" data-key="act:Másolás">' + ui.ic('copy', 'sm') + ' Másolás</button>') +
         '<button type="button" class="btn primary" data-act="' + (s.back ? 'ftback' : 'close') + '" data-key="act:Kész">Kész</button></div>'
     };
