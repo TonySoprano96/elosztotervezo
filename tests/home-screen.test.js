@@ -3069,6 +3069,50 @@ const HOME = { rooms: [
     await put({ rooms: [{ id: 'r1', name: '', height: null, level: 0, walls: [], openings: [] }] }); await page.waitForSelector('.fd'); assert(/nincs felvett fala/.test(await page.locator('[data-part="alaprajz"].fd-empty').innerText())); assert.strictEqual((await page.pdf({ format: 'A4', preferCSSPageSize: true })).subarray(0, 5).toString(), '%PDF-');
   });
 
+  // ---- Befogadó program: külön részek (js/app.js: HOST, PARTS) ----
+  // A befogadó helyettese; part nélkül a régi, egyben futó tervező
+  const befogad = (page, o) => page.addInitScript(o => { window.hiv = []; window.ET_HOST = { removeText: '?', saved: id => { hiv.push('saved'); }, removed() {}, settingsSaved() {}, created() {}, head: () => '<p class="fej">fej</p>', note: () => '', act: () => false, ready(a) { window.api = a; }, exit: () => '<a class="btn ki" href="#ki">Vissza az appba</a>', known: () => ({ customer: 'Próba Ügyfél', address: 'Próba utca 1.' }), ...o }; }, o);
+  const fulek = page => page.locator('.tabbar .tab:not(.part-tab)').evaluateAll(l => l.map(a => a.textContent.replace(/\d+/g, ''))), atlep = page => page.locator('.tabbar .part-tab').evaluateAll(l => l.map(a => a.getAttribute('aria-label')));
+  const hazzal = page => page.evaluate(() => { const S = ET.mergeSettings(null), s = JSON.parse(localStorage.getItem('et.settings')) || {}, k = 'et.p.' + location.hash.split('/')[2], id = k.slice(5); let p = ET.newProject(S, ET.NEW_PLAN); s.rules = { ...s.rules, maxPerFi: 6, fiSet: true }; localStorage.setItem('et.settings', JSON.stringify(s)); p.home = ET.HOUSES[0].full(); p = ET.autoHome(p, { rooms: null, wires: true, under: true, door: 300, star: true, join: true, via: 'fal', light: 'fal', way: 'egyenes', fork: 'mind', line: 'kulon', pass: true }, S).plan; p.id = id; localStorage.setItem(k, JSON.stringify(p)); return id; });
+  for (const [label, device] of [['telefon', PHONE], ['fekvő iPad', { ...IPAD, viewport: { width: 1180, height: 820 } }]]) await t('befogadó, külön részek, ' + label + ': csak a rész fülei, átlépés a másik részbe és a dokumentációba ugyanazzal a tervvel; az elosztó elfogadása a szekrénybe visz; vissza és újratöltés után is ott', device, 'lakas1f', async (h, page) => {
+    const id = await hazzal(page), tap = async s => { const l = typeof s === 'string' ? page.locator(s).first() : s; await l.scrollIntoViewIfNeeded(); await h.press(l); await h.settle(); }, at = () => page.evaluate(() => location.hash.split('/').slice(2).join('/'));
+    const nagy = async () => assert.deepStrictEqual(await page.locator('.tabbar .tab, .doc-toolbar .btn, .part-links .btn').evaluateAll(l => l.filter(e => e.offsetParent).filter(e => { const b = e.getBoundingClientRect(); return b.height < 43.9 || b.width < 43.9 || b.right > innerWidth + .5 || e.scrollWidth > e.clientWidth + 1; }).map(e => e.outerHTML.slice(0, 120))), []);
+    await befogad(page, { part: 'lakas', fixed: { vat: 0 } }); await page.goto(URL_ + '#/p/' + id); await page.reload(); await page.waitForSelector('.home-plan');
+    assert.deepStrictEqual(await fulek(page), ['Adatok', 'Lakás', 'Anyag']); assert.deepStrictEqual(await atlep(page), ['Elosztószekrény', 'Tervdokumentáció']); await nagy();
+    let p = await h.plan(); assert.deepStrictEqual([p.meta.customer, p.meta.address], ['Próba Ügyfél', 'Próba utca 1.']); assert(await page.evaluate(() => hiv.length > 0), 'a kitöltött mező mentve');
+    // közös fül: ott marad, ahonnan nyílt
+    await tap('.tabbar a:has-text("Anyag")'); assert.strictEqual(await at(), id + '/anyag/lakas'); assert(!/Nettó|ÁFA/.test(await page.locator('main').innerText())); await page.reload(); await page.waitForSelector('.bom'); assert.deepStrictEqual(await fulek(page), ['Adatok', 'Lakás', 'Anyag']);
+    await tap('.tabbar a:has-text("Adatok")'); await page.locator('[data-key="meta.customer"]').fill('Kézzel írt'); await tap('main a.primary'); assert.strictEqual(await at(), id + '/lakas'); await page.reload(); await page.waitForSelector('.home-plan'); assert.strictEqual((await h.plan()).meta.customer, 'Kézzel írt', 'amit beírtak, marad');
+    // elfogadás: a szekrény részben folytatódik, egy lépésben visszavonható
+    await villany(h, page); await tap('.ps-pill'); await tap('[data-act="psfillok"]'); await page.waitForSelector('.cab'); assert.strictEqual(await at(), id + '/szekreny'); assert(!(await page.locator('#sheet').isVisible())); assert(/szekrénybe került/.test(await page.locator('#toast').innerText()));
+    assert.deepStrictEqual(await fulek(page), ['Adatok', 'Szekrény', 'Körök', 'Ellenőrzés', 'Anyag']); assert.deepStrictEqual(await atlep(page), ['Alaprajz és nyomvonal', 'Tervdokumentáció']); await nagy(); const kesz = (await h.plan()).rows.flat().length;
+    await tap('.tabbar a:has-text("Körök")'); await tap('.tabbar a:has-text("Anyag")'); assert.strictEqual(await at(), id + '/anyag/szekreny');
+    // dokumentáció, onnan bármelyik részbe; a böngésző vissza gombja is jó helyre visz
+    await tap('.tabbar [data-part="dokumentacio"]'); await page.waitForSelector('.fd'); assert.strictEqual(await page.locator('.doc-toolbar .ki').count(), 1); assert(!/Nettó|ÁFA/.test(await page.locator('.doc').innerText())); assert(/Alanyi adómentes/.test(await page.locator('.doc').innerText())); await nagy();
+    await page.goBack(); await page.waitForSelector('.bom'); assert.deepStrictEqual((await fulek(page)).length, 5); await page.goForward(); await page.waitForSelector('.fd'); await tap('.doc-toolbar [data-part="lakas"]'); await page.waitForSelector('.home-plan'); assert.strictEqual((await h.plan()).rows.flat().length, kesz);
+    await tap('.tabbar [data-part="szekreny"]'); await page.waitForSelector('.cab'); await tap('[data-act="undo"]'); assert((await h.plan()).rows.flat().length < kesz, 'átlépés után is visszavonható');
+    await tap('.tabbar a:has-text("Anyag")'); await tap('a.out:has-text("Feliratcsík")'); await tap('.doc-toolbar .btn'); assert.strictEqual(await at(), id + '/anyag/szekreny');
+    // kezdőlap: a rész saját indítása, és átlépés
+    await tap('.topbar a'); assert.strictEqual(await page.locator('.start').count(), 1); assert.strictEqual(await page.locator('[data-tpl]').count() > 0, true); assert.strictEqual(await page.locator('.fej').count(), 1); await nagy();
+    await tap('.part-links [data-part="lakas"]'); assert.strictEqual(await page.locator('[data-house="ures"]').count(), 1); assert.strictEqual(await page.locator('[data-tpl]').count(), 0); await tap('.pitem a'); await page.waitForSelector('.home-plan');
+    await tap('.topbar a'); await tap('.part-links [data-part="dokumentacio"]'); assert.strictEqual(await page.locator('.start').count(), 0); await tap('.pitem a'); await page.waitForSelector('.fd');
+    // beállítások: a rögzített ÁFA nem állítható
+    await page.evaluate(() => { location.hash = '#/beallitasok'; }); await page.waitForSelector('.rules'); assert.strictEqual(await page.locator('[data-key="set:vat"]').count(), 0); assert.strictEqual(await page.evaluate(() => api.settings().vat), 0);
+  });
+  await t('befogadó, dokumentáció közvetlenül: a tervdokumentáció nyílik, onnan mindkét rész elérhető; lakás nélküli tervnél is', DESKTOP, 'lakas1f', async (h, page) => {
+    const id = await page.evaluate(() => location.hash.split('/')[2]); await befogad(page, { part: 'dokumentacio' }); await page.goto(URL_ + '#/p/' + id); await page.reload(); await page.waitForSelector('.doc'); assert.strictEqual(await page.locator('.fd').count(), 0);
+    await page.click('.doc-toolbar [data-part="szekreny"]'); await page.waitForSelector('.tabbar'); assert.deepStrictEqual(await fulek(page), ['Adatok', 'Szekrény', 'Körök', 'Ellenőrzés', 'Anyag']); await page.click('.tabbar [data-part="lakas"]'); await h.settle(); assert.deepStrictEqual(await fulek(page), ['Adatok', 'Lakás', 'Anyag']);
+    await hazzal(page); await page.goto(URL_ + '#/p/' + id + '/nyomtat'); await page.reload(); await page.waitForSelector('.fd'); assert.strictEqual(await page.locator('.doc-toolbar .part-tab, .doc-toolbar [data-part]').count(), 2);
+  });
+  await t('befogadó és önálló használat rész nélkül: mind a hat fül, két indítás, a régi címek; az elfogadás a lépések lapján marad, az ÁFA állítható', DESKTOP, 'lakas1f', async (h, page) => {
+    const nez = async () => {
+      const id = await hazzal(page); await page.reload(); await page.waitForSelector('.tabbar'); assert.deepStrictEqual(await fulek(page), TABS); assert.strictEqual(await page.locator('.part-tab, .part-links, .tabbar.parts').count(), 0); assert.deepStrictEqual(await page.locator('.tabbar a').evaluateAll(l => l.map(a => a.getAttribute('href').split('/').slice(3).join('/'))), ['adatok', 'lakas', 'szekreny', 'korok', 'ellenorzes', 'anyag']);
+      await h.tab('Lakás'); await villany(h, page); await page.click('.ps-pill'); await page.click('[data-act="psfillok"]'); await h.settle(); assert.strictEqual(await page.locator('.ps-steps').count(), 1); assert.strictEqual(await page.evaluate(() => location.hash), '#/p/' + id + '/lakas');
+      await page.evaluate(() => { location.hash = '#/'; }); await page.waitForSelector('.starts'); assert.strictEqual(await page.locator('.start').count(), 2); assert.strictEqual(await page.locator('.home-head .muted').innerText(), 'Elosztószekrény-tervező'); await page.evaluate(() => { location.hash = '#/beallitasok'; }); await page.waitForSelector('[data-key="set:vat"]'); assert.strictEqual(await page.locator('[data-key="set:vat"]').inputValue(), '27'); await page.evaluate(id => { location.hash = '#/p/' + id + '/szekreny'; }, id); await page.waitForSelector('.cab');
+    };
+    await nez(); assert.strictEqual((await h.plan()).meta.customer, ''); await befogad(page, { known: undefined }); await page.reload(); await nez();
+  });
+
   await browser.close();
   if (only.length && !seen) { console.error('Nincs ilyen nevű teszt: ' + only.join(', ')); process.exit(1); }
   console.log(n + ' képernyőteszt rendben' + (parts > 1 ? ' (' + part + '/' + parts + '. rész, összesen ' + seen + ' teszt).' : '.'));

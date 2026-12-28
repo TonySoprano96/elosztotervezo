@@ -6,7 +6,10 @@
   /* Befogadó program (a vállalatirányítási app), ha abban fut: window.ET_HOST; önállóan nincs, és semmi nem változik.
        saved(id), removed(id), settingsSaved(): a böngészőbe mentés, törlés után; created(p): új terv, az első mentés előtt
        head(), note(), badge(id), menu(id), bom(p): kész HTML a kezdőlap tetejére, aljára, egy terv sorába, menüjébe és az Anyag lapra
-       act(név, elem): a saját gombjai, igaz, ha kezelte; removeText: a törlés kérdése; ready(api): indulás előtt, api: lent, az indulásnál */
+       act(név, elem): a saját gombjai, igaz, ha kezelte; removeText: a törlés kérdése; ready(api): indulás előtt, api: lent, az indulásnál
+     Elhagyható:
+       part: melyik résszel induljon, 'lakas' (alaprajz és nyomvonal) | 'szekreny' (elosztószekrény) | 'dokumentacio' (a kész tervdokumentáció); nélküle nincsenek részek, minden fül látszik
+       exit(): kész HTML a dokumentáció eszköztárába, kilépés a befogadóba; known(id): { customer, address }, megnyitáskor csak az üres mezőbe kerül; fixed: rögzített beállítások, pl. { vat: 0 } */
   var HOST = window.ET_HOST || null;
   function hostHtml(name, x) { return HOST && HOST[name] ? HOST[name](x) : ''; }
 
@@ -20,7 +23,8 @@
     del: function (k) { try { localStorage.removeItem(k); } catch (e) { /* nincs teendő */ } }
   };
 
-  var settings = ET.mergeSettings(LS.get('et.settings'));
+  function readSettings(saved) { var s = ET.mergeSettings(saved); if (HOST && HOST.fixed) Object.assign(s, HOST.fixed); return s; }
+  var settings = readSettings(LS.get('et.settings'));
   var index = LS.get('et.index', []), lastTab = LS.get('et.tabs', {}) || {}; // lastTab: tervenként az utoljára nyitott lap, a kezdőoldalról ott folytatódik
   var P = null, hist = [], fut = [], sel = null, sheet = null, view = { name: 'home' };
   var wiresOn = LS.get('et.wires', true) !== false; // vezetékek a rajzon: a nézet beállítása, nem a tervé
@@ -165,7 +169,13 @@
     var p = LS.get('et.p.' + id);
     if (!p) return false;
     try { P = ET.normalize(p, settings); } catch (e) { return false; }
-    hist = []; fut = []; sel = null; return true;
+    hist = []; fut = []; sel = null; fillKnown(); return true;
+  }
+  // Amit a befogadó tud a projektről (megrendelő, cím): csak az üresen hagyott mezőbe
+  function fillKnown() {
+    var x = HOST && HOST.known && HOST.known(P.id), n = 0; if (!x) return;
+    ['customer', 'address'].forEach(function (k) { if (x[k] && !String(P.meta[k] || '').trim()) { P.meta[k] = x[k]; n++; } });
+    if (n) saveProject();
   }
 
   // ---------- Útvonalak ----------
@@ -173,21 +183,43 @@
     { id: 'adatok', name: 'Adatok', icon: 'doc' }, { id: 'lakas', name: 'Lakás', icon: 'home' }, { id: 'szekreny', name: 'Szekrény', icon: 'grid' },
     { id: 'korok', name: 'Körök', icon: 'list' }, { id: 'ellenorzes', name: 'Ellenőrzés', icon: 'shield' }, { id: 'anyag', name: 'Anyag', icon: 'box' }
   ];
+  /* Részek, ha a befogadó kéri (HOST.part): ugyanaz a terv két külön felületen, és a közös dokumentáció. Mindig csak a megnyitott rész fülei látszanak, a menüben átlépés a másik kettőbe.
+     Az Adatok és az Anyag mindkettőben ott van; ezeknél és a nyomtatható lapoknál a cím vége mondja meg, melyik részből nyílt (#/p/<terv>/anyag/lakas), így újratöltés és visszalépés után is ott folytatódik. */
+  var PARTS = {
+    lakas: { name: 'Alaprajz és nyomvonal', short: 'Alaprajz', icon: 'home', tab: 'lakas', tabs: ['adatok', 'lakas', 'anyag'] },
+    szekreny: { name: 'Elosztószekrény', short: 'Elosztó', icon: 'grid', tab: 'szekreny', tabs: ['adatok', 'szekreny', 'korok', 'ellenorzes', 'anyag'] },
+    dokumentacio: { name: 'Tervdokumentáció', short: 'Tervdok.', icon: 'pdf', tab: 'nyomtat', tabs: [] }
+  };
+  var part = HOST && PARTS[HOST.part] ? HOST.part : null, work = part === 'dokumentacio' ? null : part; // work: a két szerkeszthető rész közül az utóbbi
+  function workOf(p) { return work || (ET.hasFullDoc(p) ? 'lakas' : 'szekreny'); }
+  function enter(tab, own) { // melyik részben vagyunk a megnyitott lapon
+    if (tab === 'lakas') work = 'lakas'; else if (['szekreny', 'korok', 'ellenorzes'].indexOf(tab) >= 0) work = 'szekreny'; else work = own === 'lakas' || own === 'szekreny' ? own : workOf(P);
+    part = tab === 'nyomtat' ? 'dokumentacio' : work;
+  }
+  // Egy terv lapjának címe; részek nélkül a megszokott
+  function to(tab, id) { return '#/p/' + (id || P.id) + '/' + tab + (part && work && ['lakas', 'szekreny', 'korok', 'ellenorzes'].indexOf(tab) < 0 ? '/' + work : ''); }
+  function partTabs() { return part ? TABS.filter(function (t) { return PARTS[work].tabs.indexOf(t.id) >= 0; }) : TABS; }
+  function partLinks(cls, hrefOf, now) {
+    return ['lakas', 'szekreny', 'dokumentacio'].filter(function (k) { return k !== now; }).map(function (k) {
+      var x = PARTS[k]; return '<a class="' + cls + '" href="' + hrefOf(k) + '" data-part="' + k + '" title="' + x.name + '" aria-label="' + x.name + '">' + (cls === 'btn' ? ic(x.icon, 'sm') + ' ' : '<span class="tic">' + ic(x.icon) + '</span>') + '<span class="pl">' + x.name + '</span><span class="ps" aria-hidden="true">' + x.short + '</span></a>';
+    }).join('');
+  }
+  function partHome(id) { return part ? to(part === 'dokumentacio' ? 'nyomtat' : part === 'szekreny' && PARTS.szekreny.tabs.indexOf(lastTab[id]) >= 0 ? lastTab[id] : PARTS[part].tab, id) : '#/p/' + id + '/' + (lastTab[id] || 'szekreny'); }
   function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
   // Másik fülre, és amikor már ott van, fn
   var arrived = null;
-  function goTab(tab, fn) { if (view.name === 'proj' && view.tab === tab) { fn(); return; } arrived = fn; go('#/p/' + P.id + '/' + tab); }
+  function goTab(tab, fn) { if (view.name === 'proj' && view.tab === tab) { fn(); return; } arrived = fn; go(to(tab)); }
   function route() {
     if (sheet && HomeUI.owns(sheet)) leaveField();
     var h = location.hash.replace(/^#\/?/, '').split('/');
     V3.close(); window.Home3D.close(); closeSheet(); dropAll(); wiring = noWiring(); if (h[2] !== 'szekreny') aim = null;
     if (h[0] === 'p' && h[1]) {
       if (!P || P.id !== h[1]) { if (!openProject(h[1])) { toast('A terv nem található.'); go('#/'); return; } }
-      var tab = h[2] || 'szekreny';
+      var tab = h[2] || (part ? PARTS[part].tab : 'szekreny'); if (part) enter(tab, h[3]);
       if (tab === 'nyomtat' || tab === 'felirat' || tab === 'egyvonalas') view = { name: tab };
       else { view = { name: 'proj', tab: TABS.some(function (t) { return t.id === tab; }) ? tab : 'szekreny' }; if (lastTab[P.id] !== view.tab) { lastTab[P.id] = view.tab; LS.set('et.tabs', lastTab); } }
     } else if (h[0] === 'beallitasok') view = { name: 'settings' };
-    else { view = { name: 'home' }; P = null; }
+    else { view = { name: 'home' }; P = null; if (part && h[0] === 'resz' && PARTS[h[1]]) { part = h[1]; if (part !== 'dokumentacio') work = part; } }
     setPageStyle(view.name === 'felirat' ? 'A4 landscape' : 'A4 portrait', view.name === 'nyomtat' && ET.hasFullDoc(P) ? ET.docName(P) : null);
     render(true); var then = arrived; arrived = null; if (then && view.name === 'proj') then();
   }
@@ -285,21 +317,21 @@
   function homeView() {
     function pick(attr, name, desc) { return '<button type="button" class="start-go" data-act="new" ' + attr + '><b>' + esc(name) + '</b><span>' + esc(desc) + '</span></button>'; }
     function start(icon, title, text, list) { return '<section class="start"><div class="start-top"><span class="start-ic">' + ic(icon) + '</span><div><h2>' + title + '</h2><p>' + text + '</p></div></div><div class="start-list">' + list.join('') + '</div></section>'; }
-    var begin = '<div class="starts">' +
-      start('home', 'Ház, lakás tervezése', 'Alaprajz, dugaljak, lámpák, csövek, 3D', ET.HOUSES.reduce(function (l, t) { return l.concat(t.full ? pick('data-full="' + t.id + '"', t.fullName, t.fullDesc) : [], pick('data-house="' + t.id + '"', t.name, t.desc)); }, []).concat(pick('data-house="ures"', 'Üres alaprajz', 'te rajzolod vagy diktálod a szobákat'))) +
-      start('grid', 'Elosztószekrény tervezése', 'Készülékek, bekötés, anyagjegyzék', [pick('', 'Üres szekrény', 'az adatokkal kezdődik')].concat(ET.TEMPLATES.map(function (t) { return pick('data-tpl="' + t.id + '"', t.name, t.desc); }))) + '</div>';
+    var begins = [
+      start('home', 'Ház, lakás tervezése', 'Alaprajz, dugaljak, lámpák, csövek, 3D', ET.HOUSES.reduce(function (l, t) { return l.concat(t.full ? pick('data-full="' + t.id + '"', t.fullName, t.fullDesc) : [], pick('data-house="' + t.id + '"', t.name, t.desc)); }, []).concat(pick('data-house="ures"', 'Üres alaprajz', 'te rajzolod vagy diktálod a szobákat'))),
+      start('grid', 'Elosztószekrény tervezése', 'Készülékek, bekötés, anyagjegyzék', [pick('', 'Üres szekrény', 'az adatokkal kezdődik')].concat(ET.TEMPLATES.map(function (t) { return pick('data-tpl="' + t.id + '"', t.name, t.desc); })))], begin = part === 'dokumentacio' ? '' : '<div class="starts">' + (part ? begins[part === 'lakas' ? 0 : 1] : begins.join('')) + '</div>';
     var list = index.length ? index.map(function (p) {
       var st = p.err ? '<span class="pill err">' + p.err + ' hiba</span>' : p.warn ? '<span class="pill warn">' + p.warn + ' figyelm.</span>' : '<span class="pill ok">Rendben</span>';
       var d = new Date(p.updated);
-      return '<div class="pitem"><a href="#/p/' + p.id + '/' + (lastTab[p.id] || 'szekreny') + '"><span class="pic">' + miniFor(p) + '</span><span class="tx"><b>' + esc(p.title) + '</b><span>' + esc(p.addr ? p.addr + ' · ' : '') + esc(p.sub) + '</span><span>' +
+      return '<div class="pitem"><a href="' + partHome(p.id) + '"><span class="pic">' + miniFor(p) + '</span><span class="tx"><b>' + esc(p.title) + '</b><span>' + esc(p.addr ? p.addr + ' · ' : '') + esc(p.sub) + '</span><span>' +
         d.toLocaleDateString('hu-HU') + ' ' + d.toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' }) + '</span>' + hostHtml('badge', p.id) + '</span></a>' + st +
         '<button class="icon-btn" data-act="pmenu" data-id="' + p.id + '" aria-label="További műveletek: ' + esc(p.title) + '">' + ic('more') + '</button></div>';
     }).join('') : '<div class="empty-state">Még nincs terved. Amit elkezdesz, itt folytathatod.</div>';
     return '<div class="page">' + hostHtml('head') +
-      '<header class="home-head"><div style="flex:1"><div class="muted small" style="font-weight:500">Elosztószekrény-tervező</div><h1>Mit szeretnél csinálni?</h1></div>' +
-      '<a class="icon-btn" href="#/beallitasok" aria-label="Beállítások és saját szabályok" style="border:1px solid var(--border);background:var(--surface)">' + ic('gear') + '</a></header>' +
+      '<header class="home-head"><div style="flex:1"><div class="muted small" style="font-weight:500">' + (part ? PARTS[part].name : 'Elosztószekrény-tervező') + '</div><h1>' + (part === 'dokumentacio' ? 'Melyik terv dokumentációja kell?' : 'Mit szeretnél csinálni?') + '</h1></div>' +
+      '<a class="icon-btn" href="#/beallitasok" aria-label="Beállítások és saját szabályok" style="border:1px solid var(--border);background:var(--surface)">' + ic('gear') + '</a></header>' + (part ? '<nav class="part-links" aria-label="A tervező részei">' + partLinks('btn', function (k) { return '#/resz/' + k; }, part) + '</nav>' : '') +
       begin +
-      '<section class="card"><div class="h2">Korábbi terv folytatása</div><div class="plist">' + list + '</div></section>' +
+      '<section class="card"><div class="h2">' + (part === 'dokumentacio' ? 'Terveid' : 'Korábbi terv folytatása') + '</div><div class="plist">' + list + '</div></section>' +
       '<button class="btn big" data-act="openfile">' + ic('file') + ' Terv megnyitása fájlból</button>' +
       '<p class="note" style="text-align:center;margin:0">' + (HOST ? hostHtml('note') : 'A tervek ebben a böngészőben vannak mentve. A biztonság kedvéért mentsd őket fájlba is (iCloud, Drive),<br>így másik készüléken is megnyithatod.') + '</p></div>';
   }
@@ -314,21 +346,21 @@
   window.addEventListener('resize', fitFrame); document.addEventListener('focusout', function () { setTimeout(fitFrame, 0); });
   function projView() {
     var res = ET.analyze(P, settings);
-    var tabs = TABS.map(function (t) {
+    var tabs = partTabs().map(function (t) {
       var b = '';
       if (t.id === 'ellenorzes') b = res.count.error ? '<span class="badge">' + res.count.error + '</span>' : res.count.warn ? '<span class="badge warn">' + res.count.warn + '</span>' : '';
       var n = t.id === 'ellenorzes' ? res.count.error ? ', ' + res.count.error + ' hiba' : res.count.warn ? ', ' + res.count.warn + ' figyelmeztetés' : '' : '';
-      return '<a class="tab" href="#/p/' + P.id + '/' + t.id + '"' + (railNow ? ' aria-label="' + t.name + n + '" title="' + t.name + n + '"' : '') + (view.tab === t.id ? ' aria-current="page"' : '') + '><span class="tic">' + ic(t.icon) + b + '</span>' + t.name + '</a>';
-    }).join('');
+      return '<a class="tab" href="' + to(t.id) + '"' + (railNow ? ' aria-label="' + t.name + n + '" title="' + t.name + n + '"' : '') + (view.tab === t.id ? ' aria-current="page"' : '') + '><span class="tic">' + ic(t.icon) + b + '</span>' + t.name + '</a>';
+    }).join('') + (part ? partLinks('tab part-tab', function (k) { return to(PARTS[k].tab); }, part) : '');
     var say = railNow ? 'Menü kinyitása' : 'Menü összecsukása', fold = !wideNow ? '' : '<button type="button" class="nav-fold" data-act="rail" data-key="act:rail" aria-expanded="' + !railNow + '" aria-label="' + say + '" title="' + say + '">' + ic('side') + '<span>Összecsukás</span></button>';
     var body = { adatok: adatokTab, lakas: lakasTab, szekreny: szekrenyTab, korok: korokTab, ellenorzes: ellenorzesTab, anyag: anyagTab }[view.tab](res);
     return '<div class="proj"><header class="topbar">' +
       '<a class="icon-btn" href="#/" aria-label="Vissza a tervekhez">' + ic('back') + '</a>' +
-      '<div class="ttl"><b>' + esc(P.meta.customer || 'Névtelen terv') + '</b><span>' + esc(P.meta.supply + ' · ' + P.cabinet.rows + '×' + P.cabinet.modules + ' modul · ' + TABS.filter(function (t) { return t.id === view.tab; })[0].name) + '</span></div>' +
+      '<div class="ttl"><b>' + esc(P.meta.customer || 'Névtelen terv') + '</b><span>' + esc((part ? PARTS[part].name + ' · ' : '') + P.meta.supply + ' · ' + P.cabinet.rows + '×' + P.cabinet.modules + ' modul · ' + TABS.filter(function (t) { return t.id === view.tab; })[0].name) + '</span></div>' +
       '<button class="icon-btn" data-act="undo" aria-label="Visszavonás"' + (hist.length ? '' : ' disabled') + '>' + ic('undo') + '</button>' +
       '<button class="icon-btn" data-act="redo" aria-label="Újra"' + (fut.length ? '' : ' disabled') + '>' + ic('redo') + '</button>' +
       '<button class="icon-btn" data-act="savefile" aria-label="Mentés fájlba">' + ic('save') + '</button></header>' +
-      '<div class="proj-body"><nav class="tabbar" aria-label="Terv részei">' + fold + tabs + '</nav><main class="content' + (view.tab === 'lakas' ? ' fill' : '') + '">' + body + '</main></div></div>';
+      '<div class="proj-body"><nav class="tabbar' + (part ? ' parts" style="--n:' + (partTabs().length + 2) : '') + '" aria-label="Terv részei">' + fold + tabs + '</nav><main class="content' + (view.tab === 'lakas' ? ' fill' : '') + '">' + body + '</main></div></div>';
   }
 
   // ---------- Lakás (js/home-ui.js) ----------
@@ -339,6 +371,7 @@
     newCircuit: newCircuit, goTab: goTab, store: LS, settings: function () { return settings; }, saveSettings: saveSettings, pressing: function () { return pressing; },
     release: release, // rajzolás után nem kell a kattintásra várni
     now: flushRender, // azonnali kirajzolás: a kattintás közben kapott fókusztól jelenik meg a telefon billentyűzete
+    parts: function () { return !!part; }, // külön felületen van a lakás és a szekrény (HOST.part)
     plan: function () { return P; }, sheet: function () { return sheet; }
   });
   // Új kör a Lakás fülről: ugyanaz, mint a Körök fül „Új kör” gombja. fn(terv, a kör azonosítója): ami vele egy lépésben történik;
@@ -371,7 +404,7 @@
       selectF('Modul / sor', 'cab.modules', c.modules, [8, 12, 13, 14, 16, 18, 24]) + '</div>' +
       segF('Kivitel', 'cabinet.mount', c.mount, ['Falon kívüli', 'Süllyesztett']) +
       selectF('Védettség', 'cabinet.ip', c.ip, ['IP30', 'IP40', 'IP41', 'IP54', 'IP65']) + '</section>' +
-      '<a class="btn primary big" href="#/p/' + P.id + '/szekreny">Tovább a szekrényhez</a>';
+      (part === 'lakas' ? '<a class="btn primary big" href="' + to('lakas') + '">Tovább az alaprajzhoz</a>' : '<a class="btn primary big" href="' + to('szekreny') + '">Tovább a szekrényhez</a>');
   }
 
   function enclosureSelect(cur) {
@@ -1037,10 +1070,10 @@
       '<div><span>' + netto('összesen') + '</span><b>' + ET.money(t.net) + '</b></div><div><span>' + (t.vat ? 'ÁFA ' + t.vat + ' %' : 'Alanyi adómentes') + '</span><b>' + ET.money(t.vatAmount) + '</b></div>' +
       '<div class="grand"><span>Végösszeg</span><span>' + ET.money(t.gross) + '</span></div></div>' + noCo + '</section>' +
       '<div class="h2">Kimenetek</div><div class="outs">' + hostHtml('bom', P) +
-      '<a class="out" href="#/p/' + P.id + '/nyomtat"><span class="oi">' + ic('pdf') + '</span><span style="flex:1"><b>Dokumentáció (PDF)</b><span>Rajz, áramkörök, anyagjegyzék, ellenőrzés</span></span></a>' +
-      '<a class="out" href="#/p/' + P.id + '/egyvonalas"><span class="oi">' + ic('link') + '</span><span style="flex:1"><b>Egyvonalas rajz</b><span>A tervből magától készül, egy A4-es lapon</span></span></a>' +
+      '<a class="out" href="' + to('nyomtat') + '"><span class="oi">' + ic('pdf') + '</span><span style="flex:1"><b>Dokumentáció (PDF)</b><span>Rajz, áramkörök, anyagjegyzék, ellenőrzés</span></span></a>' +
+      '<a class="out" href="' + to('egyvonalas') + '"><span class="oi">' + ic('link') + '</span><span style="flex:1"><b>Egyvonalas rajz</b><span>A tervből magától készül, egy A4-es lapon</span></span></a>' +
       '<button class="out" data-act="csv"><span class="oi">' + ic('sheet') + '</span><span style="flex:1"><b>Excel export</b><span>Anyagjegyzék és munkadíj táblázatként</span></span></button>' +
-      '<a class="out" href="#/p/' + P.id + '/felirat"><span class="oi">' + ic('tag') + '</span><span style="flex:1"><b>Feliratcsík</b><span>Valós méretben, 17,5 mm / modul</span></span></a></div>';
+      '<a class="out" href="' + to('felirat') + '"><span class="oi">' + ic('tag') + '</span><span style="flex:1"><b>Feliratcsík</b><span>Valós méretben, 17,5 mm / modul</span></span></a></div>';
   }
 
   // ---------- Beállítások ----------
@@ -1075,7 +1108,7 @@
       inputF('Név / cégnév', 'set:company.name', co.name) + inputF('Cím', 'set:company.address', co.address) +
       '<div class="grid2">' + inputF('Adószám', 'set:company.tax', co.tax) + inputF('Telefon', 'set:company.phone', co.phone, { type: 'tel' }) + '</div>' +
       inputF('E-mail', 'set:company.email', co.email, { type: 'email' }) +
-      selectF('ÁFA', 'set:vat', settings.vat, [{ v: 27, t: '27 %' }, { v: 0, t: 'Alanyi adómentes (AAM)' }], { attrs: ' data-num="1"' }) + '</section>' +
+      (HOST && HOST.fixed && 'vat' in HOST.fixed ? '' : selectF('ÁFA', 'set:vat', settings.vat, [{ v: 27, t: '27 %' }, { v: 0, t: 'Alanyi adómentes (AAM)' }], { attrs: ' data-num="1"' })) + '</section>' +
       '<section class="card"><div class="h2">Saját szabályok az ellenőrzéshez</div><div class="rules">' +
       inputF('Feszültségesés világítás', 'set:rules.vdropLight', R.vdropLight, { mode: 'decimal', unit: '%', attrs: ' data-num="1"' }) +
       inputF('Feszültségesés egyéb', 'set:rules.vdropOther', R.vdropOther, { mode: 'decimal', unit: '%', attrs: ' data-num="1"' }) +
@@ -1179,8 +1212,13 @@
     var r = ET.oneLineSVG(p, { height: height - 14 });
     return '<section class="one-sheet">' + (title ? '<h2>' + title + '</h2>' : '') + '<div class="one-wrap">' + r.svg + '</div></section>';
   }
+  // Vissza a tervbe; a közös dokumentációból bármelyik részbe, és ki a befogadóba
+  function docBack() {
+    if (part !== 'dokumentacio') return '<a class="btn" href="' + to('anyag') + '">' + ic('back', 'sm') + ' Vissza</a>';
+    return hostHtml('exit') + partLinks('btn', function (k) { return '#/p/' + P.id + '/' + PARTS[k].tab; }, part);
+  }
   function docBar() {
-    return '<div class="doc-toolbar no-print"><a class="btn" href="#/p/' + P.id + '/anyag">' + ic('back', 'sm') + ' Vissza</a><span class="sp"></span>' +
+    return '<div class="doc-toolbar no-print' + (part === 'dokumentacio' ? ' parts' : '') + '">' + docBack() + '<span class="sp"></span>' +
       '<button class="btn primary" data-act="print">' + ic('print', 'sm') + ' Nyomtatás / PDF</button></div>' +
       '<p class="note no-print" style="text-align:center;margin:8px 16px 0">PDF-hez a nyomtatási ablakban válaszd a „Mentés PDF-ként” lehetőséget (iPhone-on: Megosztás → Nyomtatás → két ujjal széthúzni → Megosztás).</p>';
   }
@@ -1314,7 +1352,7 @@
         strips += '<div class="strip-cap">' + (r + 1) + '. sor' + (chunks.length > 1 ? ' (' + (ci + 1) + '. rész)' : '') + '</div><div class="strip">' + cells + '</div>';
       });
     });
-    return '<div class="doc-toolbar no-print"><a class="btn" href="#/p/' + P.id + '/anyag">' + ic('back', 'sm') + ' Vissza</a><span class="sp"></span>' +
+    return '<div class="doc-toolbar no-print">' + docBack() + '<span class="sp"></span>' +
       '<button class="btn primary" data-act="print">' + ic('print', 'sm') + ' Nyomtatás</button></div>' +
       '<p class="note no-print" style="text-align:center;margin:8px 16px 0">Nyomtatáskor a méretezés legyen 100 % („Tényleges méret”), különben nem egyezik a 17,5 mm-es modulmérettel.</p>' +
       '<div class="labels-wrap"><div class="labels">' + (strips || '<p>Még nincs készülék a szekrényben.</p>') + '</div></div>';
@@ -1507,7 +1545,7 @@
     } else if (sheet.kind === 'pmenu') {
       var it = index.filter(function (x) { return x.id === sheet.id; })[0] || { title: '' };
       title = it.title;
-      body = '<div class="menu-list"><a class="btn" href="#/p/' + sheet.id + '/szekreny">' + ic('grid', 'sm') + ' Megnyitás</a>' +
+      body = '<div class="menu-list"><a class="btn" href="' + (part ? partHome(sheet.id) : '#/p/' + sheet.id + '/szekreny') + '">' + ic('grid', 'sm') + ' Megnyitás</a>' +
         '<button class="btn" data-act="savefile" data-id="' + sheet.id + '">' + ic('save', 'sm') + ' Mentés fájlba</button>' +
         '<button class="btn" data-act="pdup" data-id="' + sheet.id + '">' + ic('copy', 'sm') + ' Másolat készítése</button>' +
         '<button class="btn danger" data-act="pdel" data-id="' + sheet.id + '">' + ic('trash', 'sm') + ' ' + (HOST ? 'Törlés' : 'Törlés erről a készülékről') + '</button></div>' + hostHtml('menu', sheet.id);
@@ -1645,12 +1683,12 @@
         var data = JSON.parse(rd.result);
         if (data && data.kind === 'backup') {
           if (!confirm('Biztonsági mentés: ' + (data.projects || []).length + ' terv és a beállítások. Visszatöltsem? A meglévő, azonos tervek felülíródnak.')) return;
-          if (data.settings) { settings = ET.mergeSettings(data.settings); saveSettings(); }
+          if (data.settings) { settings = readSettings(data.settings); saveSettings(); }
           (data.projects || []).forEach(function (p) { try { importProject(p, true); } catch (e) { /* hibás tervet kihagy */ } });
           toast('Visszatöltve.'); go('#/'); render(); return;
         }
         var p = importProject(data && data.project ? data.project : data);
-        go('#/p/' + p.id + '/szekreny');
+        go(part ? partHome(p.id) : '#/p/' + p.id + '/szekreny');
       } catch (e) { toast('Nem sikerült megnyitni: ' + (e.message || 'hibás fájl')); }
     };
     rd.readAsText(file);
@@ -1667,7 +1705,7 @@
       case 'new': {
         var tpl = ET.TEMPLATES.filter(function (t) { return t.id === el.getAttribute('data-tpl'); })[0], house = ET.HOUSES.filter(function (t) { return t.id === (el.getAttribute('data-full') || el.getAttribute('data-house')); })[0];
         P = ET.newProject(settings, tpl || ET.NEW_PLAN); if (house) P.home = el.hasAttribute('data-full') ? house.full() : house.home(); house = house || el.getAttribute('data-house'); if (HOST) HOST.created(P); hist = []; fut = []; sel = null; saveProject();
-        go('#/p/' + P.id + '/' + (house ? 'lakas' : tpl ? 'szekreny' : 'adatok')); break;
+        go(to(house ? 'lakas' : tpl ? 'szekreny' : 'adatok')); break;
       }
       case 'openfile': document.getElementById('file').click(); break;
       case 'navmap': jumpNav(e, el); break;
@@ -2442,7 +2480,7 @@
     openId: function () { return P && view.name !== 'home' ? P.id : null; },
     busy: function () { return pressing || !!sheet || !!typingKey || !!(grab && grab.on) || !!(pull && pull.on) || dlg.open; },
     reload: function (id) {
-      settings = ET.mergeSettings(LS.get('et.settings')); index = LS.get('et.index', []);
+      settings = readSettings(LS.get('et.settings')); index = LS.get('et.index', []);
       if (id && P && P.id === id && !openProject(id)) { P = null; go('#/'); return; }
       scheduleRender();
     }

@@ -247,8 +247,10 @@
       case 'psmax': rules.fiSet = true; if (s.bad) delete s.bad['room:ps:max']; save(); break;
       case 'psown': own = (rules.fiOwn || []).slice(); if (own.indexOf(id) >= 0) own.splice(own.indexOf(id), 1); else own.push(id); rules.fiOwn = own; s.move = {}; save(); break;
       case 'psfillok':
-        if (!ui.commitOp(function (p) { return res = ET.acceptBoard(p, planOf(p, s), ui.settings(), optionsOf(s)); }).ok) break; id = [res.spd && 'túlfeszültség-levezető', res.sw && 'főkapcsoló', res.n && res.n + ' FI-relé', tied(res.wires)].filter(Boolean).join(', ');
-        ui.openSheet({ kind: 'steps' }); ui.toast((id ? 'A szekrénybe került: ' + id + '.' : 'A beosztás elmentve.') + (res.wires && !res.wires.ok ? ' A bekötés nem teljes, a hiányt az Ellenőrzés fül mutatja.' : '') + (res.grew ? ' Az új szekrény: ' + res.grew + '.' : '') + ' Visszavonható.', 6000); break;
+        if (!ui.commitOp(function (p) { return res = ET.acceptBoard(p, planOf(p, s), ui.settings(), optionsOf(s)); }).ok) break;
+        if (ui.parts()) ui.goTab('szekreny', function () {}); else ui.openSheet({ kind: 'steps' }); // ahol a szekrény külön rész, ott az elfogadás oda visz
+        id = [res.spd && 'túlfeszültség-levezető', res.sw && 'főkapcsoló', res.n && res.n + ' FI-relé', tied(res.wires)].filter(Boolean).join(', ');
+        ui.toast((id ? 'A szekrénybe került: ' + id + '.' : 'A beosztás elmentve.') + (res.wires && !res.wires.ok ? ' A bekötés nem teljes, a hiányt az Ellenőrzés fül mutatja.' : '') + (res.grew ? ' Az új szekrény: ' + res.grew + '.' : '') + ' Visszavonható.', 6000); break;
     }
   }
   function field(s, key, v) {

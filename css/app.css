@@ -401,6 +401,14 @@ button.fact { min-height: 44px; } .fact.fixed { background: var(--accent-soft); 
 .tab[aria-current="page"] .tic { background: var(--accent-soft); }
 .badge { position: absolute; top: -4px; right: 2px; min-width: 17px; height: 17px; border-radius: 9px; padding: 0 4px; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; color: #fff; background: var(--err); }
 .badge.warn { background: #B54708; }
+/* Külön részek a befogadóban (js/app.js: PARTS): átlépés a másik részbe és a dokumentációba */
+.tabbar.parts { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); } .part-tab { color: var(--accent); } .pl { display: none; }
+.part-links { display: flex; flex-wrap: wrap; gap: 8px; } .part-links .btn { flex: 1 1 auto; } .part-links .pl { display: inline; } .part-links .ps { display: none; }
+@media (max-width: 899px) { .tabbar.parts .tab { font-size: 10px; letter-spacing: -.02em; } .tabbar.parts .tab .tic { padding: 3px 8px; } .tabbar.parts .part-tab:not(.part-tab ~ .part-tab) { border-left: 1px solid var(--border); } }
+@media (min-width: 600px) { .doc-toolbar.parts .pl { display: inline; } .doc-toolbar.parts .ps { display: none; } }
+@media (min-width: 900px) {
+  .tabbar.parts .pl { display: inline; } .tabbar.parts .ps { display: none; } .tabbar.parts .part-tab { font-size: 14px; } .tabbar.parts .part-tab:not(.part-tab ~ .part-tab) { margin-top: 12px; border-top: 1px solid var(--border); border-radius: 0; padding-top: 8px; } .navrail .tabbar.parts .part-tab { font-size: 0; }
+}
 @media (min-width: 900px) {
   .proj-body { align-items: flex-start; }
   .tabbar { position: sticky; top: 57px; width: 210px; flex-shrink: 0; display: flex; flex-direction: column; gap: 4px; border: 0; border-right: 1px solid var(--border); background: transparent; padding: 16px 12px; min-height: calc(100vh - 57px); }
