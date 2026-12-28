@@ -571,7 +571,7 @@
   function drawBack() { if (!draw) return; var w = draw.back.pop(); draw.say = null; draw.hot = false; if (w) { draw.runs = w.runs; draw.vias = w.vias; } else if (draw.a) draw.a = null; root.Home3D.ask(); }
   function drawText() {
     var c = !draw.a && lastPipe(); if (draw.say) return draw.say.t;
-    if (c) return (c.size ? c.size + '-es cső, ' : 'Cső, ') + metres(lenOf(api.home(), c)) + '. ' + (draw.hub ? 'Tovább innen: ' + nameOf(draw.hub) + '. Koppints oda, ahová a következő menjen.' : 'Másfelé menjen? Húzd végig tollal az útját, vagy húzd arrébb a köröknél.');
+    if (c) return (c.size ? c.size + '-es cső, ' : 'Cső, ') + metres(lenOf(api.home(), c)) + '. ' + (draw.hub ? 'Tovább innen: ' + ET.fittingName(ET.fittingById(api.home(), draw.hub)) + '.' : 'Másfelé menjen? Húzd végig tollal az útját, vagy húzd arrébb a köröknél.');
     if (!draw.a) return 'Egy szerelvénytől a másikig húzd végig, merre menjen a cső. Koppintva is összeköthetők.';
     if (draft()) return 'Félkész cső. Eddig ' + metres(lenOf(api.home(), { a: draw.a, b: null, runs: draw.runs })) + '. Vezesd egy szerelvényig, addig nem kerül a tervbe.';
     return 'Innen: ' + nameOf(draw.a) + '. ' + 'Húzd tovább, vagy koppints a falra, ha arra menjen, és a végén a szerelvényre.';

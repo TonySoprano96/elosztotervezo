@@ -67,7 +67,7 @@
       if (res.ok) { var over = overfull(sel.map(function (x) { return ET.pullById(home(), x); })); if (over) ui.toast('Figyelem! ' + over, 7000); }
     } else if (res.ask === 'par') pend = id;
     else if (res.ask) { ui.openSheet({ kind: 'pull', stops: [id], tie: true, mate: mate || null }); return res; }
-    else { note = res.text; if (res.gap) { gap = { a: res.gap[0], b: res.gap[1], fit: id, ring: ring || null, mate: mate || null }; note = 'Itt nincs cső: ' + name(gap.a) + ' és ' + name(gap.b) + ' között.'; } H.hint(note); }
+    else { note = res.text; if (res.gap) { gap = { a: res.gap[0], b: res.gap[1], fit: id, ring: ring || null, mate: mate || null }; note = 'Itt nincs cső: ' + (name(gap.a) === name(gap.b) ? 'két ' + name(gap.a).toLowerCase() : name(gap.a) + ' és ' + name(gap.b)) + ' között.'; } else H.hint(note); }
     ui.render(); return res;
   }
   // A hiányzó cső berajzolása, azután a bekötés
