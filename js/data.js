@@ -442,10 +442,10 @@
   function dev(type, params) { return { type: type, params: params || {} }; }
   function terminals(supply) { return ET.poles(supply).map(function (x) { return dev('fokapocs', { ph: supply, pole: x }); }); }
 
-  // Üresen induló új terv: főelosztó kapcsok, bekötetlenül
+  // Üresen induló új terv: főelosztó kapcsok és túlfeszültség-levezető, bekötetlenül (Szilveszter, 2026-12-28: a levezető alapból legyen benne)
   ET.NEW_PLAN = {
     meta: { supply: '1F' }, cabinet: { rows: 2, modules: 12, mount: 'Falon kívüli', ip: 'IP40' },
-    rows: [terminals('1F'), []]
+    rows: [terminals('1F').concat(dev('spd', { cls: 'T1+T2', poles: '1P+N' })), []]
   };
 
   // A készülékek a helyükön vannak, vezeték nélkül: a bekötést a felhasználó csinálja meg pontról pontra

@@ -2043,6 +2043,19 @@ t('Körök javaslata: szobánként fény és dugalj, a kiállás külön; össze
   assert.deepStrictEqual(ET.circuitChoice(g, { [key(0)]: '', [key(2)]: '>' + key(0) })[key(2)], 'uj'); const two = PLAN_HOME(); two.rooms[1].name = 'A'; assert.deepStrictEqual(ET.circuitGroups(bareP(two)).map(x => x.name).filter(x => /dugalj/.test(x)), ['A dugalj', 'A dugalj 2']);
 });
 
+t('Túlfeszültség-levezető: a korábbi tervből hiányzót az új körök és a szekrény összeállítása is beteszi a kapcsok mögé; a törölt nem jön vissza', () => {
+  const old = supply => { const p = ET.newProject(S, ET.NEW_PLAN); p.home = PLAN_HOME(); ET.removeDevice(p, ET.allDevices(p).find(d => d.type === 'spd').id); ET.setSupply(p, supply || '1F'); return p; }, spds = p => ET.allDevices(p).filter(d => d.type === 'spd');
+  const kept = old(); assert.strictEqual(ET.addCircuits(kept, ET.circuitGroups(kept), {}, S).spd, false); assert.strictEqual(spds(kept).length, 0, 'a törölt nem jön vissza');
+  const p = old(); delete p.meta.noSpd; const q = copy(p), r = ET.addCircuits(p, ET.circuitGroups(p), {}, S); assert.deepStrictEqual([r.ok, r.spd, spds(p).length], [true, true, 1]); assert.deepStrictEqual(p.rows[0].slice(0, 4).map(d => d.type), ['fokapocs', 'fokapocs', 'fokapocs', 'spd']);
+  assert.strictEqual(ET.addCircuits(q, ET.circuitGroups(q), Object.fromEntries(ET.circuitGroups(q).map(g => [g.key, ''])), S).ok, false); assert.strictEqual(spds(q).length, 0, 'új kör nélkül nem nyúl a szekrényhez');
+  [['1F', true, '1P+N'], ['1F', false, '1P+N'], ['3F', true, '3P+N']].forEach(([supply, sort, poles]) => {
+    const x = old(supply); for (let i = 0; i < 5; i++) assert(ET.addDevice(x, ET.newDevice('mcb', S, supply), null).ok); delete x.meta.noSpd;
+    const b = ET.buildCabinet(x, ET.fiPlan(x, RULES(6)), S, { In: 40, sort }); assert.deepStrictEqual([b.ok, b.n, b.spd, spds(x).length, spds(x)[0].params.poles, x.wires.length], [true, 1, true, 1, poles, 0]);
+    const all = ET.allDevices(x).map(d => d.type), at = all.indexOf('spd'); if (sort) assert.deepStrictEqual([all[at - 1], all[at + 1]], ['fokapocs', 'fi'], 'betáp kapocs, levezető, FI, kismegszakítók');
+    assert.strictEqual(ET.buildCabinet(x, ET.fiPlan(x, RULES(6)), S, { In: 40, sort }).spd, false);
+  });
+});
+
 t('Vezetékek az összes csőbe: csak az üresekbe, a kézzel megadott marad', () => {
   const p = plan(RUN()), c = ET.circuits(p).find(x => x.dev.circuit.cs === 2.5).dev; ET.assignCircuit(p, ['d1', 'd2'], c.id); p.home.pipes[0].wires = [{ n: 7, cs: 1.5 }];
   let st = ET.homeSteps(p); assert.deepStrictEqual(st.map(x => x.id), ['kiallas', 'cso', 'vezetek', 'szekreny']); assert.deepStrictEqual([st[0].done, st[1].done, st[2].done, st[2].bare], [true, true, false, ['p2']]);

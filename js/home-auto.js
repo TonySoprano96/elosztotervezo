@@ -398,12 +398,12 @@
   var CROWDS = 6; // ennyiszer keres új elosztást, ha egy közös cső megtelik; nem szakmai érték
   var NEAR_SWITCH = 600; // mm: az ajtószéltől eddig számít egy már letett kapcsoló az ajtó melletti kapcsolónak; nem szakmai érték
   ET.autoHome = function (p, o, settings) {
-    var q = ET.util.clone(p), out = { plan: q, res: null, rings: 0, joined: 0, filled: 0, split: 0, grew: null, any: false }, pick = {}, groups, made, big = {}, weak = [], full = false, under = null;
+    var q = ET.util.clone(p), out = { plan: q, res: null, rings: 0, joined: 0, filled: 0, split: 0, grew: null, spd: false, any: false }, pick = {}, groups, made, big = {}, weak = [], full = false, under = null;
     out.doors = o.door ? ET.doorSwitches(q.home, o.rooms, o.door, NEAR_SWITCH, o.under) : [];
     if (o.under) under = ET.addUnder(q.home, o.rooms); out.under = under ? under.made : [];
     if (o.wires) {
       groups = ET.circuitGroups(q); groups.forEach(function (g) { if (o.rooms && o.rooms.indexOf(g.room) < 0) pick[g.key] = ''; else if (g.ctype === 'egyeb' && !g.to) weak.push(g); });
-      made = ET.addCircuits(q, groups, pick, settings); if (made.ok) { out.rings = made.n; out.joined = made.fits; out.grew = made.grew; } else full = groups.some(function (g) { return pick[g.key] === undefined; });
+      made = ET.addCircuits(q, groups, pick, settings); if (made.ok) { out.rings = made.n; out.joined = made.fits; out.grew = made.grew; out.spd = made.spd; } else full = groups.some(function (g) { return pick[g.key] === undefined; });
     }
     out.res = ET.autoPipe(q, o);
     if (o.wires && !o.star && !o.shared && !o.each && !o.spine) {
