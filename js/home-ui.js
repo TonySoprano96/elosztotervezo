@@ -2403,7 +2403,7 @@
   }
   // A következő szakasz; ha nem egyértelmű, merre menjen, kiírja, és semmi nem kerül a rajzra
   function goOn(a, d, on, to, end, way) {
-    var step = ET.pipeStep(a.base, d, on, to, end, Object.assign({ straight: floor() === 'egyenes', lay: a.lay }, way)); if (step.text) { a.stop = { text: step.text }; say(ui.esc(step.text), true); } return step;
+    var step = ET.pipeStep(a.base, d, on, to, end, Object.assign({ straight: floor() === 'egyenes', lay: a.lay, far: true }, way)); if (step.text) { a.stop = { text: step.text }; say(ui.esc(step.text), true); } return step;
   }
   // A „Másik út” gomb: a legutóbb rajzolt szakasz a másik irányban vagy a másik töréssel. A kész csőnél a rajzolással egy visszavonási lépés
   function canTurn() { return !!laid && !!(laid.back.length ? laid.other : laid.turn && pipeById(laid.last) && JSON.stringify(pipeById(laid.last).runs) === laid.turn.now); }

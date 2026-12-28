@@ -131,6 +131,11 @@
       var a = path[i], b = path[i + 2]; return a.s !== p.s || b.s !== p.s || (a.u === p.u) !== (p.u === b.u);
     }).map(function (p) { return { room: p.s.room.id, wall: p.s.id, at: Math.round((p.u - p.s.start) * p.s.step), height: p.z }; }) };
   }
+  /* P, Q: két fali hely { room, wall, at, height } bármelyik két szobában. A köztük lévő legrövidebb út pontjai a közbenső szobák falán át, a mennyezet alatt, nyílást
+     nem keresztezve; null, ha a falakban nem jut el oda. Kézi rajzolásnál is ez keres utat (ET.pipeStep: far) */
+  ET.wallRoute = function (home, lay, P, Q) {
+    var W = world(home, lay), p = stop(W, P), q = stop(W, Q), r = p && q && route(W, p, q); return r ? r.pts.map(function (x) { return Object.assign({ on: 'fal' }, x); }) : null;
+  };
   // Egy fali szerelvény az útkereséshez; null, ha nem ismert vagy hibás a helye
   function stop(W, f) { var s = W.side[f.wall]; return s && n(f.at) && n(f.height) && f.at <= s.hi - s.lo ? { s: s, u: s.start + s.step * f.at, z: f.height } : null; }
 

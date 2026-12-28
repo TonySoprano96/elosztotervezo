@@ -516,7 +516,8 @@
     }); return bad || { height: low };
   };
   /* A félkész cső (d: { a, runs }) folytatása az on felületen: to egy hely (place: ET.aimPipe), vagy a cső végén lévő szerelvény (end igaz).
-     o: { height: a falban ilyen magasan, null: ahogy eddig ment, straight: az aljzatban egyenesen, átlósan is, lay: a most érvényes ET.homeLayout }
+     o: { height: a falban ilyen magasan, null: ahogy eddig ment, straight: az aljzatban egyenesen, átlósan is, lay: a most érvényes ET.homeLayout,
+       far: ha a két szobának nincs közös fala, vagy több is van, a legrövidebb út a többi szoba falán át (ET.wallRoute) }
      { runs: az új futások, null: ott tart most is, other: ugyanez a másik irányban vagy a másik töréssel, null: nincs másik,
        place: a pont végleges helye; ha szinte egy vonalban van az előzővel, a vonalba kerül }, vagy { text }: nem egyértelmű az út, közbülső pont kell */
   ET.pipeStep = function (home, d, on, to, end, o) {
@@ -524,6 +525,7 @@
     var slab = on !== 'fal' ? on : P.on === 'aljzat' || P.on === 'fodem' ? P.on : null, bent = slab && (slab === 'fodem' || !o.straight); if (on === 'fal' && !end) Q.height = h;
     if (bent && !end) Q = lined(cx, P, Q); if (!end && P.on === on && same(P, Q)) return { runs: null, other: null, place: to };
     if (slab) ways = bent ? bends(cx, slab, P, Q, before && P.on === slab ? before : null) : [{ pts: [] }]; else ways = P.on === 'fal' && Q.on === 'fal' ? wallWays(cx, P, Q, h) : [{ pts: [] }];
+    if (ways.text && o.far && ET.wallRoute) { var far = ET.wallRoute(home, cx.lay, P, Q); if (far) ways = [{ pts: far }]; }
     if (ways.text) return ways; list = ways.map(function (w) { var last = end ? [] : [Q]; return slab && slab !== on ? join(join(d.runs, slab, w.pts), on, last) : join(d.runs, on, w.pts.concat(last)); });
     return { runs: list[0], other: list[1] || null, place: Q };
   };

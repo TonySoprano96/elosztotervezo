@@ -100,7 +100,7 @@
       for (k = 0; k <= list.length; k++) {
         if (k === list.length && !B) break; v = k < list.length ? list[k] : B; P = ET.pipeStops(home, d).pop(); if (v.X !== undefined) v = lined(v, [P, k + 1 < list.length ? list[k + 1] : B]); q = k < list.length ? v.on : B.on !== 'fal' || P.on === 'mennyezet' || P.on === 'fodem' ? 'fodem' : P.on === 'aljzat' ? 'aljzat' : 'fal';
         if (q === 'fal' && v !== B && v.height === null) return { text: 'Hiányzik a belmagasság: ' + ET.roomLabel(home.rooms, roomOf(home, v.room)) + '.' };
-        q = ET.pipeStep(home, d, q, v, v === B, { height: v === B ? (num(P.height) && P !== A && P.id !== A.id ? ET.pipeLevel(home, { a: null, runs: d.runs }) : under(q)) : v.height, straight: o.straight, lay: lay }); if (q.text) return q; if (q.runs) d = { a: A.id, runs: q.runs };
+        q = ET.pipeStep(home, d, q, v, v === B, { height: v === B ? (num(P.height) && P !== A && P.id !== A.id ? ET.pipeLevel(home, { a: null, runs: d.runs }) : under(q)) : v.height, straight: o.straight, lay: lay, far: true }); if (q.text) return q; if (q.runs) d = { a: A.id, runs: q.runs };
       }
       return { runs: d.runs };
     }

@@ -336,7 +336,7 @@
     var stops = ET.pipeStops(home, d), P = stops[stops.length - 1], end = !!to.id, on = to.on, h = null, step, u;
     if (end) on = to.on !== 'fal' || P.on === 'mennyezet' || P.on === 'fodem' ? 'fodem' : P.on === 'aljzat' ? 'aljzat' : 'fal'; else if (P.on === 'mennyezet') return { text: 'A mennyezetről a födémben megy a cső: koppints arra a szerelvényre, ahová vezet.' };
     if (on === 'fal' && !end) h = to.height; else if (on === 'fal' && stops.length < 2 && !(P.wall === to.wall && P.at === to.at)) { u = ET.pipeUnder(home, [P.room, to.room], o.below); if (u.code) return { text: u.text }; h = u.height; }
-    step = ET.pipeStep(home, d, on, to, end, { height: h, straight: o.straight, lay: o.lay }); return step.text ? step : { runs: step.runs, other: step.other, end: end };
+    step = ET.pipeStep(home, d, on, to, end, { height: h, straight: o.straight, lay: o.lay, far: true }); return step.text ? step : { runs: step.runs, other: step.other, end: end };
   };
 
   // ---- Új elem ----
