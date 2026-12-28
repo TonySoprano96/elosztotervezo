@@ -22,7 +22,8 @@
   ET.THICK_MAX = 1000;
 
   /* Szerelvényfajták. tool: melyik eszközzel tehető le (a sáv egy gombja); ceil: mennyezetre is kerülhet; count: eddig sorolható; single: tervenként egy.
-     short: a választósorban, ahol az eszköz neve már látszik. */
+     short: a választósorban, ahol az eszköz neve már látszik; three: háromfázisú kör kell neki.
+     gep: { noun, ctype, size } névvel ellátott készülék: a köre neve és típusa ebből adódik; size: a kismegszakító és a keresztmetszet a teljesítményhez nő (ET.hintCircuit) */
   ET.FITTINGS = {
     eloszto: { name: 'Elosztószekrény', tool: 'eloszto', single: true },
     dugalj: { name: 'Dugalj', tool: 'dugalj', count: 5 },
@@ -31,8 +32,12 @@
     valto: { name: 'Váltókapcsoló', short: 'Váltó', tool: 'kapcsolo' },
     kereszt: { name: 'Keresztkapcsoló', short: 'Kereszt', tool: 'kapcsolo' },
     lampa: { name: 'Lámpa', tool: 'lampa', ceil: true },
-    kiallas1: { name: 'Egyfázisú kiállás', short: 'Egyfázisú', tool: 'kiallas', ceil: true },
-    kiallas3: { name: 'Háromfázisú kiállás', short: 'Háromfázisú', tool: 'kiallas', ceil: true },
+    klima: { name: 'Klíma', tool: 'kiallas', ceil: true, gep: { noun: 'klíma', ctype: 'klima' } },
+    fozolap3: { name: 'Főzőlap, háromfázisú', short: 'Főzőlap 3F', tool: 'kiallas', three: true, gep: { noun: 'főzőlap', ctype: 'tuzhely', size: true } },
+    fozolap1: { name: 'Főzőlap, egyfázisú', short: 'Főzőlap 1F', tool: 'kiallas', gep: { noun: 'főzőlap', ctype: 'tuzhely', size: true } },
+    suto: { name: 'Sütő', tool: 'kiallas', gep: { noun: 'sütő', ctype: 'dugalj' } },
+    kiallas1: { name: 'Egyfázisú kiállás', short: 'Kiállás 1F', tool: 'kiallas', ceil: true },
+    kiallas3: { name: 'Háromfázisú kiállás', short: 'Kiállás 3F', tool: 'kiallas', ceil: true, three: true },
     doboz: { name: 'Kötődoboz', tool: 'doboz', ceil: true },
     egyeb: { name: 'Egyéb', tool: 'doboz', ceil: true }
   };

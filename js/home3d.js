@@ -153,7 +153,7 @@
     function slab(col, u0, u1, v0, v1, z0, z1, edge) { put(list, 'szerelveny', f, temp, s, u + s.step * u0, u + s.step * u1, -v1, -v0, Math.max(0, z + z0), z + z1); return last(col, edge); }
     function disc(col, r0, r1, v0, v1, du, dz) { slab(col, (du || 0) - Math.max(r0, r1), (du || 0) + Math.max(r0, r1), v0, v1, (dz || 0) - Math.max(r0, r1), (dz || 0) + Math.max(r0, r1)).round = { ax: s.axis === 'x' ? 1 : 0, r0: s.out > 0 ? r1 : r0, r1: s.out > 0 ? r0 : r1 }; } // r0: a falnál, r1: a vége
     function drop(col, r0, r1, z0, z1) { var R = Math.max(r0, r1); list.push({ kind: 'szerelveny', id: f.id, temp: temp, x0: p.x - R, x1: p.x + R, y0: p.y - R, y1: p.y + R, z0: z - z1, z1: z - z0 }); last(col).round = { ax: 2, r0: r1, r1: r0 }; } // z0, z1: a mennyezettől lefelé, r0 fent
-    var tool = ET.FITTINGS[f.kind].tool, big = f.kind === 'kiallas3' ? 1.35 : 1;
+    var tool = ET.FITTINGS[f.kind].tool, big = ET.FITTINGS[f.kind].three ? 1.35 : 1;
     if (tool === 'eloszto') { slab('board', -200, 200, 0, 110, -280, 280, true); slab('frame', -178, 178, 110, 120, -255, 255, true); slab('dark', -140, 140, 120, 124, 60, 170, true); slab('dark', -140, 140, 120, 124, -100, 10, true); slab('metal', 145, 160, 120, 138, -30, 30); }
     else if (tool === 'dugalj') { slab('frame', -36 * n - 6, 36 * n + 6, 0, 12, -42, 42, true); for (i = 0; i < n; i++) { disc('metal', 27, 27, 12, 14, (i - (n - 1) / 2) * 72); disc('dark', 21, 21, 14, 15, (i - (n - 1) / 2) * 72); } }
     else if (tool === 'kapcsolo') { slab('frame', -42, 42, 0, 12, -42, 42, true); if (f.kind === 'csillar') { slab('frame', -29, -2, 12, 19, -29, 29, true); slab('frame', 2, 29, 12, 19, -29, 29, true); } else slab('frame', -29, 29, 12, 19, -29, 29, true); }

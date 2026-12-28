@@ -244,9 +244,11 @@
   };
   // A fajta alapmagassága ebben a tervben, vagy null: akkor kérdezni kell. to: { room, wall, at } a helye, ha már ismert: a kötődoboz ott a csövezés magasságába kerül (ET.boxHeight, js/home-pipe.js)
   ET.defaultHeight = function (home, kind, to) { if (kind === 'doboz') return to && to.wall ? ET.boxHeight(home, to) : null; var t = ET.FITTINGS[kind].tool, own = home && home.heights && home.heights[t]; return own || ET.FITTING_HEIGHTS[t] || null; };
+  // Ugyanolyan eszköz-e; a gépek közül csak az azonos fajták: a klíma magassága a sütőhöz nem ajánlat
+  function sameSort(a, b) { a = ET.FITTINGS[a]; b = ET.FITTINGS[b]; return a.tool === b.tool && (a.gep || {}).noun === (b.gep || {}).noun; }
   // A tervben már használt magasságok ilyen eszköznél, a legutóbb letetté elöl. Csak ajánlat
   ET.knownHeights = function (home, kind) {
-    return ET.fittings(home).filter(function (f) { return f.on === 'fal' && f.height && ET.FITTINGS[f.kind].tool === ET.FITTINGS[kind].tool; }).map(function (f) { return f.height; }).reverse().filter(function (v, i, l) { return l.indexOf(v) === i; });
+    return ET.fittings(home).filter(function (f) { return f.on === 'fal' && f.height && sameSort(f.kind, kind); }).map(function (f) { return f.height; }).reverse().filter(function (v, i, l) { return l.indexOf(v) === i; });
   };
   ET.isBath = function (room) { return /fürd|zuhany/i.test(room.name || ''); };
   ET.boardOf = function (home) { return ET.fittings(home).filter(function (f) { return f.kind === 'eloszto'; })[0] || null; };
@@ -258,7 +260,7 @@
   ET.countEnd = function (n) { return { 3: 'as', 5: 'ös' }[n] || 'es'; };
   // Felsorolás darabszámmal: „elosztó, 3 dugalj, 1 lámpa”
   ET.fittingSum = function (list) {
-    return [['eloszto', 'elosztó'], ['dugalj', 'dugalj'], ['kapcsolo', 'kapcsoló'], ['lampa', 'lámpa'], ['kiallas', 'kiállás'], ['doboz', 'doboz vagy egyéb']].map(function (t) {
+    return [['eloszto', 'elosztó'], ['dugalj', 'dugalj'], ['kapcsolo', 'kapcsoló'], ['lampa', 'lámpa'], ['kiallas', 'gép vagy kiállás'], ['doboz', 'doboz vagy egyéb']].map(function (t) {
       var n = list.filter(function (f) { return ET.FITTINGS[f.kind].tool === t[0]; }).length; return !n ? '' : t[0] === 'eloszto' ? t[1] : n + ' ' + t[1];
     }).filter(Boolean).join(', ');
   };
