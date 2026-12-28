@@ -174,6 +174,9 @@
     { id: 'korok', name: 'Körök', icon: 'list' }, { id: 'ellenorzes', name: 'Ellenőrzés', icon: 'shield' }, { id: 'anyag', name: 'Anyag', icon: 'box' }
   ];
   function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
+  // Másik fülre, és amikor már ott van, fn
+  var arrived = null;
+  function goTab(tab, fn) { if (view.name === 'proj' && view.tab === tab) { fn(); return; } arrived = fn; go('#/p/' + P.id + '/' + tab); }
   function route() {
     if (sheet && HomeUI.owns(sheet)) leaveField();
     var h = location.hash.replace(/^#\/?/, '').split('/');
@@ -186,7 +189,7 @@
     } else if (h[0] === 'beallitasok') view = { name: 'settings' };
     else { view = { name: 'home' }; P = null; }
     setPageStyle(view.name === 'felirat' ? 'A4 landscape' : 'A4 portrait');
-    render(true);
+    render(true); var then = arrived; arrived = null; if (then && view.name === 'proj') then();
   }
   function setPageStyle(size) { document.getElementById('page-style').textContent = '@page { size: ' + size + '; margin: 12mm; }'; }
 
@@ -329,7 +332,7 @@
   HomeUI.init({
     esc: esc, ic: ic, inputF: inputF, selectF: selectF, segF: segF, toast: toast, commitOp: commitOp, openSheet: openSheet, closeSheet: closeSheet, render: scheduleRender,
     undo: undo, redo: redo, step: tapStep, can: function (back) { return (back ? hist : fut).length > 0; },
-    newCircuit: newCircuit, store: LS, settings: function () { return settings; }, saveSettings: saveSettings, pressing: function () { return pressing; },
+    newCircuit: newCircuit, goTab: goTab, store: LS, settings: function () { return settings; }, saveSettings: saveSettings, pressing: function () { return pressing; },
     release: release, // rajzolás után nem kell a kattintásra várni
     now: flushRender, // azonnali kirajzolás: a kattintás közben kapott fókusztól jelenik meg a telefon billentyűzete
     plan: function () { return P; }, sheet: function () { return sheet; }
@@ -917,7 +920,7 @@
     var quick = [['mcb', 'Kismegszakító'], ['fi', 'FI-relé'], ['kombi', 'FI/kismegszakító'], ['vakfedel', 'Vakfedél']].map(function (q) {
       return '<button class="chip" data-act="add" data-type="' + q[0] + '">' + ic('plus', 'sm') + ' ' + q[1] + '</button>';
     }).join('') + '<button class="chip" data-act="addmenu">' + ic('plus', 'sm') + ' Továbbiak…</button>';
-    return '<p class="wire-how">Kötéshez nyomj meg egy csatlakozópontot a készülék tetején vagy alján, aztán a másikat. Sorba kötéshez a kijelölt pontról húzz végig a többin.</p>' +
+    return window.HomePlan.notice(P) + '<p class="wire-how">Kötéshez nyomj meg egy csatlakozópontot a készülék tetején vagy alján, aztán a másikat. Sorba kötéshez a kijelölt pontról húzz végig a többin.</p>' +
       '<div class="cab-nav"><button type="button" class="nav-map" data-act="navmap" data-key="act:navmap" aria-label="Áttekintő: ugrás a szekrény másik részére">' + miniSVG(miniOf(P)) + '<i aria-hidden="true"></i></button><div class="nav-tx"><b></b><span>' + res.stats.free + ' szabad modul</span></div>' +
       '<button class="btn" data-act="addmenu" data-key="act:navadd">' + ic('plus', 'sm') + ' Készülék</button></div>' +
       '<div class="cab-wrap">' + cabinetHTML(P, { interactive: true, marks: marks }) + '</div>' +
@@ -1369,6 +1372,7 @@
           '<div class="calc"><div class="stat"><span>Számított áram</span><b>' + (I ? fmt(I) + ' A' : '–') + '</b></div><div class="stat"><span>Feszültségesés</span><b>' + (vd !== null ? fmt(vd) + ' %' : '–') + '</b></div></div>' +
           '<p class="note" style="margin:0">A kör típusának váltásakor a kismegszakító és a kábel a <a href="#/beallitasok">saját alapértékeid</a> szerint töltődik ki.</p></section>' + body;
       }
+      if (d.circuit) body += window.HomePlan.fitList(P, d.id);
       if (d.type !== 'vakfedel') body += wiresCard(d);
       body += '<section class="card"><div class="h2">Felirat, gyártó, megjegyzés</div>' +
         inputF('Felirat a rajzon és a feliratcsíkon', 'dev:label', d.label || '', { ph: d.circuit ? d.circuit.name || 'a kör megnevezése' : d.type === 'vakfedel' ? 'pl. Tartalék' : d.type === 'fi' ? 'pl. Konyha és fürdő' : t.name }) +

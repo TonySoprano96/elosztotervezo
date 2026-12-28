@@ -54,6 +54,7 @@
   /* Szobánként egy világítási és egy dugaljkör, minden kiállás és egyéb külön. Ha a szobában már van ilyen típusú kör, azt ajánlja.
      [{ key, room, fits: [szerelvény], ctype, name, three, to: a javasolt meglévő kör vagy null = új kör }] */
   function sortOf(f) { var tool = ET.FITTINGS[f.kind].tool; return tool === 'dugalj' ? 'dugalj' : tool === 'lampa' || tool === 'kapcsolo' ? 'feny' : null; } // a sütő saját köre dugalj típusú, de a szoba dugaljai nem arra kerülnek
+  ET.fitSort = sortOf;
   ET.circuitGroups = function (p, R) {
     var out = [], by = {}, taken = {}; R = R || ET.homeCircuits(p);
     R.off.forEach(function (id) {
@@ -108,9 +109,10 @@
   /* Betápváltás a felületről: a készülékek (js/core.js: ET.setSupply), a háromfázisú gépek körei, és ha nem fér el, nagyobb szekrény.
      Mint az ET.setSupply, és grew: a megnőtt szekrény neve vagy null, left: a kivitelükben maradt, bekötött vagy cikkszámos készülékek */
   ET.switchSupply = function (p, supply, settings) {
-    var res, was = p.meta.supply, room; function go(q) { res = ET.setSupply(q, supply); if (was !== supply && q.home) { matchThree(q, was, settings); ET.pushDown(q); } if (was !== supply && supply === '3F') ET.spreadPhases(q); return res; }
+    var res, was = p.meta.supply, room, touched = ET.boardTouched(p); function go(q) { res = ET.setSupply(q, supply); if (was !== supply && q.home) { matchThree(q, was, settings); ET.pushDown(q); } if (was !== supply && supply === '3F') ET.spreadPhases(q); return res; }
     if (was !== supply && !(p.wires || []).length && !(p.bars || []).length && !(p.busbars || []).length) room = ET.withRoom(p, function (q) { go(q); return !q.rows.some(function (row) { return ET.rowUsed(row) > q.cabinet.modules; }); });
     if (room && room.ok) res.over = []; else { room = null; go(p); }
+    ET.boardFollow(p, touched); // js/board-diff.js
     res.grew = room ? room.grew : null; res.left = was === supply ? [] : ET.unmatched(p); return res;
   };
   // Amelyik körön csak háromfázisú gép vagy kiállás van, annak a kismegszakítója is a betáphoz igazodik; amit kézzel átírtak, abból csak a pólusszám változik
@@ -127,13 +129,15 @@
   // ---- FI-relék ----
   ET.fiKnown = function (rules) { return !!rules.fiSet || rules.maxPerFi !== ET.DEFAULT_SETTINGS.rules.maxPerFi; };
   function needsB(c) { return !!(ET.CIRCUIT_TYPES[c.ctype] || {}).ev && !c.ev6; } // az EV-töltőhöz B típusú kell, ha nincs benne 6 mA-es DC-érzékelés (ET.analyze)
+  // Melyik körök kerülhetnek közös FI alá: 'ev' (B típus kell), a mindig külön FI-re kért körtípus, vagy 'tobbi'
+  ET.fiBin = function (c, rules) { return needsB(c) ? 'ev' : (rules.fiOwn || []).indexOf(c.ctype) >= 0 ? c.ctype : 'tobbi'; };
   /* Javaslat, nem módosít. rules: a beállítások szabályai; move: { kör: '-' = FI nélkül, 'uj' = külön új FI, vagy egy csoport kulcsa }, a felhasználó átírásai.
      { known: megadta-e már, hány kör lehet egy FI alatt,
        groups: [{ key, fi: a meglévő FI vagy null, no: a száma, wired: ennyi kör már be van kötve rá, list: [kör], b: B típus kell, over: több kör van alatta, mint a szabály }],
        none: [FI nélküli körök], fixed: [vezetékkel már FI alatt lévő körök és kombik], change: van-e mit végrehajtani, free: nincs még vezeték a szekrényben, átrendezhető } */
   ET.fiPlan = function (p, rules, move) {
-    var max = rules.maxPerFi, own = rules.fiOwn || [], out = { known: ET.fiKnown(rules), groups: [], none: [], fixed: [], change: false, free: !(p.wires || []).length && !(p.bars || []).length && !(p.busbars || []).length }, by = {}, bins = {}, order = [], fresh = 0, all = ET.circuits(p), wide = p.meta.supply === '3F' ? '4P' : '2P'; move = move || {};
-    function bin(c) { return needsB(c) ? 'ev' : own.indexOf(c.ctype) >= 0 ? c.ctype : 'tobbi'; }
+    var max = rules.maxPerFi, out = { known: ET.fiKnown(rules), groups: [], none: [], fixed: [], change: false, free: !(p.wires || []).length && !(p.bars || []).length && !(p.busbars || []).length }, by = {}, bins = {}, order = [], fresh = 0, all = ET.circuits(p), wide = p.meta.supply === '3F' ? '4P' : '2P'; move = move || {};
+    function bin(c) { return ET.fiBin(c, rules); }
     function group(key, fi) { var g = by[key] = { key: key, fi: fi || null, wired: fi ? ET.circuitsUnder(p, fi).length : 0, list: [], bin: null, b: false }; out.groups.push(g); return g; }
     function size(g) { return g.wired + g.list.length; }
     function put(g, c) { g.list.push(c); g.bin = g.bin === null || g.bin === bin(c.dev.circuit) ? bin(c.dev.circuit) : 'vegyes'; }

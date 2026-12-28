@@ -4,29 +4,34 @@
    s = { kind: 'steps' }
    { kind: 'rings', pick: { csoport: választás } }: körök a kör nélküli szerelvényekhez (ET.circuitGroups)
    { kind: 'fill', move: { kör: FI-csoport }, In, keep: a sorrend marad, lacks: minden hiány látszik, ask: nyitva vannak a szakmai kérdések, nowire: belső bekötés nélkül }:
-     „Elosztó elkészítése”, átnézőlap, FI-beosztás és belső bekötés (ET.boardReview, ET.fiPlan, ET.acceptBoard). A kérdések válasza a Beállításokba kerül (ET.boardAnswers), egyik sem kötelező */
+     „Elosztó elkészítése”, átnézőlap, FI-beosztás és belső bekötés (ET.boardReview, ET.fiPlan, ET.acceptBoard). A kérdések válasza a Beállításokba kerül (ET.boardAnswers), egyik sem kötelező
+   { kind: 'diff' }: „Elosztó frissítése”: mi változna az elfogadott elosztóban a rajz változása miatt (js/board-diff.js: ET.boardDiff, ET.applyBoardDiff). A kihagyott tételek a skip-ben vannak, a rajzra ugrás után is megmaradnak */
 (function (root) {
   'use strict';
   var ET = root.ET, H = null, ui = null, HC = root.HomeCircuits, NAMES = { kiallas: 'Kiállások és körök', cso: 'Csövezés', vezetek: 'Vezetékezés', szekreny: 'Szekrény' };
 
   function esc(s) { return ui.esc(s); }
   function btn(act, text, o) { o = o || {}; return '<button type="button" class="btn' + (o.main ? ' primary' : '') + '" data-act="' + act + '" data-key="act:' + act + '"' + (o.id ? ' data-id="' + esc(o.id) + '"' : '') + (o.off ? ' disabled' : '') + '>' + text + '</button>'; }
-  function steps(p) { return ET.homeSteps(p, HC.calc(p)); }
+  // A lépések; ha a rajz az elfogadás óta változott, a szekrény lépése újra teendő, diff: az eltérés
+  function steps(p) { var l = ET.homeSteps(p, HC.calc(p)), x = l[3]; x.diff = diff(p); if (x.diff.n) x.done = false; return l; }
   function now(l) { return l.filter(function (x) { return !x.done; })[0] || null; }
-  function view(p, s) { return !p.home ? null : s.kind === 'steps' ? stepsView(p) : s.kind === 'rings' ? ringsView(p, s) : fillView(p, s); }
+  function view(p, s) { return !p.home ? null : s.kind === 'steps' ? stepsView(p) : s.kind === 'rings' ? ringsView(p, s) : s.kind === 'diff' ? diffView(p) : fillView(p, s); }
 
   // ---- A négy lépés ----
   // A rajz sarkában: hol tart, és mi a következő
   function pill(p) {
     if (!H.villany() || H.tool() !== 'select') return ''; var l = steps(p), x = now(l);
+    if (l[3].diff.n) return '<button type="button" class="ps-pill ps-build ps-diff" data-act="psdiff" data-key="act:psdiff" aria-label="Elosztó frissítése, ' + l[3].diff.n + ' változás"><span><span class="lo">Elosztó frissítése</span><span class="sh">Frissítés</span></span><b>' + l[3].diff.n + '</b></button>';
     if (easy(p, l)) return '<button type="button" class="ps-pill ps-all" data-act="haopen" data-key="act:haopen" aria-label="Egész lakás elkészítése: körök, dobozok, csövek, vezetékek">' + ui.ic('bolt', 'sm') + '<span><span class="lo">Egész lakás elkészítése</span><span class="sh">Egész lakás</span></span></button>';
     if (x && x.id === 'szekreny' && x.circuits) return '<button type="button" class="ps-pill ps-build" data-act="psbuild" data-key="act:psbuild" aria-label="Elosztó elkészítése: körök, kismegszakítók, FI-relék átnézése">' + ui.ic('bolt', 'sm') + '<span><span class="lo">Elosztó elkészítése</span><span class="sh">Elosztó</span></span></button>';
+    if (!x && l[3].diff.conflicts.length) return '<button type="button" class="ps-pill ps-clash" data-act="psdiff" data-key="act:psdiff">' + ui.ic('alert', 'sm') + '<span>Elosztó: ütközés</span></button>';
     return '<button type="button" class="ps-pill" data-act="psopen" data-key="act:psopen" aria-label="A tervezés lépései: ' + (x ? l.indexOf(x) + 1 + '. ' + NAMES[x.id] : 'mind kész') + '"><b>' + (x ? l.indexOf(x) + 1 + '/4' : ui.ic('check', 'sm')) + '</b><span>' + (x ? NAMES[x.id] : 'Mind kész') + '</span></button>';
   }
   function text(x) {
     if (x.id === 'kiallas') return !x.fits ? 'Tedd le a dugaljakat, kapcsolókat, lámpákat és gépeket.' : x.fits + ' szerelvény, ' + (x.off ? x.off + ' még kör nélkül.' : 'mindnek van köre.') + (x.board ? '' : ' Az elosztó még nincs a rajzon.');
     if (x.id === 'cso') return !x.pipes ? 'Csövezd be az egész lakást. Vezetéket itt még nem kell megadni.' : x.pipes + ' cső, ' + (x.far.length ? x.far.length + ' szerelvényhez még nem ér el.' : 'minden szerelvényhez elér.');
     if (x.id === 'vezetek') return (x.bare.length ? x.bare.length + ' csőben még nincs vezeték. A körökből kiszámolom, te csak javítasz rajta.' : x.done ? 'Minden csőben van vezeték.' : x.changed.length ? '' : 'A csövek és a körök után jön.') + (x.changed.length ? ' ' + x.changed.length + ' csőnél azóta változtak a körök.' : '') + (x.boxes.length ? ' ' + x.boxes.length + ' kötődobozban van még szabad ér.' : '');
+    if (x.diff.n || x.diff.conflicts.length) return 'A rajz az elfogadás óta változott: ' + diffSum(x.diff) + '.' + (x.diff.n ? ' Amíg nem fogadod el, a szekrény nem változik.' : '');
     return !x.circuits ? 'A körökből áll össze.' : x.circuits + ' kör, ' + x.fis + ' FI-relé.' + (x.open ? ' ' + x.open + ' körnél még nem dőlt el, melyik FI alá kerül.' : ' Minden körnek megvan a helye.') + (x.bare && x.done ? ' A belső bekötés még hiányzik.' : '');
   }
   function doing(p, x, main) {
@@ -34,7 +39,7 @@
       case 'kiallas': return x.off ? btn('psrings', 'Körök javaslata', o) : !x.fits || !x.board ? btn('psdraw', 'Szerelvények lerakása', o) : '';
       case 'cso': return x.fits === 0 || x.done ? '' : btn('pspipe', 'Cső rajzolása', { main: main && !ET.autoRooms(p.home).length }) + (ET.autoRooms(p.home).length ? btn('haopen', 'Automatikus csövezés', o) : '');
       case 'vezetek': return (x.bare.length ? btn('pswires', 'Vezetékek mind ' + the(x.bare.length) + ' csőbe', o) : '') + (x.changed.length ? btn('bxpipe', 'Az első változott cső', { id: x.changed[0] }) : '') + (x.boxes.length ? btn('bxopen', 'Kötődoboz bekötése', { id: x.boxes[0], main: main && !x.bare.length }) : '');
-      default: return (x.circuits ? btn('psfill', x.done ? x.bare ? 'Belső bekötés' : 'Összeállítás újra' : 'Elosztó elkészítése', o) : '') + (x.done ? '<a class="btn primary" href="#/p/' + esc(p.id) + '/szekreny">Tovább a szekrényhez</a>' : '');
+      default: if (x.diff.n) return btn('psdiff', 'Elosztó frissítése (' + x.diff.n + ')', { main: true }); if (x.diff.conflicts.length) return btn('psdiff', 'Ütközés megnézése', {}) + '<a class="btn primary" href="#/p/' + esc(p.id) + '/szekreny">Tovább a szekrényhez</a>'; return (x.circuits ? btn('psfill', x.done ? x.bare ? 'Belső bekötés' : 'Összeállítás újra' : 'Elosztó elkészítése', o) : '') + (x.done ? '<a class="btn primary" href="#/p/' + esc(p.id) + '/szekreny">Tovább a szekrényhez</a>' : '');
     }
   }
   function the(n) { return (n === 1 || n === 5 || n >= 50 && n < 60 ? 'az ' : 'a ') + n; }
@@ -49,6 +54,14 @@
   function whole(p, l) { return easy(p, l) ? '<div class="ps-whole"><p><b>Az egész lakás egyszerre</b> A program elkészíti a köröket, a kötődobozokat, a csöveket mérettel és a vezetékeket. Neked csak át kell nézni.</p>' + btn('haopen', 'Egész lakás elkészítése', { main: true }) + '</div>' : ''; }
   // A körök lapjára
   function button() { return '<button type="button" class="btn bx-open" data-act="psopen" data-key="act:psopen">' + ui.ic('list', 'sm') + ' A tervezés lépései</button>'; }
+
+  // A készülék szerkesztőjében: a kör kiállásai a rajzon, koppintásra odaugrik. Üres, ha nincs lakás vagy hozzárendelés
+  function fitList(p, id) {
+    if (!p.home) return ''; var R = HC.calc(p), c = R.on && R.by[id]; if (!c) return '';
+    return '<section class="card ps-fits"><div class="h2">Kiállások a rajzon' + (c.fits.length ? ' (' + c.fits.length + ')' : '') + '</div>' + (!c.fits.length ? '<p class="note" style="margin:0">Ennek a körnek nincs kiállása a rajzon.</p>' :
+      '<button type="button" class="btn" data-act="psring" data-id="' + esc(id) + '" data-key="act:psring">' + ui.ic('home', 'sm') + ' A kör kiemelése a rajzon</button><div class="fit-list">' + c.fits.map(function (x) {
+        var f = ET.fittingById(p.home, x), r = H.find(p, f.room); return '<button type="button" class="op-row" data-act="psfit" data-id="' + esc(x) + '" data-key="psfit:' + esc(x) + '"><span class="tx"><b>' + esc(ET.fittingName(f) + (f.name && f.kind !== 'egyeb' ? ' – ' + f.name : '')) + '</b><span>' + esc(r ? H.label(p, r) : '') + '</span></span>' + ui.ic('right', 'sm') + '</button>'; }).join('') + '</div>') + '</section>';
+  }
 
   // ---- Körök a kör nélküli szerelvényekhez ----
   function select(key, name, value, options) {
@@ -137,7 +150,7 @@
     function has(l, c) { return l.some(function (x) { return x.dev === c.dev; }); }
     loose = all.filter(function (c) { return !has(P.fixed, c) && !has(P.none, c) && !P.groups.some(function (g) { return has(g.list, c); }); });
     all.forEach(function (c) { var k = c.dev.circuit.ctype; if (!has(P.fixed, c) && kinds.indexOf(k) < 0 && !ET.CIRCUIT_TYPES[k].ev) kinds.push(k); });
-    dry = review(p, P, s); a = ET.boardAnswers(rules); dry.swLack = a.sw === 'igen' && !a.swIn; wires = dry.wires ? dry.wires.n : 0; busy = dry.kept || !!dry.wires && dry.wires.sized > 0 || P.change || dry.spd === 'uj' || !!dry.sw && dry.sw.fresh || wires > 0 || loose.length > 0;
+    dry = review(p, P, s); a = ET.boardAnswers(rules); dry.swLack = a.sw === 'igen' && !a.swIn; wires = dry.wires ? dry.wires.n : 0; busy = dry.kept || !p.boardFrom && !!p.home && ET.hasCircuits(p.home) || !!dry.wires && dry.wires.sized > 0 || P.change || dry.spd === 'uj' || !!dry.sw && dry.sw.fresh || wires > 0 || loose.length > 0;
     var names = P.groups.map(function (g) { return { v: g.key, t: 'FI ' + g.no }; }).concat([{ v: 'uj', t: 'Másik, új FI' }, { v: '-', t: 'FI nélkül' }]);
     function line(c, at) { var q = R.by[c.dev.id], n = q ? q.fits.length : 0, name = c.no + '. ' + (c.dev.circuit.name || ET.CIRCUIT_TYPES[c.dev.circuit.ctype].name); return H.row(name, select('room:ps:fi:' + c.dev.id, name + ', melyik FI alá', at, at === '?' ? [{ v: '?', t: 'nincs beosztva' }].concat(names) : names), { sub: c.dev.params.char + c.dev.params.In + ' · ' + (n ? n + ' szerelvény' : 'a rajzon nincs szerelvénye'), warn: !n, cls: 'hsel ps-row' }); }
     function lines(l, at) { return l.map(function (c) { return line(c, at); }).join(''); }
@@ -158,7 +171,48 @@
     };
   }
 
+  // ---- Elosztó frissítése: mi változott a rajzon az elfogadás óta ----
+  var skip = {}, skipOf = null, seen = { R: null, set: '', v: null }, tried = { key: '', v: null };
+  function diff(p) { var R = HC.calc(p), set = JSON.stringify(ui.settings()); if (seen.R !== R || seen.set !== set) seen = { R: R, set: set, v: ET.boardDiff(p, ui.settings(), R) }; return seen.v; }
+  function diffSum(D) { return [[D.fresh, 'új'], [D.gone, 'törölt'], [D.changed, 'módosult'], [D.conflicts, 'ütközés']].filter(function (x) { return x[0].length; }).map(function (x) { return x[0].length + ' ' + x[1]; }).join(', '); }
+  function changeOf() { return { skip: skip, answers: ET.boardAnswers(ui.settings().rules) }; }
+  function dryDiff(p) { var key = JSON.stringify([p, ui.settings(), skip]); if (tried.key !== key) tried = { key: key, v: ET.applyBoardDiff(ET.util.clone(p), ui.settings(), changeOf()) }; return tried.v; }
+  function placeOf(p, id) { var f = ET.fittingById(p.home, id), r = f && H.find(p, f.room); return !f ? '' : ET.fittingName(f) + (f.name && f.kind !== 'egyeb' ? ' „' + f.name + '”' : '') + (r ? ', ' + H.label(p, r) : ''); }
+  function places(p, l) { return l.slice(0, l.length > 3 ? 2 : 3).map(function (id) { return esc(placeOf(p, id)); }).join('; ') + (l.length > 3 ? ' és még ' + (l.length - 2) : ''); }
+  function diffView(p) {
+    var D = diff(p), dry, on, l; if (skipOf !== p.id) { skip = {}; skipOf = p.id; }
+    if (!D.n && !D.conflicts.length) return { head: H.head('Elosztó frissítése', ''), body: '<p class="none">A szekrény megfelel a rajznak.</p>', foot: '<div class="hs-foot">' + btn('psopen', 'Vissza a lépésekhez', { main: true }) + '</div>' };
+    on = D.fresh.concat(D.gone, D.changed).filter(function (x) { return !skip[x.key]; }).length; dry = on ? dryDiff(p) : null;
+    // A sor bal oldala pipálható, a jobb oldala a rajzra visz; aminek a rajzon már nincs kiállása, az a szekrényhez
+    function item(x, name, lines, to) {
+      var off = !!skip[x.key], label = (x.no ? x.no + '. ' : '') + name;
+      return '<div class="ps-item' + (off ? ' off' : '') + '"><button type="button" class="ps-tick" role="checkbox" aria-checked="' + !off + '" data-act="pstick" data-id="' + esc(x.key) + '" data-key="pstick:' + esc(x.key) + '" aria-label="' + esc(label) + ', elfogadom"><i>' + (off ? '' : TICK) + '</i></button>' + jump(to, x, '<b>' + esc(label) + '</b>' + lines.filter(Boolean).map(function (t) { return '<span>' + t + '</span>'; }).join('')) + '</div>';
+    }
+    function jump(to, x, html) { return '<button type="button" class="ps-jump" data-act="' + (to ? 'psgo' : 'show') + '" data-id="' + esc(to || x.id) + '" data-key="psjump:' + esc(x.key) + '"><span class="tx">' + html + '</span>' + ui.ic(to ? 'right' : 'grid', 'sm') + '</button>'; }
+    function part(cls, title, sub, list, one) { return !list.length ? '' : '<section class="ps-part ' + cls + '" aria-label="' + title + '"><h3 class="bx-h">' + title + ' <em>' + list.length + '</em>' + (sub ? '<small>' + sub + '</small>' : '') + '</h3>' + list.map(one).join('') + '</section>'; }
+    l = !dry ? [] : !dry.ok ? [] : [dry.fis && dry.fis + ' új FI-relé kerül be', dry.grew && 'nagyobb szekrény kell: ' + esc(dry.grew), dry.wires && dry.wires.n && dry.wires.n + ' vezetéket bekötök', dry.wires && dry.wires.noCs && dry.wires.noCs + ' vezetéknél a keresztmetszet nincs megadva',
+      dry.empty.length && dry.empty.map(esc).join(', ') + ' alatt nem marad kör; nem törlöm, a Szekrény fülön kiveheted'].filter(Boolean).concat(dry.wires ? dry.wires.lacks.map(function (x) { return esc(x.text); }) : []);
+    return {
+      head: H.head('Elosztó frissítése', ''),
+      body: '<p class="note ps-lead">A rajz az elfogadás óta változott. Amíg nem fogadod el, a szekrény nem változik.</p>' +
+        part('ps-new', 'Új', '', D.fresh, function (x) { return item(x, x.to || x.id ? x.name : x.name || 'Új kör', [(x.to ? 'csatlakozik ehhez a körhöz' : (x.id ? 'még nincs bekötve, ' : 'új kör, ') + ET.ringText(x.dev)), places(p, x.fits), x.lost && 'az előző kismegszakítóját törölted a szekrényből'], x.fits[0]); }) +
+        part('ps-gone', 'Törölt', 'a kismegszakító és a vezetékei kikerülnek', D.gone, function (x) { return item(x, x.name, [ET.ringText(x.dev), 'a rajzon már nincs kiállása'], null); }) +
+        part('ps-mod', 'Módosult', '', D.changed, function (x) {
+          return item(x, x.name, x.what.map(function (w) { return w.name + ': ' + w.from + ' → <strong>' + w.to + '</strong>'; }).concat([x.added.length && 'bekerült: ' + places(p, x.added), x.removed.length && 'kikerült: ' + places(p, x.removed), x.deleted && x.deleted + ' kiállása törölve a rajzról', x.hand ? 'a kismegszakítót kézzel módosítottad, az marad' : !x.what.length && 'a kismegszakító nem változik']), x.added[0] || x.fits[0]);
+        }) +
+        part('ps-clash', 'Ütközés, kézzel módosítottad', 'ezekhez nem nyúlok, te döntesz', D.conflicts, function (x) { return '<div class="ps-item">' + jump(x.fits[0], x, '<b>' + esc(x.no + '. ' + x.name) + '</b><span>' + esc(x.text) + '</span>') + '</div><button type="button" class="btn ps-own-ok" data-act="pskeep" data-id="' + esc(x.id) + '" data-key="pskeep:' + esc(x.id) + '">Maradjon így, többet ne jelezd</button>'; }) +
+        (dry && !dry.ok ? grown({ ok: false }, 1) : l.length ? '<div class="ps-with"><b>Ezzel együtt</b><ul>' + l.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul></div>' : '') +
+        '<p class="note">Javaslat, a szakmai ellenőrzés a tiéd. A kábelhosszak maguktól frissülnek.</p>',
+      foot: '<div class="hs-foot">' + (D.n ? btn('psdiffok', on ? 'Elfogadás, ' + on + ' változás' : 'Nincs kijelölve semmi', { main: true, off: !on || !dry.ok }) : btn('psopen', 'Vissza a lépésekhez', { main: true })) + '</div>'
+    };
+  }
+  var TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  // A Szekrény lap tetejére: rövid jelzés, amely a frissítés lapjára visz
+  function notice(p) { var D = p.home && p.boardFrom ? diff(p) : null; return !D || !D.n && !D.conflicts.length ? '' : '<button type="button" class="ps-notice" data-act="psupdate" data-key="act:psupdate">' + ui.ic('alert', 'sm') + '<span><b>' + (D.n ? 'A rajz változott, a szekrény még nem' : 'A rajz és a szekrény eltér') + '</b><small>' + diffSum(D) + '</small></span>' + ui.ic('right', 'sm') + '</button>'; }
+
   // ---- Műveletek ----
+  // A Lakás fül alaprajza, a villany eszközeivel; utána fn
+  function toPlan(fn) { ui.goTab('lakas', function () { H.toVillany(); if (H.view() !== 'plan') H.show('plan'); fn(); }); }
   function save() { ui.saveSettings(); ui.render(); }
   function click(act, el) {
     var s = ui.sheet(), res, rules = ui.settings().rules, id = el.getAttribute('data-id'), own;
@@ -169,6 +223,15 @@
       case 'psrings': ui.openSheet({ kind: 'rings', pick: {} }); break;
       case 'psbuild': H.leave(); ui.openSheet({ kind: 'fill', move: {} }); break; // a rajz sarkából
       case 'psfill': ui.openSheet({ kind: 'fill', move: {} }); break;
+      case 'psdiff': H.leave(); ui.openSheet({ kind: 'diff' }); break;
+      case 'psupdate': toPlan(function () { ui.openSheet({ kind: 'diff' }); }); break; // a Szekrény lapról
+      case 'pstick': if (skip[id]) delete skip[id]; else skip[id] = true; ui.render(); break;
+      case 'pskeep': if (ui.commitOp(function (p) { return ET.keepOwnRing(p, id); }).ok) ui.toast('Marad, ahogy beállítottad. Visszavonható.'); break;
+      case 'psdiffok':
+        if (!ui.commitOp(function (p) { return res = ET.applyBoardDiff(p, ui.settings(), changeOf()); }).ok) break; skip = {};
+        ui.openSheet({ kind: 'steps' }); ui.toast('A szekrény frissült: ' + [res.fresh && res.fresh + ' új', res.gone && res.gone + ' törölt', res.changed && res.changed + ' módosult'].filter(Boolean).join(', ') + '.' + (res.fis ? ' ' + res.fis + ' új FI-relé.' : '') + (res.wires && !res.wires.ok ? ' A bekötés nem teljes, a hiányt az Ellenőrzés fül mutatja.' : '') + (res.grew ? ' Az új szekrény: ' + res.grew + '.' : '') + ' Visszavonható.', 6000); break;
+      case 'psring': toPlan(function () { HC.glow(id); }); break; // a készülék szerkesztőjéből a kör, illetve egy kiállása a rajzon
+      case 'psfit': toPlan(function () { var f = ET.fittingById(ui.plan().home, id); if (!f) return; if (f.circuit) HC.glow(f.circuit); H.go({ room: f.room, fitting: id }); }); break;
       case 'pslacks': s.lacks = true; ui.render(); break;
       case 'psgo': res = ET.fittingById(ui.plan().home, id); if (res) H.go({ room: res.room, fitting: id }); break;
       case 'pswires':
@@ -199,5 +262,5 @@
     ui.render();
   }
 
-  root.HomePlan = { init: function (kit) { H = kit; ui = kit.ui; }, view: view, pill: pill, button: button, click: click, field: field };
+  root.HomePlan = { init: function (kit) { H = kit; ui = kit.ui; }, view: view, pill: pill, button: button, notice: notice, fitList: fitList, click: click, field: field };
 })(window);

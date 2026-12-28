@@ -420,7 +420,7 @@
   // ---------- A fül ----------
   /* view: 'plan' | '3d' | 'rooms'. origin: ha a szoba a listából vagy a 3D képről nyílt, bezáráskor oda tér vissza.
      Az alsó lapok (docks) mellett a rajz látható és használható marad; a diktálás külön ablak. */
-  var view = 'plan', origin = null, planId = null, DOCK = { circuits: 1, pull: 1, fitting: 1, pipe: 1, heights: 1, room: 1, opening: 1, align: 1, todo: 1, newroom: 1, help: 1, auto: 1, box: 1, sums: 1, steps: 1, rings: 1, fill: 1, zone: 1 };
+  var view = 'plan', origin = null, planId = null, DOCK = { circuits: 1, pull: 1, fitting: 1, pipe: 1, heights: 1, room: 1, opening: 1, align: 1, todo: 1, newroom: 1, help: 1, auto: 1, box: 1, sums: 1, steps: 1, rings: 1, fill: 1, diff: 1, zone: 1 };
   function docks(s) { return DOCK[s.kind] === 1; }
   function show(v) { origin = null; stopDraw(); leavePipe(); view = v; if (docked()) { leaveOpening(); ui.closeSheet(); } ui.render(); ui.now(); }
   // A szoba, a nyílás és az igazítás lapja mindig a rajz mellett nyílik
@@ -623,7 +623,7 @@
     if (s.kind === 'circuits') return HC.listView(); if (s.kind === 'pull') return HV.view(p, s);
     if (s.kind === 'auto') return HA.view(p, s); if (s.kind === 'zone') return HZ.view(p, s);
     if (s.kind === 'box' || s.kind === 'sums') return HB.view(p, s);
-    if (s.kind === 'steps' || s.kind === 'rings' || s.kind === 'fill') return HS.view(p, s);
+    if (s.kind === 'steps' || s.kind === 'rings' || s.kind === 'fill' || s.kind === 'diff') return HS.view(p, s);
     if (s.kind === 'align') return alignView(p, s);
     var r = find(p, s.id); if (!r) return null;
     if (s.mini) return miniRoom(r, s);
@@ -3235,7 +3235,7 @@
   }
 
   HC.link = function () {
-    var kit = { ui: ui, head: head, row: row, segR: segR, selectR: selectR, openPipe: function (id) { openPipe({ pipe: id }); showPipe(id); }, label: label, find: find, picked: picked, pickFit: pickFit, pipeAt: function (svg, x, y) { var h = pipeUnder(svg, x, y, null, null); return h && h.d <= FINGER ? h.pipe : null; }, pickTool: function (id) { if (tapsOnly(id)) group = 'villany'; pickTool(id); }, tool: curTool, villany: function () { return group === 'villany'; }, boxAt: boxAt,
+    var kit = { ui: ui, head: head, row: row, segR: segR, selectR: selectR, openPipe: function (id) { openPipe({ pipe: id }); showPipe(id); }, label: label, find: find, picked: picked, pickFit: pickFit, pipeAt: function (svg, x, y) { var h = pipeUnder(svg, x, y, null, null); return h && h.d <= FINGER ? h.pipe : null; }, pickTool: function (id) { if (tapsOnly(id)) group = 'villany'; pickTool(id); }, tool: curTool, villany: function () { return group === 'villany'; }, toVillany: function () { if (group !== 'villany' || curTool() !== 'select') { group = 'villany'; pickTool('select'); } }, boxAt: boxAt,
       joinPipe: joinPipe, infoAt: infoAt, abort: function () { if (quit) quit(); }, say: say, hint: hint, broad: broad, leave: leaveOpening, view: function () { return view; }, show: show, calc: HC.calc,
       sizeSeg: sizeSeg, readSize: readSize, SIZE_HELP: SIZE_HELP, about: about, go: todoGo, screenOf: screenOf, pipeLines: pipeLines, lanesOf: lanesOf, fitSVG: fitSVG, fitZoom: fitZoom,
       num: num, box: box, alerts: alerts, layout: layout, roomIn: roomIn, pick: pick, roundTo: roundTo, snapOn: function () { return snapOn; } }; HC.init(kit); HW.init(kit); HA.init(kit); HB.init(kit); HS.init(kit); HQ.init(kit); HV.init(kit); HZ.init(kit); root.HomeInfo.init(kit);

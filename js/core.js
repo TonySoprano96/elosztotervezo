@@ -378,6 +378,7 @@
     fixBars(p); fixBusbars(p);
     if (ET.fixHome) ET.fixHome(p); // js/home.js
     if (ET.fixBoard) ET.fixBoard(p); // js/board-wire.js
+    if (ET.fixBoardFrom) ET.fixBoardFrom(p); // js/board-diff.js
     // Vezetékes tervnél a vezetékek döntenek, új nem készül. A vezetékek előtti terv „honnan kap betápot” adatából itt, egyszer lesznek vezetékek.
     if (Array.isArray(p.wires)) { var t = ET.trace(p); ET.allDevices(p).forEach(function (d) { if (d.feed === undefined) d.feed = t.feed[d.id] || null; }); storeFeeds(p); wireOp(p, function () {}); }
     else { p.wires = []; storeFeeds(p); wireFeeds(p, true); }
