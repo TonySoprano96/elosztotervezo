@@ -288,7 +288,7 @@
         p.meta.supply = supply;
         if (change) { matchTerminals(p); matchDevices(p); if (free(p)) pushDown(p); }
         syncTerminals(p);
-        if (supply === '1F') ET.allDevices(p).forEach(function (d) { if (d.circuit) { d.circuit.phase = 'L1'; delete d.circuit.phaseOwn; } });
+        if (supply === '1F') ET.allDevices(p).forEach(function (d) { if (d.circuit) { d.circuit.phase = 'L1'; delete d.circuit.phaseOwn; delete d.circuit.phaseBy; } });
         else if (change) ET.spreadPhases(p);
       });
     });
@@ -430,14 +430,16 @@
   ET.setPhase = function (p, id, phase) {
     var f = ET.find(p, id), ph = f && f.dev.circuit && ET.wiredPhase(p, f.dev); if (!f || !f.dev.circuit) return FAIL;
     if (ph && ph !== phase) return { ok: false, error: 'A kör a vezetéke szerint az ' + ph + ' fázison van. Másik fázishoz a Szekrény fülön kösd át.' };
-    f.dev.circuit.phase = phase; f.dev.circuit.phaseOwn = true;
+    f.dev.circuit.phase = phase; f.dev.circuit.phaseOwn = true; delete f.dev.circuit.phaseBy;
     return { ok: true, dev: f.dev };
   };
   /* Az egyfázisú körök szétosztása L1, L2, L3 között, a becsült áramuk szerint (Szilveszter, 2026-12-28). ids: csak ezek, a többi a helyén számít; hiányzik: mind.
      Előbb a nagy fogyasztók, lehetőleg mind más fázisra, utána a többi, csökkenő áram szerint, mindig a legkevésbé terhelt fázisra.
      Nem nyúl a kézzel beállított (circuit.phaseOwn) és a már bekötött körhöz. Az egy kétpólusú FI alá tervezett körök együtt maradnak, mert azon csak egy fázis megy át.
+     Amelyik kör fázisát a program adta, azon circuit.phaseBy: 'terv' van; a bekötés csak ezt igazíthatja a villás sínhez (js/board-wire.js).
      { n: hány kör fázisa változott, kept: hány maradt a kézi beállítása vagy a kötése miatt } */
   var BIG = ['tuzhely', 'bojler', 'klima', 'ev', 'motor'];
+  ET.isBig = function (dev) { return BIG.indexOf(dev.circuit.ctype) >= 0; };
   ET.spreadPhases = function (p, ids) {
     var out = { n: 0, kept: 0 }, load = { L1: 0, L2: 0, L3: 0 }, bigs = { L1: 0, L2: 0, L3: 0 }, count = { L1: 0, L2: 0, L3: 0 }, by = {}, units = []; if (p.meta.supply !== '3F') return out;
     function put(u, ph) { load[ph] += u.I; bigs[ph] += u.big; count[ph] += u.list.length; }
@@ -450,7 +452,7 @@
     units = units.filter(function (u) { if (!u.fix) return true; put(u, u.fix in load ? u.fix : 'L1'); return false; });
     units.map(function (u, i) { return { u: u, i: i }; }).sort(function (a, b) { return (b.u.big ? 1 : 0) - (a.u.big ? 1 : 0) || b.u.I - a.u.I || a.i - b.i; }).forEach(function (o) {
       var u = o.u, best = ['L1', 'L2', 'L3'].sort(function (a, b) { return (u.big ? bigs[a] - bigs[b] : 0) || (Math.abs(load[a] - load[b]) > 1e-6 ? load[a] - load[b] : 0) || count[a] - count[b] || (a < b ? -1 : 1); })[0];
-      put(u, best); u.list.forEach(function (d) { if (d.circuit.phase !== best) { d.circuit.phase = best; out.n++; } });
+      put(u, best); u.list.forEach(function (d) { d.circuit.phaseBy = 'terv'; if (d.circuit.phase !== best) { d.circuit.phase = best; out.n++; } });
     });
     return out;
   };

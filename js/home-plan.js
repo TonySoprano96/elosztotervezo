@@ -77,12 +77,13 @@
   ET.circuitChoice = function (groups, pick) { return sorted(groups, pick || {}); };
   /* Az új körök kismegszakítói a szekrénybe és a hozzárendelés. { ok, n: új kör, fits: hány szerelvény kapott kört, grew: a megnőtt szekrény neve vagy null, spd: levezető is került-e be } */
   ET.addCircuits = function (p, groups, pick, settings) {
-    var to = sorted(groups, pick || {}), devs = {}, list = [], res, n = 0, spd;
+    var to = sorted(groups, pick || {}), devs = {}, list = [], res, n = 0, spd, old = {}; ET.circuits(p).forEach(function (c) { old[c.dev.id] = true; });
     groups.forEach(function (g) {
       if (to[g.key] !== 'uj') return; var dev = ET.hintCircuit(ET.newDevice('mcb', settings, p.meta.supply), g, settings); devs[g.key] = dev.id; list.push(dev);
     });
     spd = list.length ? newSpd(p, settings) : null;
     res = ET.withRoom(p, function (q) { return putSpd(q, spd) && list.every(function (d) { return ET.addDevice(q, clone(d), null).ok; }); }); if (!res.ok) return res;
+    if ((p.wires || []).length) list.forEach(function (d) { ET.ringToEnd(p, ET.find(p, d.id).dev, old); }); // bekötött szekrényben a régi körök száma nem változik
     ET.spreadPhases(p, list.map(function (d) { return d.id; }));
     groups.forEach(function (g) { var v = to[g.key]; if (!v) return; n += ET.assignCircuit(p, g.fits, v === 'uj' ? devs[g.key] : v.charAt(0) === '>' ? devs[v.slice(1)] : v); });
     return { ok: list.length > 0 || n > 0, n: list.length, fits: n, grew: res.grew, spd: !!spd };
@@ -167,9 +168,9 @@
     res = ET.withRoom(p, function (q) {
       plan.groups.forEach(function (g) { g.list.forEach(function (c) { ET.find(q, c.dev.id).dev.circuit.rcd = g.fi ? g.fi.id : fresh[g.key].id; }); }); plan.none.forEach(function (c) { ET.find(q, c.dev.id).dev.circuit.rcd = 'none'; });
       if (!o.sort || !plan.free) return putSpd(q, spd) && putSwitch(q, o.sw) && Object.keys(fresh).every(function (k) { return ET.addDevice(q, clone(fresh[k]), null).ok; });
-      var F = frontOf(q), line = F.move ? F.blocks.slice() : []; line = line.concat(F.spds, spd ? clone(spd) : [], F.sws, o.sw ? clone(o.sw) : []);
-      plan.groups.forEach(function (g) { line.push(g.fi ? ET.find(q, g.fi.id).dev : clone(fresh[g.key])); g.list.forEach(function (c) { line.push(ET.find(q, c.dev.id).dev); }); });
-      ET.circuits(q).forEach(function (c) { if (line.indexOf(c.dev) < 0) line.push(c.dev); }); return lineUp(q, line.concat(F.late));
+      var F = frontOf(q), group = {}, line = F.move ? F.blocks.slice() : []; line = line.concat(F.spds, spd ? clone(spd) : [], F.sws, o.sw ? clone(o.sw) : []);
+      plan.groups.forEach(function (g) { [g.fi ? ET.find(q, g.fi.id).dev : clone(fresh[g.key])].concat(seats(q, g.list)).forEach(function (d) { line.push(d); group[d.id] = g.key; }); });
+      ET.circuits(q).forEach(function (c) { if (line.indexOf(c.dev) < 0) line.push(c.dev); }); return lineUp(q, line.concat(F.late), group);
     });
     return { ok: res.ok, n: Object.keys(fresh).length, grew: res.grew, spd: !!spd };
   };
@@ -191,14 +192,16 @@
   /* Átnézőlap az elfogadás előtt. Nem módosít: ugyanazt az ET.acceptBoard hívást egy másolaton hajtja végre, és az ottani szekrényt számolja össze, ezért nem térhet el az eredménytől.
      { ok: elfér-e, rings: hány kör, breakers: [{ name: 'B16' | '3P B16' | 'FI + B16', n, kombi }], fi: { old: meglévő, fresh: új },
        spd: 'van' | 'uj' | null = nincs és nem is kerül be, was és cabinet: a szekrény neve most és utána, grew: nagyobb lesz-e, night: a kis elosztó körei (a többi számban nincsenek benne), lacks: ET.homeLacks,
-       sw: { d: a főkapcsoló, fresh: most kerül-e be } vagy null, wires: a belső bekötés, { n, noCs, lacks } (ET.wireBoard) vagy null, ha o.wire nincs bekapcsolva, kept: változik-e a tervben tárolt válasz (p.board) } */
+       sw: { d: a főkapcsoló, fresh: most kerül-e be } vagy null, wires: a belső bekötés, { n, noCs, lacks } (ET.wireBoard) vagy null, ha o.wire nincs bekapcsolva, kept: változik-e a tervben tárolt válasz (p.board),
+       phases: { kör: a végleges fázisa, '3F' vagy 'L1' … }, loads: a fázisonkénti terhelés az elfogadás után (ET.phaseLoads) } */
   ET.boardReview = function (p, plan, settings, o) {
     var q = clone(p), r = ET.acceptBoard(q, plan, settings, o), sw = ET.allDevices(q).filter(function (d) { return d.type === 'fokapcsolo'; })[0], out = { ok: r.ok, breakers: [], was: ET.cabinetName(p.cabinet), cabinet: ET.cabinetName(q.cabinet), grew: !!r.grew }, by = {}, all = ET.circuits(q), fis = ET.rcds(q).length;
     all.forEach(function (c) {
       var d = c.dev, kombi = d.type === 'kombi', name = (kombi ? 'FI + ' : '') + (ET.is3P(d) ? '3P ' : '') + d.params.char + d.params.In; if (!by[name]) out.breakers.push(by[name] = { name: name, n: 0, kombi: kombi }); by[name].n++;
     });
     out.rings = all.length; out.fi = { old: ET.rcds(p).length }; out.fi.fresh = fis - out.fi.old; out.spd = !ET.allDevices(q).some(function (d) { return d.type === 'spd'; }) ? null : r.ok && r.spd ? 'uj' : 'van';
-    out.night = ET.homeRings(p).length - ET.circuits(p).length; out.lacks = ET.homeLacks(p); out.sw = sw ? { d: sw, fresh: r.sw } : null; out.wires = r.wires; out.kept = JSON.stringify(q.board) !== JSON.stringify(p.board); return out;
+    out.night = ET.homeRings(p).length - ET.circuits(p).length; out.lacks = ET.homeLacks(p); out.sw = sw ? { d: sw, fresh: r.sw } : null; out.wires = r.wires; out.kept = JSON.stringify(q.board) !== JSON.stringify(p.board);
+    out.phases = {}; all.forEach(function (c) { out.phases[c.dev.id] = ET.is3P(c.dev) ? '3F' : c.dev.circuit.phase; }); out.loads = ET.phaseLoads(q); return out;
   };
   /* Ami a rajzon hiányzik a szekrényhez. { board: van-e elosztó a rajzon, list: [{ id: szerelvény, room, name, where: a szoba neve, off: nincs köre, far: nem ér el az elosztóig, night: a kis elosztóig kellene elérnie }] }.
      Elosztó nélkül a far mindenhol hamis: akkor az elosztó hiányzik, nem a csövek */
@@ -210,11 +213,31 @@
     }) };
   };
   // A megadott készülékek a megadott sorrendben, a többi után; a kivettek helyére a sor többi készüléke balra húzódik; egy sorból a következőbe lépve nem fordul vissza
-  function lineUp(q, line) {
-    var r = 0; ET.reflow(q, function () { q.rows = q.rows.map(function (row) { var gone = 0; return row.filter(function (d) { if (line.indexOf(d) >= 0) { gone += ET.modulesOf(d); return false; } d.pos -= gone; return true; }); }); });
-    return line.every(function (d) {
-      while (r < q.cabinet.rows && !ET.fits(q, r, d)) r++; if (r >= q.cabinet.rows) return false; var row = q.rows[r] = q.rows[r] || [], last = row[row.length - 1]; if (last) return ET.addDevice(q, d, last.id).ok;
+  /* group: { készülék: melyik FI-csoport }, a csoportba nem tartozó hiányzik. A sorrend adott, csak a sortörés helyét választja: egy FI-csoport lehetőleg egy sorban legyen, ami nem fér, a következő sor elején folytatódik.
+     Számít a levitt vezeték, és egyformán az a kör, amelyik a folytatásban nem kerülhet villás sínre (ha csak annyi kör jut a sorba, ahány vezeték, a sín semmit nem kötne össze); ha egyenlő, a kevesebb
+     levitt vezeték, a kevesebb sor, végül a kevesebb kihagyott hely dönt. Ami eddig elfért, most is elfér. */
+  function lineUp(q, line, group) {
+    ET.reflow(q, function () { q.rows = q.rows.map(function (row) { var gone = 0; return row.filter(function (d) { if (line.indexOf(d) >= 0) { gone += ET.modulesOf(d); return false; } d.pos -= gone; return true; }); }); });
+    var R = q.cabinet.rows, M = q.cabinet.modules, full = [], cap = q.meta.supply === '3F' ? 3 : 1, memo = {}, at = [], r, i, x, state; for (r = 0; r < R; r++) full.push(ET.rowUsed(q.rows[r] || []));
+    // legs: hány fázisszál jutott már ebben a sorban a csoport folytatására; -1: a csoport itt kezdődik. { v: a hátralévő költség, r: a készülék sora, … }
+    function best(i, r, used, legs) {
+      if (i === line.length) return { v: r * 1e2 }; var key = i + '|' + r + '|' + used + '|' + legs, d = line[i], m = ET.modulesOf(d), g = group[d.id], cont = i > 0 && !!g && group[line[i - 1].id] === g, out = null; if (key in memo) return memo[key];
+      for (var n = r; n < R && (n === r || !out || n === r + 1); n++) {
+        var u = n === r ? used : full[n], now = !cont ? -1 : n === r ? legs : 0, v = n === r ? 0 : 1, next, was = now; if (u + m > M) continue;
+        if (now >= 0 && d.circuit) { now = Math.min(now + (ET.is3P(d) ? 3 : 1), cap + 1); v += (Math.min(now, cap) - Math.min(was, cap)) * 1.01e6 + (now > cap ? was > cap ? 0 : -Math.min(was, cap) : Math.min(now, cap) - was) * 1e6; }
+        next = best(i + 1, n, u + m, now); if (next && (!out || v + next.v < out.v)) out = { v: v + next.v, r: n, used: u + m, legs: now };
+      }
+      return memo[key] = out;
+    }
+    for (i = 0, state = { r: 0, used: full[0], legs: -1 }; i < line.length; i++) { x = best(i, state.r, state.used, state.legs); if (!x) return false; at.push(x.r); state = x; }
+    return line.every(function (d, i) {
+      var row = q.rows[at[i]] = q.rows[at[i]] || [], last = row[row.length - 1]; if (last) return ET.addDevice(q, d, last.id).ok;
       ET.reflow(q, function () { d.pos = 0; d.feed = null; row.push(d); }); return true;
     });
+  }
+  /* A csoport körei a szekrényben: a háromfázisú kismegszakító az FI után csak a harmadik helytől esik egybe a háromfázisú sín mintájával (az FI negyedik pólusa a nulla), ezért elé két egyfázisú kerül;
+     ha nincs kettő, a háromfázisú az első. Különben a körök sorrendje marad */
+  function seats(q, list) {
+    var l = list.map(function (c) { return ET.find(q, c.dev.id).dev; }), three = l.filter(ET.is3P), rest = l.filter(function (d) { return !ET.is3P(d); }), k = rest.length < 2 ? 0 : 2; return three.length && q.meta.supply === '3F' ? rest.slice(0, k).concat(three, rest.slice(k)) : l;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);

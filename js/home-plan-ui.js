@@ -98,8 +98,10 @@
       item('Túlfeszültség-levezető', v.spd === 'uj' ? 'bekerül' : v.spd ? 'van' : 'nincs', v.spd === 'uj' ? 'a főelosztó kapcsok mögé; ha nem kell, a Szekrény fülön törölheted' : v.spd ? 'már a szekrényben' : 'a Szekrény fülön tehetsz be') +
       (v.sw || v.swLack ? item('Főkapcsoló', !v.sw ? 'nem kerül be' : v.sw.fresh ? 'bekerül' : 'van', !v.sw ? 'nincs megadva, hány amperes' : v.sw.d.params.poles + ', ' + v.sw.d.params.In + ' A' + (v.sw.fresh ? '' : ', már a szekrényben'), !v.sw) : '') +
       item('Szekrény', esc(v.cabinet), !v.ok ? '' : open ? 'az FI-k beosztása után derül ki, elég-e' : v.grew ? 'nagyobb lesz, a mostani: <span class="ps-nb">' + esc(v.was) + '</span>' : 'a mostani, elfér benne', v.grew || open) +
+      (v.three ? item('Fázisonként', loadText(v.loads), w ? 'a körök fázisa a villás sínhez igazítva; amit kézzel állítottál, az marad' : 'becsült áram, egyidejűséggel') : '') +
       item('Belső bekötés', !w ? 'nem készül' : tied(w) || 'nincs új vezeték', !w ? 'lent bekapcsolhatod' : [w.sized && w.sized + ' vezeték keresztmetszete változik', w.noCs && w.noCs + ' vezetéknél a keresztmetszet nincs megadva', w.lacks.length && 'nem teljes, lásd lent'].filter(Boolean).join('; '), !!w) + '</dl>' + (v.ok ? '' : grown({ ok: false }, 1));
   }
+  function loadText(L) { return '<span class="ps-nb">' + ['L1', 'L2', 'L3'].map(function (k) { return k + ' ' + ET.fmt(L[k], 0) + ' A'; }).join('</span>, <span class="ps-nb">') + '</span>'; }
   // Mi készül a belső bekötésben: „61 vezeték, 5 villás sín”
   function tied(w) { return !w ? '' : [w.n && w.n + ' vezeték', w.bars && w.bars + ' villás sín'].filter(Boolean).join(', '); }
   // Ami a belső bekötésből kimarad, az okával
@@ -151,9 +153,9 @@
     function has(l, c) { return l.some(function (x) { return x.dev === c.dev; }); }
     loose = all.filter(function (c) { return !has(P.fixed, c) && !has(P.none, c) && !P.groups.some(function (g) { return has(g.list, c); }); });
     all.forEach(function (c) { var k = c.dev.circuit.ctype; if (!has(P.fixed, c) && kinds.indexOf(k) < 0 && !ET.CIRCUIT_TYPES[k].ev) kinds.push(k); });
-    dry = review(p, P, s); a = ET.boardAnswers(rules); dry.swLack = a.sw === 'igen' && !a.swIn; wires = dry.wires ? dry.wires.n : 0; busy = dry.kept || !p.boardFrom && !!p.home && ET.hasCircuits(p.home) || !!dry.wires && dry.wires.sized > 0 || P.change || dry.spd === 'uj' || !!dry.sw && dry.sw.fresh || wires > 0 || !!dry.wires && dry.wires.bars > 0 || loose.length > 0;
+    dry = review(p, P, s); dry.three = p.meta.supply === '3F'; a = ET.boardAnswers(rules); dry.swLack = a.sw === 'igen' && !a.swIn; wires = dry.wires ? dry.wires.n : 0; busy = dry.kept || !p.boardFrom && !!p.home && ET.hasCircuits(p.home) || !!dry.wires && dry.wires.sized > 0 || P.change || dry.spd === 'uj' || !!dry.sw && dry.sw.fresh || wires > 0 || !!dry.wires && dry.wires.bars > 0 || loose.length > 0;
     var names = P.groups.map(function (g) { return { v: g.key, t: 'FI ' + g.no }; }).concat([{ v: 'uj', t: 'Másik, új FI' }, { v: '-', t: 'FI nélkül' }]);
-    function line(c, at) { var q = R.by[c.dev.id], n = q ? q.fits.length : 0, name = c.no + '. ' + (c.dev.circuit.name || ET.CIRCUIT_TYPES[c.dev.circuit.ctype].name); return H.row(name, select('room:ps:fi:' + c.dev.id, name + ', melyik FI alá', at, at === '?' ? [{ v: '?', t: 'nincs beosztva' }].concat(names) : names), { sub: c.dev.params.char + c.dev.params.In + ' · ' + (n ? n + ' szerelvény' : 'a rajzon nincs szerelvénye'), warn: !n, cls: 'hsel ps-row' }); }
+    function line(c, at) { var q = R.by[c.dev.id], n = q ? q.fits.length : 0, name = c.no + '. ' + (c.dev.circuit.name || ET.CIRCUIT_TYPES[c.dev.circuit.ctype].name); return H.row(name, select('room:ps:fi:' + c.dev.id, name + ', melyik FI alá', at, at === '?' ? [{ v: '?', t: 'nincs beosztva' }].concat(names) : names), { sub: c.dev.params.char + c.dev.params.In + (dry.three && dry.ok ? ' · ' + (dry.phases[c.dev.id] === '3F' ? 'L1 L2 L3' : dry.phases[c.dev.id]) : '') + ' · ' + (n ? n + ' szerelvény' : 'a rajzon nincs szerelvénye'), warn: !n, cls: 'hsel ps-row' }); }
     function lines(l, at) { return l.map(function (c) { return line(c, at); }).join(''); }
     own = (kinds.length ? '<div class="ps-own" role="group" aria-label="Mindig külön FI-re"><b>Mindig külön FI-re</b><div>' + kinds.map(function (k) { return '<button type="button" class="chip" data-act="psown" data-id="' + k + '" data-key="psown:' + k + '" aria-pressed="' + ((rules.fiOwn || []).indexOf(k) >= 0) + '">' + ET.CIRCUIT_TYPES[k].name + '</button>'; }).join('') + '</div></div>' : '');
     return {
@@ -191,7 +193,7 @@
     }
     function jump(to, x, html) { return '<button type="button" class="ps-jump" data-act="' + (to ? 'psgo' : 'show') + '" data-id="' + esc(to || x.id) + '" data-key="psjump:' + esc(x.key) + '"><span class="tx">' + html + '</span>' + ui.ic(to ? 'right' : 'grid', 'sm') + '</button>'; }
     function part(cls, title, sub, list, one) { return !list.length ? '' : '<section class="ps-part ' + cls + '" aria-label="' + title + '"><h3 class="bx-h">' + title + ' <em>' + list.length + '</em>' + (sub ? '<small>' + sub + '</small>' : '') + '</h3>' + list.map(one).join('') + '</section>'; }
-    l = !dry ? [] : !dry.ok ? [] : [dry.fis && dry.fis + ' új FI-relé kerül be', dry.grew && 'nagyobb szekrény kell: ' + esc(dry.grew), dry.wires && dry.wires.n && dry.wires.n + ' vezetéket bekötök', dry.wires && dry.wires.bars && dry.wires.bars + ' villás sínt felteszek vagy átállítok', dry.wires && dry.wires.noCs && dry.wires.noCs + ' vezetéknél a keresztmetszet nincs megadva',
+    l = !dry ? [] : !dry.ok ? [] : [dry.fis && dry.fis + ' új FI-relé kerül be', dry.grew && 'nagyobb szekrény kell: ' + esc(dry.grew), dry.wires && dry.wires.n && dry.wires.n + ' vezetéket bekötök', dry.wires && dry.wires.bars && dry.wires.bars + ' villás sínt felteszek vagy átállítok', dry.wires && dry.wires.noCs && dry.wires.noCs + ' vezetéknél a keresztmetszet nincs megadva', p.meta.supply === '3F' && 'fázisonként: ' + loadText(dry.loads),
       dry.empty.length && dry.empty.map(esc).join(', ') + ' alatt nem marad kör; nem törlöm, a Szekrény fülön kiveheted'].filter(Boolean).concat(dry.wires ? dry.wires.lacks.map(function (x) { return esc(x.text); }) : []);
     return {
       head: H.head('Elosztó frissítése', ''),

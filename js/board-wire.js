@@ -7,9 +7,10 @@
      PEN betápnál a szétválasztás a kapcsoknál van: PEN → PE-kapocs → N-kapocs.
      A körök kábelének PE ere a közös PE-sínre megy (a PE-kapocsról), az N ere FI-nként külön nullasínre, amely annak az FI-nek az alsó N pontjáról kap. Két FI nullája nem érhet össze (ET.neutralMix).
      FI nélkülinek kijelölt ('none') kör a főkapcsolóról, a levezetőről vagy a kapcsokról kap fázist, onnan az N-t is. Eldöntetlen FI-jű kört nem köt be, FI nélkül magától soha.
-   Villás sín (Szilveszter, 2026-12-28): az FI-t és a mögötte álló kismegszakítókat alul villás elosztósín köti össze. A kör fázisa nem változik a sín kedvéért: ahol a sín mintája
-     más vezetőt adna, ott a villa kimarad. Egy sín csak egymás melletti, ugyanahhoz az FI-hez tartozó készülékeket fog át, egy sorban. A sínek helyét úgy választja, hogy a legkevesebb vezeték
+   Villás sín (Szilveszter, 2026-12-28): az FI-t és a mögötte álló kismegszakítókat alul villás elosztósín köti össze. Három fázisnál a sín mintája ad fázist a még bekötetlen
+     köröknek (ET.barPhases), de csak annak, amelyikét a program adta; a kézzel beállított és a már bekötött kör fázisa marad, ott a villa kimarad, és vezeték megy. Egy sín csak egymás melletti, ugyanahhoz az FI-hez tartozó készülékeket fog át, egy sorban. A sínek helyét úgy választja, hogy a legkevesebb vezeték
      maradjon; ami nem fér sínre, és ahol az FI nem ér a sínhez, oda vezeték megy (sávonként egy, a sín első kismegszakítójához).
+     Ha egy FI körei nem férnek egy sorba, a következő sor sínje az FI-ről kap fázist: egy fázisnál 1, háromnál legfeljebb 3 vezetékkel, és a minta ott folytatódik, ahol az előző sorban abbamaradt.
      Ha ez a vezeték a sín ugyanazon sávján több kismegszakítót táplál, több kör áramát viszi, ezért a „Betáptól az FI-kig, sínek betápja” keresztmetszetet kapja, nem az FI-től a kismegszakítókigot.
    Ami már be van kötve (kézzel, sínnel, villás sínnel), ahhoz nem nyúl, csak a hiányzót köti hozzá.
 
@@ -89,7 +90,7 @@
     return out;
   }
   /* Egy sor sínjei. at: modulhelyenként null (oda nem érhet sín) vagy { w: a pont vezetője, null, ha ott a villa kimarad; fi: az FI pontja }.
-     Egy sávon k összekötött pont k – 1 vezetéket vált ki. Sorrend: a legtöbb kiváltott vezeték, a legtöbb kismegszakító a sínen, a legkevesebb sín, a sávok felirata szerinti kiosztás.
+     Egy sávon k összekötött pont k – 1 vezetéket vált ki. Sorrend: a legtöbb kiváltott vezeték, a legkevesebb sín, a legtöbb kismegszakító a sínen, a sávok felirata szerinti kiosztás.
      [{ kind, pos, len, first, off }] */
   function barsFor(at, supply) {
     var M = at.length, best = [], phases = supply === '3F' ? PH : ['L1'], kinds = KINDS[supply].map(function (k) { return { kind: k, n: ET.BARS[k].lanes.length, lay: layouts(k, phases) }; }), i; best[M] = { v: 0, bars: [] };
@@ -97,7 +98,7 @@
       var count = {}, off = [], v = 0, m, a; for (m = from; m < M && at[m] && m - from < ET.BAR_LENGTH; m++) {
         a = at[m]; if (!a.w || lay[(first + m - from) % k.n] !== a.w) { off.push(m - from); if (m === from) return; continue; }
         if (count[a.w]) v += 1e6; count[a.w] = true; if (!a.fi) v += 1e3; if (v < 1e6) continue;
-        var odd = lay.filter(function (w, j) { return w !== ET.BARS[k.kind].lanes[j] && !(w === 'L1' && phases.length < 2); }).length, sum = v - 50 - no * 5 - odd + best[m + 1].v;
+        var odd = lay.filter(function (w, j) { return w !== ET.BARS[k.kind].lanes[j] && !(w === 'L1' && phases.length < 2); }).length, sum = v - 5e4 - no * 5 - odd + best[m + 1].v;
         if (sum > best[from].v) best[from] = { v: sum, bars: [{ kind: k.kind, pos: from, len: m - from + 1, first: first, off: off.slice() }].concat(best[m + 1].bars) };
       }
     }
@@ -106,6 +107,65 @@
     }
     return best[0].bars;
   }
+  /* A kör fázisát a program adta-e, és ezért a sínhez igazítható-e. Kézinek számít, amit a felhasználó állított (circuit.phaseOwn), és az is, amiről nem tudni: a régi terv jel nélküli fázisa,
+     és a szekrénybe kézzel felvett kismegszakító, amelyiknek nincs kiállása a rajzon */
+  ET.phaseLoose = function (p, d) { var c = d.circuit; return p.meta.supply === '3F' && !!c && !ET.is3P(d) && c.phaseBy === 'terv' && !c.phaseOwn && !!p.home && ET.fittings(p.home).some(function (f) { return f.circuit === d.id; }); };
+  /* Három fázisnál a háromfázisú sín mintája szerinti fázisok; nem módosít. groups: [{ f: négypólusú FI, l: a hozzá tartozó körök (ET.circuits), sorrendben }], loose(készülék): átírható-e a fázisa.
+     Soronként és FI-nként minden összefüggő szakaszra egy minta: 3P (L1 L2 L3 …; az FI nullájánál a villa kimarad) vagy 3P+N (L1 L2 L3 N …). Sorrend: a legkevesebb vezeték (a sín betápja és a sínről lemaradó köröké), a legkevesebb kör marad le a sínről,
+     a minta az előző sor végétől folytatódik, a legegyenletesebb terhelés, végül 3P a 3P+N előtt, L1-től. { készülék: fázis } */
+  ET.barPhases = function (p, groups, loose) {
+    var out = {}, runs = [], load = [0, 0, 0], taken = {}, turn, changed; (p.bars || []).forEach(function (b) { if (b.side === 'bottom') for (var k = b.pos; k < b.pos + b.len; k++) taken[b.row + '|' + k] = true; });
+    ET.circuits(p).forEach(function (c) { out[c.dev.id] = c.dev.circuit.phase; });
+    groups.forEach(function (g) {
+      var is = {}, rows = {}, prev = null; is[g.f.id] = true; rows[ET.find(p, g.f.id).r] = true; g.l.forEach(function (c) { is[c.dev.id] = true; rows[c.r] = true; });
+      Object.keys(rows).map(Number).sort(function (a, b) { return a - b; }).forEach(function (r) {
+        var run = null, end = -1; ET.rowLayout(p, r).forEach(function (x) {
+          var free = !x.line && is[x.dev.id], k; for (k = x.col; k < x.col + x.m; k++) if (taken[r + '|' + k]) free = false; if (!free) { run = null; return; }
+          if (!run || end !== x.col) runs.push(prev = run = { from: x.col, list: [], fi: null, prev: prev }); end = x.col + x.m; if (x.dev === g.f) run.fi = x.col; else run.list.push({ d: x.dev, at: x.col, three: ET.is3P(x.dev), loose: loose(x.dev), I: ET.currentOf(x.dev) });
+        });
+      });
+    });
+    runs = runs.filter(function (r) { return r.list.some(function (x) { return x.loose; }); }); var open = {}; runs.forEach(function (r) { r.list.forEach(function (x) { if (x.loose) open[x.d.id] = true; }); });
+    function add(ph, I) { var i = PH.indexOf(ph); if (i >= 0) load[i] += I; else [0, 1, 2].forEach(function (k) { load[k] += I; }); }
+    ET.circuits(p).forEach(function (c) { if (!open[c.dev.id]) add(ET.is3P(c.dev) ? '3F' : out[c.dev.id], ET.currentOf(c.dev)); });
+    // A szakasz legjobb mintája; n: a sávok száma, s: a from helyén melyik sáv áll
+    function pick(run) {
+      var best = null, prev = run.prev, last = prev && prev.list[prev.list.length - 1], follow = !last ? null : last.three ? 'L1' : PH[(PH.indexOf(out[last.d.id]) + 1) % 3];
+      [3, 4].forEach(function (n) {
+        for (var s = 0; s < n; s++) {
+          var ph = {}, sum = load.slice(), off = 0, lanes = {}, hasFi, cost; hasFi = run.fi !== null && lane(run.fi) === 0;
+          run.list.forEach(function (x) {
+            var i = lane(x.at), ok = x.three ? i === 0 : i < 3 && (x.loose || out[x.d.id] === PH[i]); if (x.loose) { ph[x.d.id] = ok ? PH[i] : out[x.d.id]; sum[PH.indexOf(ph[x.d.id])] += x.I; }
+            if (!ok) { off += x.three ? 3 : 1; return; } (x.three ? [0, 1, 2] : [i]).forEach(function (k) { lanes[k] = true; });
+          });
+          cost = [off + (hasFi ? 0 : Object.keys(lanes).length), off, !hasFi && follow && PH[lane(run.list[0].at)] !== follow ? 1 : 0, sum[0] * sum[0] + sum[1] * sum[1] + sum[2] * sum[2]]; if (!best || less(cost, best.cost)) best = { cost: cost, ph: ph };
+        }
+        function lane(at) { return (at - run.from + s) % n; }
+      });
+      return best.ph;
+    }
+    function less(a, b) { for (var i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > 1e-6) return a[i] < b[i]; return false; }
+    // Előbb sorban egymás után, utána a többi ismeretében újra, amíg változik
+    for (turn = 0, changed = true; changed && turn < 5; turn++) { changed = false; runs.forEach(function (run) {
+      if (turn) run.list.forEach(function (x) { if (x.loose) add(out[x.d.id], -x.I); }); var ph = pick(run); run.list.forEach(function (x) { if (!x.loose) return; if (out[x.d.id] !== ph[x.d.id]) changed = true; out[x.d.id] = ph[x.d.id]; add(ph[x.d.id], x.I); });
+    }); }
+    return out;
+  };
+  // A tervezett beosztás csoportjai az ET.barPhases-nek
+  function wideGroups(p, under) { return ET.rcds(p).filter(function (f) { return f.params.poles !== '2P' && under[f.id]; }).map(function (f) { return { f: f, l: under[f.id] }; }); }
+  /* Még vezeték nélküli, a program által rendezett szekrényben a fázisok kiegyenlítése a körök sorrendjével: egy FI-csoporton belül két egyforma széles kismegszakító helyet cserél, ha attól a nagy fogyasztók jobban
+     eloszlanak, vagy a legjobban és a legkevésbé terhelt fázis különbsége legalább 1 A-rel kisebb lesz; ennél kevesebbért a körök sorszáma nem változik */
+  ET.levelRings = function (p) {
+    if (p.meta.supply !== '3F') return; var turn, under = {}, groups, ph, best, pairs = []; function loose(d) { return ET.phaseLoose(p, d); }
+    function score(ph) { var L = { L1: 0, L2: 0, L3: 0 }, B = { L1: 0, L2: 0, L3: 0 }, v; ET.circuits(p).forEach(function (c) { var I = ET.currentOf(c.dev), x = ph[c.dev.id]; if (!(x in L)) return; L[x] += I; if (ET.isBig(c.dev)) B[x]++; }); v = PH.map(function (k) { return L[k]; }); return { big: PH.reduce(function (s, k) { return s + B[k] * B[k]; }, 0), gap: Math.max.apply(null, v) - Math.min.apply(null, v) }; }
+    for (turn = 0; turn < 30; turn++) {
+      under = {}; ET.circuits(p).forEach(function (c) { var f = planned(p, c.dev); if (f) (under[f.id] = under[f.id] || []).push(c); }); groups = wideGroups(p, under); ph = ET.barPhases(p, groups, loose); best = null; var was = score(ph); pairs = [];
+      groups.forEach(function (g) { var l = g.l.map(function (c) { return c.dev; }).filter(loose); l.forEach(function (a, i) { l.slice(i + 1).forEach(function (b) { if (ph[a.id] !== ph[b.id] && ET.modulesOf(a) === ET.modulesOf(b)) pairs.push([a, b]); }); }); });
+      pairs.forEach(function (x) { var q = Object.assign({}, ph), s; q[x[0].id] = ph[x[1].id]; q[x[1].id] = ph[x[0].id]; s = score(q); if (s.big > was.big || s.big === was.big && s.gap > was.gap - 1) return; if (!best || s.big < best.s.big || s.big === best.s.big && s.gap < best.s.gap - 1e-6) best = { s: s, x: x }; });
+      if (!best) return; swap(best.x[0].id, best.x[1].id);
+    }
+    function swap(a, b) { ET.reflow(p, function () { var x = ET.find(p, a), y = ET.find(p, b), at = x.dev.pos; x.dev.pos = y.dev.pos; y.dev.pos = at; p.rows[x.r][x.i] = y.dev; p.rows[y.r][y.i] = x.dev; }); }
+  };
   function ours(p) { return (p.bars || []).filter(function (b) { return b.by === 'terv'; }); }
   /* A program sínjei a készülékek mai helyéhez igazítva: ahol már nincs mihez érnie, ott a villa kimarad, a sín vége rövidül; ami már semmit nem köt össze, az kikerül. A kötést nem változtatja meg */
   ET.tidyBars = function (p) {
@@ -127,17 +187,34 @@
     var g = graph(p, true), seen = g.from(mains(p)), out = {}; ET.circuits(p).forEach(function (c) { var d = c.dev, side = d.type === 'kombi' ? 'top' : 'bottom'; if (ET.pointsOf(p, d).every(function (x) { return x.side !== side || x.wire.charAt(0) !== 'L' || seen[d.id + '|' + x.id]; })) out[d.id] = true; }); return out;
   };
 
+  // Több kör betápja-e: a kismegszakító pontja egy villás sín sávján van, amelyen másik kismegszakító is
+  function feeder(p, e) {
+    return ET.barMap(p).some(function (b) {
+      var on = b.tines.filter(function (t) { return t.state === 'on'; }), at = on.filter(function (t) { return t.dev === e.dev && t.pt === e.pt; })[0];
+      return !!at && on.some(function (t) { return t.lane === at.lane && t.dev !== e.dev && !!((ET.find(p, t.dev) || {}).dev || {}).circuit; });
+    });
+  }
+  /* A program sínjei és az FI-től a kismegszakítókhoz húzott vezetékei a megadott sorokból (rows: { sor: true }) kikerülnek, mert a készülékek helye változni fog; utána az ET.wireBoard köti be újra.
+     { 'készülék|pont': { cs: a levett vezeték keresztmetszete, many: több kört táplált-e } } */
+  ET.clearBars = function (p, rows) {
+    var is = {}, hand = {}, kept = {}, map = ET.barMap(p); ET.circuits(p).forEach(function (c) { if (rows[c.r] && c.dev.type === 'mcb') is[c.dev.id] = true; });
+    map.forEach(function (b) { if (b.bar.by !== 'terv') b.tines.forEach(function (t) { if (t.state === 'on') hand[t.dev] = true; }); });
+    var out = p.wires.filter(function (w) { return w.by === 'terv' && [[w.a, w.b], [w.b, w.a]].some(function (e) { var f = ET.find(p, e[0].dev); if (!f || f.dev.type !== 'fi' || !/^bL/.test(e[0].pt) || !is[e[1].dev] || hand[e[1].dev] || !/^bL/.test(e[1].pt)) return false; kept[e[1].dev + '|' + e[1].pt] = { cs: w.cs || null, many: feeder(p, e[1]) }; return true; }); });
+    map.forEach(function (b) { if (b.bar.by === 'terv' && rows[b.bar.row]) ET.removeBar(p, b.bar.id); }); out.forEach(function (w) { ET.disconnect(p, w); }); return kept;
+  };
+
   // ---- Bekötés ----
   function planned(p, d) { var f = d.circuit.rcd && ET.find(p, d.circuit.rcd); return f && f.dev.type === 'fi' ? f.dev : null; }
   function nos(list) { return list.map(function (c) { return c.no + '.'; }).join(', '); }
   /* o: { cs: { main, spd, mcb: mm² vagy null },
-     only: { készülék: true } vagy hiányzik; ha megvan, csak ezeket a köröket és FI-ket köti be, a többi kör vezetékeihez és a meglévő keresztmetszetekhez nem nyúl }. Ugyanarra a tervre mindig ugyanaz az eredmény.
+     only: { készülék: true } vagy hiányzik; ha megvan, csak ezeket a köröket és FI-ket köti be, a többi kör vezetékeihez és a meglévő keresztmetszetekhez nem nyúl;
+     keep: { készülék: true }, amelyiknek a fázisa marad, mert már be volt kötve; kept: az ET.clearBars eredménye }. Ugyanarra a tervre mindig ugyanaz az eredmény.
      Ha a program egyik sínje mellé új kör kerül, annak az FI-nek a program által tett sínjeit és fázisvezetékeit újraosztja; a megmaradó vezeték keresztmetszete nem változik.
      A cs.main a fázis teljes útjára érvényes a betáptól az FI-kig (a levezető tetején át is, mert ott a teljes áram megy tovább) és a sínek betápjára, a villás sínére is: az FI-től induló vezetékre, ha a sín ugyanazon sávján
      egynél több kismegszakítót táplál; a cs.mcb az FI-től egyetlen kismegszakítóhoz menőre; a cs.spd a levezető N és PE vezetékére.
      { ok: semmi nem maradt ki, n: új vezeték, bars: új villás sín, sized: hány meglévő, a program által kötött vezeték keresztmetszete változott, noCs: hány ilyen vezetéknek nincs megadva, lacks: [{ ids: [készülék], text: mi maradt ki és miért }] } */
   ET.wireBoard = function (p, o) {
-    o = o || {}; var cs = o.cs || {}, three = p.meta.supply === '3F', pen = p.meta.earthing === 'PEN', phases = three ? PH : ['L1'], devs = ET.allDevices(p), out = { ok: true, n: 0, bars: 0, sized: 0, noCs: 0, lacks: [] }, src = {}, live = null, sw, spds, said = {}, again = {}, kept = {}, had = {};
+    o = o || {}; var cs = o.cs || {}, three = p.meta.supply === '3F', pen = p.meta.earthing === 'PEN', phases = three ? PH : ['L1'], devs = ET.allDevices(p), out = { ok: true, n: 0, bars: 0, sized: 0, noCs: 0, lacks: [] }, src = {}, live = null, sw, spds, said = {}, again = {}, kept = Object.assign({}, o.kept), had = {}, barred = {};
     p.wires = p.wires || []; ET.tidyBars(p); function mine(d) { return !o.only || !!o.only[d.id] || !!again[d.id]; } p.wires.forEach(function (w) { had[ends2(w)] = true; }); (p.bars || []).forEach(function (b) { had[JSON.stringify(b)] = true; }); function ends2(w) { return JSON.stringify([w.a, w.b]); }
     function lack(ids, text) { out.lacks.push({ ids: ids, text: text }); ids.forEach(function (id) { said[id] = true; }); }
     function name(d) { return ET.devName(p, d); }
@@ -149,15 +226,8 @@
       var x = ET.pointsOf(p, d).filter(function (x) { return (x.side === side || x.side === 'both') && (x.wire === w || x.wire === 'L' && w === (three ? ph : 'L1')); })[0]; return x ? { dev: d.id, pt: x.id } : null;
     }
     // Melyik válasz érvényes a vezetékre: a kismegszakítóé, a levezető N és PE vezetékéé, különben a betáp útjáé; a kábel erének nincs külön keresztmetszete, az a köré
-    // Több kör betápja-e: a kismegszakító pontja egy villás sín sávján van, amelyen másik kismegszakító is
-    function feeder(e) {
-      return ET.barMap(p).some(function (b) {
-        var on = b.tines.filter(function (t) { return t.state === 'on'; }), at = on.filter(function (t) { return t.dev === e.dev && t.pt === e.pt; })[0];
-        return !!at && on.some(function (t) { return t.lane === at.lane && t.dev !== e.dev && !!((ET.find(p, t.dev) || {}).dev || {}).circuit; });
-      });
-    }
     function sizeOf(a, b) {
-      var l = [a, b].map(function (e) { return { e: e, d: (ET.find(p, e.dev) || {}).dev }; }), was = [a, b].filter(function (e) { return e.dev + '|' + e.pt in kept; })[0], many = l.some(function (x) { return x.d && x.d.type === 'mcb' && feeder(x.e); });
+      var l = [a, b].map(function (e) { return { e: e, d: (ET.find(p, e.dev) || {}).dev }; }), was = [a, b].filter(function (e) { return e.dev + '|' + e.pt in kept; })[0], many = l.some(function (x) { return x.d && x.d.type === 'mcb' && feeder(p, x.e); });
       if (was && kept[was.dev + '|' + was.pt].many === many) return kept[was.dev + '|' + was.pt].cs; if (ET.isCore(a) || ET.isCore(b)) return null; // ha közben a sín betápja lett, a régi keresztmetszete már nem érvényes
       return many ? cs.main : l.some(function (x) { return x.d && x.d.type === 'mcb'; }) ? cs.mcb : l.some(function (x) { return x.d && x.d.type === 'spd' && /(N|PE)$/.test(x.e.pt); }) ? cs.spd : cs.main;
     }
@@ -215,10 +285,15 @@
     function reopen(f, l) {
       var bars = barsOf(f, l), fedNow = {}, hand = {}; if (!bars.length || !l.some(function (c) { var m = ET.modulesOf(c.dev), at = ET.places(p, c.r)[c.i]; return mine(c.dev) && !ET.feedOf(p, c.dev) && bars.some(function (b) { return b.bar.row === c.r && at + m >= b.bar.pos && at <= b.bar.pos + b.bar.len; }); })) return;
       l.forEach(function (c) { if (ET.rcdOf(p, c.dev) === f) fedNow[c.dev.id] = true; }); ET.barMap(p).forEach(function (b) { if (b.bar.by !== 'terv') b.tines.forEach(function (t) { if (t.state === 'on') hand[t.dev] = true; }); });
-      var fedMany = {}; l.forEach(function (c) { ET.pointsOf(p, c.dev).forEach(function (x) { var e = { dev: c.dev.id, pt: x.id }; if (used(e)) fedMany[e.dev + '|' + e.pt] = feeder(e); }); }); // melyik vezeték volt a sín betápja
-      bars.forEach(function (b) { ET.removeBar(p, b.bar.id); });
+      var fedMany = {}; l.forEach(function (c) { ET.pointsOf(p, c.dev).forEach(function (x) { var e = { dev: c.dev.id, pt: x.id }; if (used(e)) fedMany[e.dev + '|' + e.pt] = feeder(p, e); }); }); // melyik vezeték volt a sín betápja
+      bars.forEach(function (b) { b.tines.forEach(function (t) { if (t.state === 'on') barred[t.dev] = true; }); ET.removeBar(p, b.bar.id); });
       p.wires.filter(function (w) { return w.by === 'terv' && [[w.a, w.b], [w.b, w.a]].some(function (e) { return e[0].dev === f.id && /^bL/.test(e[0].pt) && fedNow[e[1].dev] && !hand[e[1].dev] && /^bL/.test(e[1].pt) && (kept[e[1].dev + '|' + e[1].pt] = { cs: w.cs || null, many: !!fedMany[e[1].dev + '|' + e[1].pt] }, true); }); }).forEach(function (w) { ET.disconnect(p, w); });
       l.forEach(function (c) { if (fedNow[c.dev.id] && !ET.feedOf(p, c.dev)) { again[c.dev.id] = true; c.dev.circuit.rcd = f.id; } }); live = null;
+    }
+    // A még bekötetlen körök fázisa a sín mintájához; az újra sorra kerülő, eddig bekötött köröké marad
+    function adjust() {
+      if (!three) return; var ph = ET.barPhases(p, wideGroups(p, under), function (d) { return mine(d) && !(o.keep && o.keep[d.id]) && !again[d.id] && !barred[d.id] && !ET.feedOf(p, d) && ET.phaseLoose(p, d) && !ET.pointsOf(p, d).some(function (x) { return x.wire.charAt(0) === 'L' && used({ dev: d.id, pt: x.id }); }); });
+      ET.circuits(p).forEach(function (c) { if (!ET.is3P(c.dev)) c.dev.circuit.phase = ph[c.dev.id]; });
     }
     // Villás sínek az FI és a még bekötetlen körei alá; ph: a kétpólusú FI fázisa
     function comb(f, l, ph) {
@@ -253,8 +328,8 @@
     }
 
     // FI-k: a tetejükre fázis és N, az aljukról a körök fázisa, a nullájuk a saját sínjükre. Kétpólusú FI-n háromfázisú betápnál egy fázis megy át: amelyiken a legtöbb köre van
-    var earth = [], fis = ET.rcds(p); fis.forEach(function (f) {
-      var l = under[f.id] || [], count = {}, ph; reopen(f, l); if (!mine(f) && !l.some(function (c) { return mine(c.dev); })) return; l.forEach(function (c) { var x = c.dev.circuit.phase; count[x] = (count[x] || 0) + 1; }); ph = PH.slice().sort(function (a, b) { return (count[b] || 0) - (count[a] || 0) || (a < b ? -1 : 1); })[0];
+    var earth = [], fis = ET.rcds(p); fis.forEach(function (f) { reopen(f, under[f.id] || []); }); adjust(); fis.forEach(function (f) {
+      var l = under[f.id] || [], count = {}, ph; if (!mine(f) && !l.some(function (c) { return mine(c.dev); })) return; l.forEach(function (c) { var x = c.dev.circuit.phase; count[x] = (count[x] || 0) + 1; }); ph = PH.slice().sort(function (a, b) { return (count[b] || 0) - (count[a] || 0) || (a < b ? -1 : 1); })[0];
       phases.concat('N').forEach(function (w) { var x = pin(f, 'top', w, ph); if (x) give(src[w], x); });
       comb(f, l, ph);
       earth = earth.concat(l.filter(function (c) { return mine(c.dev) && phasesIn(c, function (w) { return pin(f, 'bottom', w, ph); }, f.id); }));
@@ -301,6 +376,6 @@
     var a = o.answers, sw = null, touched = ET.boardTouched(p), res; if (a && a.sw === 'igen' && a.swIn && !ET.allDevices(p).some(function (d) { return d.type === 'fokapcsolo'; })) { sw = ET.newDevice('fokapcsolo', settings, p.meta.supply); sw.params.In = a.swIn; sw.by = 'terv'; }
     res = plan.change || sw || ET.needsSpd(p) || o.sort && plan.free && ET.frontMixed(p) ? ET.buildCabinet(p, plan, settings, Object.assign({}, o, { sw: sw })) : { ok: true, n: 0, grew: null, spd: false };
     res.sw = !!sw; res.wires = null; if (!res.ok) return res;
-    if (a) ET.keepAnswers(p, a); if (o.wire) res.wires = ET.wireBoard(p, { cs: a && a.cs }); ET.keepBoardFrom(p, touched, settings); return res;
+    if (a) ET.keepAnswers(p, a); if (o.wire && o.sort && plan.free) ET.levelRings(p); if (o.wire) res.wires = ET.wireBoard(p, { cs: a && a.cs }); ET.keepBoardFrom(p, touched, settings); return res;
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

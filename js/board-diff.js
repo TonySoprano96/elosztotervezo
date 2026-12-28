@@ -122,25 +122,27 @@
     });
     if (!res.ok) return null; ET.spreadPhases(p, [id]); return res.grew || true;
   }
-  // Az új kör a régiek mögé, ha ott van üres hely, hogy a meglévő körök száma ne változzon; különben ott marad, ahol helyet kapott
-  function toEnd(p, d, old) {
-    var last = ET.circuits(p).filter(function (c) { return old[c.dev.id]; }).pop(), r; if (!last) return;
-    for (r = last.r; r < p.cabinet.rows; r++) { var row = (p.rows[r] || []).filter(function (x) { return x !== d; }), x = row[row.length - 1]; if (p.cabinet.modules - (x ? x.pos + ET.modulesOf(x) : 0) >= ET.modulesOf(d)) { ET.moveDevice(p, d.id, r, null); return; } }
-  }
+  // Az új kör a régiek mögé, ha ott van üres hely, hogy a meglévő körök száma ne változzon; ha nincs, a hátulról első olyan sor végére, ahol elfér
+  ET.ringToEnd = function (p, d, old) {
+    var last = ET.circuits(p).filter(function (c) { return old[c.dev.id]; }).pop(), m = ET.modulesOf(d), r; if (!last) return;
+    function room(r) { var row = (p.rows[r] || []).filter(function (x) { return x !== d; }), x = row[row.length - 1]; return p.cabinet.modules - (x ? x.pos + ET.modulesOf(x) : 0) >= m; }
+    for (r = last.r; r < p.cabinet.rows; r++) if (room(r)) { ET.moveDevice(p, d.id, r, null); return; }
+    for (r = last.r - 1; r >= 0; r--) if (room(r)) { ET.moveDevice(p, d.id, r, null); return; }
+  };
   function places(p, id) { return JSON.stringify(p.rows.map(function (row) { return row.filter(function (d) { return d.id !== id; }).map(function (d) { return [d.id, d.pos]; }); })); }
 
   /* A kijelölt tételek végrehajtása egy lépésben. Csak azokat a köröket osztja be és köti be, amelyek ebben a változásban szerepelnek; ha a belső bekötést nem a program készítette, nem köt.
-     o: { skip: { tétel kulcsa: true }, amelyik most kimarad, answers: ET.boardAnswers }. Ha nem fér el, a terv változatlan.
-     { ok, fresh, gone, changed: hány tétel, fis: hány új FI, grew: a megnőtt szekrény neve vagy null, wires: az ET.wireBoard eredménye vagy null, empty: [a változástól üresen maradt FI neve] } */
+     o: { skip: { tétel kulcsa: true }, amelyik most kimarad, answers: ET.boardAnswers, clear: csak belső hívásnál, { sor: true } }. Ha nem fér el, a terv változatlan.
+     { ok, fresh, gone, changed: hány tétel, fis: hány új FI, grew: a megnőtt szekrény neve vagy null, wires: az ET.wireBoard eredménye vagy null, empty: [a változástól üresen maradt FI neve], loads: a fázisonkénti terhelés utána } */
   ET.applyBoardDiff = function (p, settings, o) {
     o = o || {}; var q = clone(p), D = ET.boardDiff(q, settings), skip = o.skip || {}, a = o.answers || null, out = { ok: false, fresh: 0, gone: 0, changed: 0, fis: 0, grew: null, wires: null, empty: [] };
-    var wired = made(q), fed, clean = {}, only = {}, todo = {}, joined = {}, groups, was = {}, full = {}, res, x, P;
+    var wired = made(q), fed, clean = {}, only = {}, todo = {}, joined = {}, groups, was = {}, full = {}, res, x, P, kept, moved;
     function mine(c) { return !!only[c.dev.id]; }
     function on(l) { return l.filter(function (i) { return !skip[i.key]; }); } function grown(r) { if (r.grew) out.grew = r.grew; return r.ok; } function under() { var m = {}; ET.circuits(q).forEach(function (c) { var id = rcdNow(q, c.dev); if (id) m[id] = true; }); return m; }
     D.fresh = on(D.fresh); D.gone = on(D.gone); D.changed = on(D.changed); out.fresh = D.fresh.length; out.gone = D.gone.length; out.changed = D.changed.length; if (!D.on || !(out.fresh + out.gone + out.changed)) return out;
     D.same.forEach(function (id) { clean[id] = true; }); full = under(); ET.circuits(q).forEach(function (c) { was[c.dev.id] = true; });
 
-    fed = ET.liveRings(q); ET.tidyBars(q);
+    fed = ET.liveRings(q); ET.tidyBars(q); if (o.clear) kept = ET.clearBars(q, o.clear);
     // Törölt: a készülék a program által kötött vezetékeivel együtt
     D.gone.forEach(function (c) { ET.removeDevice(q, c.id); q.boardFrom.rings = q.boardFrom.rings.filter(function (e) { return e.id !== c.id; }); }); ET.tidyBars(q);
     // Módosult
@@ -149,7 +151,7 @@
     groups = D.fresh.filter(function (c) { return !c.id; }); if (groups.length && !grown(ET.addCircuits(q, groups.map(function (c) { return Object.assign({}, c.group, { to: c.to }); }), {}, settings))) return out;
     groups.forEach(function (c) { if (c.to) joined[c.to] = (joined[c.to] || []).concat(c.fits); }); D.fresh.forEach(function (c) { if (c.id) { only[c.id] = true; todo[c.id] = 'all'; } });
     ET.circuits(q).forEach(function (c) { var id = c.dev.id; if (!was[id]) { only[id] = true; todo[id] = 'all'; } });
-    ET.circuits(q).filter(function (c) { return !was[c.dev.id]; }).forEach(function (c) { toEnd(q, c.dev, was); });
+    ET.circuits(q).filter(function (c) { return !was[c.dev.id]; }).forEach(function (c) { ET.ringToEnd(q, c.dev, was); });
 
     // FI-k: az ET.fiPlan szabályai szerint, de csak az érintett köröknek; a többi beosztatlan úgy marad
     if (Object.keys(only).length) {
@@ -157,9 +159,13 @@
       P.groups.forEach(function (g) { g.list = g.list.filter(mine); }); P.groups = P.groups.filter(function (g) { return g.fi || g.list.length; }); P.none = P.none.filter(mine);
       res = ET.buildCabinet(q, P, settings, { sort: false }); if (!grown(res)) return out; out.fis = res.n; if (res.n) ET.rcds(q).forEach(function (f) { if (!ET.find(p, f.id)) only[f.id] = true; });
     }
+    // Ha egy sorban helyet kellett csinálni, és ettől a program sínje alatt elmozdult egy kör, más fázisra kerülne: elölről, de ennek a sornak a sínjei nélkül, amelyek a végén a mostani fázisokhoz készülnek újra
+    moved = Object.assign({}, o.clear); ET.barMap(p).forEach(function (b) { if (b.bar.by === 'terv' && b.tines.some(function (t) { var f = t.state === 'on' && ET.find(q, t.dev), g = f && ET.find(p, t.dev); return !!f && (f.r !== g.r || f.dev.pos !== g.dev.pos); })) moved[b.bar.row] = true; });
+    if (Object.keys(moved).length > Object.keys(o.clear || {}).length) return ET.applyBoardDiff(p, settings, Object.assign({}, o, { clear: moved }));
     // Amelyik kör a villás sín betápja volt, annak a helyére a sín többi köre kap vezetéket
     x = ET.liveRings(q); ET.circuits(q).forEach(function (c) { if (fed[c.dev.id] && !x[c.dev.id]) only[c.dev.id] = true; });
-    if (wired && Object.keys(only).length) out.wires = ET.wireBoard(q, { cs: a && a.cs, only: only });
+    D.changed.forEach(function (c) { if (c.what.length) delete fed[c.id]; }); // aminek a kismegszakítója változott, az új fázist kaphat; a többi eddig bekötött köré marad
+    if (wired && Object.keys(only).length) out.wires = ET.wireBoard(q, { cs: a && a.cs, only: only, keep: fed, kept: kept });
     x = under(); ET.rcds(q).forEach(function (f) { if (full[f.id] && !x[f.id]) out.empty.push(ET.devName(q, f)); });
 
     // Pillanatkép: csak ami most került elfogadásra
@@ -169,7 +175,7 @@
       n = entry(q, c.dev, c.fits, settings); if (todo[c.id] !== 'all') n = Object.assign({}, e, { fits: n.fits, want: n.want });
       q.boardFrom.rings[q.boardFrom.rings.indexOf(e)] = n;
     });
-    Object.keys(p).forEach(function (k) { if (!(k in q)) delete p[k]; }); Object.keys(q).forEach(function (k) { p[k] = q[k]; }); out.ok = true; return out;
+    Object.keys(p).forEach(function (k) { if (!(k in q)) delete p[k]; }); Object.keys(q).forEach(function (k) { p[k] = q[k]; }); out.loads = ET.phaseLoads(p); out.ok = true; return out;
   };
   // Ütközésnél a felhasználó a sajátja mellett dönt: a készülék marad, és erről a változásról többet nem szól
   ET.keepOwnRing = function (p, id) {
