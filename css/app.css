@@ -729,6 +729,7 @@ details.passed ul { margin: 0; padding: 0 0 0 20px; color: var(--text); font-siz
 .bom .art { display: block; width: 100%; border: 0; border-bottom: 1px dashed var(--border2); background: transparent; font-size: 13px; color: var(--muted); padding: 4px 0; margin-top: 2px; outline: none; }
 .bom .art.own { border-bottom: 0; color: var(--text); overflow-wrap: anywhere; }
 .bom .art:focus { border-bottom-color: var(--accent); color: var(--text); }
+.bom-notes { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; } .bom-notes ul { margin: 4px 0 0; padding-left: 18px; } .bom-notes.warn b { color: var(--warn); } .doc .bom-notes { margin-top: 3mm; font-size: 9pt; color: #475569; }
 .bom .grp td { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; padding-top: 14px; }
 @media (max-width: 600px) {
   .bom tr.it { display: grid; grid-template-columns: 64px minmax(0, 1fr) 96px; gap: 6px 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }

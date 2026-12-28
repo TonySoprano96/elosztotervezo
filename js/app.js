@@ -998,6 +998,11 @@
   }
 
   // ---------- Anyag ----------
+  // A lakás anyagjegyzékéből hiányzó és a csak tájékoztató sorok (js/home-bom.js); lakás nélkül üres
+  function bomNotes(b) {
+    function list(l, name, c) { return l && l.length ? '<div class="bom-notes' + c + '"><b>' + name + '</b><ul>' + l.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' : ''; }
+    return list(b.lacks, 'Hiányzik a jegyzékből', ' warn') + list(b.info, 'Tájékoztató, nincs az árban', '');
+  }
   function anyagTab() {
     var b = ET.bom(P, settings), grp = '';
     var rows = b.items.map(function (i) {
@@ -1019,7 +1024,7 @@
     }).join('');
     var t = b.totals;
     var noCo = !settings.company.name ? '<p class="note" style="margin:0">A céges adataidat a <a href="#/beallitasok">Beállításokban</a> adhatod meg, ezek kerülnek a dokumentáció fejlécébe.</p>' : '';
-    return '<section class="card"><div class="h2">Anyagjegyzék</div><table class="bom"><thead><tr><th>Megnevezés</th><th>Menny.</th><th>' + netto('egységár') + '</th><th class="tt">Összesen</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+    return '<section class="card"><div class="h2">Anyagjegyzék</div><table class="bom"><thead><tr><th>Megnevezés</th><th>Menny.</th><th>' + netto('egységár') + '</th><th class="tt">Összesen</th></tr></thead><tbody>' + rows + '</tbody></table>' + bomNotes(b) +
       '<p class="note" style="margin:0">Az árakat a saját árlistádba menti a program, a következő tervnél már magától kitölti. ' + (b.missingPrices ? b.missingPrices + ' tételnek még nincs ára.' : '') +
       (b.items.some(function (i) { return i.own; }) ? ' A készüléknél megadott gyártó és cikkszám a készülék szerkesztőjében írható át.' : '') + '</p></section>' +
       '<section class="card"><div class="h2">Munkadíj</div>' + labor + '<button class="btn" data-act="laboradd">' + ic('plus', 'sm') + ' Munkadíj sor</button>' +
@@ -1213,7 +1218,7 @@
       '<h2>Ellenőrzés</h2><p class="disc">Az ellenőrzés tájékoztató jellegű, az MSZ HD 60364 szabványsorozat és a tervező saját szabályai alapján készült. Nem helyettesíti a szakszerű tervezést és a kivitelezés utáni mérést, felülvizsgálatot.</p>' + issues +
       '<h2>Anyagjegyzék</h2><table class="mat"><thead><tr><th>Megnevezés</th><th class="r">Mennyiség</th><th class="r">' + netto('egységár') + '</th><th class="r">' + netto('összesen') + '</th></tr></thead><tbody>' + bomRows +
       '<tr class="sum"><td colspan="3">' + netto('összesen') + '</td><td class="r">' + ET.money(t.net) + '</td></tr><tr><td colspan="3">' + (t.vat ? 'ÁFA ' + t.vat + ' %' : 'Alanyi adómentes') + '</td><td class="r">' + ET.money(t.vatAmount) + '</td></tr>' +
-      '<tr class="sum"><td colspan="3">Bruttó végösszeg</td><td class="r">' + ET.money(t.gross) + '</td></tr></tbody></table>' + '</article>';
+      '<tr class="sum"><td colspan="3">Bruttó végösszeg</td><td class="r">' + ET.money(t.gross) + '</td></tr></tbody></table>' + bomNotes(b) + '</article>';
   }
 
   // ---------- Feliratcsík ----------

@@ -2,7 +2,7 @@
 
    Szilveszter szabályai (2026-12-22, 2026-12-23): minden szakasz (elosztó → kötődoboz, kötődoboz → dugalj …) külön hossz, a saját csőméretével; egy rajzolt cső egy szakasz.
    A vezeték hossza szakaszonként a szakasz hossza × a megadott darab, keresztmetszet és fajta szerint. Ráhagyás a csőre és a vezetékre is ET.HOME_SPARE, tervenként
-   átírható (p.home.spare). Kerekítés csak az anyagjegyzékben, tételenként, felfelé egész méterre. Ami nincs megadva, azt a program nem pótolja, csak jelzi. */
+   átírható (p.home.spare). Kerekítés csak az anyagjegyzékben (js/home-bom.js), tételenként, felfelé egész méterre. Ami nincs megadva, azt a program nem pótolja, csak jelzi. */
 (function (root) {
   'use strict';
   var ET = root.ET, EPS = 1e-6;
@@ -34,13 +34,6 @@
   };
   // Felfelé egész méter; a lebegőpontos maradék nem ad hozzá még egyet
   ET.wholeMetres = function (mm) { return Math.ceil(mm / 1000 - EPS); };
-  function m(mm) { return (Math.round(mm / 10) / 100).toFixed(2).replace('.', ',') + ' m'; }
-  // Az anyagjegyzék tételei: [{ name, qty: egész méter, detail }]
-  ET.homeBom = function (p) {
-    if (!p.home) return []; var M = ET.homeMeasure(p);
-    function item(name, x, more) { return { name: name, qty: ET.wholeMetres(x.len), detail: (x.sure ? '' : 'legalább ennyi, mert van ismeretlen hosszú cső; ') + more + m(x.raw) + ' + ' + String(M.spare).replace('.', ',') + '% ráhagyás' }; }
-    return M.pipes.map(function (x) { return item('Gégecső' + (x.size ? ' ' + x.size + ' mm' : ', méret nélkül'), x, x.n + ' szakasz, '); }).concat(M.wires.map(function (x) { return item('Vezeték ' + (x.t ? x.t + ' ' : '') + ET.csText(x.cs), x, ''); })).filter(function (x) { return x.qty > 0; });
-  };
 
   // ---- A kör kábelhossza ----
   /* Az elosztótól a kör legtávolabbi szerelvényéig, ráhagyással, méterben, két tizedesre; null, ha a rajzból még nem számolható (nincs szerelvénye, valamelyik nem ér el

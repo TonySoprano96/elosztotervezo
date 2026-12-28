@@ -195,6 +195,12 @@
   };
   // A program által kötött vezetékek: n, és noCs: hánynak nincs megadva a keresztmetszete (a kábelerek nélkül, azoké a kör adata)
   ET.madeWires = function (p) { var l = (p.wires || []).filter(function (w) { return w.by === 'terv'; }); return { n: l.length, noCs: l.filter(function (w) { return !w.cs && !ET.isCoreWire(w); }).length }; };
+  /* A szekrény saját N- és PE-kapcsa (enclosure.terminals): a program által felvett sínek közül fajtánként az első ezt jelenti, ezért az anyagjegyzékben nem külön tétel.
+     A kézzel felvett sín mindig külön tétel */
+  ET.ownBars = function (p) {
+    var e = p.cabinet.enclosure && ET.enclosure(p.cabinet.enclosure); if (!e || !e.terminals) return [];
+    return ET.BUSBAR_ORDER.map(function (k) { return (p.busbars || []).filter(function (b) { return b.kind === k && b.by === 'terv'; })[0]; }).filter(Boolean);
+  };
   // Van kör a szekrényben, de még egyetlen vezeték sincs benne
   ET.boardBare = function (p) { return !(p.wires || []).length && !(p.bars || []).length && ET.circuits(p).length > 0; };
 

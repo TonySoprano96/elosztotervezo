@@ -1948,9 +1948,10 @@
     if (ET.nightCase) add(ET.nightCase(p), 1, 'db', 'Tartozékok'); // js/home-night.js
     var circs = ET.circuits(p).length;
     // Kézzel felvett gyűjtősín: furatszámonként egy tétel; abból a fajtából az automatikus ilyenkor nem kell
+    var inside = ET.ownBars ? ET.ownBars(p) : []; // js/board-wire.js
     ET.BUSBAR_ORDER.forEach(function (kind) {
       var mine = (p.busbars || []).filter(function (b) { return b.kind === kind; });
-      mine.slice().sort(function (a, b) { return b.holes - a.holes; }).forEach(function (b) { add(ET.BUSBARS[kind].bom + ', ' + b.holes + ' furat', 1, 'db', 'Tartozékok'); });
+      mine.filter(function (b) { return inside.indexOf(b) < 0; }).sort(function (a, b) { return b.holes - a.holes; }).forEach(function (b) { add(ET.BUSBARS[kind].bom + ', ' + b.holes + ' furat', 1, 'db', 'Tartozékok'); });
       if (!mine.length && (!enc || !enc.terminals)) add(kind + ' sín (sorkapocs)', 1, 'db', 'Tartozékok');
     });
     // Automatikus fésűs sín soronként, ha legalább két kismegszakító vagy FI van benne. Nem kell oda, ahová a felhasználó villás sínt tett,
@@ -1981,7 +1982,7 @@
     add('Vakfedél', blank, 'modul', 'Tartozékok');
     devs.forEach(function (d) { if (d.type === 'vakfedel' && ET.makerOf(d)) add('Vakfedél', ET.modulesOf(d), 'modul', 'Tartozékok', d); });
     add('Feliratcsík és jelölőanyag', 1, 'klt', 'Tartozékok');
-    homeItems.forEach(function (x) { add(x.name, x.qty, 'm', 'Lakás'); items[x.name].detail = x.detail; }); // csövek és vezetékek (js/home-measure.js)
+    homeItems.forEach(function (x) { add(x.name, x.qty, x.unit, 'Lakás'); items[x.name].detail = x.detail; if (x.general) items[x.name].general = x.general; }); // js/home-bom.js
 
     var prices = settings.prices || {};
     var arts = settings.articles || {};
@@ -2004,7 +2005,9 @@
     var mat = list.reduce(function (s, i) { return s + i.total; }, 0);
     var lab = labor.reduce(function (s, i) { return s + i.total; }, 0);
     var net = mat + lab, vat = num(settings.vat, 0), vatAmt = Math.round(net * vat / 100);
-    return { items: list, labor: labor, totals: { material: mat, labor: lab, net: net, vat: vat, vatAmount: vatAmt, gross: net + vatAmt }, missingPrices: list.filter(function (i) { return !i.price; }).length };
+    var out = { items: list, labor: labor, totals: { material: mat, labor: lab, net: net, vat: vat, vatAmount: vatAmt, gross: net + vatAmt }, missingPrices: list.filter(function (i) { return !i.price; }).length };
+    if (p.home && ET.homeBomNotes) { var notes = ET.homeBomNotes(p); if (notes.lacks.length) out.lacks = notes.lacks; if (notes.info.length) out.info = notes.info; } // csak a berajzolt szerelvényeknél: ami hiányzik, és ami csak tájékoztató
+    return out;
   };
 
   ET.money = function (v) {
@@ -2022,6 +2025,7 @@
       ['Csoport', 'Megnevezés', 'Gyártó / cikkszám', 'Mennyiség', 'Egység', net[0] + ' (Ft)', net[1] + ' (Ft)']];
     b.items.forEach(function (i) { rows.push([i.group, i.name + (i.detail ? ' (' + i.detail + ')' : ''), i.article, n(i.qty), i.unit, n(i.price), n(i.total)]); });
     b.labor.forEach(function (i) { rows.push(['Munkadíj', i.name, '', n(i.qty), i.unit, n(i.price), n(i.total)]); });
+    (b.lacks || []).forEach(function (x) { rows.push(['Hiányzik', x]); }); (b.info || []).forEach(function (x) { rows.push(['Tájékoztató', x]); });
     rows.push([]);
     rows.push(['', 'Anyag összesen', '', '', '', '', n(b.totals.material)]);
     rows.push(['', 'Munkadíj összesen', '', '', '', '', n(b.totals.labor)]);

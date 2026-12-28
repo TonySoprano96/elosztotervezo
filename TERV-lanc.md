@@ -44,7 +44,7 @@ Szilveszter válasza (2026-12-28): „Szakmai kérdések, azok mind legyenek opc
   - Kész, ha: a kérdések az átnézőlapon az elfogadás előtt megválaszolhatók és kihagyhatók; ha minden kör FI-je eldőlt, elfogadás után az egyvonalas rajzon nincs bekötetlen készülék, és a kötési lista teljes
 - [x] 3. Változáskövetés az alaprajz és az elosztó között a fenti döntés szerint. Minden körnél látszik, melyik kismegszakító és melyik kiállások tartoznak össze, mindkét irányból koppintva.
   - Kész, ha: elfogadott elosztó után új, törölt és módosult kiállásnál a lap mindhármat külön sorolja, elfogadásig a szekrény nem változik; kézzel átírt vagy bekötött készülék érintetlen marad, és az ütközés látszik
-- [ ] 4. Teljes anyagjegyzék: a mostani tételek mellé a dugalj, kapcsoló, lámpahely, gépkiállás, kötődoboz és szerelvénydoboz, darabszámmal. Vezeték keresztmetszet és szín/szerep szerint (fázis, nulla, föld, kapcsolt, váltószál). Semmi nem számolódhat kétszer.
+- [x] 4. Teljes anyagjegyzék: a mostani tételek mellé a dugalj, kapcsoló, lámpahely, gépkiállás, kötődoboz és szerelvénydoboz, darabszámmal. Vezeték keresztmetszet és szín/szerep szerint (fázis, nulla, föld, kapcsolt, váltószál). Semmi nem számolódhat kétszer.
   - Kész, ha: a darabszámok egyeznek az alaprajzzal, a szerep szerinti hosszak összege az `ET.homeMeasure` hosszával
 - [ ] 5. Teljes tervdokumentáció egy nyomtatható PDF-ben:
   1. fedlap: cég, ügyfél, cím, dátum

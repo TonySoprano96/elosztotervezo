@@ -3016,6 +3016,21 @@ const HOME = { rooms: [
     await h.tab('Körök'); await tap('tr.row[data-id="' + X.sock + '"]'); assert.strictEqual(await page.locator('.ps-fits .op-row').count(), fits.length);
   });
 
+  // ---- Teljes anyagjegyzék az Anyag lapon (js/home-bom.js) ----
+  for (const [label, device] of [['telefon', PHONE], ['fekvő iPad', { ...IPAD, viewport: { width: 1180, height: 820 } }]]) await t('teljes anyagjegyzék, ' + label + ': szerelvények, dobozok és a vezeték szerep szerint az Anyag lapon, a hiány és a tájékoztató sor; semmi nem lóg ki; a dokumentációban is', device, 'lakas1f', async (h, page) => {
+    const load = board => page.evaluate(board => {
+      const S = ET.mergeSettings(null), k = 'et.p.' + location.hash.split('/')[2], R = { ...S.rules, maxPerFi: 6, fiSet: true, wireMain: 10, wireSpd: 10, wireMcb: 4, ...board }; let p = ET.newProject(S, ET.NEW_PLAN); p.home = ET.HOUSES[0].full();
+      p = ET.autoHome(p, { rooms: null, wires: true, under: true, door: 300, star: true, join: true, via: 'fal', light: 'fal', way: 'egyenes', fork: 'mind', line: 'kulon', pass: true }, S).plan; p.id = k.slice(5); ET.acceptBoard(p, ET.fiPlan(p, R), S, { sort: true, wire: true, answers: ET.boardAnswers(R) }); localStorage.setItem(k, JSON.stringify(p));
+      return { plugs: ET.fittings(p.home).filter(f => f.kind === 'dugalj').reduce((s, f) => s + (f.count || 1), 0), sw: ET.fittings(p.home).filter(ET.isSwitch).length };
+    }, board).then(async x => { await page.reload(); await page.waitForSelector('.tabbar'); await h.tab('Anyag'); await page.waitForSelector('.bom'); return x; });
+    const fits = async what => assert.deepStrictEqual(await page.evaluate(() => [document.documentElement.scrollWidth <= innerWidth, [...document.querySelectorAll('.bom tr.it > *, .bom-notes li')].filter(e => { const b = e.getBoundingClientRect(); return b.width && (b.left < 0 || b.right > innerWidth + .5 || e.scrollWidth > e.clientWidth + 1); }).map(e => e.innerText)]), [true, []], what);
+    const row = async name => (await page.locator('.bom tr.it').evaluateAll((l, name) => l.filter(r => r.querySelector('.nm').firstChild.textContent === name).map(r => r.querySelector('.q').innerText), name)).join('|');
+    let n = await load({}); await fits('válasz nélkül'); assert.strictEqual(await row('Dugalj'), n.plugs + ' db'); assert(/Szerelvénydoboz és keret: nincs megadva/.test(await page.locator('.bom-notes.warn').innerText())); assert(!/Szerelvénydoboz/.test(await page.locator('.bom').innerText()));
+    n = await load({ boxMode: 'kulon', boxDepth: 'mely', spareJoint: 10, spareBox: 15, spareBoard: 50 }); await fits('válaszokkal'); assert.strictEqual(await row('Szerelvénydoboz, mély'), n.plugs + n.sw + ' db'); assert.strictEqual(await page.locator('.bom-notes.warn').count(), 0); assert(/Szekrényen belüli vezeték, 10 mm², fázis: \d+ db/.test(await page.locator('.bom-notes').innerText()));
+    const text = await page.locator('.bom').innerText(); for (const x of ['fázis', 'nulla (kék)', 'védőföld (zöld-sárga)', 'kapcsolt']) assert(text.includes('Vezeték 1,5 mm², ' + x), x); assert(/ráhagyás a szálvégeken/.test(text)); await page.locator('.bom tr.grp', { hasText: 'Lakás' }).evaluate(e => e.scrollIntoView({ block: 'start' })); /*kép:teljes-anyag*/
+    await page.evaluate(() => { location.hash = location.hash.replace(/anyag$/, 'nyomtat'); }); await page.waitForSelector('.doc table.mat'); const doc = await page.locator('.doc').innerText(); assert(/Szerelvénydoboz, mély/.test(doc) && /Vezeték 1,5 mm², kapcsolt/.test(doc) && /Szekrényen belüli vezeték/.test(doc));
+  });
+
   await browser.close();
   if (only.length && !seen) { console.error('Nincs ilyen nevű teszt: ' + only.join(', ')); process.exit(1); }
   console.log(n + ' képernyőteszt rendben' + (parts > 1 ? ' (' + part + '/' + parts + '. rész, összesen ' + seen + ' teszt).' : '.'));
