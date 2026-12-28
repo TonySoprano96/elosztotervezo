@@ -60,7 +60,7 @@
   // A szerelvény fázisszáma és a betáp vagy a köre ellentmond-e: a mondat, vagy null. Csak szól
   ET.phaseNote = function (p, f) {
     var K = ET.FITTINGS[f.kind], c = f.circuit && living(p)[f.circuit];
-    if (K.three && p.meta.supply !== '3F') return 'Háromfázisú ' + (K.gep ? K.gep.noun : 'kiállás') + ', de a terv betápja egyfázisú, ezért csak egyfázisú kört kaphat. A betáp az Adatok fülön állítható.';
+    if (K.three && p.meta.supply !== '3F') return 'Háromfázisú ' + (K.gep ? K.gep.noun : 'kiállás') + ', de a terv betápja egyfázisú, ezért csak egyfázisú kört kaphat. A betáp itt, az elosztó lapján vagy az Adatok fülön állítható.';
     if (c && K.three && !ET.is3P(c.dev)) return 'Háromfázisú, de a köre (' + (c.dev.circuit.name || c.no + '. kör') + ') egyfázisú.';
     return c && f.kind === 'fozolap1' && ET.is3P(c.dev) ? 'Egyfázisú, de a köre (' + (c.dev.circuit.name || c.no + '. kör') + ') háromfázisú.' : null;
   };

@@ -1618,6 +1618,7 @@
           var done = commitOp(function (p) { return ET.switchSupply(p, val, settings); }), over = done.over || [], left = done.left || [];
           var kinds = left.map(function (d) { return ET.typeOf(d).name; }).filter(function (x, i, l) { return l.indexOf(x) === i; }).join(', ');
           if (over.length || done.cut || done.grew || left.length) toast(cutText(done.cut) + (done.grew ? 'A készülékek nem fértek el, ezért a szekrény nagyobb lett: ' + done.grew + '. ' : '') + (left.length ? 'A már bekötött vagy cikkszámmal megadott készülék nem váltott át: ' + kinds + '. Ezt te cseréld. ' : '') + (!over.length ? '' : 'Figyelem: a további fázisok főelosztó kapcsai is bekerültek, a(z) ' + over.map(function (r) { return (r + 1) + '.'; }).join(', ') + ' sorban így nem fér el minden készülék.'), 6000);
+          else if (/\/lakas$/.test(location.hash)) toast('Az elosztó mostantól ' + (val === '3F' ? '3' : '1') + ' fázisú. Visszavonható.', 5000);
           break;
         }
         if (key === 'meta.earthing') { var gone = commitOp(function (p) { return ET.setEarthing(p, val); }).cut; if (gone) toast(cutText(gone), 6000); break; }

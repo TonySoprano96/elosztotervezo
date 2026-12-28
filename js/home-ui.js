@@ -2140,16 +2140,22 @@
     if (!ET.FITTINGS[f.kind].gep || f.circuit) return ''; var d = ET.hintCircuit(ET.newDevice('mcb', ui.settings(), p.meta.supply), ET.circuitHint(p, f.id), ui.settings());
     return row('Vezeték hozzá', '<span class="hv">' + (ET.is3P(d) ? 5 : 3) + ' × ' + ui.esc(ET.csText(d.circuit.cs)) + ', ' + d.params.char + d.params.In + '</span>', { sub: 'saját körrel, ' + String(d.circuit.power).replace('.', ',') + ' kW-hoz' });
   }
+  // A terv betápja (ugyanaz, mint az Adatok fülön, js/app.js: meta.supply): az elosztó lapján választó, a háromfázisú gépnél 1F betápnál egy gomb
+  function supplyRow(p, f) {
+    var now = p.meta && p.meta.supply; if (!now) return '';
+    if (f.kind === 'eloszto') return segR('Betáp', 'meta.supply', now, [{ v: '1F', t: '1 fázis' }, { v: '3F', t: '3 fázis' }]);
+    return ET.FITTINGS[f.kind].three && now !== '3F' ? '<button type="button" class="btn hf-supply" data-act="seg" data-key="meta.supply" data-val="3F">' + ui.ic('bolt', 'sm') + ' Átváltás 3 fázisra</button>' : '';
+  }
   function fittingView(p, s) {
     var f = ET.fittingById(p.home, s.ft), r = f && find(p, f.room); if (!r) return null; editing = s; s.id = r.id;
     var K = ET.FITTINGS[f.kind], bad = ET.fittingIssues(p.home, f).filter(function (e) { return e.code !== 'magassag'; }), board = ET.boardOf(p.home), odd = ET.phaseNote(p, f); if (odd) bad = bad.concat({ level: 'warn', text: odd });
     var count = K.count ? segR('Sorolás', 'room:ft:count', String(f.count), Array.apply(null, { length: K.count }).map(function (x, i) { return { v: String(i + 1), t: String(i + 1) }; })).replace('hseg', 'hseg hf-count') : '';
     var kinds = Object.keys(ET.FITTINGS).filter(function (k) { return k === f.kind || (f.on === 'fal' || ET.FITTINGS[k].ceil) && (k !== 'eloszto' || !board); });
     var core = f.on === 'fal' ? '' : '<button type="button" class="btn" data-act="ftmid">' + svgIc('<path d="M12 3v18M3 12h18"/>') + ' A szoba közepére</button>';
-    if (s.mini) return { head: miniHead('<h2>' + ui.esc(ET.fittingName(f)) + '</h2>', roomName(r), 'ftdel'), body: alerts(bad) + count + HB.button(p, f) + (f.kind === 'egyeb' ? nameRow(f) : '') + placeRows(s, r, f) + (f.on === 'fal' ? heightRow(p, s, r, f) : core) + fitWhy(s) };
+    if (s.mini) return { head: miniHead('<h2>' + ui.esc(ET.fittingName(f)) + '</h2>', roomName(r), 'ftdel'), body: alerts(bad) + supplyRow(p, f) + count + HB.button(p, f) + (f.kind === 'egyeb' ? nameRow(f) : '') + placeRows(s, r, f) + (f.on === 'fal' ? heightRow(p, s, r, f) : core) + fitWhy(s) };
     return {
       head: head(ET.fittingName(f), roomName(r) + (f.on === 'fal' ? '' : ', mennyezet')),
-      body: alerts(bad) + (f.kind === 'eloszto' && ET.pipesAt(p.home, f.id) ? row('Beérkező csövek', '<span class="hv">' + ET.pipesAt(p.home, f.id) + ' db</span>') : '') + (kinds.length > 1 ? selectR('Fajta', 'room:ft:kind', f.kind, kinds.map(function (k) { return { v: k, t: ET.FITTINGS[k].name }; })) : '') + count + HB.button(p, f) + needRow(p, f) + HC.fitRow(p, s, f) + HQ.fitRow(f) + HV.fitRows(p, f) + placeRows(s, r, f) + core + (f.on === 'fal' ? heightRow(p, s, r, f) : '') + fitWhy(s) + nameRow(f),
+      body: alerts(bad) + supplyRow(p, f) + (f.kind === 'eloszto' && ET.pipesAt(p.home, f.id) ? row('Beérkező csövek', '<span class="hv">' + ET.pipesAt(p.home, f.id) + ' db</span>') : '') + (kinds.length > 1 ? selectR('Fajta', 'room:ft:kind', f.kind, kinds.map(function (k) { return { v: k, t: ET.FITTINGS[k].name }; })) : '') + count + HB.button(p, f) + needRow(p, f) + HC.fitRow(p, s, f) + HQ.fitRow(f) + HV.fitRows(p, f) + placeRows(s, r, f) + core + (f.on === 'fal' ? heightRow(p, s, r, f) : '') + fitWhy(s) + nameRow(f),
       foot: '<div class="hs-foot"><button type="button" class="btn del" data-act="ftdel" data-key="act:Törlés" aria-label="Törlés">' + ui.ic('trash') + '</button>' + (K.single ? '' : '<button type="button" class="btn" data-act="ftcopy" data-key="act:Másolás">' + ui.ic('copy', 'sm') + ' Másolás</button>') +
         '<button type="button" class="btn primary" data-act="' + (s.back ? 'ftback' : 'close') + '" data-key="act:Kész">Kész</button></div>'
     };
