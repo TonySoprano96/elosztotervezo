@@ -1,0 +1,72 @@
+# Terv: alaprajztól a teljes tervdokumentációig, egy láncban
+
+Szilveszter megbízása, 2026-12-28. Ág: `ralph/teljes-lanc` (kiindulás: v54, 5d6bfe6). Csak ezt a tervet kövesd; a `TERV.md` 14–20. feladata háttér.
+
+Cél: megrajzolom az alaprajzot (kiállások, csövezés, vezetékezés), ebből a program elkészíti az elosztó tervét, majd a teljes tervdokumentációt pontos mennyiségekkel. Mindez a vállalatirányítási appban, a projekthez mentve.
+Teszt: `for f in tests/*.test.js; do node "$f" || exit 1; done` (élesítés előtt egyszer, a GitHub futtatja; lásd CLAUDE.md, „Kevés teszt”)
+Gyors teszt: `node tests/core.test.js` és `node tests/home.test.js` (párhuzamosan), képernyőteszt név szerint: `node tests/home-screen.test.js <névrészlet>`
+
+## Ami már megvan, ne írd újra
+
+- Körök, csövezés, vezetékezés: `ET.autoHome`, `ET.circuitGroups`
+- FI-elosztás és szekrény: `ET.fiPlan`, `ET.buildCabinet`
+- Cső- és vezetékhossz: `ET.homeMeasure`, `ET.homeBom`
+- Anyagjegyzék: `ET.bom`. Kötés: `ET.connect`, `ET.wiringList`. Egyvonalas rajz: `ET.oneLine`. Dokumentáció: `docView` (`js/app.js`)
+- Átadás az árajánlatba: `tervezo/ajanlatba.py` a vállalatirányítási appban
+
+## Szilveszter döntései (2026-12-28)
+
+- A szekrényt ÉS a belső bekötést is a program készíti el, javaslatként. Átnézem, egy gombbal elfogadom, egy lépésben visszavonható, utána mindent átírhatok. Ez felülírja a korábbi „vezetéket nem köt” szabályt, de csak ennél a javaslatnál.
+- Ha az alaprajz később változik, a program megmutatja, mi változna az elosztóban (új, törölt, módosult), és csak az elfogadásom után írja át. Amit kézzel módosítottam vagy kötöttem be, ahhoz nem nyúl; ütközésnél szól.
+
+## Kérdések (2026-12-28-án feltéve; válasz nélkül a 2. és a 4. feladat nem indulhat)
+
+1. A szekrényen belüli vezetékek keresztmetszete
+2. Hány kör lehet egy FI alatt (most 6), és mi menjen külön FI-re
+3. Főkapcsoló mindig kerüljön-e be (hány amperes, hol)
+4. Milyen szerelvénydobozt és keretet számoljon a dugaljakhoz
+5. Dobozonként és a szekrénynél mennyi vezetékráhagyás legyen (a 20% mellett)
+
+Válaszok: még nincsenek.
+
+## Feladatok
+
+- [ ] 1. „Elosztó elkészítése” gomb a lakás vezetékezése után. Egy átnézőlapon mutatja a köröket, kismegszakítókat, FI-ket, a levezetőt és a szekrény méretét. Ha egy kiállásnak nincs köre, vagy nem ér el az elosztóig, megmondja, melyik az, és odaugrik.
+  - Kész, ha: a berendezett 4 szobás háznál az `ET.autoHome` után a gomb látszik, az átnézőlap számai egyeznek az elfogadás utáni szekrénnyel, az elfogadás egy lépésben visszavonható; kör nélküli és el nem ért kiállásnál a lap névvel felsorolja, és koppintásra a rajzon odaugrik
+- [ ] 2. Belső bekötés javaslata: betáp, kapcsok, főkapcsoló és levezető (ha van), FI-k, kismegszakítók, N- és PE-sínek. Egy- és háromfázisú betápnál, PEN és N + PE módban is. Külön, képernyő nélkül tesztelhető függvény legyen, és az `ET.connect` szabályain menjen át.
+  - Kész, ha: elfogadás után az egyvonalas rajzon nincs bekötetlen készülék, és a kötési lista teljes
+- [ ] 3. Változáskövetés az alaprajz és az elosztó között a fenti döntés szerint. Minden körnél látszik, melyik kismegszakító és melyik kiállások tartoznak össze, mindkét irányból koppintva.
+  - Kész, ha: elfogadott elosztó után új, törölt és módosult kiállásnál a lap mindhármat külön sorolja, elfogadásig a szekrény nem változik; kézzel átírt vagy bekötött készülék érintetlen marad, és az ütközés látszik
+- [ ] 4. Teljes anyagjegyzék: a mostani tételek mellé a dugalj, kapcsoló, lámpahely, gépkiállás, kötődoboz és szerelvénydoboz, darabszámmal. Vezeték keresztmetszet és szín/szerep szerint (fázis, nulla, föld, kapcsolt, váltószál). Semmi nem számolódhat kétszer.
+  - Kész, ha: a darabszámok egyeznek az alaprajzzal, a szerep szerinti hosszak összege az `ET.homeMeasure` hosszával
+- [ ] 5. Teljes tervdokumentáció egy nyomtatható PDF-ben:
+  1. fedlap: cég, ügyfél, cím, dátum
+  2. alaprajz a kiállásokkal és körszámokkal
+  3. nyomvonalrajz csőméretekkel és jelmagyarázattal
+  4. körök táblázata: kismegszakító, FI, fázis, keresztmetszet, hossz, feszültségesés
+  5. egyvonalas rajz
+  6. szekrényrajz
+  7. kötési lista
+  8. anyagjegyzék: cső, vezeték, készülékek, szerelvények
+  9. ellenőrzés és nyitott hiányok
+  - Minden rész ki-be kapcsolható. A4-en és fekete-fehérben is olvasható. Lakás nélküli tervnél a mostani dokumentáció marad.
+- [ ] 6. Vállalatirányítási app: új változat átvétele a `tervezo_atvetel` paranccsal, külön ágon. A projekt oldaláról megnyílik a terv és a dokumentáció, az ügyfél és a cím magától bekerül. Az új tételek átmennek az árajánlatba, párosítással. Az ár bruttó és alanyi adómentes. Párosítás vagy ár nélküli tételt jelezzen, árat ne találjon ki.
+- [ ] 7. Végső próba a teljes láncon: alaprajz → elosztó → bekötés → dokumentáció → árajánlat. Egy- és háromfázisú házzal, iPad (1180×820) és telefon (390×844) méretben, térerő nélkül is.
+
+## Ellenőrző példa
+
+A beépített berendezett 4 szobás ház (`ET.HOUSES[0].full()`) legyen állandó teszt. A lánc végén:
+- minden kiállásnak van köre, minden körnek pontosan egy kismegszakítója
+- az anyagjegyzék kismegszakító- és FI-darabszáma egyezik a szekrénnyel
+- a dugaljak, kapcsolók és dobozok száma egyezik az alaprajzzal
+- a cső és a vezeték hossza egyezik az `ET.homeMeasure` eredményével
+- nincs bekötetlen készülék
+
+## Szabályok
+
+- Szakmai értéket ne találj ki. Ha hiányzik, kérdezz, és addig a tőle nem függő feladattal haladj.
+- A program javaslatot ad, a szakmai ellenőrzés Szilveszteré. Ez a dokumentációban is szerepeljen.
+- Bővíts, ne írj újra. A régi tervek nyíljanak meg, a meglévő tesztek maradjanak zöldek, tesztet ne gyengíts.
+- A main ágra ne ments, és ne élesíts az engedélye nélkül. A végén próbaverziót kér.
+- Szilveszterrel magyarul, röviden beszélj.
+- Az első indítás legfeljebb 3 kör.
