@@ -303,7 +303,7 @@
       html += '<g class="mark' + (m.on ? ' on' : '') + '" transform="translate(' + x + ' ' + y + ')"><circle r="9"/><text>?</text></g>';
     });
 
-    var spots = fitSpots(sc, c, S); spots.forEach(function (r) {
+    var spots = fitSpots(HA.hides() ? Object.assign({}, sc, { fits: (sc.fits || []).filter(function (q) { return q.f.kind !== 'doboz'; }) }) : sc, c, S); spots.forEach(function (r) {
       var look = HC.fitLook(r.q.f) || {}; taken.push(r.b); if (r.off) taken.push([Math.min(r.x, r.cx) - 1, Math.min(r.y, r.cy) - 1, Math.max(r.x, r.cx) + 1, Math.max(r.y, r.cy) + 1]);
       html += (r.q.on ? '<circle class="hf-ring" cx="' + r.cx.toFixed(1) + '" cy="' + r.cy.toFixed(1) + '" r="' + (17 * r.z).toFixed(1) + '"/>' : '') + fitSVG(r.q.f, r.x, r.y, r.q.p.n, r.z, r.off, (r.q.p.wall ? '' : 'hf-top ') + (r.q.on ? 'on ' : '') + (r.q.bad ? 'bad ' : '') + (r.q.on ? '' : look.cls || ''), look.style);
     });

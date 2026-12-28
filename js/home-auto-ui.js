@@ -52,13 +52,13 @@
   }
   function perView(k, s) {
     var l = perRoom(k); if (!l.length) return '';
-    return '<button type="button" class="ha-more" data-act="haper" data-key="act:haper" aria-expanded="' + !!s.per + '"><span><b>Dobozok száma szobánként</b><small>' + esc(l.map(function (x) { return x.name + ' ' + x.n; }).join(', ')) + '</small></span>' + ui.ic('right', 'sm') + '</button>' + (s.per ? '<div class="ha-per">' + l.map(function (x) {
+    return '<button type="button" class="ha-more" data-act="haper" data-key="act:haper" aria-expanded="' + !!s.per + '"><span><b>Dobozok száma szobánként</b><small>' + esc(l.map(function (x) { return x.name + ': ' + x.n; }).join(', ')) + '</small></span>' + ui.ic('right', 'sm') + '</button>' + (s.per ? '<div class="ha-per">' + l.map(function (x) {
       function b(v, t, off) { return '<button type="button" data-act="hacount" data-id="' + esc(x.id) + '" data-v="' + v + '" data-key="hacount:' + esc(x.id) + ':' + t + '" aria-label="' + esc(x.name) + ': ' + (t === '+' ? 'eggyel több' : 'eggyel kevesebb') + ' doboz"' + (off ? ' disabled' : '') + '>' + t + '</button>'; }
       return H.row(x.name, '<div class="ha-step">' + b(x.n - 1, '−', x.n < 2) + '<output>' + x.n + '</output>' + b(x.n + 1, '+', x.n >= x.max || count[x.id] > x.n) + '</div>', { sub: count[x.id] ? 'te állítottad' : '' });
     }).join('') + '</div>' : '');
   }
 
-  // Újrahúzásnál a régi csövek az előnézet alatt nem látszanak
+  // Újrahúzásnál a régi csövek és kötődobozok az előnézet alatt nem látszanak
   function hides() { return open() && redo; }
 
   // A 3D kép előnézete: a kiegészített terv a köreivel, vagy null
