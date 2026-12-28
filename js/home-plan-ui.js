@@ -22,7 +22,7 @@
     return '<button type="button" class="ps-pill" data-act="psopen" data-key="act:psopen" aria-label="A tervezés lépései: ' + (x ? l.indexOf(x) + 1 + '. ' + NAMES[x.id] : 'mind kész') + '"><b>' + (x ? l.indexOf(x) + 1 + '/4' : ui.ic('check', 'sm')) + '</b><span>' + (x ? NAMES[x.id] : 'Mind kész') + '</span></button>';
   }
   function text(x) {
-    if (x.id === 'kiallas') return !x.fits ? 'Tedd le a dugaljakat, kapcsolókat, lámpákat és kiállásokat.' : x.fits + ' szerelvény, ' + (x.off ? x.off + ' még kör nélkül.' : 'mindnek van köre.') + (x.board ? '' : ' Az elosztó még nincs a rajzon.');
+    if (x.id === 'kiallas') return !x.fits ? 'Tedd le a dugaljakat, kapcsolókat, lámpákat és gépeket.' : x.fits + ' szerelvény, ' + (x.off ? x.off + ' még kör nélkül.' : 'mindnek van köre.') + (x.board ? '' : ' Az elosztó még nincs a rajzon.');
     if (x.id === 'cso') return !x.pipes ? 'Csövezd be az egész lakást. Vezetéket itt még nem kell megadni.' : x.pipes + ' cső, ' + (x.far.length ? x.far.length + ' szerelvényhez még nem ér el.' : 'minden szerelvényhez elér.');
     if (x.id === 'vezetek') return (x.bare.length ? x.bare.length + ' csőben még nincs vezeték. A körökből kiszámolom, te csak javítasz rajta.' : x.done ? 'Minden csőben van vezeték.' : x.changed.length ? '' : 'A csövek és a körök után jön.') + (x.changed.length ? ' ' + x.changed.length + ' csőnél azóta változtak a körök.' : '') + (x.boxes.length ? ' ' + x.boxes.length + ' kötődobozban van még szabad ér.' : '');
     return !x.circuits ? 'A körökből áll össze.' : x.circuits + ' kör, ' + x.fis + ' FI-relé.' + (x.open ? ' ' + x.open + ' körnél még nem dőlt el, melyik FI alá kerül.' : ' Minden körnek megvan a helye.');
@@ -53,16 +53,16 @@
     return '<label class="hv ps-sel"><select data-key="' + esc(key) + '" aria-label="' + esc(name) + '">' + options.map(function (x) { return '<option value="' + esc(x.v) + '"' + (x.v === value ? ' selected' : '') + '>' + esc(x.t) + '</option>'; }).join('') + '</select></label>';
   }
   function ringsView(p, s) {
-    var R = HC.calc(p), g = ET.circuitGroups(p, R), to = ET.circuitChoice(g, s.pick), d = ui.settings().circuitDefaults, fresh = g.filter(function (x) { return to[x.key] === 'uj'; }), used = g.filter(function (x) { return to[x.key]; }).length, dry;
+    var R = HC.calc(p), g = ET.circuitGroups(p, R), to = ET.circuitChoice(g, s.pick), fresh = g.filter(function (x) { return to[x.key] === 'uj'; }), used = g.filter(function (x) { return to[x.key]; }).length, dry;
     if (!g.length) return { head: H.head('Körök javaslata', ''), body: '<p class="none">Minden szerelvénynek van köre.</p>', foot: '<div class="hs-foot">' + btn('psopen', 'Vissza a lépésekhez', { main: true }) + '</div>' };
     dry = ET.addCircuits(ET.util.clone(p), g, s.pick, ui.settings());
     return {
       head: H.head('Körök javaslata', ''),
       body: '<p class="ps-sum" role="status"><b>' + fresh.length + ' új kör</b> ' + (fresh.length ? 'A kismegszakítóik a szekrénybe kerülnek.' : '') + '</p>' + grown(dry, fresh.length) + g.map(function (x) {
-        var c = d[x.ctype] || {}, what = x.fits.length > 1 ? x.fits.length + ' ' + (x.sort === 'dugalj' ? 'dugalj' : 'lámpa, kapcsoló') : ET.fittingName(ET.fittingById(p.home, x.fits[0]));
-        return H.row(x.name || what, select('room:ps:ring:' + x.key, (x.name || what) + ' köre', to[x.key], [{ v: 'uj', t: 'Új kör' + (c.char ? ', ' + c.char + c.In : '') }].concat(
+        var c = ET.hintCircuit(ET.newDevice('mcb', ui.settings(), p.meta.supply), x, ui.settings()), what = x.fits.length > 1 ? x.fits.length + ' ' + (x.sort === 'dugalj' ? 'dugalj' : 'lámpa, kapcsoló') : ET.fittingName(ET.fittingById(p.home, x.fits[0]));
+        return H.row(x.name || what, select('room:ps:ring:' + x.key, (x.name || what) + ' köre', to[x.key], [{ v: 'uj', t: 'Új kör, ' + c.params.char + c.params.In + ', ' + (ET.is3P(c) ? 5 : 3) + '×' + ET.csText(c.circuit.cs) }].concat(
           fresh.filter(function (y) { return y !== x; }).map(function (y) { return { v: '>' + y.key, t: 'Együtt: ' + y.name }; }), R.list.map(function (y) { return { v: y.id, t: y.no + '. ' + (y.name || ET.CIRCUIT_TYPES[y.dev.circuit.ctype].name) }; }), [{ v: '', t: 'Most kihagyom' }])), { sub: H.label(p, H.find(p, x.room)) + ' · ' + what, cls: 'hsel ps-row' });
-      }).join('') + '<p class="note">Szobánként egy világítási és egy dugaljkört javaslok, a kiállásoknak külön-külön. A kismegszakító és a keresztmetszet a Beállításokból jön, körönként átírható.</p>',
+      }).join('') + '<p class="note">Szobánként egy világítási és egy dugaljkört javaslok, a gépeknek és kiállásoknak külön-külön. A kismegszakító és a keresztmetszet a Beállításokból jön, körönként átírható.</p>',
       foot: '<div class="hs-foot">' + btn('psringsok', fresh.length ? 'Jóváhagyás, ' + fresh.length + ' új kör' : 'Jóváhagyás', { main: true, off: !used || !dry.ok }) + '</div>'
     };
   }
