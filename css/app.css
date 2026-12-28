@@ -966,4 +966,5 @@ body.wiring > #toast { bottom: auto; top: calc(64px + env(safe-area-inset-top));
 .todo-row { display: flex; align-items: center; gap: 6px; } .todo-row .op-row { flex: 1; min-width: 0; } .todo-row .btn { flex-shrink: 0; min-width: 44px; min-height: 44px; padding: 0 10px; font-size: 14px; }
 .hw-tip:has(.btn + .btn) { flex-wrap: wrap; } .hw-tip:has(.btn + .btn) > :first-child { flex: 1 1 100%; } .hw-tip .btn + .btn { margin-left: 0; }
 
-.h3-new.h3-shell p { flex: 1 1 120px; }
+.h3-new:is(.h3-shell, .h3-line) p { flex: 1 1 120px; }
+.h3-ink .h3-trail { fill: none; stroke: var(--accent); stroke-width: 4px; stroke-linecap: round; stroke-linejoin: round; opacity: .8; } .h3-ink .h3-knobs { fill: var(--surface); stroke: var(--accent); stroke-width: 3px; }

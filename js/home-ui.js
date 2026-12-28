@@ -2680,6 +2680,7 @@
       case 'hplift': rise = { ref: v, mm: null }; ui.render(); break;
       case 'hplevel': setLevel(s, { height: Number(el.getAttribute('data-mm')) }); break;
       case 'hpbase': setLevel(s, { below: ET.pipeBelow(p.home) }); break;
+      case 'hppath': root.Home3DEdit.draw(true, s.pipe); break; // az útja tollal újra végighúzható
       case 'hponto': res = pipeCommit(function (p) { return ET.pipeOnto(p.home, s.pipe, el.getAttribute('data-on'), { straight: floor() === 'egyenes' }); }); if (!res.ok) ui.toast(res.text); s.pt = null; s.mark = null; ui.render(); break;
       case 'hpother': c = ET.pipeOther(p.home, s.pipe); if (c) { pipeCommit(function (p) { return ET.turnPipe(p.home, s.pipe, c); }); s.pt = null; s.mark = null; ui.render(); } break;
       case 'hpdel': c = ET.pipeName(p.home, pipeById(s.pipe)); s.bad = {}; ui.commitOp(function (p) { return { ok: ET.removePipe(p.home, s.pipe) }; }); ui.closeSheet(); ui.toast('Cső törölve (' + c + '). Visszavonható.'); break;
@@ -2739,7 +2740,7 @@
       i = WAYS.map(String).indexOf(o.hinge + ',' + o.swing); next = WAYS[(i + 1) % WAYS.length];
       if (o.type === 'ajto') list.push(B('opswing', i < 0 ? swingPic(next[0], next[1]) : swingPic(o.hinge, o.swing), 'Nyitásirány', ' data-h="' + next[0] + '" data-s="' + next[1] + '" aria-label="Nyitásirány váltása"')); list.push(del('opdel'));
     } else if (s.kind === 'fitting' && (f = ET.fittingById(p.home, s.ft))) { if (!ET.FITTINGS[f.kind].single) list.push(B('ftcopy', ui.ic('copy', 'sm'), 'Másolás')); list.push(del('ftdel')); }
-    else if (s.kind === 'pipe') list = (view === '3d' && ET.pipeOther(p.home, s.pipe) ? [B('hpother', ui.ic('swap', 'sm'), 'Másik út')] : []).concat(view === '3d' ? ontoButtons(p, s.pipe, B) : [], del('hpdel'));
+    else if (s.kind === 'pipe') list = (view === '3d' && root.Home3DEdit ? [B('hppath', '', 'Új út')] : []).concat(view === '3d' && ET.pipeOther(p.home, s.pipe) ? [B('hpother', ui.ic('swap', 'sm'), 'Másik út')] : []).concat(view === '3d' ? ontoButtons(p, s.pipe, B) : [], del('hpdel'));
     if (list.length && !ui.sheet()) list.unshift(B('info', ui.ic('edit', 'sm'), 'Adatok')); return list.join('');
   }
   // A kijelölt cső másik felületre: csak azok a gombok, ahová tényleg átvihető (ET.pipeOnto)
