@@ -575,6 +575,9 @@
     for (k in B) if (!A[k]) out.parts = out.parts.concat(B[k]);
     return out;
   };
+  /* A képre: az ajtólapból csak a padlón fekvő csík marad, hogy látszódjon, merre nyílik, de ne takarjon falat, csövet (Szilveszter, 2026-12-28: „az ajtó útba van”); a modell többi része ugyanaz */
+  ET.home3dOpenDoors = function (m) { m.parts = m.parts.filter(function (p) { return p.kind !== 'kilincs'; }).map(function (p) { return p.kind === 'lap' && p.z1 > p.z0 + LEAF ? Object.assign({}, p, { z1: p.z0 + LEAF }) : p; }); return m; };
+  var LEAF = 40; // a padlón maradó csík magassága, mm; csak rajzi
   ET.home3dMove = function (base, home, what) {
     var kind = what && what.kind, id = what && what.id, m;
     if (kind === 'cso') return addPipes(Object.assign({}, base), pipeSet(home, base.only, base.tubes, base.lay));
@@ -1099,7 +1102,7 @@
       }).join('');
     }
     function build(keep) { // keep: a kamera a helyén marad
-      if (!keep && (live || next)) broken = true; live = next = null; flow = ET.pipeFlow(home); if (way && !flow.from[way]) way = null; path = way ? ET.pipeTrail(home, way, flow) : null; lines = byLine(o.look); mains(); tell(); model = ET.home3dHome(home, only); if (!keep) B = model.box; if (eng) eng.load(model, colorsOf(o.host, dark.matches ? DARK : LIGHT, home, lookNow()));
+      if (!keep && (live || next)) broken = true; live = next = null; flow = ET.pipeFlow(home); if (way && !flow.from[way]) way = null; path = way ? ET.pipeTrail(home, way, flow) : null; lines = byLine(o.look); mains(); tell(); model = ET.home3dOpenDoors(ET.home3dHome(home, only)); if (!keep) B = model.box; if (eng) eng.load(model, colorsOf(o.host, dark.matches ? DARK : LIGHT, home, lookNow()));
       listIssues();
       names.innerHTML = model.rooms.map(function (r) { return '<span class="nm" data-id="' + esc(r.id) + '"><b>' + esc(r.name || 'Névtelen szoba') + '</b>' + (r.temp ? '<i>belmagasság ?</i>' : '') + '</span>'; }).join('') + model.openings.map(function (x) { return x.temp ? '<span class="q" data-id="' + esc(x.id) + '">?</span>' : ''; }).join('');
       // a csövek mérete és köreik száma; amelyiknek most nincs látható része, annak rejtve, mert húzás közben megjelenhet
@@ -1110,7 +1113,7 @@
         l.forEach(function (x) { e.appendChild(chip(x.text, x.c && '--hc-' + x.c.color)); });
       });
       // a szerelvények mellett a körük száma, mint az alaprajzon
-      if (look) (home.fittings || []).forEach(function (f) { var k = (!only || f.room === only) && look.fit(f.id); if (!k || !k.mark) return; var e = add('h3-kor', f.id); e.appendChild(chip(k.mark, k.color)).className += (k.color ? '' : ' hc-off') + (k.far ? ' hc-far' : ''); e.fit = f.id; e.up = 15; });
+      if (look) (home.fittings || []).forEach(function (f) { var k = (!only || f.room === only) && look.fit(f.id); if (!k || !k.mark) return; var e = add('h3-kor', f.id); e.appendChild(chip(k.mark, k.color)).className += (k.color ? '' : ' hc-off') + (k.far ? ' hc-far' : '') + (k.state ? ' ' + k.state : ''); e.fit = f.id; e.up = 15; });
       if (!only && flow.mains.length) { var bd = add('h3-board', ET.boardOf(home).id); bd.textContent = 'Elosztó'; bd.fit = ET.boardOf(home).id; bd.up = 20; }
       spots(model);
       cv.setAttribute('aria-label', '3D rajz: ' + (only ? model.rooms.map(function (r) { return r.name || 'Névtelen szoba'; }).join('') : model.rooms.length + ' szoba') + ', ' + model.openings.length + ' nyílás' + (model.fittings.length ? ', ' + model.fittings.length + ' szerelvény' : '') + (model.pipes.length ? ', ' + model.pipes.map(function (g) { return g.pipe; }).filter(function (id, i, l) { return l.indexOf(id) === i; }).length + ' cső' : ''));
@@ -1158,7 +1161,7 @@
     // ---- Mozgatás húzás közben ---- (a hívások leírása a fájl elején)
     function moveTo(h, what) { if (!eng || eng.lost() || broken || !off.hidden) return false; next = { home: h, what: what }; ask(); return true; }
     function still() { var had = live; next = live = null; if (had && eng && !eng.lost()) { eng.settle(); spots(model); ask(); } }
-    function advance() { var m = ET.home3dMove(model, next.home, next.what); live = { home: next.home, what: next.what, model: m }; next = null; eng.move(m, ET.home3dChange(model, m)); spots(m); }
+    function advance() { var m = ET.home3dMove(model, next.home, next.what); if (next.what.kind !== 'szerelveny' && next.what.kind !== 'cso') ET.home3dOpenDoors(m); live = { home: next.home, what: next.what, model: m }; next = null; eng.move(m, ET.home3dChange(model, m)); spots(m); }
     function drop() {
       var last = next || live, ok = !!last && !broken && !!eng && !eng.lost(); broken = false; if (!ok) { still(); return false; }
       home = last.home; was = JSON.stringify(home); build(true); ask(); return true;
@@ -1236,7 +1239,7 @@
     function frame() {
       if (!eng || eng.lost()) { raf = 0; return; } var w = cv.clientWidth, h = cv.clientHeight, k = Math.min(2, window.devicePixelRatio || 1); if (!w || !h) { raf = 0; return; }
       var t0 = performance.now(); raf = 0; if (anim) glide(performance.now()); if (o.edit) o.edit.frame(); if (next) advance(); var shown = live ? live.model : model, v = camera(w, h); now = { yaw: yaw, pit: pit, zoom: zm, pan: pan.slice(), only: only, way: way, model: shown, moving: !!live, camera: v, hidden: o.hidden || {}, spot: function (x, y, z) { return ET.home3dSpot(v, [x, y, z]); } };
-      eng.draw(Object.assign({}, v, { w: Math.round(w * k), h: Math.round(h * k), px: k, wide: ET.tubeScale(v), cores: !!only || zm >= NEARER || (home.pipes || []).length <= MANY, ghost: XRAY.wall, hidden: o.hidden })); place(v, w, h); var pn = q('.h3-pen'); if (pn) { var dr = !!o.edit && o.edit.draw(); pn.hidden = dr || !o.edit || !(home.fittings || []).length; q('.h3-pull').hidden = pn.hidden || !(home.pipes || []).length; q('.h3-add').hidden = q('.h3-walls').hidden = dr || !o.edit; if (q('.h3-auto')) q('.h3-auto').hidden = dr; q('.h3-mains').classList.toggle('h3-gone', dr); say.classList.toggle('h3-gone', dr); } var fb = q('[data-h3="front"]'), ft = facing() ? 'Másik fal' : 'Szemből'; if (fb.textContent !== ft) fb.textContent = ft; if (o.edit) o.edit.paint(now, Object.keys(ps).length > 0); stat.ms = performance.now() - t0; if (meter) meter.add(t0, stat.ms);
+      eng.draw(Object.assign({}, v, { w: Math.round(w * k), h: Math.round(h * k), px: k, wide: ET.tubeScale(v), cores: !!only || zm >= NEARER || (home.pipes || []).length <= MANY, ghost: XRAY.wall, hidden: o.hidden })); place(v, w, h); var pn = q('.h3-pen'); if (pn) { var dr = !!o.edit && o.edit.draw(); if (box.classList.contains('h3-work') !== dr) { box.classList.toggle('h3-work', dr); ask(); } pn.hidden = dr || !o.edit || !(home.fittings || []).length; q('.h3-pull').hidden = pn.hidden || !(home.pipes || []).length; q('.h3-add').hidden = q('.h3-walls').hidden = dr || !o.edit; if (q('.h3-auto')) q('.h3-auto').hidden = dr; q('.h3-mains').classList.toggle('h3-gone', dr); say.classList.toggle('h3-gone', dr); } var fb = q('[data-h3="front"]'), ft = facing() ? 'Másik fal' : 'Szemből'; if (fb.textContent !== ft) fb.textContent = ft; if (o.edit) o.edit.paint(now, Object.keys(ps).length > 0); stat.ms = performance.now() - t0; if (meter) meter.add(t0, stat.ms);
     }
     function clampPan() { var X = (B.x1 - B.x0) / 2, Y = (B.y1 - B.y0) / 2; X = Math.max(X, slack[0]); Y = Math.max(Y, slack[1]); pan = [Math.max(-X, Math.min(X, pan[0])), Math.max(-Y, Math.min(Y, pan[1]))]; }
     // Eltolás a padló síkjában, dx, dy képernyőpont
