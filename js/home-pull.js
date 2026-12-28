@@ -194,10 +194,11 @@
     a = out.legs.map(function (g) {
       var l = pulls(home).filter(function (u) { var fwd = u.a === g.a && u.b === g.b; return u.circuit === circuit && (fwd || u.a === g.b && u.b === g.a) && u.pipes.join() === (fwd ? g.pipes : g.pipes.slice().reverse()).join(); }), more;
       if (!g.kinds || !l.length) return l.filter(function (u) { return !u.kinds; })[0]; more = Object.assign({}, home, { pulls: pulls(home).concat({ id: '', a: g.a, b: g.b, circuit: circuit, pipes: g.pipes, kinds: g.kinds }) });
-      return JSON.stringify(ET.pullNeeds(Object.assign({}, p, { home: more }))) === JSON.stringify(ET.pullNeeds(p)) ? l[0] : undefined;
+      return canon(ET.pullNeeds(Object.assign({}, p, { home: more }))) === canon(ET.pullNeeds(p)) ? l[0] : undefined;
     });
     if (a.every(Boolean)) return { text: 'Itt már megy ez a vezeték.', same: a.map(function (u) { return u.id; }) }; out.legs = out.legs.filter(function (g, i) { return !a[i]; }); return out;
   }
+  function canon(need) { return JSON.stringify(Object.keys(need).sort().map(function (id) { return [id, Object.keys(need[id]).sort().map(function (k) { return [k, need[id][k]]; })]; })); }
   // Ugyanez végrehajtva: { ok, made: [az új húzások], circuit }, vagy { ok: false, … a pullPlan válasza }, ilyenkor semmi nem változott. A kör nélküli végpontok megkapják a kört, a kapcsoló és a lámpa összepárosodik
   ET.pullWire = function (p, stops, circuit, kinds) {
     var q = ET.pullPlan(p, stops, circuit, kinds), home = p.home; if (q.text) return Object.assign({ ok: false }, q);
@@ -206,6 +207,56 @@
     q.pairs.forEach(function (l) { var x = fit(home, l[0]), y = fit(home, l[1]); ET.setPair(home, l, x.pair || y.pair || ET.nextPair(home)); });
     q.made = q.legs.map(function (g) { var u = { id: ET.util.uid(), a: g.a, b: g.b, circuit: q.circuit, pipes: g.pipes }; if (g.kinds) u.kinds = g.kinds; home.pulls = pulls(home).concat(u); return u.id; }); ET.keepPulls(p); return Object.assign({ ok: true }, q);
   };
+  /* Egy szerelvény teljes bekötése egy koppintásra (Szilveszter, 2026-12-28: a kézi vezetékezés erenként, szakaszonként „borzalom”): az elosztótól minden ér, ami hozzá kell, a meglévő csövekben.
+     Lámpánál és kapcsolónál az egész pár: a fázis a kapcsolóig, onnan a kapcsolt fázis a lámpáig, a nulla és a föld a lámpáig; váltóknál köztük a játszószál. Ami már be van húzva, az marad, csak a hiányzó kerül be.
+     circuit: a felhasználó választása, ha a szerelvénynek még nincs köre; mate: az a kapcsoló vagy lámpa, amelyikkel össze kell párosítani; mindkettő elhagyható.
+     → { ok, made: [új húzások], circuit, fits: [a bekötött szerelvények] }, vagy { ok: false, text, ask: 'kor' | 'par', gap: [két szerelvény], same: már minden bent van }; ilyenkor a terv nem változott */
+  ET.wireFit = function (p, id, circuit, mate) {
+    var was = JSON.stringify(p.home), q = wireFit(p, id, circuit, mate); if (!q.ok) p.home = JSON.parse(was); return q;
+  };
+  function wireFit(p, id, circuit, mate) {
+    var home = p.home, f = fit(home, id), g = mate && fit(home, mate), board = ET.boardOf(home), l, sw, lamps, rings, calls = [], row, res, out = { ok: true, made: [], fits: [] }, n; if (!f || !ET.needsCircuit(f)) return { ok: false, text: 'Ehhez nem kell vezeték.' };
+    if (!board) return { ok: false, text: 'Előbb tedd le az elosztót.' };
+    if (g && ET.pairable(f) && ET.pairable(g) && !(f.pair && f.pair === g.pair)) { if (f.pair && g.pair) return { ok: false, text: ET.fittingName(f) + ' (' + ET.pairLetter(f.pair) + ') és ' + ET.fittingName(g) + ' (' + ET.pairLetter(g.pair) + ') nem egy párban van. Előbb javítsd a párosítást a lapjukon.' }; ET.setPair(home, [f.id, g.id], f.pair || g.pair || ET.nextPair(home)); }
+    l = mates(f); if (ET.pairable(f) && !l.some(function (x) { return ET.isSwitch(x) !== ET.isSwitch(f); })) { // még nincs meg a párja
+      n = ET.fittings(home).filter(function (x) { return ET.pairable(x) && ET.isSwitch(x) !== ET.isSwitch(f) && !x.pair; }); g = n.filter(function (x) { return x.room === f.room; });
+      if (g.length === 1 && !f.pair && ET.fittings(home).filter(function (x) { return x.room === f.room && ET.pairable(x) && !x.pair && ET.isSwitch(x) === ET.isSwitch(f); }).length === 1) { ET.setPair(home, [f.id, g[0].id], ET.nextPair(home)); l = mates(f); }
+      else if (n.length || ET.isSwitch(f)) return { ok: false, ask: 'par', text: ET.isSwitch(f) ? 'Melyik lámpát kapcsolja? Koppints a lámpára.' : 'Melyik kapcsoló kapcsolja? Koppints a kapcsolóra.' };
+    }
+    rings = l.map(function (x) { return devOf(p, x.circuit) ? x.circuit : null; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+    if (rings.length > 1) return { ok: false, text: 'A kapcsoló és a lámpa nem egy körön van: ' + rings.map(function (x) { return devOf(p, x).no + '. és '; }).join('').slice(0, -4) + ' kör. Előbb tedd őket egy körre a lapjukon.' };
+    circuit = rings[0] || circuit || ET.likelyRing(p, id); if (!circuit) return { ok: false, ask: 'kor', text: 'Melyik kör vezetéke?' };
+    sw = l.filter(ET.isSwitch); lamps = l.filter(function (x) { return !ET.isSwitch(x); });
+    if (!ET.pairable(f) || !sw.length) calls.push([board, f, ['L', 'N', 'PE']]);
+    else {
+      row = sw.some(turn) ? rowOf(home, sw.filter(turn)[0], reach(home, board.id)) : [];
+      if (row.length) { calls.push([board, row[0], ['L']]); row.slice(1).forEach(function (x, i) { calls.push([row[i], x, ['J']]); }); lamps.slice(0, 1).forEach(function (x) { calls.push([row[row.length - 1], x, ['K']]); }); }
+      sw.forEach(function (x) { if (turn(x)) return; calls.push([board, x, ['L']]); lamps.slice(0, 1).forEach(function (y) { calls.push([x, y, ['K']]); }); });
+      lamps.forEach(function (x, i) { calls.push([board, x, ['N', 'PE']]); if (i) calls.push([lamps[0], x, ['K']]); });
+    }
+    calls.some(function (c) {
+      var need = canon(ET.pullNeeds(p)); res = ET.pullWire(p, [c[0].id, c[1].id], circuit, c[2]); if (res.ok && canon(ET.pullNeeds(p)) === need) home.pulls = pulls(home).filter(function (u) { return res.made.indexOf(u.id) < 0; }); else if (res.ok) out.made = out.made.concat(res.made); /* szakaszonként már bent volt */ return !res.ok && !res.same;
+    }); if (!res.ok && !res.same) return res;
+    out.circuit = circuit; out.fits = l.map(function (x) { return x.id; }); if (!out.made.length) return { ok: false, same: true, text: 'Ez már be van kötve.', circuit: circuit, fits: out.fits }; return out;
+    function mates(x) { return x.pair && ET.pairable(x) ? ET.fittings(home).filter(function (y) { return ET.pairable(y) && y.pair === x.pair; }) : [x]; }
+  }
+  // Szobánként egy világítás- és egy dugaljkör az alap: ha a szoba ugyanilyen szerelvényeinek egyetlen köre van, az a valószínű; különben null, és kérdezni kell
+  ET.likelyRing = function (p, id) {
+    var home = p.home, f = fit(home, id), out = []; function sort(x) { return ET.pairable(x) ? 'vil' : x.kind; } if (!f || sort(f) !== 'vil' && sort(f) !== 'dugalj') return null;
+    ET.fittings(home).forEach(function (x) { if (x.room === f.room && ET.needsCircuit(x) && sort(x) === sort(f) && devOf(p, x.circuit) && out.indexOf(x.circuit) < 0) out.push(x.circuit); }); return out.length === 1 ? out[0] : null;
+  };
+  /* Honnan indul a következő cső (Szilveszter, 2026-12-28: ne kelljen minden csőnél visszamenni a dobozra). hub: az a doboz vagy elosztó, amelyikből épp dolgozik.
+     ET.nextStart: a megkoppintott szerelvényhez vezető cső kezdete, vagy null, ha ő maga az új kezdőpont: mert az elosztó, vagy már össze van kötve a hubbal, és a cső csak kört zárna. A kapcsoló alatti dugaljhoz a kapcsolóból megy
+     ET.nextHub: egy kész cső után az új hub: ha dobozba ért, az; különben marad, ahol volt */
+  ET.nextStart = function (home, hub, id) {
+    var f = fit(home, id), h = fit(home, hub), net, sw; if (!f || !h || f === h || f.kind === 'eloszto') return null; net = reach(home, hub); if (net[id] !== undefined) return null;
+    sw = f.on === 'fal' && !ET.isSwitch(f) && f.kind !== 'doboz' && ET.fittings(home).filter(function (x) { return ET.isSwitch(x) && x.wall === f.wall && x.room === f.room && Math.abs(x.at - f.at) <= ET.UNDER_NEAR && net[x.id] !== undefined; })[0]; return sw ? sw.id : hub;
+  };
+  ET.UNDER_NEAR = 150; // ennyire oldalt még a kapcsoló alatti dugalj, mm; rajzi érték, mint a js/home-pair.js-ben
+  ET.nextHub = function (home, hub, a, b) {
+    function base(id) { var f = fit(home, id); return !!f && (f.kind === 'doboz' || f.kind === 'eloszto'); } return fit(home, b).kind === 'doboz' ? b : base(a) ? a : base(hub) ? hub : base(b) ? b : a;
+  };
+
   // Utólag más ér: a kinds üres listája vagy null: amelyik oda kell. A kapcsoló és a lámpa ilyenkor is összepárosodik, ha még egyiknek sincs párja, vagy csak az egyiknek van
   ET.setPullKinds = function (p, id, kinds) {
     var home = p.home, u = ET.pullById(home, id), l = kindsOf(kinds), x, y; if (!u || JSON.stringify(u.kinds || null) === JSON.stringify(l)) return false; if (l) u.kinds = l; else delete u.kinds;

@@ -1889,7 +1889,7 @@
     g.innerHTML = '<path d="' + lines(fine, big) + '"/><path class="big" d="' + lines(big) + '"/>';
   }
   function drawInk(svg, c, S) {
-    var g = svg.querySelector('.hd-ink'); if (!g) return; S = S || sizeOf(svg); c = c || camOf(svg, S); var walls = mode() === 'walls', k = act && act.ink || ghost && ghost.ink || (walls && pen.length ? { path: pen, dots: pen, hits: pen[0].cuts && pen[0].cuts.length && (pen.length < 2 || pen[0].room) ? [pen[0]] : [], outs: [], dims: [], guides: [] } : mode() === 'cso' && laid && !idle() ? laidInk() : null), html = '';
+    var g = svg.querySelector('.hd-ink'); if (!g) return; S = S || sizeOf(svg); c = c || camOf(svg, S); var walls = mode() === 'walls', k = act && act.ink || ghost && ghost.ink || (walls && pen.length ? { path: pen, dots: pen, hits: pen[0].cuts && pen[0].cuts.length && (pen.length < 2 || pen[0].room) ? [pen[0]] : [], outs: [], dims: [], guides: [] } : mode() === 'cso' && laid ? laidInk() : null), html = '';
     svg.parentNode.classList.toggle('hd-busy', !!k); if (!k) { g.innerHTML = ''; return; }
     function X(mm) { return ((mm - c.x) * c.k + S.w / 2).toFixed(1); } function Y(mm) { return ((mm - c.y) * c.k + S.h / 2).toFixed(1); }
     function L(a, b, cls) { return '<line class="' + cls + '" x1="' + X(a.x) + '" y1="' + Y(a.y) + '" x2="' + X(b.x) + '" y2="' + Y(b.y) + '"/>'; }
@@ -2391,12 +2391,12 @@
     return [P.on === 'fal' ? P.room : null, laid.ask].map(function (id) { return id && byId(home.rooms, id); }).filter(function (r) { return r && r.height === null; })[0] || null;
   }
   function laidShape(home, lay, d, to) { return ET.pipeShape(home, { a: d.a, b: to || null, runs: d.runs }, lay); }
-  // Az imént rajzolt cső elkészült: a következő koppintás új cső kezdőpontja, az eszköz bekapcsolva marad
+  /* Az imént rajzolt cső elkészült, az eszköz bekapcsolva marad. laid.a ilyenkor a hub (ET.nextHub): a következő, még be nem csövezett szerelvényre koppintva onnan megy oda a cső; ami már össze van kötve vele, az új kezdőpont */
   function idle() { return !!laid && !!laid.last && !laid.back.length; }
-  function laidInk() { var p = ui.plan(), lay = layout(p); return { outs: [], dims: [], guides: [], pipe: { size: bore, shape: laidShape(p.home, lay, laid), from: ET.pipeSpot(lay, ET.fittingById(p.home, laid.a)) } }; }
+  function laidInk(from) { var p = ui.plan(), lay = layout(p), d = { a: from || laid.a, runs: laid.runs }; return { outs: [], dims: [], guides: [], pipe: { size: bore, shape: laidShape(p.home, lay, d), from: ET.pipeSpot(lay, ET.fittingById(p.home, d.a)) } }; }
   function laidText() {
     var p = ui.plan(), n = count(laid), r = askRoom(); if (r) return '<span class="over">Hiányzik a belmagasság: ' + ui.esc(label(p, r)) + '.</span> Írd be a „?” mezőbe.'; if (n) return '<span>Eddig <b>' + about(laidShape(p.home, layout(p), laid).known) + '</b></span> Következő pont, vagy a végén szerelvény.';
-    return idle() ? '<span>Kész: <b>' + about(laid.len) + '</b></span> Jöhet a következő cső kezdő szerelvénye.' : 'Innen indul: ' + ui.esc(ET.fittingName(ET.fittingById(p.home, laid.a))) + '. Koppints tovább.';
+    return idle() ? '<span>Kész: <b>' + about(laid.len) + '</b></span> Tovább innen: ' + ui.esc(ET.fittingName(ET.fittingById(p.home, laid.a))) + '. Hová menjen a következő?' : 'Innen indul: ' + ui.esc(ET.fittingName(ET.fittingById(p.home, laid.a))) + '. Koppints tovább.';
   }
   // Ami a rajzoláskor derül ki: az első hiba szövege, vagy ''. A félkész végről nem szól
   function wrong(shape) { var e = shape.issues.filter(function (x) { return !QUIET[x.code] && x.code !== 'nulla' && x.level === 'error'; })[0] || shape.issues.filter(function (x) { return x.code === 'magassag'; })[0]; return e ? '<small class="over">' + ui.esc(upper(e.text.split('. ')[0].replace(/\.$/, ''))) + '</small>' : ''; }
@@ -2404,19 +2404,20 @@
   function sayPipe(shape, was, more) { say('<b>' + about(shape.known) + '</b>' + (wrong(shape) || '<small>' + (was === null ? '' : '+' + about(Math.max(0, shape.known - was)) + ' ') + more + '</small>')); }
   function aimOn(a, on, p, near) { return ET.aimPipe(a.base, a.lay, on, p, { snap: snapOn, tol: a.tol, reach: BAND / camOf(a.svg, sizeOf(a.svg)).k, near: near, prefer: near.map(function (q) { return q && q.wall; }) }); }
   function stepPipe(a, p, x, y) {
-    var hit = pickFit(a.svg, x, y), f = hit && hit.q.f, on = surf, way, got, was, d, stops, step; a.start = a.end = a.next = a.stop = null;
-    if (!laid || idle()) {
+    var hit = pickFit(a.svg, x, y), f = hit && hit.q.f, on = surf, way, got, was, d, stops, step, from; a.start = a.end = a.next = a.stop = null;
+    from = f && idle() && ET.nextStart(a.base, laid.a, f.id); // a dobozból tovább, visszalépés nélkül
+    if (!laid || idle() && !from) {
       if (!hit && a === ghost && pipeUnder(a.svg, x, y, null, null)) { say('<b>Cső</b><small>koppintva a lapja, húzva odébb tolható</small>'); return; }
       if (!f) { say(ET.fittings(a.base).length > 1 ? 'Előbb a kezdő szerelvényre koppints.' : 'Előbb tegyél le legalább két szerelvényt.', true); return; }
       a.start = f.id; a.ink.pipe = { from: ET.pipeSpot(a.lay, f) }; say('<b>' + ui.esc(ET.fittingName(f)) + '</b><small>innen indul</small>'); return;
     }
-    d = { a: laid.a, runs: laid.runs }; was = laidShape(a.base, a.lay, d).known; a.ink.pipe = laidInk().pipe; stops = ET.pipeStops(a.base, d);
+    d = { a: from || laid.a, runs: laid.runs }; was = laidShape(a.base, a.lay, d).known; a.ink.pipe = laidInk(d.a).pipe; stops = ET.pipeStops(a.base, d);
     if (f && f.id === laid.a) { say(count(laid) ? 'Ide nem érkezhet: innen indult a cső.' : '<b>' + ui.esc(ET.fittingName(f)) + '</b><small>innen indul</small>', !!count(laid)); return; }
     if (f) {
       if (f.on !== 'fal') on = 'fodem'; // a mennyezeti szerelvényhez csak a födémben lehet érkezni
       way = wayOf(a.base, on, stops[stops.length - 1], f, true); if (way.text) { a.stop = way; say(ui.esc(way.text), true); return; }
       step = goOn(a, d, on, f, true, way); if (step.text) return;
-      d.runs = step.runs; a.end = { b: f.id, runs: d.runs, other: step.other }; a.ink.pipe.shape = laidShape(a.base, a.lay, d, f.id); a.ink.pipe.end = ET.pipeSpot(a.lay, f); a.end.len = a.ink.pipe.shape.known;
+      d.runs = step.runs; a.end = { a: d.a, b: f.id, runs: d.runs, other: step.other }; a.ink.pipe.shape = laidShape(a.base, a.lay, d, f.id); a.ink.pipe.end = ET.pipeSpot(a.lay, f); a.end.len = a.ink.pipe.shape.known;
       sayPipe(a.ink.pipe.shape, null, ui.esc(ET.fittingName(f)) + (on !== surf ? ', ' + SURF[on].on : '') + ' a vége'); return;
     }
     got = aimOn(a, on, p, [stops[stops.length - 1]]); if (!got) { say('Itt nincs szoba. Koppints egy szobába vagy a falára.', true); return; }
@@ -2444,13 +2445,13 @@
   }
   function donePipe(a) {
     var res, home = ui.plan().home, f, data; boreOpen = false;
-    if (!laid || idle()) {
+    if (!laid || idle() && !a.end) {
       if (!a.start) { hint(ET.fittings(home).length > 1 ? PIPE_TOOL.say : 'A cső két szerelvény között megy. Előbb tedd le a helyére az elosztót és a dugaljat.'); return null; }
-      f = ET.fittingById(home, a.start); laid = { a: a.start, runs: [], back: [], prev: laid }; if (f.on !== 'fal') setSurf('fodem');
+      f = ET.fittingById(home, a.start); laid = { a: a.start, runs: [], back: [], prev: laid, hub: laid && laid.hub }; if (f.on !== 'fal') setSurf('fodem');
     } else if (a.end) {
-      data = { a: laid.a, b: a.end.b, runs: a.end.runs }; if (bore !== null) data.size = bore; if (data.runs.some(function (r) { return r.on === 'aljzat'; })) data.way = floor();
+      data = { a: a.end.a, b: a.end.b, runs: a.end.runs }; if (bore !== null) data.size = bore; if (data.runs.some(function (r) { return r.on === 'aljzat'; })) data.way = floor();
       var key = 'hpturn' + ++turns; res = pipeCommit(function (p) { return ET.addPipe(p.home, data); }, key); if (!res.ok) { hint(res.text); return null; }
-      laid = { a: a.end.b, runs: [], back: [], prev: laid, last: res.pipe.id, len: a.end.len, turn: a.end.other && { runs: a.end.other, key: key, now: JSON.stringify(res.pipe.runs) } };
+      home = ET.nextHub(ui.plan().home, laid.hub, data.a, data.b); laid = { a: home, hub: home, runs: [], back: [], prev: laid, last: res.pipe.id, len: a.end.len, turn: a.end.other && { runs: a.end.other, key: key, now: JSON.stringify(res.pipe.runs) } };
     } else if (a.next) { laid.back.push(laid.runs); laid.runs = a.next; laid.other = a.other; laid.told = false; }
     else if (a.stop) { laid.ask = a.stop.room; hint(a.stop.text); }
     ui.render(); return null;
@@ -2484,6 +2485,12 @@
     var was = {}, fresh; pipeErrors(ui.plan().home).forEach(function (e) { was[e.id] = true; }); var res = ui.commitOp(fn, key); if (!res.ok) return res;
     fresh = pipeErrors(ui.plan().home).filter(function (e) { return !was[e.id]; });
     if (fresh.length) setTimeout(function () { ui.toast('Figyelem! ' + fresh[0].text + (fresh.length > 1 ? ' És még ' + (fresh.length - 1) + '.' : ''), 7000); }, 0); return res;
+  }
+
+  // Két szerelvény közé a szokásos úton menő cső, a hiányzó cső pótlásához (js/home-pull-ui.js). A hiba szövege, vagy ''
+  function joinPipe(a, b) {
+    var p = ui.plan(), lay = layout(p), B = ET.fittingById(p.home, b), step = ET.home3dStep(p.home, { a: a, runs: [] }, B, { below: below(), straight: floor() === 'egyenes', lay: lay }), data, res; if (step.text) return step.text;
+    data = { a: a, b: b, runs: ET.pipeUntangle(p.home, lay, { a: a, b: b, runs: step.runs }) }; if (bore !== null) data.size = bore; if (data.runs.some(function (r) { return r.on === 'aljzat'; })) data.way = floor(); res = pipeCommit(function (p) { return ET.addPipe(p.home, data); }); return res.ok ? '' : res.text;
   }
 
   // ---- Pont húzása ----
@@ -3174,7 +3181,7 @@
 
   HC.link = function () {
     var kit = { ui: ui, head: head, row: row, segR: segR, selectR: selectR, openPipe: function (id) { openPipe({ pipe: id }); showPipe(id); }, label: label, find: find, picked: picked, pickFit: pickFit, pipeAt: function (svg, x, y) { var h = pipeUnder(svg, x, y, null, null); return h && h.d <= FINGER ? h.pipe : null; }, pickTool: function (id) { if (tapsOnly(id)) group = 'villany'; pickTool(id); }, tool: curTool, villany: function () { return group === 'villany'; }, boxAt: boxAt,
-      infoAt: infoAt, abort: function () { if (quit) quit(); }, say: say, hint: hint, broad: broad, leave: leaveOpening, view: function () { return view; }, show: show, calc: HC.calc,
+      joinPipe: joinPipe, infoAt: infoAt, abort: function () { if (quit) quit(); }, say: say, hint: hint, broad: broad, leave: leaveOpening, view: function () { return view; }, show: show, calc: HC.calc,
       sizeSeg: sizeSeg, readSize: readSize, SIZE_HELP: SIZE_HELP, about: about, go: todoGo, screenOf: screenOf, pipeLines: pipeLines, lanesOf: lanesOf, fitSVG: fitSVG, fitZoom: fitZoom }; HC.init(kit); HW.init(kit); HA.init(kit); HB.init(kit); HS.init(kit); HQ.init(kit); HV.init(kit); root.HomeInfo.init(kit);
   };
   root.HomeUI = { wide: broad, owns: function (s) { return docks(s) || s.kind === 'dict'; }, docks: docks, init: function (helpers) { ui = helpers; snapOn = ui.store.get('et.snap') !== false; itemsOn = ui.store.get('et.items') !== false; penSeen = ui.store.get('et.pen') === true; fingerOn = ui.store.get('et.penfinger') === true; kindOf = ui.store.get('et.fitkind') || {}; surf = SURF[ui.store.get('et.pipeon')] ? ui.store.get('et.pipeon') : 'aljzat'; bore = ET.pipeSizeOf(ui.store.get('et.pipesize')); HC.link(); init3d(); listen(); }, tab: tab, sheet: sheetView, field: field, keep: keep, click: click, find: find, paint: paint, forget: forgetDraft };

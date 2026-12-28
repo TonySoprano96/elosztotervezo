@@ -67,7 +67,7 @@
       got = list.filter(function (p) { return free(p.b); })[0]; lead = '';
       if (!got) { [28, 40, 54].some(function (d) { return [0, 1, 2, 3, 4, 5, 6, 7].some(function (i) { var q = { x: r.cx + d * Math.sin(i * Math.PI / 4), y: r.cy - d * Math.cos(i * Math.PI / 4) }; q.b = H.boxAt(q.x, q.y, 2 * R, 2 * R); if (q.b[0] < 1 || q.b[1] < 1 || q.b[2] > S.w - 1 || q.b[3] > S.h - 1 || !free(q.b)) return false; got = q; return true; }); }); if (got) lead = '<path class="hp-lead" d="M' + r.cx.toFixed(1) + ' ' + r.cy.toFixed(1) + 'L' + got.x.toFixed(1) + ' ' + got.y.toFixed(1) + '"/>'; } // távolabb, vezetővonallal
       got = got || list[0]; taken.push(got.b);
-      return lead + '<g class="hc-mark' + (k.c ? '' : ' hc-off') + (k.far ? ' hc-far' : '') + (k.cls ? ' ' + k.cls : '') + '" data-ft="' + esc(f.id) + '"' + (k.c ? ' style="' + fill(k.c) + '"' : '') + ' transform="translate(' + got.x.toFixed(1) + ' ' + got.y.toFixed(1) + ')"><circle r="' + (R - .75) + '"/><text>' + k.mark + '</text></g>';
+      return lead + '<g class="hc-mark' + (k.c ? '' : ' hc-off') + (k.far ? ' hc-far' : '') + (k.cls ? ' ' + k.cls : '') + ' ' + root.HomePull.mark(f.id) + '" data-ft="' + esc(f.id) + '"' + (k.c ? ' style="' + fill(k.c) + '"' : '') + ' transform="translate(' + got.x.toFixed(1) + ' ' + got.y.toFixed(1) + ')"><circle r="' + (R - .75) + '"/><text>' + k.mark + '</text></g>';
     }).join('');
   }
 

@@ -335,11 +335,12 @@
   });
   // Új kör a Lakás fülről: ugyanaz, mint a Körök fül „Új kör” gombja. fn(terv, a kör azonosítója): ami vele egy lépésben történik;
   // hint: a kör típusa és neve a szerelvényből (ET.circuitHint), a kismegszakító és a kábel a típus saját alapértékeivel
-  function newCircuit(fn, hint) {
+  // quiet: nem nyitja meg a kör lapját (vezeték húzása közben a kép marad)
+  function newCircuit(fn, hint, quiet) {
     var dev = ET.newDevice('mcb', settings, P.meta.supply), res;
     if (hint) { ET.applyCircuitDefaults(dev, hint.ctype, settings); dev.circuit.name = hint.name; if (hint.three) { dev.params.poles = '3P'; dev.circuit.phase = '3F'; } }
     res = commitOp(function (p) { var r = ET.addDevice(p, dev, sel); if (r.ok && fn) fn(p, dev.id); return r; });
-    if (!res.ok) { toast(ET.roomProblem(P, dev), 6000); return null; } tellPacked(res); openSheet({ kind: 'device', id: dev.id }); return dev.id;
+    if (!res.ok) { toast(ET.roomProblem(P, dev), 6000); return null; } tellPacked(res); if (!quiet) openSheet({ kind: 'device', id: dev.id }); return dev.id;
   }
   function lakasTab() { return HomeUI.tab(P); }
 
