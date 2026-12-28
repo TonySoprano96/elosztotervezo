@@ -22,7 +22,7 @@
     return [
       { id: 'kiallas', done: !!R.board && fits.length > 0 && !R.off.length, board: !!R.board, fits: fits.length, off: R.off.length },
       { id: 'cso', done: pipes.length > 0 && !!R.board && !R.far.length, pipes: pipes.length, far: R.far },
-      { id: 'vezetek', done: pipes.some(function (c) { return c.wires; }) && !bare.length && !changed.length, bare: bare, changed: changed, boxes: boxes },
+      { id: 'vezetek', done: pipes.some(function (c) { return c.wires; }) && !bare.length && !changed.length, bare: bare, changed: changed, spare: ET.spareWires(p, R).own, boxes: boxes },
       { id: 'szekreny', done: all.length > 0 && !open, circuits: all.length, open: open, fis: ET.rcds(p).length, bare: ET.boardBare(p) }
     ];
   };
@@ -32,9 +32,10 @@
 
   // ---- Vezetékek az összes csőbe ----
   /* A körökből számolt javaslat minden olyan csőbe, amelyikben még nincs vezeték; a megadottakhoz nem nyúl.
+     trim: előbb a törölt körök maradék vezetéke kikerül (ET.trimWires); out.trim: hány csőből.
      { n: hány csőbe került, live: ebből hány kapcsoló vagy lámpa csöve, over: hányban nem fér el } */
-  ET.offerAll = function (p) {
-    var R = ET.homeCircuits(p), out = { n: 0, live: 0, over: 0 };
+  ET.offerAll = function (p, trim) {
+    var out = { n: 0, live: 0, over: 0 }, R; if (trim) out.trim = ET.trimWires(p); R = ET.homeCircuits(p);
     (p.home.pipes || []).forEach(function (c) {
       if (c.wires) return; var o = ET.wireOffer(p, c.id, R); if (!ET.takeOffer(p, c.id, R)) return;
       out.n++; if (o.live) out.live++; if (ET.pipeFill(c.size, c.wires).state === 'nem') out.over++;

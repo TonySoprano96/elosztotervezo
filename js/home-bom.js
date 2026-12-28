@@ -105,9 +105,10 @@
 
   /* Ami a lakás anyagjegyzékéből hiányzik (lacks), és ami csak tájékoztató, mert nincs hozzá hossz vagy külön tétel (info): { lacks: [mondat], info: [mondat] } */
   ET.homeBomNotes = function (p) {
-    var out = { lacks: [], info: [] }, L, b = p.board || {}, n = {}; if (!ET.fittings(p.home).length) return out; L = ET.homeMeasure(p).lacks;
+    var out = { lacks: [], info: [] }, L, S, b = p.board || {}, n = {}; if (!ET.fittings(p.home).length) return out; L = ET.homeMeasure(p).lacks;
     function pipes(l, text) { if (l.length) out.lacks.push(l.length + ' csőnél ' + text); }
     pipes(L.len, 'nem számolható a teljes hossz, csak az ismert része van benne.'); pipes(L.size, 'nincs megadva a méret.'); pipes(L.wires, 'nincs megadva vezeték, az hiányzik a jegyzékből.');
+    S = ET.spareWires(p); if (S.all.length) out.lacks.push(S.all.length + ' csőben maradék vezeték van: a körök változása óta több, mint amennyi kell, és a többlet is benne van a jegyzékben. ' + (S.own.length ? 'Kivehető a Lakás lapon: a tervezés 3. lépése.' : 'A cső lapján állítható.'));
     if (ET.fittings(p.home).some(function (f) { return plug(f) || ET.isSwitch(f); }) && !(b.box && b.depth)) out.lacks.push((b.box ? 'A szerelvénydoboz mélysége nincs megadva.' : 'Szerelvénydoboz és keret: nincs megadva, hogyan számoljam, ezért nincsenek a jegyzékben.') + ' Pótolható a Lakás lapon: a tervezés 4. lépése, szakmai kérdések.');
     // A szekrény belső vezetékei: mért út nincs, ezért csak darab; a kábelerek a körök kábeléhez tartoznak
     (p.wires || []).forEach(function (w) { if (ET.isCoreWire(w)) return; var a = ET.pointAt(p, w.a) || {}, z = ET.pointAt(p, w.b) || {}, v = a.wire && a.wire !== 'L' ? a.wire : z.wire || a.wire, k = (w.cs || 0) + '|' + group(v); n[k] = (n[k] || 0) + 1; });

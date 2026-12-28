@@ -222,7 +222,7 @@
     calc: calc, badge: badge, on: on, tinted: function () { return on() && byCircuit; }, current: current, pipeLook: pipeLook, pipeAttr: pipeAttr, chips: chips, quiet: quiet, fitLook: fitLook, badges: badges, marked: marked, look3d: look3d,
     strip: strip, sayBrush: sayBrush, pill: pill, listView: listView, fitRow: fitRow, pipeRow: pipeRow, todos: todos, items: items, itemBadge: itemBadge, number: number,
     step: step, done: done, ink: ink, click: click, field: field, tapped: tapped, ready: function () { var R = now(); return !!(R && brush && R.by[brush]); },
-    keep: function (p) { if (p.home) { ET.keepCircuitColors(p); ET.keepPulls(p); ET.keepJoins(p); } ET.keepCircuitLengths(p); last = { p: null, R: null }; }, // minden módosítás után (js/app.js: commitOp)
+    keep: function (p, before) { if (p.home) { if (p.home.pipes && before) ET.trimWires(p, JSON.parse(before)); ET.keepCircuitColors(p); ET.keepPulls(p); ET.keepJoins(p); } ET.keepCircuitLengths(p); last = { p: null, R: null }; }, // minden módosítás után (js/app.js: commitOp)
     glow: function (id) { if (id === undefined) return focus; if (focus !== id) setFocus(id); return focus; }, // átmeneti kiemelés (js/home-info-ui.js)
     reset: function () { focus = brush = null; }
   };

@@ -133,9 +133,10 @@
 
   /* A kijelölt tételek végrehajtása egy lépésben. Csak azokat a köröket osztja be és köti be, amelyek ebben a változásban szerepelnek; ha a belső bekötést nem a program készítette, nem köt.
      o: { skip: { tétel kulcsa: true }, amelyik most kimarad, answers: ET.boardAnswers, clear: csak belső hívásnál, { sor: true } }. Ha nem fér el, a terv változatlan.
-     { ok, fresh, gone, changed: hány tétel, fis: hány új FI, grew: a megnőtt szekrény neve vagy null, wires: az ET.wireBoard eredménye vagy null, empty: [a változástól üresen maradt FI neve], loads: a fázisonkénti terhelés utána } */
+     { ok, fresh, gone, changed: hány tétel, fis: hány új FI, grew: a megnőtt szekrény neve vagy null, wires: az ET.wireBoard eredménye vagy null, empty: [a változástól üresen maradt FI neve], loads: a fázisonkénti terhelés utána,
+       trim: hány csőből került ki a törölt kör vezetéke (ET.trimWires) } */
   ET.applyBoardDiff = function (p, settings, o) {
-    o = o || {}; var q = clone(p), D = ET.boardDiff(q, settings), skip = o.skip || {}, a = o.answers || null, out = { ok: false, fresh: 0, gone: 0, changed: 0, fis: 0, grew: null, wires: null, empty: [] };
+    o = o || {}; var q = clone(p), D = ET.boardDiff(q, settings), skip = o.skip || {}, a = o.answers || null, out = { ok: false, fresh: 0, gone: 0, changed: 0, fis: 0, grew: null, wires: null, empty: [], trim: 0 };
     var wired = made(q), fed, clean = {}, only = {}, todo = {}, joined = {}, groups, was = {}, full = {}, res, x, P, kept, moved;
     function mine(c) { return !!only[c.dev.id]; }
     function on(l) { return l.filter(function (i) { return !skip[i.key]; }); } function grown(r) { if (r.grew) out.grew = r.grew; return r.ok; } function under() { var m = {}; ET.circuits(q).forEach(function (c) { var id = rcdNow(q, c.dev); if (id) m[id] = true; }); return m; }
@@ -167,6 +168,8 @@
     D.changed.forEach(function (c) { if (c.what.length) delete fed[c.id]; }); // aminek a kismegszakítója változott, az új fázist kaphat; a többi eddig bekötött köré marad
     if (wired && Object.keys(only).length) out.wires = ET.wireBoard(q, { cs: a && a.cs, only: only, keep: fed, kept: kept });
     x = under(); ET.rcds(q).forEach(function (f) { if (full[f.id] && !x[f.id]) out.empty.push(ET.devName(q, f)); });
+
+    out.trim = ET.trimWires(q); // még a régi pillanatképpel: abból látszik, melyik kiállásnak lehetett már vezetéke
 
     // Pillanatkép: csak ami most került elfogadásra
     rings(q, ET.homeCircuits(q)).forEach(function (c) {

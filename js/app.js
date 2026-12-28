@@ -147,7 +147,7 @@
     var res = fn(P);
     if (!res.ok) return res;
     ET.fitBusbars(P); // a szekrény mérete is változhatott
-    window.HomeCircuits.keep(P); // a lakás körszínei
+    window.HomeCircuits.keep(P, before); // a lakás körszínei, a törölt kör vezetéke
     // villás sín: ami a változtatás miatt összeférhetetlen lett, arról mindig szólunk
     var bad = ET.barProblems(P).filter(function (x) { return !was[x.key]; });
     if (bad.length) { barNote = 'Villás sín, kihagyott villa: ' + bad[0].tine.error + (bad.length > 1 ? ' És még ' + (bad.length - 1) + '.' : ''); setTimeout(function () { if (barNote) toast(''); }, 0); }

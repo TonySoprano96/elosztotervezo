@@ -1,6 +1,7 @@
 /* Lakástervező – vezetékek a csőben: darabszám, telítettség, javaslat a körökből. Képernyő nélkül (tests/home.test.js).
 
    cső.wires = [{ n, cs }], cső.offer = az utoljára átvett javaslat ugyanebben az alakban (js/home.js fejléce; javításuk: ET.wireList).
+   Törölt kör vezetéke: ET.trimWires; csak ahol a kettő megegyezik, vagyis a felhasználó nem írta át.
    A telítettség egyetlen forrása az ET.PIPE_FILL táblázat (js/home-data.js). Ami abban nincs, arra nincs adat: a program nem becsül. */
 (function (root) {
   'use strict';
@@ -164,4 +165,45 @@
   ET.takeOffer = function (p, id, R) { var c = pipeAt(p.home, id), o = ET.wireOffer(p, id, R); if (!o.wires) return false; put(c, o.wires.map(function (w) { var had = wireAt(c, w.cs); return { n: w.n, cs: w.cs, t: had && had.t }; })); c.offer = ET.util.clone(o.wires); return true; };
   // Eltérésnél: a mostani tételek maradnak, a program ehhez a változáshoz többet nem szól
   ET.keepWires = function (p, id) { var c = pipeAt(p.home, id), o = ET.wireOffer(p, id); if (o.state !== 'valtozott') return false; if (o.wires) c.offer = ET.util.clone(o.wires); else delete c.offer; return true; };
+
+  // ---- Törölt kör maradék vezetéke ----
+  function short(list, need) { return (list || []).filter(function (w) { var q = (need || []).filter(function (x) { return x.cs === w.cs; })[0]; return !q || w.n > q.n; }); }
+  /* Azok a csövek, amelyekben az átvétel óta megváltozott körök miatt több vezeték van a szükségesnél: { all: [cső azonosítója], own: ebből amelyikben pontosan a program javaslata áll, tehát kivehető }.
+     Amelyik kör egy kiállása elfogadott volt, de most cső híján nem ér el az elosztóig, annak itt lehetett a vezetéke: az ugyanilyen keresztmetszetű többlet nem számít maradéknak.
+     Ahol a darabszám nem csökkenne (egy kör keresztmetszete változott), ott a cső lapján dönt a felhasználó, mint eddig */
+  ET.spareWires = function (p, R) {
+    var out = { all: [], own: [] }, home = p.home, was = {}, lost; if (!home || !(home.pipes || []).some(function (c) { return c.offer && !c.pulled; })) return out; R = R || ET.homeCircuits(p);
+    if (p.boardFrom) p.boardFrom.rings.forEach(function (e) { e.fits.forEach(function (f) { was[f] = true; }); });
+    lost = R.list.filter(function (q) { return q.fits.some(function (f) { return !R.fits[f].reach && (!p.boardFrom || was[f]); }); });
+    home.pipes.forEach(function (c) {
+      if (!c.wires || !c.offer || c.pulled) return; var o = ET.wireOffer(p, c.id, R), more = o.state === 'valtozott' && !o.skip.length ? short(c.wires, o.wires) : []; if (!more.length || lost.some(function (q) { return R.pipes[c.id].indexOf(q.id) < 0 && more.some(function (w) { return w.cs === Number(q.dev.circuit.cs); }); })) return;
+      out.all.push(c.id); if (same(c.wires, c.offer) && ET.wireCount(c.wires) > ET.wireCount(o.wires)) out.own.push(c.id);
+    }); return out;
+  };
+  // A cső vezetéke a mostani javaslat lesz, a fajta marad. A cső mérete nem változik; ha nem maradt benne kör, a cső üresen marad: nem tudható, hogy a program rajzolta-e
+  function settle(p, c, R) {
+    var o = ET.wireOffer(p, c.id, R), list; if (o.skip.length) return false; if (!o.wires) { delete c.wires; delete c.offer; return true; }
+    list = ET.wireList(o.wires.map(function (w) { var had = wireAt(c, w.cs); return { n: w.n, cs: w.cs, t: had && had.t }; })); if (JSON.stringify(list) === JSON.stringify(c.wires) && same(c.offer, o.wires)) return false; c.wires = list; c.offer = ET.util.clone(o.wires); return true;
+  }
+  function rings(p) { var m = {}; ET.fittings(p.home).forEach(function (f) { if (f.circuit) m[f.id] = f.circuit; }); return m; }
+  /* A törölt kör, kiállás vezetéke kikerül azokból a csövekből, amelyeken a köre már nem megy át; csak ahol pontosan a program javaslata áll. Hány csőnél változott.
+     was: a terv a művelet előtt (js/app.js: commitOp). Csak akkor tesz valamit, ha egy kör ekkor vesztett el kiállást (törölték vagy másik körre tették), és csak a kör akkori csöveiben.
+       A szekrényből törölt kör, amelynek a kiállásai a rajzon maradtak, ide nem tartozik: új kört kapnak, addig a vezetékük is marad.
+     was nélkül (elfogadáskor, vezetékek kiosztásakor): minden csőben, ahol az ET.spareWires szerint kivehető */
+  ET.trimWires = function (p, was) {
+    var n = 0, now, old, left = {}, lost = {}, R, B; if (!p.home || !(p.home.pipes || []).some(function (c) { return c.offer; })) return 0;
+    if (was) {
+      if (!was.home) return 0; now = rings(p); old = rings(was); Object.keys(now).forEach(function (f) { left[now[f]] = true; }); Object.keys(old).forEach(function (f) { if (now[f] !== old[f]) lost[old[f]] = true; }); if (!Object.keys(lost).length) return 0;
+      B = ET.homeCircuits(was);
+      // egészen eltűnt kör, amelyik már előtte sem ért el az elosztóig (megszakadt a csöve, vagy a szekrényből már törölték): a régi csövei nem tudhatók, ezért mint was nélkül
+      if (Object.keys(old).some(function (f) { return now[f] !== old[f] && !left[old[f]] && !(B.by[old[f]] && B.fits[f].reach); })) was = null;
+    }
+    R = ET.homeCircuits(p); if (!was) { ET.spareWires(p, R).own.forEach(function (id) { if (settle(p, pipeAt(p.home, id), R)) n++; }); return n; }
+    // megszakadt-e most a kör csöve: ilyenkor a vezetéke a régi csöveiben marad
+    function cut(id) { return !!R.by[id] && R.by[id].fits.some(function (f) { return !R.fits[f].reach && B.fits[f] && B.fits[f].reach; }); }
+    p.home.pipes.forEach(function (c) {
+      var on = R.pipes[c.id], off = (B.pipes[c.id] || []).filter(function (id) { return on.indexOf(id) < 0; }), keep = off.filter(cut), X; if (!c.wires || c.pulled || !same(c.wires, c.offer) || !off.some(function (id) { return lost[id] && keep.indexOf(id) < 0; })) return;
+      X = Object.assign({}, R, { pipes: Object.assign({}, R.pipes) }); X.pipes[c.id] = on.concat(keep); if (settle(p, c, X)) n++;
+    }); return n;
+  };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
