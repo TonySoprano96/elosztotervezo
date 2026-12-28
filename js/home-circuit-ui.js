@@ -33,7 +33,9 @@
   // ---- Alaprajz ----
   // Egy cső a rajzon: { cls, style }; body: a rétegbe kerülő <g> osztálya. Hozzárendelés nélküli tervnél üres
   function pipeLook(id) {
-    var R = now(), l, f, c; if (!R || !R.on || !R.pipes[id]) return { cls: '', style: '' }; l = R.pipes[id]; f = current(R); c = f && l.indexOf(f.id) >= 0 ? f : l.length === 1 ? R.by[l[0]] : null;
+    var R = now(), l, f, c, on = root.HomePull.lit(); if (!R || !R.on || !R.pipes[id]) return { cls: '', style: '' };
+    if (on) { l = R.pipes[id]; c = l.length === 1 ? R.by[l[0]] : null; return { cls: (byCircuit ? 'hc-tint' : '') + (on[id] ? ' hv-on' : ' hc-dim'), style: byCircuit ? c ? fill(c) : '--hc:var(--text)' : '', front: !!on[id] }; } // a kijelölt húzott vezeték útja
+    l = R.pipes[id]; f = current(R); c = f && l.indexOf(f.id) >= 0 ? f : l.length === 1 ? R.by[l[0]] : null;
     return { cls: (byCircuit ? 'hc-tint' + (l.length ? '' : ' hc-none') : '') + (f && c !== f ? ' hc-dim' : ''), style: byCircuit ? (c ? fill(c) : '--hc:var(' + (l.length ? '--text' : '--faint') + ')') : '', front: !!f && c === f };
   }
   // id: null: a most rajzolt cső, annak még nincs köre
@@ -177,7 +179,7 @@
     calc: calc, badge: badge, on: on, tinted: function () { return on() && byCircuit; }, current: current, pipeLook: pipeLook, pipeAttr: pipeAttr, chips: chips, fitLook: fitLook, badges: badges, look3d: look3d,
     strip: strip, sayBrush: sayBrush, pill: pill, listView: listView, fitRow: fitRow, pipeRow: pipeRow, todos: todos, items: items, itemBadge: itemBadge, number: number,
     step: step, done: done, ink: ink, click: click, field: field, tapped: tapped, ready: function () { var R = now(); return !!(R && brush && R.by[brush]); },
-    keep: function (p) { if (p.home) { ET.keepCircuitColors(p); ET.keepJoins(p); } ET.keepCircuitLengths(p); last = { p: null, R: null }; }, // minden módosítás után (js/app.js: commitOp)
+    keep: function (p) { if (p.home) { ET.keepCircuitColors(p); ET.keepPulls(p); ET.keepJoins(p); } ET.keepCircuitLengths(p); last = { p: null, R: null }; }, // minden módosítás után (js/app.js: commitOp)
     reset: function () { focus = brush = null; }
   };
 })(window);

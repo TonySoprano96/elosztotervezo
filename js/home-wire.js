@@ -71,11 +71,18 @@
     var was = [c.size, c.follow].join(), to = c.wires && ET.pipeFill(null, c.wires).to; if (to) { c.size = to; c.follow = true; } else if (!c.wires && c.follow) { delete c.size; delete c.follow; } return [c.size, c.follow].join() !== was;
   };
   function put(c, list) { list = ET.wireList(list); if (JSON.stringify(c.wires || null) === JSON.stringify(list)) return false; if (list) c.wires = list; else { delete c.wires; delete c.offer; } if (!c.size || c.follow) ET.fitPipe(c); return true; }
-  // Egy keresztmetszet darabszáma; 0: a tétel törlése
+  // Egy keresztmetszet darabszáma; 0: a tétel törlése. A kézzel végighúzott vezetékek (js/home-pull.js) alá nem mehet
   ET.setWires = function (home, id, cs, n) {
-    var c = pipeAt(home, id), w = c && wireAt(c, cs); return !!c && put(c, (c.wires || []).filter(function (x) { return x !== w; }).concat({ n: n, cs: cs, t: w && w.t }));
+    var c = pipeAt(home, id), w = c && wireAt(c, cs); return !!c && n >= ET.pulledCount(c, cs) && put(c, (c.wires || []).filter(function (x) { return x !== w; }).concat({ n: n, cs: cs, t: w && w.t }));
   };
   // Egy tétel fajtája; null: a lakásé
+  /* A kiválasztott fajta az egész lakásé lesz: minden vezeték ezt kapja, az ezután kerülő is; amelyiknek külön van megadva, az marad (w.t). A keresztmetszethez nem nyúl.
+     only: csak ennél a tételnél; back: ha van (null is lehet), a lakás közös fajtája erre áll vissza */
+  ET.chooseWireType = function (home, id, cs, t, only, back) {
+    var w = wireAt(pipeAt(home, id), cs), was = JSON.stringify([w && w.t, home.wtype]); if (!w) return false;
+    if (only) { if (back !== undefined) ET.setHomeWire(home, back); ET.setWireType(home, id, cs, t); } else { ET.setHomeWire(home, t); delete w.t; }
+    return JSON.stringify([w.t, home.wtype]) !== was;
+  };
   ET.setWireType = function (home, id, cs, t) { var c = pipeAt(home, id), w = c && wireAt(c, cs); if (!w || (w.t || null) === (t || null)) return false; if (t) w.t = t; else delete w.t; return true; };
   ET.addWires = function (home, id, cs, n) {
     var c = pipeAt(home, id), had = c && (c.wires || []).filter(function (w) { return w.cs === cs; })[0]; return !!c && ET.setWires(home, id, cs, Math.max(0, Math.min((had ? had.n : 0) + n, ET.WIRE_MAX)));
@@ -145,7 +152,7 @@
        end: kapcsoló vagy lámpa csöve, az erek száma az ET.END_CORES szerint,
        state: 'nincs': nincs mit javasolni; 'uj': még nincs vezeték a csőben; 'egyezik'; 'kezi': a felhasználó mást adott meg; 'valtozott': az átvétel óta megváltoztak a körök } */
   ET.wireOffer = function (p, id, R) {
-    var home = p.home, c = pipeAt(home, id), out = { wires: null, three: false, skip: [], live: false, end: false, state: 'nincs' }, list = [], end = false; if (!c) return out; R = R || ET.homeCircuits(p);
+    var home = p.home, c = pipeAt(home, id), out = { wires: null, three: false, skip: [], live: false, end: false, state: 'nincs' }, list = [], end = false; if (!c || c.pulled) return out; R = R || ET.homeCircuits(p); // kézzel húzott vezetéknél a felhasználó dönt, nincs javaslat
     (R.pipes[id] || []).forEach(function (k) {
       var q = R.by[k], cs = Number(q.dev.circuit.cs) || null, three = ET.is3P(q.dev); if (ET.WIRE_SIZES.indexOf(cs) < 0) { out.skip.push({ no: q.no, cs: cs }); return; }
       var own = ET.ringCores(p, c, R, k); if (own) end = true; if (three) out.three = true; list.push({ n: own ? own.length : three ? 5 : 3, cs: cs });

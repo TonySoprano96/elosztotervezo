@@ -4,7 +4,7 @@
             – csak akkor van a tervben, ha a felhasználó vett fel lakást; a links és a thick csak az első kötéstől
             sizes: { fajta: { width, height, sill } } a legutóbb berajzolt nyílás mérete, csak ajánlat
             colors: { kör: a színe sorszáma } az első hozzárendeléstől (js/home-circuit.js)
-            spare: a tervben átírt ráhagyás, % (ET.HOME_SPARE), wtype: a lakás vezetékeinek fajtája, az ET.WIRE_TYPES egyike – mindkettő csak akkor van, ha a felhasználó megadta
+            spare: a tervben átírt ráhagyás, % (ET.HOME_SPARE), wtype: a lakás vezetékeinek közös fajtája, az ET.WIRE_TYPES egyike; a vezetéktétel saját t-je ezt felülírja – mindkettő csak akkor van, ha a felhasználó megadta
             fittings: [szerelvény], heights: { eszköz: a tervben átírt alapmagasság } – mindkettő csak akkor van, ha a felhasználó megadta
    szoba  = { id, name, height: belmagasság, level: szint (0 = földszint), walls: [fal], openings: [nyílás],
               at: { x, y: az 1. fal eleje, rot: 0–3 negyedfordulat } a kézzel rajzolt helye az alaprajzon; hiányzik, ha nem rajzolták }
@@ -28,12 +28,15 @@
             javaslat, ebből látszik, ha a körök azóta megváltoztak; egyik mező sincs, ha nincs mit tárolni (js/home-wire.js),
             circuit: egy kör készülékének azonosítója, csak ha a cső az automatikus csövezésnél ennek a körnek külön gerincként készült: más kör csak akkor megy benne, ha
             másképp nem ér el az elosztóig (js/home-circuit.js),
+            pulled: { ér kulcsa: keresztmetszet } a kézzel húzott vezetékekből ebbe a csőbe került erek (js/home-pull.js); a wires darabszámában benne vannak,
             cores: { ér kulcsa: az ET.CORE_ROLES egyike } a felhasználó által megnevezett erek (js/home-box.js),
             way: 'derek' | 'egyenes' az aljzatban; nincs ilyen mező a régi és az aljzatot nem érintő csőnél (ET.pipeWay) }
             – p.home.pipes, csak ha a felhasználó rajzolt csövet; depths: { aljzat, fodem } a tervben átírt mélység; below: a tervben átírt ET.PIPE_BELOW, csak új csőhöz. Elágazni csak csomópontban lehet: ott új cső indul.
             A runs az a-tól a b-ig sorban a felületek, mindegyiken a letett töréspontok; pont nélkül egyenesen megy. A falban:
               { id, room, wall, at: a fal bal sarkától, height: a kész padlótól }, az aljzatban és a födémben { id, room, x, y }, mint a mennyezeti szerelvénynél.
             A felületváltás függőleges része és a hossz ezekből számolódik: ET.pipeShape (js/home-pipe.js).
+   húzás  = { id, a, b: két szerelvény azonosítója, circuit: a kör készülékének azonosítója, pipes: [a csövek azonosítói a-tól b-ig] } kézzel végighúzott vezeték (js/home-pull.js)
+            – p.home.pulls, csak ha a felhasználó húzott vezetéket
    kötés  = két szobát illeszt egymáshoz. A sorrendjük számít: ellentmondásnál a korábban megadott érvényes.
             { id, type: 'ajto', a, b: a két nyílás azonosítója, thick: falvastagság }
               A közös ajtó (átjáró) mindkét szobában megvan, mindkettőben a saját bal sarkától mért left értékkel. A fajtája, a mérete
@@ -189,7 +192,7 @@
     }
     if (home.below !== undefined) { home.below = whole(home.below, 0); if (home.below === null) delete home.below; }
     if (home.pipes === undefined) return; if (!Array.isArray(home.pipes)) { delete home.pipes; return; }
-    home.pipes = objects(home.pipes).filter(function (c) { return ET.fixPipe(c, ids, where, nodes); });
+    var pipes = Object.create(null); home.pipes = objects(home.pipes).filter(function (c) { var was = text(c.id); if (!ET.fixPipe(c, ids, where, nodes)) return false; if (was && !pipes[was]) pipes[was] = c.id; return true; }); ET.fixPulls(home, ids, nodes, pipes);
   }
   // A lakás szobái a javításokhoz, a mostani azonosítókkal: { szoba: { room, walls } }
   ET.roomIndex = function (home) {

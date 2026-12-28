@@ -34,6 +34,7 @@ a telefon kezdőképernyőjére tehető, és első megnyitás után térerő né
 - Amit egy ablaknál, ajtónál vagy szobánál magasságnak beírsz, a többi ugyanolyan is megkapja; a külön átírt marad, a „Csak ennél” gomb visszaveszi, a Beállításokban kikapcsolható
 - Az automatikus csövezés dobozos módja is választható: szobánként egy gerinccső és egy kötődoboz; itt választható a közös gerinc (egy cső az első kötődobozig, onnan a többi szoba) és a felfűzött dugalj
 - Cső és vezeték hossza szakaszonként, a megadott csőméret, érszám és vezetékfajta szerint; átírható ráhagyással az anyagjegyzékbe és a kör kábelhosszába kerül. A kézzel beírt hosszt nem írja felül
+- Vezeték húzása pontról pontra, alaprajzon és 3D-ben: a meglévő csöveken megy végig, a kötődobozon egyben megy át, amíg ott nem kötöd meg; az egyszer kiválasztott vezetékfajta mindenhol érvényes, tételenként átírható
 - A tervezés négy lépése (kiállások és körök, csövezés, vezetékezés, szekrény): a Lakás fülön látszik, hol tartasz, és mi a következő
 - Körök javaslata a kör nélküli szerelvényekhez, vezetékek egy gombbal minden üres csőbe
 - Szekrény összeállítása a lakás köreiből: kismegszakítók és FI-relék javaslata, átnézés és jóváhagyás után kerül be; vezetéket nem köt

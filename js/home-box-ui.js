@@ -1,5 +1,6 @@
 /* Lakástervező – a kötődoboz bekötésének lapja és a mennyiségek lapja. A számítás: js/home-box.js, js/home-measure.js, a lapok kerete: js/home-ui.js.
-   Minden CSS-osztálya és művelete bx- (bx) kezdetű. Kötés csak két koppintásra készül, magától soha.
+   Minden CSS-osztálya és művelete bx- (bx) kezdetű. Kötés két koppintásra készül; ahol a kézzel húzott vezeték elágazik, ott magától látszik.
+   Körönként csoportosítva: amelyik kör csak átmegy a dobozon, az a rajz fölött egy sor, abból nem kell kötni; a „Kötés itt” gombbal (s.cut) a rajzra kerül.
 
    s = { kind: 'box', id: a szoba, ft: a doboz, pick: a kiválasztott ér vége, knot: a kiválasztott kötés sorszáma, back: a doboz lapjáról nyílt-e }
    { kind: 'sums' }: csövek és vezetékek szakaszonként és összesen */
@@ -22,6 +23,7 @@
   function find(V, end) { for (var i = 0; i < V.pipes.length; i++) { var x = V.pipes[i].cores.filter(function (c) { return c.end === end; })[0]; if (x) return x; } return null; }
   function box(p, s) {
     var f = ET.fittingById(p.home, s.ft), R = HC.calc(p), V, sides, high, at = {}, knots, body, x, y; if (!f) return null; s.id = f.room; V = ET.boxView(p, s.ft, R);
+    var passing = through(V, R, s), bound = R.list.filter(function (c) { return passing.all.indexOf(c.id) >= 0 && !passing.by[c.id]; }); V.pipes.forEach(function (q) { q.had = q.cores.length; q.cores = q.cores.filter(function (c) { return !passing.by[c.circuit]; }); }); V.pipes = V.pipes.filter(function (q) { return q.cores.length || !q.had; });
     if (s.pick && !find(V, s.pick)) s.pick = null; if (s.knot !== undefined && !V.joins[s.knot]) delete s.knot;
     sides = [V.pipes.filter(function (q) { return q.from; }), V.pipes.filter(function (q) { return !q.from; })];
     // az erek helye: csövenként egy fejléc és soronként egy ér
@@ -29,14 +31,14 @@
     knots = V.joins.filter(function (j) { return j.ends.length; }).map(function (j) { return { j: j, y: j.ends.reduce(function (n, c) { return n + at[c.end].y; }, 0) / j.ends.length }; }).sort(function (a, b) { return a.y - b.y; });
     knots.forEach(function (k, i) { k.y = Math.max(k.y, i ? knots[i - 1].y + KNOT : KNOT / 2); }); high = Math.max(sides[0].high, sides[1].high, knots.length ? knots[knots.length - 1].y + KNOT / 2 : 0);
     function column(l, side) {
-      return '<div class="bx-col bx-' + (side ? 'out' : 'in') + '">' + (l.length ? '' : '<p class="note">' + (side ? 'Innen nem megy tovább cső.' : 'Ide nem jön cső az elosztótól.') + '</p>') + l.map(function (q) {
+      return '<div class="bx-col bx-' + (side ? 'out' : 'in') + '">' + (l.length || passing.list.length ? '' : '<p class="note">' + (side ? 'Innen nem megy tovább cső.' : 'Ide nem jön cső az elosztótól.') + '</p>') + l.map(function (q) {
         return '<div class="bx-pipe"><button type="button" class="bx-head" data-act="bxpipe" data-id="' + esc(q.id) + '" data-key="bxpipe:' + esc(q.id) + '"><b>' + (side ? '→ ' : '← ') + esc(place(p, q.other, f.room)) + '</b><small>' + (q.size ? q.size + ' mm' : 'nincs méret') + ' · ' + q.cores.length + ' ér</small></button>' + (q.cores.length ? '' : '<p class="bx-none">nincs vezeték megadva</p>') + q.cores.map(function (c) {
           var circ = c.circuit && R.by[c.circuit];
-          return '<button type="button" class="bx-core' + (c.role ? '' : ' bx-what') + (c.join >= 0 ? ' bx-done' : '') + '" style="--bx:' + color(c.role) + '" data-act="bxcore" data-end="' + esc(c.end) + '" data-key="bxcore:' + esc(c.end) + '" aria-pressed="' + (s.pick === c.end) + '" aria-label="' + esc((side ? 'megy: ' : 'jön: ') + place(p, q.other, f.room) + ', ' + name(c) + ', ' + ET.csText(c.cs) + (circ ? ', ' + circ.no + '. kör' : '') + (c.join >= 0 ? ', bekötve' : '')) + '">' + (circ ? HC.badge(circ) : '') + '<span><b>' + name(c) + '</b><small>' + ET.csText(c.cs) + '</small></span><i class="bx-wire"></i></button>';
+          return '<button type="button" class="bx-core' + (c.role ? '' : ' bx-what') + (c.join >= 0 ? ' bx-done' : c.thru ? ' bx-thru' : '') + '" style="--bx:' + color(c.role) + '" data-act="bxcore" data-end="' + esc(c.end) + '" data-key="bxcore:' + esc(c.end) + '" aria-pressed="' + (s.pick === c.end) + '" aria-label="' + esc((side ? 'megy: ' : 'jön: ') + place(p, q.other, f.room) + ', ' + name(c) + ', ' + ET.csText(c.cs) + (circ ? ', ' + circ.no + '. kör' : '') + (c.join >= 0 ? ', bekötve' : c.thru ? ', egyben megy át' : '')) + '">' + (circ ? HC.badge(circ) : '') + '<span><b>' + name(c) + '</b><small>' + ET.csText(c.cs) + '</small></span><i class="bx-wire"></i></button>';
         }).join('') + '</div>';
       }).join('') + '</div>';
     }
-    body = '<div class="bx-box">' + column(sides[0], 0) + '<div class="bx-mid" style="height:' + high + 'px"><svg viewBox="0 0 ' + MID + ' ' + high + '" width="' + MID + '" height="' + high + '" aria-hidden="true">' + knots.map(function (k) {
+    body = '<div class="bx-box">' + column(sides[0], 0) + '<div class="bx-mid" style="height:' + high + 'px"><svg viewBox="0 0 ' + MID + ' ' + high + '" width="' + MID + '" height="' + high + '" aria-hidden="true">' + sides[0].concat(sides[1]).map(function (q) { return q.cores.map(function (c) { var a = at[c.end], b = c.thru && at[c.thru], x0, x1, m; if (!b || c.end > c.thru) return ''; x0 = a.side ? MID : 0; x1 = b.side ? MID : 0; m = x0 === x1 ? (x0 ? 16 : MID - 16) : MID / 2; return '<path class="bx-pass" style="stroke:' + color(c.role) + '" d="M' + x0 + ' ' + a.y + 'C' + m + ' ' + a.y + ' ' + m + ' ' + b.y + ' ' + x1 + ' ' + b.y + '"/>'; }).join(''); }).join('') + knots.map(function (k) {
       return k.j.ends.map(function (c) { var q = at[c.end], x0 = q.side ? MID : 0, x1 = MID / 2; return '<path class="' + (s.knot === k.j.i ? 'on' : '') + '" style="stroke:' + color(c.role) + '" d="M' + x0 + ' ' + q.y + 'C' + (x0 + x1) / 2 + ' ' + q.y + ' ' + (x0 + x1) / 2 + ' ' + k.y + ' ' + x1 + ' ' + k.y + '"/>'; }).join('');
     }).join('') + '</svg>' + knots.map(function (k) {
       var bad = k.j.issues[0]; return '<button type="button" class="bx-knot' + (bad ? ' ' + bad.level : '') + '" style="top:' + (k.y - KNOT / 2) + 'px" data-act="bxknot" data-i="' + k.j.i + '" data-key="bxknot:' + k.j.i + '" aria-pressed="' + (s.knot === k.j.i) + '" aria-label="Kötés, ' + k.j.ends.length + ' ér' + (bad ? ', ' + esc(bad.text) : '') + '"><i>' + k.j.ends.length + '</i></button>';
@@ -45,16 +47,28 @@
     return {
       head: H.head('Kötődoboz bekötése', H.label(p, H.find(p, f.room))),
       body: issues.map(function (e) { return '<p class="hs-alert ' + e.level + ' issue">' + ui.ic(e.level === 'error' ? 'xc' : 'alert', 'sm') + '<span>' + esc(e.text) + '</span></p>'; }).join('') + (lost ? '<p class="note bx-lost">' + lost + ' bekötött ér a csőből azóta kikerült, a rajzon nem látszik.</p>' : '') +
-        (V.pipes.length ? body + (V.pipes.some(function (q) { return q.guess && q.cores.length; }) ? '<p class="note">Ahol nem adtad meg a vezetékeket, ott a körökből számolt javaslat látszik. A cső nevére koppintva megadhatod.</p>' : '') : '<p class="none">Ehhez a dobozhoz még nem vezet cső.</p>'),
-      foot: foot(V, s, R)
+        (passing.list.length ? '<h3 class="bx-h">Csak átmegy, nem kell kötni</h3><div class="hc-list bx-via">' + passing.list.map(function (c) { return viaRow(p, c, passing.by[c.id], f.room); }).join('') + '</div>' : '') + (bound.length && (passing.list.length || bound.length > 1) ? '<h3 class="bx-h bx-here">Itt kötve: ' + bound.map(function (c) { return HC.badge(c) + ' ' + esc(c.name || ET.CIRCUIT_TYPES[c.dev.circuit.ctype].name); }).join(', ') + '</h3>' : '') +
+        (!V.pipes.length && passing.list.length ? '' : V.pipes.length ? body + (V.pipes.some(function (q) { return q.cores.some(function (c) { return c.thru; }); }) ? '<p class="note">Szaggatott vonal: az ér egyben megy át, nem kell kötni.</p>' : '') + (V.pipes.some(function (q) { return q.guess && q.cores.length; }) ? '<p class="note">Ahol nem adtad meg a vezetékeket, ott a körökből számolt javaslat látszik. A cső nevére koppintva megadhatod.</p>' : '') : '<p class="none">Ehhez a dobozhoz még nem vezet cső.</p>'),
+      foot: foot(V, s, R, passing.list.length)
     };
   }
-  function foot(V, s, R) {
+  // A dobozon csak áthaladó körök: { all: [a dobozban lévő körök], list: [kör], by: { kör: [a szálai, csövenként] } }; s.cut: amelyiket a felhasználó mégis köti
+  function through(V, R, s) {
+    var by = {}, out = { all: [], list: [], by: {} }; V.pipes.forEach(function (q) { q.cores.forEach(function (c) { if (c.circuit) (by[c.circuit] = by[c.circuit] || []).push(c); }); }); out.all = Object.keys(by);
+    out.list = R.list.filter(function (c) { return by[c.id] && !(s.cut && s.cut[c.id]) && by[c.id].every(function (x) { return x.thru; }); }); out.list.forEach(function (c) { out.by[c.id] = by[c.id]; }); return out;
+  }
+  function viaRow(p, c, l, here) {
+    var ends = [], pipes = {}; l.forEach(function (x) { if (!pipes[x.pipe]) { pipes[x.pipe] = true; ends.push(p.home.pipes.filter(function (q) { return q.id === x.pipe; })[0]); } });
+    return '<div class="hc-row"><div class="hc-main">' + HC.badge(c) + '<span class="tx"><b>' + esc(c.name || ET.CIRCUIT_TYPES[c.dev.circuit.ctype].name) + '</b><span>' + ends.map(function (q) { return esc(place(p, boxEnd(p, q), here)); }).join(' → ') + ' · ' + l.length / 2 + ' ér egyben</span></span></div><button type="button" class="hc-add" data-act="bxcut" data-id="' + esc(c.id) + '" data-key="bxcut:' + esc(c.id) + '" aria-label="' + c.no + '. kör kötése ebben a dobozban"><span>Kötés itt</span></button></div>';
+  }
+  function boxEnd(p, q) { var s = ui.sheet(), id = s && s.ft; return q.a === id ? q.b : q.a; }
+  function foot(V, s, R, passes) {
     var x = s.pick && find(V, s.pick), j = s.knot !== undefined && V.joins[s.knot], back = '<button type="button" class="btn primary" data-act="' + (s.back ? 'bxback' : 'close') + '" data-key="act:Kész">Kész</button>';
     if (x) return '<div class="hs-foot bx-foot"><p><b>' + name(x) + ', ' + ET.csText(x.cs) + '</b> Koppints arra az érre vagy kötésre, amivel összekötöd.</p><div class="bx-roles" role="group" aria-label="Mi ez az ér?">' + roles(x, R).map(function (r) { return '<button type="button" class="chip" data-act="bxrole" data-v="' + r + '" data-key="bxrole:' + r + '" aria-pressed="' + (x.role === r) + '" style="--bx:' + color(r) + '"><i class="bx-dot"></i>' + ET.CORE_ROLES[r] + '</button>'; }).join('') + '</div><div>' +
-      (x.join >= 0 ? '<button type="button" class="btn" data-act="bxsplit" data-key="act:bxsplit">Kivétel a kötésből</button>' : '') + '<button type="button" class="btn" data-act="bxoff" data-key="act:bxoff">Mégse</button></div></div>';
+      (x.join >= 0 && !V.joins[x.join].auto ? '<button type="button" class="btn" data-act="bxsplit" data-key="act:bxsplit">Kivétel a kötésből</button>' : '') + '<button type="button" class="btn" data-act="bxoff" data-key="act:bxoff">Mégse</button></div></div>';
+    if (j && j.auto) return '<div class="hs-foot bx-foot"><p><b>' + j.ends.length + ' ér egy kötésben:</b> itt ágazik el a húzott vezeték.</p><div><button type="button" class="btn" data-act="bxoff" data-key="act:bxoff">Rendben</button></div></div>';
     if (j) return '<div class="hs-foot bx-foot"><p><b>' + j.ends.length + ' ér egy kötésben:</b> ' + j.ends.map(function (c) { return name(c).toLowerCase(); }).join(', ') + '</p><div><button type="button" class="btn del" data-act="bxdrop" data-key="act:bxdrop">' + ui.ic('trash', 'sm') + ' Kötés bontása</button><button type="button" class="btn" data-act="bxoff" data-key="act:bxoff">Mégse</button></div></div>';
-    return '<div class="hs-foot bx-foot"><p>' + (!V.pipes.length ? 'Előbb rajzolj hozzá csövet.' : V.free ? 'Koppints két érre, és összekötöm őket. Még ' + V.free + ' ér szabad.' : 'Minden ér be van kötve.') + '</p><div>' + back + '</div></div>';
+    return '<div class="hs-foot bx-foot"><p>' + (!V.pipes.length ? passes ? 'Itt minden kör egyben megy át, nem kell kötni.' : 'Előbb rajzolj hozzá csövet.' : V.free ? 'Koppints két érre, és összekötöm őket. Még ' + V.free + ' ér szabad.' : 'Nincs bekötetlen ér.') + '</p><div>' + back + '</div></div>';
   }
   function roles(x, R) { var three = x.circuit && R.by[x.circuit] && ET.is3P(R.by[x.circuit].dev); return (three ? ['L1', 'L2', 'L3'] : ['L']).concat('N', 'PE', 'K', 'J'); }
   // A doboz lapjára
@@ -100,6 +114,7 @@
         if (find(V, x).join >= 0 && find(V, x).join === find(V, end).join) { s.pick = end; break; } s.pick = null; join(s, x, end); break;
       }
       case 'bxknot': i = Number(el.getAttribute('data-i')); if (s.pick) { V = ET.boxView(p, s.ft, HC.calc(p)); x = s.pick; s.pick = null; if (find(V, x).join !== i) join(s, x, V.joins[i].ends[0].end); else s.knot = i; } else if (s.knot === i) delete s.knot; else s.knot = i; break;
+      case 'bxcut': s.cut = s.cut || {}; s.cut[id] = true; break;
       case 'bxoff': s.pick = null; delete s.knot; break;
       case 'bxrole': { var r = el.getAttribute('data-v'); x = s.pick; V = find(ET.boxView(p, s.ft, HC.calc(p)), x); change(function (p) { return ET.nameCore(p.home, x, V.role === r ? null : r); }); break; }
       case 'bxsplit': x = s.pick; s.pick = null; change(function (p) { return ET.splitCore(p.home, s.ft, x); }); break;
@@ -108,7 +123,7 @@
     ui.render();
   }
   function join(s, a, b) {
-    if (!change(function (p) { return ET.joinCores(p.home, s.ft, a, b); })) return; var V = ET.boxView(ui.plan(), s.ft, HC.calc(ui.plan())), j = V.joins[find(V, a).join], bad = j && j.issues[0]; if (bad) ui.toast('Figyelem! ' + bad.text, 6000);
+    if (!change(function (p) { return ET.joinEnds(p, s.ft, a, b); })) return; var V = ET.boxView(ui.plan(), s.ft, HC.calc(ui.plan())), j = V.joins[find(V, a).join], bad = j && j.issues[0]; if (bad) ui.toast('Figyelem! ' + bad.text, 6000);
   }
   function field(s, key, v) {
     if (!s) return; s.bad = {};
