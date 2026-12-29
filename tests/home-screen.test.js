@@ -47,7 +47,7 @@ const HOME = { rooms: [
     await page.goto(URL_);
     if (tpl) { await page.click('[data-tpl="' + tpl + '"]'); await page.waitForSelector('.dev'); }
     try { await fn(helpers(page, !!device.hasTouch), page); assert.deepStrictEqual(errors, []); } catch (e) { console.error('✗ ' + name); throw e; }
-    await ctx.close(); n++; console.log('✓ ' + name);
+    await ctx.close(); n++; if (process.env.RESZLETES) console.log('✓ ' + name);
   }
 
   const MENU = ['roomname', 'roomcopy', 'roommode', 'roomdel', 'alignnew', 'optwin', 'opunlink'];
@@ -1375,7 +1375,7 @@ const HOME = { rooms: [
     const ctx = await browser.newContext(PHONE), page = await ctx.newPage(), h = helpers(page, true); page.setDefaultTimeout(5000); await page.goto('http://127.0.0.1:' + server.address().port + '/');
     await page.evaluate(() => navigator.serviceWorker.ready); await page.waitForFunction(() => navigator.serviceWorker.controller); server.closeAllConnections(); server.close(); await ctx.setOffline(true);
     await page.reload(); await page.click('[data-tpl="lakas1f"]'); await page.waitForSelector('.dev'); await dictate(h, page, GOOD); await page.reload(); await h.act('dict'); assert.strictEqual(await page.inputValue('#dict-text'), GOOD); await h.act('dictok'); assert.strictEqual((await h.rooms()).length, 1);
-    await ctx.close(); n++; console.log('✓ diktálás, telefon: hálózat nélkül is működik');
+    await ctx.close(); n++; if (process.env.RESZLETES) console.log('✓ diktálás, telefon: hálózat nélkül is működik');
   }
 
   // ---- 3D: mi van az ujj alatt ----

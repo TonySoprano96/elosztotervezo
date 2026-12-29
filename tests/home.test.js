@@ -6,7 +6,7 @@ const path = require('path');
 const ET = globalThis.ET, S = ET.mergeSettings(null), copy = o => JSON.parse(JSON.stringify(o));
 let n = 0;
 const only = process.argv.slice(2).map(s => s.toLowerCase());
-function t(name, fn) { if (only.length && !only.some(s => name.toLowerCase().includes(s))) return; try { fn(); } catch (e) { console.error('✗ ' + name); throw e; } n++; console.log('✓ ' + name); }
+function t(name, fn) { if (only.length && !only.some(s => name.toLowerCase().includes(s))) return; try { fn(); } catch (e) { console.error('✗ ' + name); throw e; } n++; if (process.env.RESZLETES) console.log('✓ ' + name); }
 
 // A számpéldák 8 cm-es aljzattal és 40 cm-es fali sávval készültek; az alapérték 2026-12-24 óta 5 és 30 cm, a számolás ettől nem változott
 const old = (name, fn) => t(name, () => { const d = ET.PIPE_DEPTHS.aljzat, b = ET.PIPE_BELOW; ET.PIPE_DEPTHS.aljzat = 80; ET.PIPE_BELOW = 400; try { fn(); } finally { ET.PIPE_DEPTHS.aljzat = d; ET.PIPE_BELOW = b; } });

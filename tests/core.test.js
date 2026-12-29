@@ -21,7 +21,8 @@ function npe(p) {
 const named = i => i.items ? i.items.map(x => x.id) : [i.id];
 // Felvétel és bekötés egy lépésben; a program magától nem köt be semmit
 function addFed(p, d, after, source) { assert(ET.addDevice(p, d, after).ok); assert.strictEqual(d.feed, null); const n = p.wires.length; assert(ET.setFeed(p, d.id, source).ok); assert(p.wires.length > n); return d; }
-function t(name, fn) { fn(); n++; console.log('✓ ' + name); }
+// A sikeres tesztek neve csak RESZLETES=1 mellett látszik
+function t(name, fn) { try { fn(); } catch (e) { console.error('✗ ' + name); throw e; } n++; if (process.env.RESZLETES) console.log('✓ ' + name); }
 
 t('Sablonok elférnek és van bennük kör', () => {
   ET.TEMPLATES.forEach(tpl => {

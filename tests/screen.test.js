@@ -40,7 +40,7 @@ const takesFeed = d => d.type !== 'vakfedel' && d.type !== 'npeblokk' && !(d.typ
     if (tpl) { await page.click('[data-tpl="' + tpl + '"]'); await page.waitForSelector('.dev'); if (!raw) { await rewrite(page, p => { p.rows.flat().forEach(d => { delete d.feed; }); }); await page.evaluate(() => { const k = 'et.p.' + location.hash.split('/')[2]; localStorage.setItem(k, JSON.stringify(ET.normalize(JSON.parse(localStorage.getItem(k)), ET.DEFAULT_SETTINGS))); }); } } // sablon nélkül a kezdőlapról indul
     const h = helpers(page, !!device.hasTouch);
     try { await fn(h, page); assert.deepStrictEqual(errors, []); } catch (e) { console.error('✗ ' + name); throw e; }
-    await ctx.close(); n++; console.log('✓ ' + name);
+    await ctx.close(); n++; if (process.env.RESZLETES) console.log('✓ ' + name);
   }
 
   function helpers(page, touch) {
