@@ -309,24 +309,8 @@
       var look = !sc.print && HC.fitLook(r.q.f) || {}; taken.push(r.b); if (r.off) taken.push([Math.min(r.x, r.cx) - 1, Math.min(r.y, r.cy) - 1, Math.max(r.x, r.cx) + 1, Math.max(r.y, r.cy) + 1]);
       html += (r.q.on ? '<circle class="hf-ring" cx="' + r.cx.toFixed(1) + '" cy="' + r.cy.toFixed(1) + '" r="' + (17 * r.z).toFixed(1) + '"/>' : '') + fitSVG(r.q.f, r.x, r.y, r.q.p.n, r.z, r.off, (r.q.p.wall ? '' : 'hf-top ') + (r.q.on ? 'on ' : '') + (r.q.bad ? 'bad ' : '') + (r.q.on ? '' : look.cls || ''), look.style);
     });
-    if (sc.print) html += sc.print.marks(spots, free, taken, swung); // a nyomtatott rajz saját jelei (js/doc-plan.js)
-    if (isMain(sc)) html += HC.badges(spots, free, taken, S) + HQ.badges(spots, free, taken, S);
-
-    // a kiválasztott szoba falainak sorszáma a fal belső oldalán, a nyílások között
-    sc.items.forEach(function (it) {
-      if (sc.on.nums.indexOf(it.room.id) < 0) return;
-      it.shape.walls.forEach(function (w, i) {
-        var at = [.5, .35, .65, .2, .8, .1, .9].map(function (k) { return k * w.len; }), gap = null, best = null;
-        ET.freeSpots(it.room, w.id).forEach(function (g) { if (!gap || g.to - g.from > gap.to - gap.from) gap = g; }); if (gap) at.unshift((gap.from + gap.to) / 2);
-        var row = function (off) { return at.map(function (mm) { return { x: X(it.x + w.from.x + w.dir.x * mm) + w.inside.x * off, y: Y(it.y + w.from.y + w.dir.y * mm) + w.inside.y * off }; }); }, list = row(14); if (sc.on.grip) list = list.concat(row(22)); // rövid falon a pont mellől beljebb
-        best = list.filter(function (p) { var b = boxAt(p.x, p.y, 19, 19); return free(b) && !swung(b); })[0] || list.filter(function (p) { return free(boxAt(p.x, p.y, 15, 15)); })[0] || list[0];
-        taken.push(boxAt(best.x, best.y, 19, 19));
-        html += '<g class="no' + (sc.on.wall === w.id || sc.on.wall2 === w.id || hotWall === w.id ? ' on' : '') + '" data-wall="' + ui.esc(w.id) + '" transform="translate(' + best.x.toFixed(1) + ' ' + best.y.toFixed(1) + ')"><circle r="8.5"/><text>' + (i + 1) + '</text></g>';
-      });
-    });
-
     // a szoba neve és területe: a szoba közepéhez legközelebbi hely, ahol falba, ajtóba és másik feliratba sem ér
-    sc.items.forEach(function (it) {
+    function nameOf(it) {
       if (sc.partial) return;
       var core = ET.roomCore(it.shape), cx = X(it.x + core.x + core.w / 2), cy = Y(it.y + core.y + core.h / 2), full = roomName(it.room), sub = it.problem ? it.problem.short : sqm(it.shape.area), b = px(it.box), found = null;
       var edges = it.shape.walls.map(function (w) { var x0 = X(it.x + w.from.x), x1 = X(it.x + w.to.x), y0 = Y(it.y + w.from.y), y1 = Y(it.y + w.to.y); return [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)]; }), own = it.floors.map(px);
@@ -346,11 +330,30 @@
       if (!found) { // nincs szabad hely az egész névnek: rövidítve, ha kell, az ajtón
         var room = core.w * c.k, n = full.length, s = full; if (core.h * c.k < 15) return;
         while (n > 1 && widthOf(s, '600 11px') > room - 5) s = full.slice(0, --n).trim() + '…'; if (n <= 1) return;
-        var q = boxAt(cx, cy, widthOf(s, '600 11px'), 15); found = search(q[2] - q[0], 15, true) || search(q[2] - q[0], 15, false); if (!found) return; found.size = 11; found.two = false; found.w = q[2] - q[0]; found.text = s;
+        var q = boxAt(cx, cy, widthOf(s, '600 11px'), 15); found = search(q[2] - q[0], 15, true) || search(q[2] - q[0], 15, false); if (!found) return early[it.room.id] = false; found.size = 11; found.two = false; found.w = q[2] - q[0]; found.text = s;
       }
       taken.push(boxAt(found.x, found.y, found.w, found.two ? 32 : 16)); sc.names.push(taken[taken.length - 1]);
       html += t('n1', found.x, found.y + (found.two ? -3 : 4.5), found.text, found.size === 13.5 ? '' : ' style="font-size:' + found.size + 'px"') + (found.two ? t('n2', found.x, found.y + 12, sub) : '');
+    }
+    // nyomtatásban a szűk szobák neve előbb kap helyet, mint a körszámok: azok kitérnek, a név nem tud
+    var early = {}; if (sc.print) sc.items.forEach(function (it) { var b = px(it.box); if (Math.min(b[2] - b[0], b[3] - b[1]) < 90) { early[it.room.id] = true; nameOf(it); } });
+    if (sc.print) html += sc.print.marks(spots, free, taken, swung); // a nyomtatott rajz saját jelei (js/doc-plan.js)
+    if (isMain(sc)) html += HC.badges(spots, free, taken, S) + HQ.badges(spots, free, taken, S);
+
+    // a kiválasztott szoba falainak sorszáma a fal belső oldalán, a nyílások között
+    sc.items.forEach(function (it) {
+      if (sc.on.nums.indexOf(it.room.id) < 0) return;
+      it.shape.walls.forEach(function (w, i) {
+        var at = [.5, .35, .65, .2, .8, .1, .9].map(function (k) { return k * w.len; }), gap = null, best = null;
+        ET.freeSpots(it.room, w.id).forEach(function (g) { if (!gap || g.to - g.from > gap.to - gap.from) gap = g; }); if (gap) at.unshift((gap.from + gap.to) / 2);
+        var row = function (off) { return at.map(function (mm) { return { x: X(it.x + w.from.x + w.dir.x * mm) + w.inside.x * off, y: Y(it.y + w.from.y + w.dir.y * mm) + w.inside.y * off }; }); }, list = row(14); if (sc.on.grip) list = list.concat(row(22)); // rövid falon a pont mellől beljebb
+        best = list.filter(function (p) { var b = boxAt(p.x, p.y, 19, 19); return free(b) && !swung(b); })[0] || list.filter(function (p) { return free(boxAt(p.x, p.y, 15, 15)); })[0] || list[0];
+        taken.push(boxAt(best.x, best.y, 19, 19));
+        html += '<g class="no' + (sc.on.wall === w.id || sc.on.wall2 === w.id || hotWall === w.id ? ' on' : '') + '" data-wall="' + ui.esc(w.id) + '" transform="translate(' + best.x.toFixed(1) + ' ' + best.y.toFixed(1) + ')"><circle r="8.5"/><text>' + (i + 1) + '</text></g>';
+      });
     });
+
+    sc.items.forEach(function (it) { if (!early[it.room.id]) nameOf(it); });
 
     /* Méretvonal a szobán kívül, a fal mellett; a szemközti egyforma falak egyet kapnak. Ha ott nincs hely, kijjebb, nagyítva a szobán belül.
        A hosszabb fal előbb kap helyet, ami végül sem fér el, az elmarad. */

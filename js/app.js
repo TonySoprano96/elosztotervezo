@@ -1251,9 +1251,9 @@
     }).join('') + '</tbody></table>' : '<p>Az ellenőrzés nem talált hibát.</p>';
   }
   function bomHTML(b) {
-    // ár nélkül csak a mennyiség: 0 Ft-os végösszeg ne kerüljön a dokumentációba
-    if (!b.items.concat(b.labor).some(function (i) { return i.price; })) return '<table class="mat"><thead><tr><th>Megnevezés</th><th class="r">Mennyiség</th></tr></thead><tbody>' + b.items.map(function (i) {
-      return '<tr><td>' + esc(i.name) + [i.detail, i.article].filter(Boolean).map(function (x) { return '<br><span style="color:#475569">' + esc(x) + '</span>'; }).join('') + '</td><td class="r">' + fmt(i.qty, 2) + ' ' + esc(i.unit) + '</td></tr>'; }).join('') + '</tbody></table><p class="small muted">Ár nélküli jegyzék.' + (b.totals.vat ? '' : ' Alanyi adómentes.') + '</p>';
+    // a befogadó programban az árak az ajánlatban vannak: ár nélkül csak a mennyiség, 0 Ft-os végösszeg ne kerüljön a dokumentációba
+    if (HOST && !b.items.concat(b.labor).some(function (i) { return i.price; })) return '<table class="mat"><thead><tr><th>Megnevezés</th><th class="r">Mennyiség</th></tr></thead><tbody>' + b.items.map(function (i) {
+      return '<tr><td>' + esc(i.name) + [i.detail, i.article].filter(Boolean).map(function (x) { return '<br><span style="color:#475569">' + esc(x) + '</span>'; }).join('') + '</td><td class="r">' + fmt(i.qty, 2) + ' ' + esc(i.unit) + '</td></tr>'; }).join('') + '<tr><td colspan="2" style="color:#475569">Ár nélküli jegyzék.' + (b.totals.vat ? '' : ' Alanyi adómentes.') + '</td></tr></tbody></table>';
     var bomRows = b.items.map(function (i) { return '<tr><td>' + esc(i.name) + (i.detail ? '<br><span style="color:#475569">' + esc(i.detail) + '</span>' : '') + (i.article ? '<br><span style="color:#475569">' + esc(i.article) + '</span>' : '') + '</td><td class="r">' + fmt(i.qty, 2) + ' ' + esc(i.unit) + '</td><td class="r">' + (i.price ? ET.money(i.price) : '') + '</td><td class="r">' + (i.price ? ET.money(i.total) : '') + '</td></tr>'; }).join('') +
       b.labor.map(function (i) { return '<tr><td>Munkadíj: ' + esc(i.name) + '</td><td class="r">' + fmt(i.qty, 2) + ' ' + esc(i.unit) + '</td><td class="r">' + (i.price ? ET.money(i.price) : '') + '</td><td class="r">' + (i.price ? ET.money(i.total) : '') + '</td></tr>'; }).join('');
     var t = b.totals;

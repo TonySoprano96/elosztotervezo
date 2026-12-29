@@ -3065,6 +3065,8 @@ const HOME = { rooms: [
     const shown = () => page.locator('.fd-cover, .fd-part').evaluateAll(l => l.map(e => e.getAttribute('data-part') || 'fedlap')), chip = id => page.locator('[data-act="docpart"][data-v="' + id + '"]'), flip = async id => { await h.press(chip(id)); await h.settle(); };
     assert.deepStrictEqual(await shown(), PARTS); assert.strictEqual(await page.locator('.fd-empty').count(), 0); const claims = await page.locator('.fd-claim').allInnerTexts(); assert.strictEqual(claims.length, 2); assert(claims.every(x => /szakmai ellenőrzés a tervező feladata/.test(x))); assert.strictEqual(await page.locator('.fd-rings tbody tr').count(), N.rings);
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nem lóg ki'); assert.deepStrictEqual(await page.locator('.doc-parts button, .doc-toolbar :is(a, button)').evaluateAll(l => l.filter(e => { const b = e.getBoundingClientRect(); return b.height < 43.9 || b.width < 43.9 || b.left < 0 || b.right > innerWidth; }).map(e => e.innerText)), []);
+    // minden szoba neve kiírva, a szűk kamráé is
+    const rajz = await page.locator('.fd-part[data-part="alaprajz"]').textContent(); assert.deepStrictEqual((await h.plan()).home.rooms.map(r => r.name).filter(x => !rajz.includes(x)), []);
     // a rajzok feliratai: mindenkinek van, és egyik sem takar másikat vagy jelet
     const seen = await page.evaluate(() => {
       const at = e => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; }, hit = (a, b) => a[0] < b[2] - .5 && b[0] < a[2] - .5 && a[1] < b[3] - .5 && b[1] < a[3] - .5, ids = (s, k) => [...document.querySelectorAll(s)].map(e => e.getAttribute(k)).sort(), bad = [];
