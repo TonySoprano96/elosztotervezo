@@ -220,13 +220,13 @@
   function lineUp(q, line, group) {
     ET.reflow(q, function () { q.rows = q.rows.map(function (row) { var gone = 0; return row.filter(function (d) { if (line.indexOf(d) >= 0) { gone += ET.modulesOf(d); return false; } d.pos -= gone; return true; }); }); });
     var R = q.cabinet.rows, M = q.cabinet.modules, full = [], cap = q.meta.supply === '3F' ? 3 : 1, memo = {}, at = [], r, i, x, state; for (r = 0; r < R; r++) full.push(ET.rowUsed(q.rows[r] || []));
-    // legs: hány fázisszál jutott már ebben a sorban a csoport folytatására; -1: a csoport itt kezdődik. { v: a hátralévő költség, r: a készülék sora, … }
+    // legs: hány fázisszál jutott már ebben a sorban a csoport folytatására; -1: nem tartozik csoporthoz; 10 + a kör fázisszálai a csoport első sorában, az FI mellett: ott a vezeték nem számít, csak az, hogy a kör sínre kerülhet-e. { v: a hátralévő költség, r: a készülék sora, … }
     function best(i, r, used, legs) {
       if (i === line.length) return { v: r * 1e2 }; var key = i + '|' + r + '|' + used + '|' + legs, d = line[i], m = ET.modulesOf(d), g = group[d.id], cont = i > 0 && !!g && group[line[i - 1].id] === g, out = null; if (key in memo) return memo[key];
       for (var n = r; n < R && (n === r || !out || n === r + 1); n++) {
-        var u = n === r ? used : full[n], now = !cont ? -1 : n === r ? legs : 0, v = n === r ? 0 : 1, next, was = now; if (u + m > M) continue;
-        if (now >= 0 && d.circuit) { now = Math.min(now + (ET.is3P(d) ? 3 : 1), cap + 1); v += (Math.min(now, cap) - Math.min(was, cap)) * 1.01e6 + (now > cap ? was > cap ? 0 : -Math.min(was, cap) : Math.min(now, cap) - was) * 1e6; }
-        next = best(i + 1, n, u + m, now); if (next && (!out || v + next.v < out.v)) out = { v: v + next.v, r: n, used: u + m, legs: now };
+        var u = n === r ? used : full[n], now = !cont ? g ? 10 : -1 : n === r ? legs : 0, v = n === r ? 0 : 1, next, was, first; if (u + m > M) continue;
+        first = now >= 10; if (first) now -= 10; was = now; if (now >= 0 && d.circuit) { now = Math.min(now + (ET.is3P(d) ? 3 : 1), cap + 1); v += (Math.min(now, cap) - Math.min(was, cap)) * (first ? 0 : 1.01e6) + (now > cap ? was > cap ? 0 : -Math.min(was, cap) : Math.min(now, cap) - was) * 1e6; }
+        if (first) now += 10; next = best(i + 1, n, u + m, now); if (next && (!out || v + next.v < out.v)) out = { v: v + next.v, r: n, used: u + m, legs: now };
       }
       return memo[key] = out;
     }
@@ -236,9 +236,8 @@
       ET.reflow(q, function () { d.pos = 0; d.feed = null; row.push(d); }); return true;
     });
   }
-  /* A csoport körei a szekrényben: a háromfázisú kismegszakító az FI után csak a harmadik helytől esik egybe a háromfázisú sín mintájával (az FI negyedik pólusa a nulla), ezért elé két egyfázisú kerül;
-     ha nincs kettő, a háromfázisú az első. Különben a körök sorrendje marad */
+  /* A csoport körei a szekrényben: a háromfázisú kismegszakító az első, így a pólusai egybeesnek az L1-gyel induló háromfázisú sín mintájával. Különben a körök sorrendje marad */
   function seats(q, list) {
-    var l = list.map(function (c) { return ET.find(q, c.dev.id).dev; }), three = l.filter(ET.is3P), rest = l.filter(function (d) { return !ET.is3P(d); }), k = rest.length < 2 ? 0 : 2; return three.length && q.meta.supply === '3F' ? rest.slice(0, k).concat(three, rest.slice(k)) : l;
+    var l = list.map(function (c) { return ET.find(q, c.dev.id).dev; }), three = l.filter(ET.is3P), rest = l.filter(function (d) { return !ET.is3P(d); }); return three.length && q.meta.supply === '3F' ? three.concat(rest) : l;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);

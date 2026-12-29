@@ -42,6 +42,7 @@ Szilveszter válasza (2026-12-28): „Szakmai kérdések, azok mind legyenek opc
 - „Minden kis megszakító sinnel megy.” Ha egy FI körei nem férnek egy sorba, egyfázisúnál 1 vezeték viszi le a fázist a következő sorba, onnan megint sín.
 - Három fázisnál 3 vezeték megy le, az előző sor kismegszakítóiról vagy az FI-ről, onnan megint háromfázisú sín.
 - A még bekötetlen körök fázisa a sín mintájához igazodhat.
+- 2026-12-29 (kézzel jelölt képe alapján): a sín csak a kismegszakítók alatt fut, az FI alá nem megy be, a kimenő nullájához nem ér. Az FI L1, L2, L3 kapcsáról egy-egy vezeték megy az 1., 2., 3. kismegszakítóhoz (egy fázisnál egy vezeték az elsőhöz).
 
 ## Feladatok
 

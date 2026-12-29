@@ -1927,7 +1927,9 @@
   // Tétel kulcsa (key) az árlistában: gyártó és cikkszám nélkül a megnevezés, különben a három adat együtt.
   // Az utóbbinál, amíg nincs saját ára, a megnevezés ára érvényes (inherited), kivéve ha az más gyártmányhoz tartozik.
   // A közös megnevezésű tételnél (general, pl. főelosztó kapocs) ugyanígy a közös megnevezés ára és cikkszáma a tartalék.
-  ET.bom = function (p, settings) {
+  /* own: a befogadó program saját árai, elhagyható: { tétel kulcsa: { price: egy egység eladási ára (0: nincs), per: mennyi van egy egységben, name, unit, skip: nem kell hozzá anyag } }.
+     Csak ahol nincs kézzel írt ár; a tételen host: ez a bejegyzés, az összeg egész egységekkel számol, mint az árajánlat. A tervbe és az árlistába nem kerül. */
+  ET.bom = function (p, settings, own) {
     var items = Object.create(null), orderList = [];
     function add(name, qty, unit, group, dev) {
       if (!name || qty <= 0) return;
@@ -2004,6 +2006,7 @@
         if (!it.price) { it.price = common; it.inherited = !!it.price; }
       } else if (!it.own && !it.price) it.price = common;
       it.total = it.price * it.qty;
+      if (!it.price && own && own[k]) { it.host = own[k]; if (it.host.price > 0 && !it.host.skip) { it.price = it.host.price / it.host.per; it.total = Math.ceil(it.qty / it.host.per - 1e-9) * it.host.price; } }
       return it;
     });
     var labor = (p.labor || []).map(function (l) {
@@ -2024,8 +2027,8 @@
   };
 
   // Excel-barát CSV (pontosvessző, UTF-8 BOM, magyar Excel így helyesen nyitja meg)
-  ET.bomCsv = function (p, settings) {
-    var b = ET.bom(p, settings);
+  ET.bomCsv = function (p, settings, own) {
+    var b = ET.bom(p, settings, own);
     // Képletnek látszó szöveg elé aposztróf kerül, hogy a táblázatkezelő ne futtassa le (a számok maradnak)
     function cell(v) { v = String(v === undefined || v === null ? '' : v); if (/^[=+\-@\t\r]/.test(v) && !/^-?\d+(,\d+)?$/.test(v)) v = "'" + v; return /[;"\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
     function n(v) { return String(Math.round(v * 100) / 100).replace('.', ','); }

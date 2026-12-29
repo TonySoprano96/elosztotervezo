@@ -9,8 +9,9 @@
        act(név, elem): a saját gombjai, igaz, ha kezelte; removeText: a törlés kérdése; ready(api): indulás előtt, api: lent, az indulásnál
      Elhagyható:
        part: melyik résszel induljon, 'lakas' (alaprajz és nyomvonal) | 'szekreny' (elosztószekrény) | 'dokumentacio' (a kész tervdokumentáció); nélküle nincsenek részek, minden fül látszik
-       exit(): kész HTML a dokumentáció eszköztárába, kilépés a befogadóba; known(id): { customer, address }, megnyitáskor csak az üres mezőbe kerül; fixed: rögzített beállítások, pl. { vat: 0 } */
+       exit(): kész HTML a dokumentáció eszköztárába, kilépés a befogadóba; known(id): { customer, address }, megnyitáskor csak az üres mezőbe kerül; fixed: rögzített beállítások, pl. { vat: 0 }; prices(): a saját eladási árak az Anyag laphoz és a táblázathoz (ET.bom own) */
   var HOST = window.ET_HOST || null;
+  function hostPrices() { return HOST && HOST.prices ? HOST.prices() : null; }
   function hostHtml(name, x) { return HOST && HOST[name] ? HOST[name](x) : ''; }
 
   // ---------- Tárolás a böngészőben ----------
@@ -1040,16 +1041,20 @@
     function list(l, name, c) { return l && l.length ? '<div class="bom-notes' + c + '"><b>' + name + '</b><ul>' + l.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' : ''; }
     return list(b.lacks, 'Hiányzik a jegyzékből', ' warn') + list(b.info, 'Tájékoztató, nincs az árban', '');
   }
+  // Egységár fillérrel, ha van: 97,5 Ft
+  function unitMoney(v) { return v % 1 ? fmt(v, 2) + ' Ft' : ET.money(v); }
   function anyagTab() {
-    var b = ET.bom(P, settings), grp = '';
+    var mine = hostPrices(), b = ET.bom(P, settings, mine), grp = '', open = mine ? b.items.filter(function (i) { return !i.price && !i.host; }).length : 0, bare = b.items.filter(function (i) { return i.host && !i.price && !i.host.skip; }).length;
     var rows = b.items.map(function (i) {
       var g = i.group !== grp ? '<tr class="grp"><td colspan="4">' + esc(i.group) + '</td></tr>' : ''; grp = i.group;
       var full = i.name + (i.own ? ', ' + i.article : '');
       var art = i.own ? '<span class="art own">' + esc(i.article) + '</span>' + (i.inherited ? '<span class="small muted">A gyártó nélküli tétel ára, átírható</span>' : '')
         : '<input class="art" data-key="art:' + esc(i.key) + '" value="' + esc(i.article) + '" placeholder="+ gyártó / cikkszám" aria-label="Gyártó és cikkszám: ' + esc(i.name) + '">';
+      if (i.host && i.host.name) art += '<span class="small muted detail">Saját anyag: ' + esc(i.host.name) + '</span>';
       return g + '<tr class="it"><td class="nm">' + esc(i.name) + (i.detail ? '<span class="small muted detail">' + esc(i.detail) + '</span>' : '') + art + '</td><td class="q">' + fmt(i.qty, 2) + ' ' + esc(i.unit) + '</td>' +
-        '<td class="pr"><span class="ctl"><input inputmode="decimal" data-key="price:' + esc(i.key) + '" value="' + (i.price ? i.price : '') + '" placeholder="ár" aria-label="' + netto('egységár') + ': ' + esc(full) + '"><span class="unit">Ft</span></span></td>' +
-        '<td class="tt">' + (i.price ? ET.money(i.total) : '–') + '</td></tr>';
+        (i.host && (i.price || i.host.skip) ? '<td class="pr own">' + (i.price ? '<b>' + unitMoney(i.host.price) + '</b><span class="small muted"> / ' + esc(i.host.unit) + '</span>' : '') + '</td>' :
+        '<td class="pr"><span class="ctl"><input inputmode="decimal" data-key="price:' + esc(i.key) + '" value="' + (i.price ? i.price : '') + '" placeholder="ár" aria-label="' + netto('egységár') + ': ' + esc(full) + '"><span class="unit">Ft</span></span></td>') +
+        '<td class="tt">' + (i.price ? ET.money(i.total) : !mine ? '–' : '<span class="small muted">' + (!i.host ? 'nincs párosítva' : i.host.skip ? 'nem kell' : 'nincs eladási ára') + '</span>') + '</td></tr>';
     }).join('');
     var labor = P.labor.map(function (l) {
       var bl = b.labor.filter(function (x) { return x.id === l.id; })[0] || { qty: 0, total: 0 };
@@ -1063,7 +1068,8 @@
     var noCo = !settings.company.name ? '<p class="note" style="margin:0">A céges adataidat a <a href="#/beallitasok">Beállításokban</a> adhatod meg, ezek kerülnek a dokumentáció fejlécébe.</p>' : '';
     var give = hostHtml('bom', P); // a befogadó programban ez a következő lépés, ezért felül van; ott a saját árak számítanak
     return (give ? '<div class="outs">' + give + '</div>' : '') + '<section class="card"><div class="h2">Anyagjegyzék</div><table class="bom"><thead><tr><th>Megnevezés</th><th>Menny.</th><th>' + netto('egységár') + '</th><th class="tt">Összesen</th></tr></thead><tbody>' + rows + '</tbody></table>' + bomNotes(b) +
-      '<p class="note" style="margin:0">' + (give ? 'Az árajánlat a saját anyagaid árával számol, ide nem kell árat írnod.' : 'Az árakat a saját árlistádba menti a program, a következő tervnél már magától kitölti. ') + (b.missingPrices && !give ? b.missingPrices + ' tételnek még nincs ára.' : '') +
+      '<p class="note" style="margin:0">' + (mine ? 'Az árak a saját anyagaid bruttó eladási árai, az árajánlat is ezekkel számol.' + (open ? ' ' + open + ' tétel még nincs párosítva, ezért nincs ára: fent, az „Átvitel az árajánlatba” gombbal párosíthatod.' : '') + (bare ? ' ' + bare + ' párosított anyagnak nincs eladási ára.' : '') :
+        give ? 'Az árajánlat a saját anyagaid árával számol, ide nem kell árat írnod.' : 'Az árakat a saját árlistádba menti a program, a következő tervnél már magától kitölti. ') + (b.missingPrices && !give ? b.missingPrices + ' tételnek még nincs ára.' : '') +
       (b.items.some(function (i) { return i.own; }) ? ' A készüléknél megadott gyártó és cikkszám a készülék szerkesztőjében írható át.' : '') + '</p></section>' +
       '<section class="card"><div class="h2">Munkadíj</div>' + labor + '<button class="btn" data-act="laboradd">' + ic('plus', 'sm') + ' Munkadíj sor</button>' +
       '<p class="note" style="margin:0">„Áramkör bekötése” mennyisége magától követi a körök számát, de átírhatod.</p></section>' +
@@ -1788,7 +1794,7 @@
       case 'close': if (sheet && HomeUI.docks(sheet)) HomeUI.keep(); closeSheet(); render(); break;
       case 'show': sel = ET.find(P, id) ? id : null; aim = { dev: id, pt: el.getAttribute('data-pt'), jump: true }; if (ET.isCore(aim) && !coresOn) { coresOn = true; LS.set('et.cores', true); } go('#/p/' + P.id + '/szekreny'); break;
       case 'runtake': commitOp(function (p) { var f = ET.find(p, id); if (!f) return { ok: false }; f.dev.circuit.lengthFrom = 'rajz'; return { ok: true }; }); break; // a módosítás utáni számítás írja be (ET.keepCircuitLengths)
-      case 'csv': download(safeName(P.meta.customer) + '_anyagjegyzek.csv', ET.bomCsv(P, settings), 'text/csv;charset=utf-8'); break;
+      case 'csv': download(safeName(P.meta.customer) + '_anyagjegyzek.csv', ET.bomCsv(P, settings, hostPrices()), 'text/csv;charset=utf-8'); break;
       case 'print': window.print(); break;
       case 'docpart': flipDocPart(el.getAttribute('data-v')); break;
       case 'laboradd': commit(function (p) { p.labor.push({ id: U.uid(), name: 'Egyéb munka', unit: 'óra', qty: 1, price: 0, auto: null }); }); break;
