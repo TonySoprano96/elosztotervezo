@@ -233,7 +233,7 @@ button.hl { flex: 1; min-height: 44px; padding: 0; border: 0; background: none; 
 .help { margin: 0; padding: 2px 0 6px; list-style: none; font-size: 14px; color: var(--muted); } .help li { padding: 9px 0; border-top: 1px solid var(--border); } .help li:first-child { border-top: 0; } .help b { font-weight: 600; color: var(--text); }
 /* A rajz mellett nyíló lap: gép, fektetett telefon */
 @media (min-width: 900px) {
-  :root { --nav: 210px; --items: 0px; --side: 390px; } .content.fill { left: var(--nav); bottom: 0; } .hm-bar .seg { max-width: 380px; } .hm-acts { max-width: 420px; } .hm-list { max-width: 720px; } #app:has(.hm) ~ #toast { bottom: 88px; }
+  :root { --nav: 210px; --items: 0px; --side: 390px; } .content.fill { left: var(--nav); bottom: 0; } .hm-bar .seg { max-width: 380px; } .hm-acts { max-width: 420px; } .hm-list { max-width: 720px; } #app:has(.hm) ~ #toast { bottom: 140px; }
   dialog.sheet.beside { inset: 57px 0 0 auto; width: var(--side); height: auto; max-height: none; margin: 0; border-radius: 0; border-left: 1px solid var(--border); box-shadow: none; } dialog.sheet.beside.tall { max-height: none; } .beside .sheet-in { height: 100%; } .beside .sheet-body { flex: 1; } .beside .grab { visibility: hidden; margin-bottom: 4px; } .hm.side { padding-right: var(--side); }
 }
 @media (max-height: 500px) {

@@ -109,7 +109,7 @@
   // Ami a belső bekötésből kimarad, az okával
   function outView(v) { var l = v.ok && v.wires ? v.wires.lacks : []; return !l.length ? '' : '<div class="ps-out"><b>Kimarad a belső bekötésből</b><ul>' + l.map(function (x) { return '<li>' + esc(x.text) + '</li>'; }).join('') + '</ul></div>'; }
   /* Az öt kérdés, mind kihagyható; összecsukva is látszik, mennyi van megválaszolva. Értéket egyik sem tölt elő. own: a „mindig külön FI-re” választói */
-  var ASK = { csmain: 'wireMain', csspd: 'wireSpd', csmcb: 'wireMcb', sw: 'mainSwitch', swin: 'mainIn', box: 'boxMode', depth: 'boxDepth', sjoint: 'spareJoint', sbox: 'spareBox', sboard: 'spareBoard' }, NONE = { v: '', t: 'nem adom meg' };
+  var ASK = { csmain: 'wireMain', csspd: 'wireSpd', csmcb: 'wireMcb', sw: 'mainSwitch', swin: 'mainIn', box: 'boxMode', depth: 'boxDepth', sjoint: 'spareJoint', sbox: 'spareBox', sboard: 'spareBoard' }, NONE = { v: '', t: 'kihagyom' };
   function askView(p, s, rules, a, own) {
     var has = ET.allDevices(p).some(function (d) { return d.type === 'fokapcsolo'; }), done = a.done.map(function (x, i) { return i === 2 && has || x; }), n = done.filter(Boolean).length;
     function pick(k, name, v, list, sub) { return H.row(name, select('room:ps:' + k, name, v === null ? '' : String(v), [NONE].concat(list)), { sub: sub, cls: 'hsel ps-row' }); }
@@ -162,7 +162,7 @@
     own = (kinds.length ? '<div class="ps-own" role="group" aria-label="Mindig külön FI-re"><b>Mindig külön FI-re</b><div>' + kinds.map(function (k) { return '<button type="button" class="chip" data-act="psown" data-id="' + k + '" data-key="psown:' + k + '" aria-pressed="' + ((rules.fiOwn || []).indexOf(k) >= 0) + '">' + ET.CIRCUIT_TYPES[k].name + '</button>'; }).join('') + '</div></div>' : '');
     return {
       head: H.head('Elosztó elkészítése', ''),
-      body: sumView(dry, loose.length > 0) + lacksView(p, s, dry.lacks) + askView(p, s, rules, a, own) + outView(dry) +
+      body: sumView(dry, loose.length > 0) + (loose.length && !s.ask && !ET.fiKnown(rules) ? '<div class="ps-first">' + maxView(s, rules) + '</div>' : '') + lacksView(p, s, dry.lacks) + askView(p, s, rules, a, own) + outView(dry) +
         (fresh.length ? H.selectR('Az új FI-k árama', 'room:ps:in', String(s.In), ET.TYPES.fi.fields.filter(function (f) { return f.key === 'In'; })[0].options.map(function (n) { return { v: String(n), t: n + ' A' }; })) : '') +
         (loose.length ? '<h3 class="bx-h">Beosztásra vár</h3>' + lines(loose, '?') : '') +
         P.groups.map(function (g) {

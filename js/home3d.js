@@ -620,14 +620,23 @@
   function solid(alpha) { return alpha > .995; } // a rajz és a találat közös határa: e fölött a fal tömör
   function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 
+  // A befoglaló éleiből belelóg-e valami a bal felső sarokba
+  function under(B, F, yaw, pit, w, h, over) {
+    var v = ET.home3dCamera(B, { yaw: yaw, pit: pit, zoom: 1, pan: [0, 0], fit: F }, w, h), P = [], i, j, t, s;
+    for (i = 0; i < 8; i++) P.push([i & 1 ? B.x1 : B.x0, i & 2 ? B.y1 : B.y0, i & 4 ? B.z1 : B.z0]);
+    for (i = 0; i < 8; i++) for (j = 1; j < 8; j *= 2) if (!(i & j)) for (t = 0; t <= 20; t++) { s = ET.home3dSpot(v, [0, 1, 2].map(function (k) { return P[i][k] + (P[i + j][k] - P[i][k]) * t / 20; })); if (s && s[0] < over.x && s[1] < over.y) return true; }
+    return false;
+  }
+
   // Honnan látszik az egész befoglaló: { T: a nézett pont, d: a távolság, R: a befoglaló sugara }, úgy, hogy az adott irányból kitöltse a képet
-  ET.home3dFit = function (B, yaw, pit, w, h) {
+  ET.home3dFit = function (B, yaw, pit, w, h, over) { // over: { x, y } a kép bal felső sarkától eddig gombok vannak; ha a ház alájuk nyúlna, lejjebb kerül
+    var top = 0; if (over) { var F = ET.home3dFit(B, yaw, pit, w, h); if (!under(B, F, yaw, pit, w, h, over)) return F; top = Math.min(over.y, h / 4); }
     var cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pit), sp = Math.sin(pit), r = [cy, -sy, 0], u = [-sy * sp, -cy * sp, cp], c = [sy * cp, cy * cp, sp], T = [(B.x0 + B.x1) / 2, (B.y0 + B.y1) / 2, (B.z0 + B.z1) / 2], d = 1, i;
     var P = []; for (i = 0; i < 8; i++) P.push([i & 1 ? B.x1 : B.x0, i & 2 ? B.y1 : B.y0, i & 4 ? B.z1 : B.z0]);
-    var R = Math.sqrt(P.reduce(function (m, p) { var v = [p[0] - T[0], p[1] - T[1], p[2] - T[2]]; return Math.max(m, dot(v, v)); }, 1)), mx = 1 - 28 / w, my = 1 - 36 / h; d = R * 6;
+    var R = Math.sqrt(P.reduce(function (m, p) { var v = [p[0] - T[0], p[1] - T[1], p[2] - T[2]]; return Math.max(m, dot(v, v)); }, 1)), mx = 1 - 28 / w, my = 1 - (36 + top) / h; d = R * 6;
     for (i = 0; i < 10; i++) {
       var X = [Infinity, -Infinity], Y = [Infinity, -Infinity]; P.forEach(function (p) { var v = [p[0] - T[0], p[1] - T[1], p[2] - T[2]], z = d - dot(c, v), a = dot(r, v) * FO * h / w / z, b = dot(u, v) * FO / z; X = [Math.min(X[0], a), Math.max(X[1], a)]; Y = [Math.min(Y[0], b), Math.max(Y[1], b)]; });
-      var sx = (X[0] + X[1]) / 2 * d * w / h / FO, sv = (Y[0] + Y[1]) / 2 * d / FO; T = [0, 1, 2].map(function (k) { return T[k] + r[k] * sx + u[k] * sv; }); // a kép közepére
+      var sx = (X[0] + X[1]) / 2 * d * w / h / FO, sv = ((Y[0] + Y[1]) / 2 + top / h) * d / FO; T = [0, 1, 2].map(function (k) { return T[k] + r[k] * sx + u[k] * sv; }); // a kép közepére
       d = Math.max(R * 1.2, d * Math.max((X[1] - X[0]) / 2 / mx, (Y[1] - Y[0]) / 2 / my));
     }
     return { T: T, d: d, R: R };
@@ -1212,7 +1221,8 @@
 
     /* A kamera. base: a ház illesztése (ET.home3dFit) { yaw, pit: ebből az irányból, w, h, F }; csak új nézetnél (Alapnézet, Felülről, szoba) és új képméretnél számolódik újra.
        fly(fn): az fn beállítja az új nézetet, a kép pedig rövid mozgással megy oda; aki a rendszerben a kevesebb mozgást kérte, annak azonnal */
-    function fitted(w, h) { if (!base) base = { yaw: yaw, pit: pit, w: 0 }; if (base.w !== w || base.h !== h) { base = { yaw: base.yaw, pit: base.pit, w: w, h: h, F: ET.home3dFit(B, base.yaw, base.pit, w, h) }; } return base.F; }
+    function fitted(w, h) { if (!base) base = { yaw: yaw, pit: pit, w: 0 }; if (base.w !== w || base.h !== h) { base = { yaw: base.yaw, pit: base.pit, w: w, h: h, F: ET.home3dFit(B, base.yaw, base.pit, w, h, covered()) }; } return base.F; }
+    function covered() { var e = q('.h3-mains'); var l = !only && e && e.offsetHeight && e.lastElementChild; return l ? { x: Math.min(e.offsetWidth, l.offsetLeft + l.offsetWidth) + 8, y: e.offsetTop + e.offsetHeight } : null; } // az elosztóból induló csövek sora a kép tetején
     function camera(w, h) { return ET.home3dCamera(B, { yaw: yaw, pit: pit, zoom: zm, pan: pan, xray: xray, fit: fitted(w, h) }, w, h); }
     function pose() { return { yaw: yaw, pit: pit, z: Math.log(zm), pan: pan, base: base }; }
     function fly(fn) {
