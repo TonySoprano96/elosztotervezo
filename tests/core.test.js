@@ -2094,6 +2094,16 @@ t('Egyvonalas: minden kör a rajzon van, és sok körnél is a megadott magassá
   ET.TYPE_ORDER.forEach(type => { const q = plan1('1F', [[ET.newDevice(type, S, '1F')]]).p; assert(!/NaN|undefined/.test(ET.oneLineSVG(q).svg), type); });
 });
 
+t('terv kész: részenként zárható, módosítástól csak az érintett rész nyílik újra, régi tervben nincs', () => {
+  const p = ET.newProject(S, ET.TEMPLATES[0]); assert(!('done' in ET.normalize(JSON.parse(JSON.stringify(p)), S))); assert(!ET.partDone(p, 'lakas'));
+  ET.setDone(p, 'lakas', true); ET.setDone(p, 'szekreny', true); const zart = () => ET.normalize(JSON.parse(JSON.stringify(p)), S); assert.deepStrictEqual(zart().done, p.done);
+  const eset = (fn, work) => { const was = zart(), q = zart(); fn(q); return [ET.reopenChanged(q, was, work), ET.partDone(q, 'lakas'), ET.partDone(q, 'szekreny')]; };
+  assert.deepStrictEqual(eset(q => { q.meta.note = 'x'; }, 'szekreny'), [[], true, true]);
+  assert.deepStrictEqual(eset(q => { q.rows[0].pop(); q.home = { x: 1 }; }, 'szekreny'), [['szekreny'], true, false], 'a szekrényből az alaprajz zárva marad');
+  assert.deepStrictEqual(eset(q => { q.home = { x: 1 }; }, 'lakas'), [['lakas'], false, true]);
+  p.done = { lakas: 'x', szekreny: null, mas: 1 }; assert(!('done' in zart())); p.done = 5; assert(!('done' in zart()));
+});
+
 t('szélesség lépésenként: a választékon és a sorban lévő helyen belül', () => {
   const p = plan1('1F', [[ET.newDevice('fokapocs', S, '1F'), ET.newDevice('mcb', S, '1F'), ET.newDevice('vakfedel', S, '1F')]]).p, [k, m, v] = p.rows[0]; p.cabinet.modules = 12;
   assert.deepStrictEqual(ET.widthStep(p, k.id, 1), { path: 'params.w', v: 3 }); assert.deepStrictEqual(ET.widthStep(p, k.id, -1), { path: 'params.w', v: 1 });

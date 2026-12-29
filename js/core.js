@@ -352,6 +352,17 @@
   }
 
   // Régebbi vagy kézzel szerkesztett fájl betöltésekor hiányzó részek pótlása
+  /* A terv két része lezárva: p.done = { lakas: időpont | null, szekreny: időpont | null }; nem kötelező, a régi tervekben nincs. */
+  ET.partDone = function (p, part) { return !!(p.done && p.done[part]); };
+  ET.setDone = function (p, part, on) { p.done = Object.assign({ lakas: null, szekreny: null }, p.done); p.done[part] = on ? Date.now() : null; };
+  // Módosítás után a lezárt rész újra nyitott → a megnyitott részek. work: melyik részben dolgozik; a szekrényben tett módosítás a lakás adataiba is ír (kör színe), attól az alaprajz lezárva marad
+  ET.reopenChanged = function (p, was, work) {
+    var part = { lakas: function (x) { return JSON.stringify(x.home || null); }, szekreny: function (x) { return JSON.stringify([x.cabinet, x.rows, x.bars, x.busbars, x.wires]); } };
+    return ['lakas', 'szekreny'].filter(function (k) {
+      if (!ET.partDone(p, k) || !ET.partDone(was, k) || k === 'lakas' && work !== 'lakas' || part[k](p) === part[k](was)) return false;
+      ET.setDone(p, k, false); return true;
+    });
+  };
   ET.normalize = function (p, settings) {
     if (!p || typeof p !== 'object' || !Array.isArray(p.rows)) throw new Error('Ez nem elosztószekrény-terv fájl.');
     var base = ET.newProject(settings), old = !(p.v >= 2);
@@ -373,6 +384,7 @@
       });
     });
     if (!(p.v >= base.v)) p.v = base.v;
+    if (p.done !== undefined) { var fin = p.done; delete p.done; if (fin && typeof fin === 'object') ['lakas', 'szekreny'].forEach(function (k) { if (fin[k] > 0) { ET.setDone(p, k, true); p.done[k] = Number(fin[k]); } }); }
     while (p.rows.length < p.cabinet.rows) p.rows.push([]);
     syncTerminals(p); // előbb a szélesség, utána a helyek
     settle(p, function () {});

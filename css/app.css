@@ -393,6 +393,9 @@ button.fact { min-height: 44px; } .fact.fixed { background: var(--accent-soft); 
 .topbar .ttl { flex: 1; min-width: 0; padding-left: 2px; }
 .topbar .ttl b { display: block; font-size: 17px; line-height: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .topbar .ttl span { display: block; font-size: 12px; color: var(--muted); line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topbar .fin { min-height: 44px; padding: 0 14px; margin-left: 4px; white-space: nowrap; flex: none; } .topbar .fin .sh { display: none; } .topbar .fin.on { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+.fin-list .btn { min-height: 48px; } .fin-bad { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--warn-soft); color: var(--warn); font-size: 14px; line-height: 20px; }
+@media (max-width: 599px) { .topbar.has-fin [data-act="savefile"] { display: none; } .topbar .fin { padding: 0 10px; margin-left: 0; } .topbar .fin .lo { display: none; } .topbar .fin .sh { display: inline; } }
 .proj-body { flex: 1; display: flex; }
 .content { flex: 1; min-width: 0; padding: 16px 16px calc(var(--tabbar-h) + 24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 16px; max-width: 1180px; margin: 0 auto; width: 100%; }
 .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--surface); border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); }

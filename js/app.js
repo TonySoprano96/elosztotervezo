@@ -9,7 +9,8 @@
        act(név, elem): a saját gombjai, igaz, ha kezelte; removeText: a törlés kérdése; ready(api): indulás előtt, api: lent, az indulásnál
      Elhagyható:
        part: melyik résszel induljon, 'lakas' (alaprajz és nyomvonal) | 'szekreny' (elosztószekrény) | 'dokumentacio' (a kész tervdokumentáció); nélküle nincsenek részek, minden fül látszik
-       exit(): kész HTML a dokumentáció eszköztárába, kilépés a befogadóba; known(id): { customer, address }, megnyitáskor csak az üres mezőbe kerül; fixed: rögzített beállítások, pl. { vat: 0 }; prices(): a saját eladási árak az Anyag laphoz és a táblázathoz (ET.bom own) */
+       exit(): kész HTML a dokumentáció eszköztárába, kilépés a befogadóba; known(id): { customer, address }, megnyitáskor csak az üres mezőbe kerül; fixed: rögzített beállítások, pl. { vat: 0 }; prices(): a saját eladási árak az Anyag laphoz és a táblázathoz (ET.bom own)
+       finish(id): a „Terv kész” után vissza a befogadóba, a következő lépéshez; csak ezzel (és part mellett) van „Terv kész” gomb. A terv jele: p.done, js/core.js, ET.partDone */
   var HOST = window.ET_HOST || null;
   function hostPrices() { return HOST && HOST.prices ? HOST.prices() : null; }
   function hostHtml(name, x) { return HOST && HOST[name] ? HOST[name](x) : ''; }
@@ -127,7 +128,7 @@
     return {
       id: p.id, title: p.meta.customer || 'Névtelen terv', addr: p.meta.address || '',
       sub: p.meta.supply + ' · ' + p.cabinet.rows + '×' + p.cabinet.modules + ' modul · ' + ET.circuits(p).length + ' kör' + (p.home && p.home.rooms.length ? ' · ' + p.home.rooms.length + ' helyiség' : ''), mini: miniOf(p),
-      updated: p.updated, err: res.count.error, warn: res.count.warn
+      updated: p.updated, err: res.count.error, warn: res.count.warn, done: { lakas: ET.partDone(p, 'lakas'), szekreny: ET.partDone(p, 'szekreny') }
     };
   }
   function saveProject() {
@@ -154,6 +155,10 @@
     if (bad.length) { barNote = 'Villás sín, kihagyott villa: ' + bad[0].tine.error + (bad.length > 1 ? ' És még ' + (bad.length - 1) + '.' : ''); setTimeout(function () { if (barNote) toast(''); }, 0); }
     if (!typing || typing !== typingKey) { hist.push(before); if (hist.length > 100) hist.shift(); }
     typingKey = typing || null; fut = [];
+    if (P.done && canFinish()) { // a lezárt rész a módosítástól újra nyitott, így a „kész” mindig igaz
+      var open = ET.reopenChanged(P, JSON.parse(before), work);
+      if (open.length) { barNote = (barNote ? barNote + ' ' : '') + open.map(function (k) { return PARTS[k].name; }).join(' és ') + ': újra nyitva, mert módosítottad.'; setTimeout(function () { if (barNote) toast(''); }, 0); }
+    }
     saveProject(); scheduleRender();
     return res;
   }
@@ -196,6 +201,20 @@
   function enter(tab, own) { // melyik részben vagyunk a megnyitott lapon
     if (tab === 'lakas') work = 'lakas'; else if (['szekreny', 'korok', 'ellenorzes'].indexOf(tab) >= 0) work = 'szekreny'; else work = own === 'lakas' || own === 'szekreny' ? own : workOf(P);
     part = tab === 'nyomtat' ? 'dokumentacio' : work;
+  }
+  // A megnyitott rész lezárása („Terv kész”): csak befogadóban, ami tudja a következő lépést
+  function canFinish() { return !!(HOST && HOST.finish && part && work); }
+  function finishBtn() {
+    if (!canFinish()) return ''; var on = ET.partDone(P, work);
+    return '<button class="btn fin' + (on ? ' on' : ' primary') + '" data-act="finask" data-key="act:finask" aria-label="' + PARTS[work].name + (on ? ': kész, lezárva' : ': terv kész, lezárás') + '">' + ic('check', 'sm') + '<span class="lo">' + (on ? 'Lezárva' : 'Terv kész') + '</span><span class="sh" aria-hidden="true">Kész</span></button>';
+  }
+  function finishSheet() {
+    var on = ET.partDone(P, work), other = work === 'lakas' ? 'szekreny' : 'lakas', bad = work === 'szekreny' ? ET.analyze(P, settings).count.error : 0, go = on ? 'fingo' : 'finok';
+    return '<div class="menu-list fin-list">' + (bad ? '<p class="fin-bad">' + bad + ' hiba van az Ellenőrzés fülön. Lezárhatod, de érdemes előbb megnézni.</p>' : '') +
+      '<button class="btn primary" data-act="' + go + '">' + ic('check', 'sm') + (on ? ' Tovább a projekthez' : ' Kész, tovább a projekthez') + '</button>' +
+      '<button class="btn" data-act="' + go + '" data-to="' + other + '">' + ic(PARTS[other].icon, 'sm') + (on ? ' Tovább: ' : ' Kész, tovább: ') + PARTS[other].name + (ET.partDone(P, other) ? ' (lezárva)' : '') + '</button>' +
+      (on ? '<button class="btn" data-act="finopen">' + ic('undo', 'sm') + ' Újra megnyitom</button>' : '') +
+      '<p class="note">' + (on ? 'Ha módosítasz rajta, magától újra megnyílik.' : 'Később bármikor újra megnyithatod, vagy csak módosíts rajta.') + '</p></div>';
   }
   // Egy terv lapjának címe; részek nélkül a megszokott
   function to(tab, id) { return '#/p/' + (id || P.id) + '/' + tab + (part && work && ['lakas', 'szekreny', 'korok', 'ellenorzes'].indexOf(tab) < 0 ? '/' + work : ''); }
@@ -355,12 +374,12 @@
     }).join('') + (part ? partLinks('tab part-tab', function (k) { return to(PARTS[k].tab); }, part) : '');
     var say = railNow ? 'Menü kinyitása' : 'Menü összecsukása', fold = !wideNow ? '' : '<button type="button" class="nav-fold" data-act="rail" data-key="act:rail" aria-expanded="' + !railNow + '" aria-label="' + say + '" title="' + say + '">' + ic('side') + '<span>Összecsukás</span></button>';
     var body = { adatok: adatokTab, lakas: lakasTab, szekreny: szekrenyTab, korok: korokTab, ellenorzes: ellenorzesTab, anyag: anyagTab }[view.tab](res);
-    return '<div class="proj"><header class="topbar">' +
+    return '<div class="proj"><header class="topbar' + (canFinish() ? ' has-fin' : '') + '">' +
       '<a class="icon-btn" href="#/" aria-label="Vissza a tervekhez">' + ic('back') + '</a>' +
       '<div class="ttl"><b>' + esc(P.meta.customer || 'Névtelen terv') + '</b><span>' + esc((part ? PARTS[part].name + ' · ' : '') + P.meta.supply + ' · ' + P.cabinet.rows + '×' + P.cabinet.modules + ' modul · ' + TABS.filter(function (t) { return t.id === view.tab; })[0].name) + '</span></div>' +
       '<button class="icon-btn" data-act="undo" aria-label="Visszavonás"' + (hist.length ? '' : ' disabled') + '>' + ic('undo') + '</button>' +
       '<button class="icon-btn" data-act="redo" aria-label="Újra"' + (fut.length ? '' : ' disabled') + '>' + ic('redo') + '</button>' +
-      '<button class="icon-btn" data-act="savefile" aria-label="Mentés fájlba">' + ic('save') + '</button></header>' +
+      '<button class="icon-btn" data-act="savefile" aria-label="Mentés fájlba">' + ic('save') + '</button>' + finishBtn() + '</header>' +
       '<div class="proj-body"><nav class="tabbar' + (part ? ' parts" style="--n:' + (partTabs().length + 2) : '') + '" aria-label="Terv részei">' + fold + tabs + '</nav><main class="content' + (view.tab === 'lakas' ? ' fill' : '') + '">' + body + '</main></div></div>';
   }
 
@@ -1552,6 +1571,8 @@
           return '<button class="tine-b ' + t.state + '" data-act="tine" data-id="' + esc(bar.id) + '" data-i="' + t.i + '" data-key="tine:' + t.i + '" aria-pressed="' + !cut + '"><b>' + (t.mod + 1) + '. · ' + esc(t.label) + '</b><span>' + esc(cut ? 'kihagyva · ' + what : what) + '</span>' + (t.error ? '<span class="err">' + esc(t.error) + '</span>' : '') + '</button>';
         }).join('') + '</div></section><p class="note" style="margin:0">Betáp: a sín alá eső bármelyik pontra köthetsz vezetéket. Ha FI-hez ér a sín, onnan kap betápot.</p>';
       foot = '<div class="sheet-foot two"><button class="btn danger" data-act="delbar" data-id="' + esc(bar.id) + '" data-key="act:Törlés">' + ic('trash', 'sm') + '<span>Törlés</span></button><button class="btn primary" data-act="close" data-key="act:Kész">' + ic('check', 'sm') + '<span>Kész</span></button></div>';
+    } else if (sheet.kind === 'finish') {
+      title = PARTS[work].name + (ET.partDone(P, work) ? ': lezárva' : ': kész?'); body = finishSheet();
     } else if (sheet.kind === 'pmenu') {
       var it = index.filter(function (x) { return x.id === sheet.id; })[0] || { title: '' };
       title = it.title;
@@ -1722,7 +1743,7 @@
       case 'pmenu': openSheet({ kind: 'pmenu', id: id }); break;
       case 'pdup': {
         var src = LS.get('et.p.' + id); if (!src) break;
-        src = ET.normalize(src, settings); src.id = U.uid(); src.meta.customer = (src.meta.customer || 'Névtelen terv') + ' (másolat)'; src.created = Date.now();
+        src = ET.normalize(src, settings); src.id = U.uid(); src.meta.customer = (src.meta.customer || 'Névtelen terv') + ' (másolat)'; src.created = Date.now(); delete src.done;
         var keep = P; P = src; saveProject(); P = keep; closeSheet(); render(); toast('Másolat elkészült.'); break;
       }
       case 'pdel':
@@ -1733,6 +1754,13 @@
       case 'clearprices': if (confirm('Törlöd a teljes saját árlistát?')) { settings.prices = {}; saveSettings(); render(); } break;
       case 'rail': railOn = !railed(); LS.set('et.rail', railOn); render(); break;
       case 'undo': undo(); break;
+      case 'finask': openSheet({ kind: 'finish' }); break;
+      case 'finopen': commitOp(function (p) { ET.setDone(p, work, false); return { ok: true }; }); closeSheet(); toast('Újra megnyitva, módosíthatod.'); break;
+      case 'finok': case 'fingo': {
+        var next = el.getAttribute('data-to'), name = PARTS[work].name;
+        if (a === 'finok') commitOp(function (p) { ET.setDone(p, work, true); return { ok: true }; });
+        closeSheet(); if (next) { go('#/p/' + P.id + '/' + PARTS[next].tab); toast(name + ': kész.'); } else HOST.finish(P.id); break;
+      }
       case 'redo': redo(); break;
       case 'seg': {
         var key = el.getAttribute('data-key'), val = el.getAttribute('data-val');
