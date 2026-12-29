@@ -179,7 +179,7 @@
           return '<h3 class="bx-h ps-fi">FI ' + g.no + '<small>' + (g.fi ? 'már a szekrényben' : 'új') + ' · ' + fiText(p, q) + '</small></h3>' + (g.over ? '<p class="hs-alert warn issue">' + ui.ic('alert', 'sm') + '<span>' + (g.wired + g.list.length) + ' kör van alatta, a szabályod ' + rules.maxPerFi + '.</span></p>' : '') + (g.wired ? '<p class="note">' + g.wired + ' kör már be van kötve alá.</p>' : g.list.length ? '' : '<p class="note">Nincs alatta kör.</p>') + lines(g.list, g.key);
         }).join('') + (P.none.length ? '<h3 class="bx-h">FI nélkül</h3>' + lines(P.none, '-') : '') +
         (P.free && P.groups.length ? H.segR('Sorrend a szekrényben', 'room:ps:order', s.keep ? 'marad' : 'fi', [{ v: 'fi', t: 'FI, mögötte a körei' }, { v: 'marad', t: 'Marad a mostani' }]) : '') +
-        H.segR('Belső bekötés is', 'room:ps:wire', s.nowire ? 'nem' : 'igen', [{ v: 'igen', t: 'Igen' }, { v: 'nem', t: 'Nem' }], { sub: 'a kismegszakítókat villás sín köti össze, az FI-től vezeték megy hozzájuk; a kézzel kötötthöz nem nyúl' }) +
+        H.segR('Belső bekötés is', 'room:ps:wire', s.nowire ? 'nem' : 'igen', [{ v: 'igen', t: 'Igen' }, { v: 'nem', t: 'Nem' }], { sub: 'villás sín a körök alatt, ahol lehet, az FI-től vezeték megy oda; a kézzel kötötthöz nem nyúl' }) +
         '<p class="note">Alapból minden kört FI alá osztok; ha valamelyiknek nem kell, állítsd át. Javaslat, a szakmai ellenőrzés a tiéd: utána a Szekrény fülön minden vezeték és sín átállítható.</p>',
       foot: '<div class="hs-foot">' + btn('psfillok', !busy ? 'Nincs teendő' : ['Jóváhagyás', fresh.length && fresh.length + ' új FI', wires && wires + ' vezeték'].filter(Boolean).join(', '), { main: true, off: !busy || bad || !dry.ok }) + '</div>'
     };
