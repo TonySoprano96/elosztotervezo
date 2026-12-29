@@ -2929,6 +2929,13 @@ const HOME = { rooms: [
     await h.act('undo'); await h.settle(); assert.strictEqual((await types()).length, rings); await h.act('redo'); await h.settle(); if (!await page.locator('.ps-steps').count()) await steps(); await tap('.ps-steps a.btn'); assert(/szekreny/.test(page.url())); assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); /*kép:szekreny*/
   });
 
+  for (const [label, device] of [['telefon', PHONE], ['fekvő iPad', { ...IPAD, viewport: { width: 1180, height: 820 } }]]) await t('nagy gomb az Építés fülön, ' + label + ': az egész lakás gombja rögtön látszik, az elkészítés után az elosztóé jön; üres rajzon nincs gomb', device, 'lakas1f', async (h, page) => {
+    const set = full => page.evaluate(full => { const S = ET.mergeSettings(null), k = 'et.p.' + location.hash.split('/')[2], p = ET.newProject(S, ET.NEW_PLAN); p.id = k.slice(5); p.home = ET.HOUSES[0].full(); if (!full) p.home.fittings = []; localStorage.setItem(k, JSON.stringify(p)); location.hash = '#/p/' + p.id + '/lakas'; }, full).then(() => page.reload()).then(() => page.waitForSelector('.home-plan'));
+    await set(false); assert.strictEqual(await page.locator('.ps-pill').count(), 0);
+    await set(true); const all = page.locator('.ps-pill.ps-all'); await all.waitFor(); await tidy(page, 'Építés fül'); await h.press(all); await h.settle(); await h.press(page.locator('[data-act="hadraw"]').first()); await h.settle();
+    await page.reload(); await page.waitForSelector('.home-plan'); await h.press(page.locator('.ps-pill.ps-build').first()); await h.settle(); assert.strictEqual(await page.locator('.ps-review').count(), 1);
+  });
+
   // ---- Elosztó elkészítése: gomb, átnézőlap, hiányok (js/home-plan-ui.js) ----
   for (const [label, device] of [['telefon', PHONE], ['fekvő iPad', { ...IPAD, viewport: { width: 1180, height: 820 } }]]) await t('elosztó elkészítése, ' + label + ': a gomb az átnézőlapot nyitja, a számai egyeznek az elfogadott szekrénnyel, egy lépésben visszavonható; a hiányra koppintva a rajzon odaugrik', device, 'lakas1f', async (h, page) => {
     const load = async lacks => { const r = await page.evaluate(lacks => { // a berendezett 4 szobás ház, az egész lakás elkészítése után

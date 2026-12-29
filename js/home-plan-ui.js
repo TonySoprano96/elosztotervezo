@@ -20,7 +20,9 @@
   // ---- A négy lépés ----
   // A rajz sarkában: hol tart, és mi a következő
   function pill(p) {
-    if (!H.villany() || H.tool() !== 'select') return ''; var l = steps(p), x = now(l);
+    if (H.tool() !== 'select') return ''; var l = steps(p), x = now(l);
+    // Az Építés fülön csak a nagy gomb látszik (egész lakás, elosztó elkészítése vagy frissítése), a lépésszámláló nem
+    if (!H.villany() && !l[3].diff.n && !easy(p, l) && !(x && x.id === 'szekreny' && x.circuits)) return '';
     if (l[3].diff.n) return '<button type="button" class="ps-pill ps-build ps-diff" data-act="psdiff" data-key="act:psdiff" aria-label="Elosztó frissítése, ' + l[3].diff.n + ' változás"><span><span class="lo">Elosztó frissítése</span><span class="sh">Frissítés</span></span><b>' + l[3].diff.n + '</b></button>';
     if (easy(p, l)) return '<button type="button" class="ps-pill ps-all" data-act="haopen" data-key="act:haopen" aria-label="Egész lakás elkészítése: körök, dobozok, csövek, vezetékek">' + ui.ic('bolt', 'sm') + '<span><span class="lo">Egész lakás elkészítése</span><span class="sh">Egész lakás</span></span></button>';
     if (x && x.id === 'szekreny' && x.circuits) return '<button type="button" class="ps-pill ps-build" data-act="psbuild" data-key="act:psbuild" aria-label="Elosztó elkészítése: körök, kismegszakítók, FI-relék átnézése">' + ui.ic('bolt', 'sm') + '<span><span class="lo">Elosztó elkészítése</span><span class="sh">Elosztó</span></span></button>';
