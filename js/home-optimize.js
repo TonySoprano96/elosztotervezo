@@ -53,15 +53,38 @@
       var q=ET.fittingById(h,f.id);
       if(!q||['room','wall','at','height','x','y','kind','joins','loose'].some(function(k){return !equal(f[k],q[k]);}) || f.circuit && f.circuit!==q.circuit) errors.push('Meglévő kézi szerelvényadat módosul: '+f.id);
     });
+    // Egy helyiség két külön funkciójú körét és a helyiségek közti elkülönítést is ellenőrizzük.
+    var roomGroups={}, circuitGroups={};
+    ET.fittings(h).filter(ET.needsCircuit).forEach(function(f){
+      if(!f.circuit)return;
+      var sort=ET.fitSort(f), room=ET.loadRoom(h,f), key=sort?room+'|'+sort:f.id;
+      (roomGroups[key]=roomGroups[key]||new Set()).add(f.circuit);
+      (circuitGroups[f.circuit]=circuitGroups[f.circuit]||new Set()).add(key);
+    });
+    Object.keys(roomGroups).forEach(function(k){if(roomGroups[k].size>1)errors.push('Egy szoba azonos funkciójához több kör tartozik: '+k);});
+    Object.keys(circuitGroups).forEach(function(k){if(circuitGroups[k].size>1)errors.push('Külön helyiségek vagy funkciók közös áramkörön vannak; meglévő hozzárendelést kézzel javítsd: '+k);});
+    var upper=h.rooms.map(function(r){return r.height-o.below;});
     a.res.notes.filter(function(n){return n.level==='error';}).forEach(function(n){errors.push(n.text);});
     R.far.concat(R.off).forEach(function(id){var f=ET.fittingById(h,id);if(f&&(!o.rooms||o.rooms.indexOf(f.room)>=0))errors.push('Hiányos áramkör/út: '+id);});
     (h.pipes||[]).forEach(function(c){
       if(!fresh[c.id])return;
       var s=ET.pipeShape(h,c,lay), fill=ET.pipeFill(c.size,c.wires);
+      if(s.legs.some(function(g){return g.on==='aljzat'||g.on==='fal'&&g.from.z===g.to.z&&g.len>0&&g.from.z<Math.min.apply(null,upper);}))errors.push('Nem a felső nyomvonalsávban vezetett cső: '+c.id);
       if(s.len===null||s.issues.some(function(e){return e.level==='error';}))errors.push('Hibás vagy ismeretlen nyomvonal: '+c.id);
       if(fill.state!=='elfer')errors.push('Nem igazolt szabad csőkapacitás: '+c.id);
       if((R.pipes[c.id]||[]).length>1)warnings.push(c.id);
       if(ET.pipeCores(a.plan,c,R).list.some(function(x){return !x.circuit||!x.role;}))errors.push('Azonosítatlan ér: '+c.id);
+    });
+    // A jóváhagyott egyszerű kapcsoló–lámpa párok bekötése a kapcsolón át, nem a dobozból közvetlenül.
+    ET.pairs(h).forEach(function(pair){
+      if(pair.switches.length!==1||!pair.lamps.length)return;
+      var sw=pair.switches[0];
+      if(o.rooms&&!pair.lamps.some(function(f){return o.rooms.indexOf(f.room)>=0;}))return;
+      if(!pair.lamps.some(function(l){return (h.pipes||[]).some(function(c){
+        if(!((c.a===sw.id&&c.b===l.id)||(c.b===sw.id&&c.a===l.id)))return false;
+        var roles=ET.pipeCores(a.plan,c,R).list.filter(function(x){return x.circuit===l.circuit;}).map(function(x){return x.role;});
+        return ['K','N','PE'].every(function(k){return roles.includes(k);});
+      });}))errors.push('A világítás nem a kapcsolón keresztül kapja a vezetékeit: '+ET.roomLabel(h.rooms,h.rooms.find(function(r){return r.id===sw.room;})));
     });
     ET.zoneIssues(h,lay).forEach(function(z){if(fresh[z.pipe])errors.push(z.text);});
     // Ismert terhelés vagy a meglévő beállítások alapján ellentmondó védelem ne nyerhessen.
@@ -86,7 +109,7 @@
     return {errors:errors, grouped:warnings, electricalVerified:false};
   }
   ET.optimizeHome = function(p,o,settings) {
-    o=Object.assign({},o,{under:false,door:0}); // kézi szerelvények helyét ne változtassa
+    o=Object.assign({},o,{under:false,door:0,star:true,via:'fal',light:'fal',pass:false,upperOnly:true,roomCircuits:true,below:[400,500,600].includes(Number(o.below))?Number(o.below):[400,500,600].includes(p.home.below)?p.home.below:500}); // kézi szerelvények helyét ne változtassa
     if(!o.wires) return ET.autoHome(p,o,settings);
     var opts=[{name:'Beállított',patch:{}},{name:'Közös, kevesebb doboz',patch:{star:true,join:true,shared:true,each:false,fork:'doboz',chain:'lanc'}},{name:'Közös, egy doboz',patch:{star:true,join:true,shared:true,each:false,fork:'kulon',chain:'lanc'}},{name:'Közös, szerelvénylánc',patch:{star:true,ring:false,join:true,shared:true,each:false,chain:true}}];
     // Kézzel megadott dobozszám mellett csak az explicit változat vizsgálható.

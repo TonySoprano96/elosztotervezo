@@ -287,6 +287,7 @@
         alone: function (f) { return ET.FITTINGS[f.kind].tool === 'kiallas' && (!f.circuit || !ET.fittings(home).some(function (x) { return x !== f && x.circuit === f.circuit; })); }, // saját körű gép vagy kiállás
         miss: function (f) { var x = lost[f.room] = lost[f.room] || []; if (x.indexOf(f) < 0) x.push(f); }
       };
+      if (o.upperOnly) K.o.high = true;
       if (o.ring) { K.o.via = 'fal'; K.o.light = o.boxes !== 'kor' && o.light || 'fal'; K.o.high = true; }
       if (o.ring && o.boxes !== 'kor') { var up = K.o.light === 'fal' ? [] : todo.filter(function (f) { return ET.pairable(f) || f.on !== 'fal'; }); if (up.length) ET.starPipes(K, up); up = todo.filter(function (f) { return up.indexOf(f) < 0; }); if (up.length) ET.ringPipes(K, up); } else ET.starPipes(K, todo); // felújítás: js/home-ring.js
       if (night.length && stop(W, kis) && usable(kis.room, ' Itt van a kis elosztó.')) ET.starPipes(Object.assign({}, K, { board: kis }), night); // olcsó áram: külön cső a kis elosztóból (js/home-night.js)
@@ -403,10 +404,11 @@
   var NEAR_SWITCH = 600; // mm: az ajtószéltől eddig számít egy már letett kapcsoló az ajtó melletti kapcsolónak; nem szakmai érték
   ET.autoHome = function (p, o, settings) {
     var q = ET.util.clone(p), out = { plan: q, res: null, rings: 0, joined: 0, filled: 0, split: 0, grew: null, spd: false, any: false }, pick = {}, groups, made, big = {}, weak = [], full = false, under = null;
+    if (o.upperOnly && Number.isFinite(o.below)) q.home.below = o.below;
     out.doors = o.door ? ET.doorSwitches(q.home, o.rooms, o.door, NEAR_SWITCH, o.under) : [];
     if (o.under) under = ET.addUnder(q.home, o.rooms); out.under = under ? under.made : [];
     if (o.wires) {
-      groups = ET.circuitGroups(q); groups.forEach(function (g) { if (o.rooms && o.rooms.indexOf(g.room) < 0) pick[g.key] = ''; else if (g.ctype === 'egyeb' && !g.to) weak.push(g); });
+      groups = ET.circuitGroups(q, null, o.roomCircuits); groups.forEach(function (g) { if (o.rooms && o.rooms.indexOf(g.room) < 0) pick[g.key] = ''; else if (g.ctype === 'egyeb' && !g.to) weak.push(g); });
       made = ET.addCircuits(q, groups, pick, settings); if (made.ok) { out.rings = made.n; out.joined = made.fits; out.grew = made.grew; out.spd = made.spd; } else full = groups.some(function (g) { return pick[g.key] === undefined; });
     }
     out.res = ET.autoPipe(q, o);

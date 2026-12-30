@@ -11,9 +11,9 @@ def inline(m):
     if path=='js/app.js':
         js=js.replace("  var settings = readSettings(LS.get('et.settings'));", "  if (!LS.get('et.auto')) LS.set('et.auto', {v:8,optimize:true,star:true,via:'fal',light:'fal',fork:'doboz',join:true,pass:true});\n  var settings = readSettings(LS.get('et.settings'));")
         js=js.replace("if (!HOST && 'serviceWorker' in navigator","if (false && !HOST && 'serviceWorker' in navigator")
-        seed="""  var demo = ET.newProject(settings, ET.TEMPLATES[0]); demo.id = 'routing-opt-demo'; demo.home = ET.HOUSES[0].full(); demo.meta.customer = 'Wirelumo – próbaház'; demo.rows=[[],[]]; demo.wires=[]; demo.bars=[]; demo.busbars=[]; demo.cabinet.enclosure=null;
+        seed="""  var demo = ET.newProject(settings, ET.TEMPLATES[0]); demo.id = 'routing-opt-demo-v2'; demo.home = ET.HOUSES[0].full(); demo.meta.customer = 'Wirelumo – próbaház v2 (felső nyomvonal)'; demo.rows=[[],[]]; demo.wires=[]; demo.bars=[]; demo.busbars=[]; demo.cabinet.enclosure=null;
   if (!index.some(function (x) { return x.id === demo.id; })) importProject(demo, true);
-  if (!location.hash) location.hash = '#/p/' + demo.id + '/lakas';
+  if (!location.hash || location.hash.indexOf('/routing-opt-demo/')>=0) location.hash = '#/p/' + demo.id + '/lakas';
   route();"""
         js=js.replace('  route();\n})();',seed+'\n})();')
         assert "routing-opt-demo" in js

@@ -56,7 +56,7 @@
      [{ key, room, fits: [szerelvény], ctype, name, three, to: a javasolt meglévő kör vagy null = új kör }] */
   function sortOf(f) { var tool = ET.FITTINGS[f.kind].tool; return tool === 'dugalj' ? 'dugalj' : tool === 'lampa' || tool === 'kapcsolo' ? 'feny' : null; } // a sütő saját köre dugalj típusú, de a szoba dugaljai nem arra kerülnek
   ET.fitSort = sortOf;
-  ET.circuitGroups = function (p, R) {
+  ET.circuitGroups = function (p, R, strictRooms) {
     var out = [], by = {}, taken = {}; R = R || ET.homeCircuits(p);
     R.off.forEach(function (id) {
       var f = ET.fittingById(p.home, id), sort = sortOf(f), room = ET.loadRoom(p.home, f), key = sort ? room + '|' + sort : id;
@@ -64,8 +64,9 @@
     });
     out.forEach(function (g) {
       var plain = g.fits.filter(function (id) { return !(ET.fittingById(p.home, id).name || '').trim(); })[0], h = ET.circuitHint(p, g.sort && plain || g.fits[0], taken);
+      if (strictRooms && g.sort) { var r = p.home.rooms.find(function(r){return r.id===g.room;}); var base = ET.roomLabel(p.home.rooms, r) + (g.sort === 'feny' ? ' világítás' : ' dugalj'), name = base, i = 1; while (taken[name] || R.list.some(function(c){return c.name===name;})) name = base + ' ' + ++i; h.name = name; }
       if (h.name) taken[h.name] = 1; g.ctype = h.ctype; g.name = h.name; g.three = h.three; g.size = h.size; g.to = null;
-      if (g.sort) R.list.some(function (c) { if (c.dev.circuit.ctype !== g.ctype || !c.fits.some(function (id) { var f = ET.fittingById(p.home, id); return f.room === g.room && sortOf(f) === g.sort; })) return false; g.to = c.id; return true; });
+      if (g.sort) R.list.some(function (c) { if (c.dev.circuit.ctype !== g.ctype || !c.fits.some(function (id) { var f = ET.fittingById(p.home, id); return (strictRooms ? ET.loadRoom(p.home, f) : f.room) === g.room && sortOf(f) === g.sort; }) || strictRooms && !c.fits.every(function (id) { var f = ET.fittingById(p.home, id); return ET.loadRoom(p.home, f) === g.room && sortOf(f) === g.sort; })) return false; g.to = c.id; return true; });
     });
     return out;
   };

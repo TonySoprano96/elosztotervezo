@@ -25,3 +25,10 @@ Források: IEC 60364-5-52 (521.6, 521.8; érvényes nemzeti kiadás ellenőrizen
 `node tests/routing-optimization.test.js`: 17/18, a 10. szándékosan piros, amíg a gyártói/villamos adatok hiányoznak. Az 5. és 9. teszt külön kötődobozos referencián fut; 7. külön váltó-kereszt-váltó alaprajzzal. A 13. összehasonlítja a 3D és a fizikai csőhosszakat, nem vizuális böngészős teszt.
 `node tests/core.test.js`: 150; `node tests/home.test.js`: 283 meglévő teszt sikeres. A böngészős teszt nem futott le: hiányzó Chromium bináris; a telepítés hálózati 403 hibával meghiúsult. HTML egybefűzve és a JavaScript szintaxisa ellenőrizve, de UI és 3D vizuális működés nincs igazolva.
 Nincs élesítés, nincs main merge. A próba nem kész kivitelezési terv.
+
+## v2 – felső nyomvonal, helyiségenkénti áramkörök
+- Optimalizálási módban a fali gerinc alapértéke 50 cm a mennyezettől; 40/50/60 cm választás újrarajzolás előtt. A nyílásnál helyi, kizárólag felfelé történő kerülő megengedett; aljzatbeli cső és dugaljmagasságú vízszintes felfűzés tiltott. A kapcsoló és a dugalj közötti függőleges közös szakasz megmarad.
+- Külön szobánként egy világítási és egy dugaljkör, ha van ilyen szerelvény; a külön kiállások egyedi körök. A lámpa szobájához tartozik a másik helyiségben lévő, párosított kapcsoló. Meglévő közös vagy hibás hozzárendelést nem ír át; az optimalizálás jelzi a konfliktust.
+- Egyszerű kapcsoló–lámpa párnál a kapcsoló és a lámpa közti K/N/PE út kötelező, a jelöltek értékelésében is. Az áramkörök neve és sorszáma a megrajzolás előtti panelen látható.
+- 17/18 eredeti elfogadási ellenőrzés, 4/4 új regresszió (40/50/60 cm geometria, korábbi hibás körhozzárendelés blokkolása). A 10. villamos ellenőrzés továbbra sem igazolt.
+- A privát próba új, külön próbaházat nyit, az eredeti próbaház mentése változatlan. A korábban rajzolt csöveket az új magasság nem módosítja automatikusan.

@@ -137,10 +137,20 @@
 
   /* A falak hálója: N: csomópontok { s: fal, u: hely, z: magasság } vagy { lamp }, E: élek { to, c: ár, len: hossz, t: 'fal' | 'sarok' | 'at' | 'men' }, T: szerelvény → csomópont */
   function graph(K, fits) {
-    var W = K.W, N = [], E = [], id = {}, T = {}, us = {}, zs = {}, fix = {}, flat = {}, levels = [], low = {}, open = W.sides.filter(function (s) { return W.H[s.room.id] !== null; }), at = {};
+    var W = K.W, N = [], E = [], id = {}, T = {}, us = {}, zs = {}, fix = {}, flat = {}, levels = [], low = {}, detours = {}, open = W.sides.filter(function (s) { return W.H[s.room.id] !== null; }), at = {};
     open.forEach(function (s) { us[s.id] = s.us.slice(); zs[s.id] = [W.H[s.room.id]]; fix[s.id] = []; if (!has(levels, W.H[s.room.id])) levels.push(W.H[s.room.id]); flat[s.room.id] = flat[s.room.id] || {}; });
+    // Felső nyomvonal: a sávot megszakító nyílás fölött csak helyi, magasabb kerülő.
+    if (K.o.upperOnly) open.forEach(function(s) {
+      var top=W.H[s.room.id], gap=ET.ROUTE.opening;
+      s.holes.forEach(function(h) {
+        if(!h.sure || h.z0>=top || h.z1<top || h.z1+gap>=s.room.height) return;
+        var lo=Math.max(s.lo,h.lo-gap), hi=Math.min(s.hi,h.hi+gap), z=h.z1+gap;
+        (detours[s.id]=detours[s.id]||[]).push({lo:lo,hi:hi,z:z});
+        us[s.id].push(lo,hi);zs[s.id].push(z);
+      });
+    });
     fits.forEach(function (f) { // vízszintesen a mennyezet alatt és a dugaljak magasságában mehet; fürdőben csak fent; K.o.high: felújításnál mindenhol csak fent, és ami fölött nyílás van, annak a magasságában
-      var it, p; if (f.on === 'fal') { p = at[f.id] = K.stop(W, f); us[p.s.id].push(p.u); fix[p.s.id].push(p.u); zs[p.s.id].push(p.z); if (K.o.high ? K.hits(p.s, p.u, p.u, p.z, W.H[p.s.room.id]) : f.kind === 'dugalj' && !bath(p.s.room)) { if (K.o.high && beside(p)) return; flat[p.s.room.id][p.z] = true; open.forEach(function (s) { if (s.room === p.s.room) zs[s.id].push(p.z); }); } return; }
+      var it, p; if (f.on === 'fal') { p = at[f.id] = K.stop(W, f); us[p.s.id].push(p.u); fix[p.s.id].push(p.u); zs[p.s.id].push(p.z); if (!K.o.upperOnly && (K.o.high ? K.hits(p.s, p.u, p.u, p.z, W.H[p.s.room.id]) : f.kind === 'dugalj' && !bath(p.s.room))) { if (K.o.high && beside(p)) return; flat[p.s.room.id][p.z] = true; open.forEach(function (s) { if (s.room === p.s.room) zs[s.id].push(p.z); }); } return; }
       it = K.item(f.room); p = ET.fittingPlace(it, f); at[f.id] = { it: it, x: p.x, y: p.y }; open.forEach(function (s) { if (s.item === it && p[s.axis] >= s.lo && p[s.axis] <= s.hi) us[s.id].push(p[s.axis]); [-INSET, INSET].forEach(function (d) { if (s.item === it && p[s.axis] + d > s.lo && p[s.axis] + d < s.hi) us[s.id].push(p[s.axis] + d); }); }); // a lámpa mellett is át lehet menni
     });
     // Felújításnál a nyílás alatti szerelvény magasságában csak a nyílás széléig megy a cső; ha egyik oldalán sincs hely, akkor a szobában körbe (false)
@@ -165,14 +175,14 @@
     open.forEach(function (s) {
       var U = us[s.id], Z = zs[s.id], F = flat[s.room.id], top = W.H[s.room.id];
       U.forEach(function (u, i) { Z.forEach(function (z, j) {
-        var v = node(s, u, z), h, d; if (i && (z === top || has(levels, z) && z < top || F[z] || (low[s.id] || []).some(function (q) { return q.z === z && U[i - 1] >= q.lo && u <= q.hi; })) && (h = K.hits(s, U[i - 1], u, z, z)) < 2) link(node(s, U[i - 1], z), v, u - U[i - 1] + (h ? SOFT : 0), u - U[i - 1], 'fal');
+        var v = node(s, u, z), h, d; if (i && (z === top || K.o.upperOnly && (detours[s.id]||[]).some(function(q){return q.z===z && U[i - 1]>=q.lo && u<=q.hi;}) || !K.o.upperOnly && (has(levels, z) && z < top || F[z] || (low[s.id] || []).some(function (q) { return q.z === z && U[i - 1] >= q.lo && u <= q.hi; }))) && (h = K.hits(s, U[i - 1], u, z, z)) < 2) link(node(s, U[i - 1], z), v, u - U[i - 1] + (h ? SOFT : 0), u - U[i - 1], 'fal');
         if (!j) return; d = z - Z[j - 1]; if (!has(fix[s.id], u) && (u - s.lo < INSET || s.hi - u < INSET || s.holes.some(function (o) { return u > o.lo - ET.ROUTE.opening && u < o.hi + ET.ROUTE.opening && Z[j - 1] < o.z1 && z > o.z0; }))) return;
         if ((h = K.hits(s, u, u, Z[j - 1], z)) < 2) link(node(s, u, Z[j - 1]), v, d + (h ? SOFT : 0), d, 'fal');
       }); });
     });
     K.lay.rooms.forEach(function (it) { it.shape.walls.forEach(function (w, i, l) { var a = W.side[w.id], b = W.side[l[(i + 1) % l.length].id]; if (!a || !b || !us[a.id] || !us[b.id]) return; zs[a.id].forEach(function (z) { if (has(zs[b.id], z)) link(node(a, a.start + a.step * w.len, z), node(b, b.start, z), .01, 0, 'sarok'); }); }); });
     con.forEach(function (c) { us[c.a.id].forEach(function (u) { if (u < c.lo + NEAR || u > c.hi - NEAR || !has(us[c.b.id], u)) return; zs[c.a.id].forEach(function (z) {
-      if (K.o.high && !has(levels, z) || !has(zs[c.b.id], z) || [c.a, c.b].some(function (s) { return s.holes.some(function (o) { return o.sure && u > o.lo - NEAR && u < o.hi + NEAR && z > o.z0 && z < o.z1; }); })) return; link(node(c.a, u, z), node(c.b, u, z), (K.o.high ? HIGH : HOLE) + (c.thin || K.hits(c.a, u, u, z, z) ? SOFT : 0), c.gap || 0, 'at');
+      if (K.o.upperOnly && z !== Math.min(W.H[c.a.room.id], W.H[c.b.room.id]) || K.o.high && !has(levels, z) || !has(zs[c.b.id], z) || [c.a, c.b].some(function (s) { return s.holes.some(function (o) { return o.sure && u > o.lo - NEAR && u < o.hi + NEAR && z > o.z0 && z < o.z1; }); })) return; link(node(c.a, u, z), node(c.b, u, z), (K.o.high ? HIGH : HOLE) + (c.thin || K.hits(c.a, u, u, z, z) ? SOFT : 0), c.gap || 0, 'at');
     }); }); });
     // Lámpák: a falra merőlegesen a födémben; és keresztben a mennyezeten, ha a falakon körbe hosszabb
     var lamps = fits.filter(function (f) { return f.on !== 'fal'; });

@@ -9,7 +9,7 @@ console.log(JSON.stringify(a.optimization,null,2));
 let pass=0,fail=0;
 function t(n,fn){try{fn();pass++;console.log('PASS '+n);}catch(e){fail++;console.log('FAIL '+n+': '+e.message);}}
 const fits=ET.fittings(h), by=id=>ET.fittingById(h,id), active=()=>assert(!a.optimization.blocked,'No eligible candidate');
-t('01 room lighting and socket circuits',()=>{active();h.rooms.forEach(r=>{const v=fits.filter(f=>f.room===r.id);for(const kinds of [['dugalj'],['lampa','kapcsolo','valto','kereszt','csillar']]){const l=v.filter(f=>kinds.includes(f.kind));if(l.length)assert.equal(new Set(l.map(f=>f.circuit)).size,1);}});});
+t('01 room lighting and socket circuits are unique across rooms',()=>{active();const used=new Set();h.rooms.forEach(r=>{for(const sort of ['feny','dugalj']){const l=fits.filter(f=>ET.loadRoom(h,f)===r.id&&ET.fitSort(f)===sort);if(l.length){const ids=new Set(l.map(f=>f.circuit));assert.equal(ids.size,1);const id=l[0].circuit;assert(id&&!used.has(id),'Circuit shared across rooms/types');used.add(id);assert(R.by[id].name.includes(r.name));}}});});
 t('02 dedicated appliance circuit',()=>{const base=clone(p),r=base.home.rooms[0], f=ET.newFitting(base.home,{kind:'klima',room:r.id,on:'fal',wall:r.walls[0].id,at:500,height:2300});base.home.fittings.push(f);const groups=ET.circuitGroups(base);assert(groups.some(g=>g.fits.length===1&&g.fits.includes(f.id)));});
 t('03 shared conduit',()=>{active();assert(pipes.some(c=>R.pipes[c.id].length>1));});
 t('04 segment sizing',()=>{active();assert(pipes.every(c=>c.size&&ET.pipeFill(c.size,c.wires).state==='elfer'));assert(new Set(pipes.map(c=>c.size)).size>1);});
@@ -27,4 +27,8 @@ t('15 save and reload',()=>{active();assert.deepEqual(ET.normalize(clone(q),S).h
 t('16 material measurement agrees with conductors',()=>{active();const m=ET.homeMeasure(q);assert.equal(m.rows.reduce((s,r)=>s+r.raw,0),metrics.pipe);assert.equal(m.wires.reduce((s,r)=>s+r.raw,0),metrics.wire);});
 t('17 regression baseline',()=>{assert.deepEqual(p,before);assert.equal(typeof ET.autoHome,'function');assert(ET.autoHome(p,opt,S).any);});
 t('18 reproducible geometry and score',()=>{const b=ET.optimizeHome(p,opt,S);assert.equal(b.optimization.selected,a.optimization.selected);assert.deepEqual(ET.routingMetrics(b.plan),metrics);});
-console.log('ACCEPTANCE '+pass+'/18 passed; '+fail+' failed');process.exitCode=fail?1:0;
+console.log('ACCEPTANCE '+pass+'/18 passed; '+fail+' failed');
+const oldFail=fail;
+for(const below of [400,500,600])t('upper routing '+below/10+' cm',()=>{const b=ET.optimizeHome(p,{...opt,below},S);assert(!b.optimization.blocked,JSON.stringify(b.optimization.alternatives.map(x=>x.errors)));assert.equal(b.plan.home.below,below);const legs=b.plan.home.pipes.flatMap(c=>ET.pipeShape(b.plan.home,c).legs);assert(!legs.some(g=>g.on==='aljzat'));const horizontal=legs.filter(g=>g.on==='fal'&&g.from.z===g.to.z);assert(horizontal.length);assert(horizontal.every(g=>g.from.z>=2700-below));assert(horizontal.some(g=>g.from.z===2700-below));});
+t('existing mixed room circuit cannot silently pass',()=>{const base=clone(q), lamps=fits.filter(f=>f.kind==='lampa');ET.fittingById(base.home,lamps[1].id).circuit=lamps[0].circuit;assert(ET.optimizeHome(base,opt,S).optimization.blocked);});
+console.log('NEW REGRESSIONS '+(4-(fail-oldFail))+'/4 passed');process.exitCode=fail?1:0;
