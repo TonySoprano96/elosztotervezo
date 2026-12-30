@@ -1047,3 +1047,13 @@ body.wiring > #toast { bottom: auto; top: calc(64px + env(safe-area-inset-top));
 .wp-row { display: flex; align-items: center; gap: 8px; } .wp-row span { flex: 1; text-align: center; font-size: 15px; } .wp-row span b { font-size: 24px; } .wp-row .btn { width: 56px; min-height: 52px; padding: 0; font-size: 26px; line-height: 1; }
 body.widening .selbar { visibility: hidden; } /* ugyanannak a készüléknek a gombsora: csak a helyet venné el */
 @media print { .wide-pop { display: none; } }
+
+/* A kiválasztott ér útja: a meglévő 3D csőgeometrián, a javasolt rész szaggatott. */
+.h3-ink .h3-traceHalo { stroke: var(--surface); stroke-width: 7px; opacity: .85; }
+.h3-ink .h3-traceSolid, .h3-ink .h3-traceProposed { stroke: var(--accent); stroke-width: 4px; }
+.h3-ink .h3-traceProposed { stroke-dasharray: 7 5; stroke-linecap: butt; }
+.h3-draw.h3-trace-bar { position: relative; inset: auto; margin: 0 8px 8px; max-width: none; flex-wrap: wrap; }
+.h3-trace-bar label { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; min-width: 0; flex: 0 1 auto; }
+.h3-trace-bar select { min-width: 0; max-width: 100%; width: 220px; min-height: 44px; padding: 4px 8px; border: 1px solid var(--border2); border-radius: 8px; color: var(--text); background: var(--surface); font: inherit; }
+.h3-trace-bar p { flex: 1 1 220px; max-height: 4.5em; overflow: auto; font-weight: 400; }
+.h3-dlg.h3-low .h3-bar:has(.h3-trace-bar:not([style*="display: none"])) { display: block; }

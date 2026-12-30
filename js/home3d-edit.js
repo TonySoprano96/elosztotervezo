@@ -623,7 +623,7 @@
   function set(e, k, v) { if (e['h3' + k] === v) return; e['h3' + k] = v; if (k === 'html') e.innerHTML = v; else if (k === 'hidden') e.style.display = v ? 'none' : ''; else if (k === 'move') e.style.transform = v; else e.setAttribute(k, v); }
   function layer(host) {
     if (drawn.host === host) return drawn; drawn = { host: host, svg: document.createElementNS(NS, 'svg'), tip: document.createElement('div'), menu: document.createElement('div') };
-    ['plan0', 'plan', 'trail', 'knobs', 'aid', 'snap', 'halo', 'ring'].forEach(function (c) { var p = drawn[c] = document.createElementNS(NS, 'path'); p.setAttribute('class', 'h3-' + c); drawn.svg.appendChild(p); });
+    ['plan0', 'plan', 'trail', 'traceHalo', 'traceSolid', 'traceProposed', 'knobs', 'aid', 'snap', 'halo', 'ring'].forEach(function (c) { var p = drawn[c] = document.createElementNS(NS, 'path'); p.setAttribute('class', 'h3-' + c); drawn.svg.appendChild(p); });
     drawn.grips = {}; ['bal', 'jobb', 'teteje', 'alja'].forEach(function (k) {
       var g = drawn.grips[k] = document.createElementNS(NS, 'g'); g.setAttribute('class', 'h3-grip'); g.setAttribute('data-part', k); g.innerHTML = '<path class="lead"/><g><circle r="' + KNOB + '"/><path d="M-6.5 0H6.5M-3 -3.5L-6.5 0L-3 3.5M3 -3.5L6.5 0L3 3.5"/></g>'; drawn.svg.appendChild(g);
     });
@@ -640,8 +640,43 @@
       var b = e.target.closest('button'); if (!b || !fresh) return; if (b.hasAttribute('data-h3d')) { adding(false); return; } fresh.say = null; fresh.from = null;
       if (b.hasAttribute('data-gear')) { gear = b.getAttribute('data-gear'); fresh.last = null; } else api.setKind(gear, b.getAttribute('data-sort'), b.getAttribute('data-n')); root.Home3D.ask();
     });
+    drawn.trace = document.createElement('div'); drawn.trace.className = 'h3-draw h3-trace-bar';
+    drawn.trace.innerHTML = '<label>Érkövetés <select aria-label="Követendő ér"></select></label><p role="status"></p>';
+    drawn.trace.querySelector('select').addEventListener('change', function (e) { drawn.traceKey = e.target.value; root.Home3D.ask(); });
     drawn.high = 0;
-    [drawn.svg, drawn.menu, drawn.tip].forEach(function (e) { host.appendChild(e); }); [drawn.draw, drawn.fresh, drawn.shell, drawn.wire].forEach(function (e) { set(e, 'hidden', true); host.closest('.h3-dlg').querySelector('.h3-bar').appendChild(e); }); /* a kép fölött, hogy semmit ne takarjon */ return drawn;
+    [drawn.svg, drawn.menu, drawn.tip].forEach(function (e) { host.appendChild(e); }); [drawn.draw, drawn.fresh, drawn.shell, drawn.wire, drawn.trace].forEach(function (e) { set(e, 'hidden', true); host.closest('.h3-dlg').querySelector('.h3-bar').appendChild(e); }); /* a kép fölött, hogy semmit ne takarjon */ return drawn;
+  }
+  // A csőre koppintva megjelenő érlista: nem talál ki kötéseket és nem módosítja a tervet.
+  function tracePaint(L, v, id, editing) {
+    var p = api.plan(), pipe = (p.home.pipes || []).filter(function (c) { return c.id === id; })[0];
+    var show = !editing && !!pipe, select = L.trace.querySelector('select'), say = L.trace.querySelector('p'), R, q, text, res, geom, projection;
+    if (L.traceId !== id) { L.traceId = id; L.traceKey = ''; L.traceR = null; }
+    if (show) {
+      R = root.HomeCircuits.calc(p); // a módosítás és a visszavonás is új eredményt ad
+      if (L.traceR !== R) {
+        L.traceR = R; q = ET.pipeCores(p, pipe, R);
+        if (!q.list.some(function (x) { return x.key === L.traceKey; })) L.traceKey = '';
+        select.innerHTML = '<option value="">Nincs kiemelés</option>' + q.list.map(function (x, i) {
+          var c = x.circuit && R.by[x.circuit], t = (c ? c.no + '. kör' + (c.name ? ' – ' + c.name : '') + ' · ' : '') + (ET.CORE_ROLES[x.role] || 'Ismeretlen ér') + ' · ' + ET.csText(x.cs) + ' · ' + (i + 1) + '. ér';
+          return '<option value="' + esc(x.key) + '">' + esc(t) + '</option>';
+        }).join(''); select.disabled = !q.list.length; select.value = L.traceKey; L.traceGuess = q.guess; L.traceCount = q.list.length; L.traceResult = null; L.traceComputedKey = null;
+      }
+      show = L.traceCount > 0;
+      if (!L.traceKey) text = L.traceCount ? (L.traceGuess ? 'Javasolt erek. ' : '') + 'Válassz egy eret.' : 'Ehhez a csőhöz nincs megadott vagy javasolt ér.';
+      else {
+        if (L.traceComputedKey !== L.traceKey || !L.traceResult) { L.traceComputedKey = L.traceKey; L.traceResult = ET.traceBoxWire(p, id, L.traceKey, R); L.traceModel = null; }
+        res = L.traceResult;
+        if (L.traceModel !== v.model) { L.traceModel = v.model; L.traceGeom = ET.home3dTraceParts(v.model, res); }
+        geom = L.traceGeom; projection = ET.home3dTraceProjection(geom.parts, v.camera, v.hidden);
+        var pipes = new Set(res.segments.map(function (s) { return s.pipe; })), proposed = res.segments.some(function (s) { return s.proposed || s.guess; }) || res.transitions.some(function (s) { return s.proposed; });
+        var issues = res.issues.map(function (e) { return e.text; }).filter(Boolean), filtered = geom.parts.some(function (d) { return v.hidden && v.hidden[d.on]; });
+        text = pipes.size + ' cső · ér nyomvonala a cső középvonalán.' + (proposed ? ' Szaggatott: javasolt, nem igazolt.' : '') + (geom.missing.length ? ' ' + geom.missing.length + ' cső nem látható ebben a nézetben.' : '') + (filtered ? ' A felületszűrés elrejt egyes szakaszokat.' : '') + (issues.length ? ' ' + issues.join(' ') : '');
+      }
+      if (say.textContent !== text) say.textContent = text;
+    }
+    set(L.trace, 'hidden', !show);
+    projection = projection || { solid: '', proposed: '' };
+    set(L.traceHalo, 'd', projection.solid + projection.proposed); set(L.traceSolid, 'd', projection.solid); set(L.traceProposed, 'd', projection.proposed);
   }
   function one(v) { return v.toFixed(1); }
   function line(cam, a, b) { var p = ET.home3dSpot(cam, a), q = ET.home3dSpot(cam, b); return p && q ? 'M' + one(p[0]) + ' ' + one(p[1]) + 'L' + one(q[0]) + ' ' + one(q[1]) : ''; }
@@ -720,7 +755,8 @@
     set(L.fresh, 'hidden', !fresh); if (fresh) { d = newText(); if (L.fresh.firstChild.textContent !== d) L.fresh.firstChild.textContent = d; L.fresh.classList.toggle('bad', !!(fresh.say && fresh.say.bad)); d = newBar(); if (L.bar !== d) { x = L.fresh.querySelector('.h3-gear'); x = x ? x.scrollLeft : 0; L.bar = L.fresh.lastChild.innerHTML = d; L.fresh.querySelector('.h3-gear').scrollLeft = x; } }
     set(L.wire, 'hidden', !wires); if (wires) { d = root.HomePull.text(); if (L.wire.firstChild.textContent !== d) L.wire.firstChild.textContent = d; L.wire.classList.toggle('bad', root.HomePull.bad()); set(L.wire.children[1], 'hidden', !root.HomePull.picked()); set(L.wire.children[3], 'hidden', !root.HomePull.gap()); d = root.HomePull.kinds(); if (L.cores !== d) L.cores = L.wire.lastChild.innerHTML = d; }
     set(L.shell, 'hidden', !shell); if (shell) { x = pickedShell(v); d = shellText(); if (L.shell.firstChild.textContent !== d) L.shell.firstChild.textContent = d; L.shell.children[1].disabled = !x; if (x && x.s && (!h || h.part)) { x = ET.home3dSpot(v.camera, topOf(x)); if (x) grips = [{ part: 'teteje', x: x[0], y: x[1], px: x[0], py: x[1], turn: 90 }]; } }
-    if (L.high !== (d = L.draw.offsetHeight + L.fresh.offsetHeight + L.shell.offsetHeight + L.wire.offsetHeight)) { L.high = d; root.Home3D.ask(); } // a sávtól a kép más méretű lett: újra kell rajzolni
+    tracePaint(L, v, api.picked(), !!(draw || wires || fresh || shell));
+    if (L.high !== (d = L.draw.offsetHeight + L.fresh.offsetHeight + L.shell.offsetHeight + L.wire.offsetHeight + L.trace.offsetHeight)) { L.high = d; root.Home3D.ask(); } // a sávtól a kép más méretű lett: újra kell rajzolni
     set(L.svg, 'class', 'h3-ink' + (bad ? ' bad' : '')); d = o && draw && tube ? !draw.a && draw.hub && (x = ET.home3dOutline(v.model, v.camera, draw.hub)) ? ringOf(x) : '' : o ? ringOf(o) : shell ? shellRing(v) : ''; set(L.halo, 'd', d); set(L.ring, 'd', d); g = h && !h.tube && !h.shell && !(h.fresh && !h.home) ? guides(v, h) : ['', '']; if (h && h.fresh && h.home && h.res.to.on === 'mennyezet') g[0] += line(v.camera, [h.res.x, h.res.y, 0], [h.res.x, h.res.y, h.res.z]);
     if (fresh && (d = fresh.from || h && h.fresh && !h.home && h.first) && (d = [d, sideOf(v.model, d.room, d.wall)])[1]) g[0] += line(v.camera, wallPoint(d[1], d[0].at, 0), wallPoint(d[1], d[0].at, d[1].item.height));
     if (fresh && gear === ZONE && (d = fresh.from || h && h.first)) g[0] += line(v.camera, [d.x - 150, d.y, 0], [d.x + 150, d.y, 0]) + line(v.camera, [d.x, d.y - 150, 0], [d.x, d.y + 150, 0]); set(L.aid, 'd', g[0]); set(L.snap, 'd', g[1]);

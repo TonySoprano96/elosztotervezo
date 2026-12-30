@@ -43,9 +43,9 @@
     body = '<div class="bx-box">' + column(sides[0], 0) + '<div class="bx-mid" style="height:' + high + 'px"><svg viewBox="0 0 ' + MID + ' ' + high + '" width="' + MID + '" height="' + high + '" aria-hidden="true">' + sides[0].concat(sides[1]).map(function (q) { return q.cores.map(function (c) { var a = at[c.end], b = c.thru && at[c.thru], x0, x1, m; if (!b || c.end > c.thru) return ''; x0 = a.side ? MID : 0; x1 = b.side ? MID : 0; m = x0 === x1 ? (x0 ? 16 : MID - 16) : MID / 2; return '<path class="bx-pass" style="stroke:' + color(c.role) + '" d="M' + x0 + ' ' + a.y + 'C' + m + ' ' + a.y + ' ' + m + ' ' + b.y + ' ' + x1 + ' ' + b.y + '"/>'; }).join(''); }).join('') + knots.map(function (k) {
       return k.j.ends.map(function (c) { var q = at[c.end], x0 = q.side ? MID : 0, x1 = MID / 2; return '<path class="' + (s.knot === k.j.i ? 'on' : '') + '" style="stroke:' + color(c.role) + '" d="M' + x0 + ' ' + q.y + 'C' + (x0 + x1) / 2 + ' ' + q.y + ' ' + (x0 + x1) / 2 + ' ' + k.y + ' ' + x1 + ' ' + k.y + '"/>'; }).join('');
     }).join('') + '</svg>' + knots.map(function (k) {
-      var bad = k.j.issues[0]; return '<button type="button" class="bx-knot' + (bad ? ' ' + bad.level : '') + '" style="top:' + (k.y - KNOT / 2) + 'px" data-act="bxknot" data-i="' + k.j.i + '" data-key="bxknot:' + k.j.i + '" aria-pressed="' + (s.knot === k.j.i) + '" aria-label="Kötés, ' + k.j.ends.length + ' ér' + (bad ? ', ' + esc(bad.text) : '') + '"><i>' + k.j.ends.length + '</i></button>';
+      var bad = k.j.safetyIssues[0] || k.j.issues[0]; return '<button type="button" class="bx-knot' + (bad ? ' ' + bad.level : '') + '" style="top:' + (k.y - KNOT / 2) + 'px" data-act="bxknot" data-i="' + k.j.i + '" data-key="bxknot:' + k.j.i + '" aria-pressed="' + (s.knot === k.j.i) + '" aria-label="Kötés, ' + k.j.ends.length + ' ér' + (bad ? ', ' + esc(bad.text) : '') + '"><i>' + k.j.ends.length + '</i></button>';
     }).join('') + '</div>' + column(sides[1], 1) + '</div>';
-    var issues = [], lost = 0; V.joins.forEach(function (j) { lost += j.lost; j.issues.forEach(function (e) { if (!issues.some(function (o) { return o.text === e.text; })) issues.push(e); }); });
+    var issues = [], lost = 0; V.joins.forEach(function (j) { lost += j.lost; j.safetyIssues.concat(j.issues).forEach(function (e) { if (!issues.some(function (o) { return o.text === e.text; })) issues.push(e); }); });
     return {
       head: H.head('Kötődoboz bekötése', H.label(p, H.find(p, f.room))),
       body: issues.map(function (e) { return '<p class="hs-alert ' + e.level + ' issue">' + ui.ic(e.level === 'error' ? 'xc' : 'alert', 'sm') + '<span>' + esc(e.text) + '</span></p>'; }).join('') + (lost ? '<p class="note bx-lost">' + lost + ' bekötött ér a csőből azóta kikerült, a rajzon nem látszik.</p>' : '') +
@@ -84,12 +84,12 @@
   function roles(x, R) { var three = x.circuit && R.by[x.circuit] && ET.is3P(R.by[x.circuit].dev); return (three ? ['L1', 'L2', 'L3'] : ['L']).concat('N', 'PE', 'K', 'J'); }
   // A doboz lapjára
   function button(p, f) {
-    if (f.kind !== 'doboz') return ''; var V = ET.boxView(p, f.id, HC.calc(p)), bad = V.joins.some(function (j) { return j.issues.length; });
+    if (f.kind !== 'doboz') return ''; var V = ET.boxView(p, f.id, HC.calc(p)), bad = V.joins.some(function (j) { return j.safetyIssues.length || j.issues.length; });
     return '<button type="button" class="btn bx-open" data-act="bxopen" data-id="' + esc(f.id) + '" data-key="act:bxopen">' + ui.ic(bad ? 'alert' : 'link', 'sm') + ' Bekötés a dobozban' + (V.joins.length ? ' · ' + V.joins.length + ' kötés' : '') + (V.free ? ' · ' + V.free + ' ér szabad' : '') + '</button>';
   }
   // Teendők: csak a felhasználó kötéseinek hibái
   function todos(p) {
-    var out = [], R; ET.fittings(p.home).forEach(function (f) { if (!f.joins) return; R = R || HC.calc(p); ET.boxView(p, f.id, R).joins.forEach(function (j) { j.issues.forEach(function (e) { out.push({ level: e.level, title: 'Kötődoboz, ' + H.label(p, H.find(p, f.room)), text: e.text, fitting: f.id, room: f.room }); }); }); }); return out;
+    var out = [], R; ET.fittings(p.home).forEach(function (f) { if (!f.joins) return; R = R || HC.calc(p); ET.boxView(p, f.id, R).joins.forEach(function (j) { j.safetyIssues.concat(j.issues.filter(function (e) { return !j.safetyIssues.some(function (q) { return q.text === e.text; }); })).forEach(function (e) { out.push({ level: e.level, title: 'Kötődoboz, ' + H.label(p, H.find(p, f.room)), text: e.text, fitting: f.id, room: f.room }); }); }); }); return out;
   }
 
   // ---- Mennyiségek ----
@@ -128,13 +128,14 @@
       case 'bxvia': s.via = !s.via; break;
       case 'bxcut': s.cut = s.cut || {}; s.cut[id] = true; break;
       case 'bxoff': s.pick = null; delete s.knot; break;
-      case 'bxrole': { var r = el.getAttribute('data-v'); x = s.pick; V = find(ET.boxView(p, s.ft, HC.calc(p)), x); change(function (p) { return ET.nameCore(p.home, x, V.role === r ? null : r); }); break; }
+      case 'bxrole': { var r = el.getAttribute('data-v'); x = s.pick; V = find(ET.boxView(p, s.ft, HC.calc(p)), x); if (!V) break; var role = V.role === r ? null : r, check = ET.boxRoleCheck(p, x, role); if (!check.ok) { ui.toast('Nem módosítható: ' + check.issues[0].text, 6000); break; } change(function (p) { return ET.nameBoxCore(p, x, role); }); break; }
       case 'bxsplit': x = s.pick; s.pick = null; change(function (p) { return ET.splitCore(p, s.ft, x); }); break;
       case 'bxdrop': i = s.knot; delete s.knot; if (change(function (p) { return ET.dropJoin(p, s.ft, i); })) ui.toast('Kötés felbontva. Visszavonható.'); break;
     }
     ui.render();
   }
   function join(s, a, b) {
+    var p = ui.plan(), check = ET.boxJoinCheck(p, s.ft, a, b, HC.calc(p)); if (!check.ok) { ui.toast('Nem köthető: ' + check.issues[0].text, 6000); return; }
     if (!change(function (p) { return ET.joinEnds(p, s.ft, a, b); })) return; var V = ET.boxView(ui.plan(), s.ft, HC.calc(ui.plan())), j = V.joins[find(V, a).join], bad = j && j.issues[0]; if (bad) ui.toast('Figyelem! ' + bad.text, 6000);
   }
   function field(s, key, v) {

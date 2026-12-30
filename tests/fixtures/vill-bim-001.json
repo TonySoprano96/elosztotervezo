@@ -1,0 +1,5441 @@
+{
+  "v": 3,
+  "id": "vill-bim-001",
+  "created": 1798624426531,
+  "updated": 1798624426531,
+  "meta": {
+    "customer": "VILL-BIM-001 · 130 m² téglaház — demonstráció",
+    "address": "Fiktív, nem valós telek",
+    "date": "2026-12-30",
+    "supply": "3F",
+    "earthing": "N+PE",
+    "mainFuse": 32,
+    "simultaneity": 0.7,
+    "note": "SZINTETIKUS MINTA — NEM KIVITELEZÉSI TERV. A 130 m² belső nettó területhez külön 24 m² garázs tartozik. A helyiségek, falvastagságok, szerelvénypozíciók fiktívek; a magasságok bemutató koordináták. A készülékek gyártói adatai, hálózati rendszer, impedancia, zárlati áram, környezeti és szerelési mód, terhelési profil, kábel/vezeték méretezése és védelem nincs igazolva. A program könyvtári körértékei mintaszámításhoz szolgálnak, nem ajánlások. Kültéri pontok a külső határoló fal belső felületén jelölve, a kivezetés nincs megtervezve. A nyomvonal és BOM részeredmény; szakági ellenőrzés szükséges."
+  },
+  "cabinet": {
+    "rows": 5,
+    "modules": 12,
+    "mount": "Falon kívüli",
+    "ip": "IP40",
+    "enclosure": null
+  },
+  "rows": [
+    [
+      {
+        "type": "fokapocs",
+        "params": {
+          "ph": "3F",
+          "pole": "L1",
+          "w": 2
+        },
+        "id": "my9yjllvmj4cw",
+        "pos": 0,
+        "feed": null
+      },
+      {
+        "id": "my9yjllvmj4cw-L2",
+        "type": "fokapocs",
+        "params": {
+          "ph": "3F",
+          "pole": "L2",
+          "w": 2
+        },
+        "feed": null,
+        "pos": 2
+      },
+      {
+        "id": "my9yjllvmj4cw-L3",
+        "type": "fokapocs",
+        "params": {
+          "ph": "3F",
+          "pole": "L3",
+          "w": 2
+        },
+        "feed": null,
+        "pos": 4
+      },
+      {
+        "type": "fokapocs",
+        "params": {
+          "ph": "3F",
+          "pole": "N",
+          "w": 2
+        },
+        "id": "my9yjllv21q1f",
+        "pos": 6,
+        "feed": null
+      },
+      {
+        "type": "fokapocs",
+        "params": {
+          "ph": "3F",
+          "pole": "PE",
+          "w": 2
+        },
+        "id": "my9yjllvr024d",
+        "pos": 8,
+        "feed": null
+      },
+      {
+        "id": "my9yjlm1iem9w",
+        "type": "mcb",
+        "params": {
+          "char": "B",
+          "In": 10,
+          "poles": "1P",
+          "kA": 6
+        },
+        "circuit": {
+          "name": "K01 · Nappali világítás",
+          "ctype": "vilagitas",
+          "phase": "L1",
+          "cable": "NYM-J",
+          "cs": 1.5,
+          "length": 0,
+          "power": null,
+          "rcd": "auto",
+          "ev6": false,
+          "phaseBy": "terv",
+          "referenceRatedW": null,
+          "referenceSizingApproved": false
+        },
+        "feed": null,
+        "pos": 10
+      },
+      {
+        "id": "my9yjlm1h7kim",
+        "type": "mcb",
+        "params": {
+          "char": "B",
+          "In": 10,
+          "poles": "1P",
+          "kA": 6
+        },
+        "circuit": {
+          "name": "K02 · Hálók és dolgozó világítása",
+          "ctype": "vilagitas",
+          "phase": "L2",
+          "cable": "NYM-J",
+          "cs": 1.5,
+          "length": 0,
+          "power": null,
+          "rcd": "auto",
+          "ev6": false,
+          "phaseBy": "terv",
+          "referenceRatedW": null,
+          "referenceSizingApproved": false
+        },
+        "feed": null,
+        "pos": 11
+      }
+    ],
+    [
+      {
+        "type": "spd",
+        "params": {
+          "cls": "T1+T2",
+          "poles": "3P+N"
+        },
+        "id": "my9yjllv7d4g4",
+        "pos": 0,
+        "feed": null
+      },
+      {
+        "id": "my9yjlm1uhz7r",
+        "type": "mcb",
+        "params": {
+          "char": "B",
+          "In": 10,
+          "poles": "1P",
+          "kA": 6
+        },
+        "circuit": {
+          "name": "K03 · Fürdő, WC, közlekedő és mellékhelyiségek világítása",
+          "ctype": "vilagitas",
+          "phase": "L3",
+          "cable": "NYM-J",
+          "cs": 1.5,
+          "length": 0,
+          "power": null,
+          "rcd": "auto",
+          "ev6": false,
+          "phaseBy": "terv",
+          "referenceRatedW": null,
+          "referenceSizingApproved": false
+        },
+        "feed": null,
+        "pos": 8
+      },
+      {
+        "id": "my9yjlm1w8l0i",
+        "type": "mcb",
+        "params": {
+          "char": "B",
+          "In": 10,
+          "poles": "1P",
+          "kA": 6
+        },
+        "circuit": {
+          "name": "K04 · Garázs világítás",
+          "ctype": "vilagitas",
+          "phase": "L1",
+          "cable": "NYM-J",
+          "cs": 1.5,
+          "length": 0,
+          "power": null,
+          "rcd": "auto",
+          "ev6": false,
+          "phaseBy": "terv",
+          "referenceRatedW": null,
+          "referenceSizingApproved": false
+        },
+        "feed": null,
+        "pos": 9
+      },
+      {
+        "id": "my9yjlm17hj0l",
+        "type": "mcb",
+        "params": {
+          "char": "B",
+          "In": 10,
+          "poles": "1P",
+          "kA": 6
+        },
+        "circuit": {
+          "name": "K05 · Kültéri világítás (homlokzati pont)",
+          "ctype": "vilagitas",
+          "phase": "L2",
+          "cable": "NYM-J",
+          "cs": 1.5,
+          "length": 0,
+          "power": null,
+          "rcd": "auto",
+          "ev6": false,
+          "phaseBy": "terv",
+          "referenceRatedW": null,
+          "referenceSizingApproved": false
+        },
+        "feed": null,
+        "pos": 10
+      },
+      {
+        "id": "my9yjlm1kz3ie",
+        "type": "mcb",
+        "params": {
+          "char": "B",
+          "In": 16,
+          "poles": "1P",
+          "kA": 6
+        },
+        "circuit": {
+          "name": "K06 · Nappali dugaljak A",
+          "ctype": "dugalj",
+          "phase": "L1",
+          "cable": "NYM-J",
+          "cs": 2.5,
+          "length": 0,
+          "power": null,
+          "rcd": "auto",
+          "ev6": false,
+          "phaseBy": "terv",
+          "referenceRatedW": null,
+          "referenceSizingApproved": false
+        },
+        "feed": null,
+        "pos": 11
+      }
+    ],
+    [
+      {
+        "id": "my9yjlm1nnujs",
+        "type": "mcb",
+        "params": {
+          "char": "B",
+          "In": 16,
+          "poles": "1P",
+          "kA": 6
+        },
+        "circuit": {
+          "name": "K07 · Nappali dugaljak B",
+          "ctype": "dugalj",
+          "phase": "L2",
+          "cable": "NYM-J",
+          "cs": 2.5,
+          "length": 0,
+          "power": null,
+          "rcd": "auto",
+          "ev6": false,
+          "phaseBy": "terv",
+          "referenceRatedW": null,
+          "referenceSizingApproved": false
+        },
+        "feed": null,
+        "pos": 0
+      },
+      {
+        "id": "my9yjlm1e3i3p",
+        "type": "mcb",
+        "params": {
+          "char": "B",
+          "In": 16,
+          "poles": "1P",
+          "kA": 6
+        },
+        "circuit": {
+          "name": "K08 · Háló 1 dugaljak",
+          "ctype": "dugalj",
+          "phase": "L3",
+          "cable": "NYM-J",
+          "cs": 2.5,
+          "length": 0,
+          "power": null,
+          "rcd": "auto",
+          "ev6": false,
+          "phaseBy": "terv",
+          "referenceRatedW": null,
+          "referenceSizingApproved": false
+        },
+        "feed": null,
+        "pos": 1
+      },
+      {
+        "id": "my9yjlm1zobws",
+        "type": "mcb",
+        "params": {
+          "char": "B",
+          "In": 16,
+          "poles": "1P",
+          "kA": 6
+        },
+        "circuit": {
+          "name": "K09 · Háló 2 dugaljak",
+          "ctype": "dugalj",
+          "phase": "L1",
+          "cable": "NYM-J",
+          "cs": 2.5,
+          "length": 0,
+          "power": null,
+          "rcd": "auto",
+          "ev6": false,
+          "phaseBy": "terv",
+          "referenceRatedW": null,
+          "referenceSizingApproved": false
+        },
+        "feed": null,
+        "pos": 2
+      },
+      {
+        "id": "my9yjlm15lo7x",
+        "type": "mcb",
+        "params": {
+          "char": "B",
+          "In": 16,
+          "poles": "1P",
+          "kA": 6
+        },
+        "circuit": {
+          "name": "K10 · Háló 3 dugaljak",
+          "ctype": "dugalj",
+          "phase": "L2",
+          "cable": "NYM-J",
+          "cs": 2.5,
+          "length": 0,
+          "power": null,
+          "rcd": "auto",
+          "ev6": false,
+          "phaseBy": "terv",
+          "referenceRatedW": null,
+          "referenceSizingApproved": false
+        },
+        "feed": null,
+        "pos": 3
+      },
+      {
+        "id": "my9yjlm112ii9",
+        "type": "mcb",
+        "params": {
+          "char": "B",
+          "In": 16,
+          "poles": "1P",
+          "kA": 6
+        },
+        "circuit": {
+          "name": "K11 · Dolgozó dugaljak A",
+          "ctype": "dugalj",
+          "phase": "L3",
+          "cable": "NYM-J",
+          "cs": 2.5,
+          "length": 0,
+          "power": null,
+          "rcd": "auto",
+          "ev6": false,
+          "phaseBy": "terv",
+          "referenceRatedW": null,
+          "referenceSizingApproved": false
+        },
+        "feed": null,
+        "pos": 4
+      },
+      {
+        "id": "my9yjlm105oci",
+        "type": "mcb",
+        "params": {
+          "char": "B",
+          "In": 16,
+          "poles": "1P",
+          "kA": 6
+        },
+        "circuit": {
+          "name": "K12 · Dolgozó dugaljak B",
+          "ctype": "dugalj",
+          "phase": "L1",
+          "cable": "NYM-J",
+          "cs": 2.5,
+          "length": 0,
+          "power": null,
+          "rcd": "auto",
+          "ev6": false,
+          "phaseBy": "terv",
+          "referenceRatedW": null,
+          "referenceSizingApproved": false
+        },
+        "feed": null,
+        "pos": 5
+      },
+      {
+        "id": "my9yjlm11o54q",
+        "type": "mcb",
+        "params": {
+          "char": "B",
+          "In": 16,
+          "poles": "1P",
+          "kA": 6
+        },
+        "circuit": {
+          "name": "K13 · Konyhai munkapult A",
+          "ctype": "dugalj",
+          "phase": "L2",
+          "cable": "NYM-J",
+          "cs": 2.5,
+          "length": 0,
+          "power": null,
+          "rcd": "auto",
+          "ev6": false,
+          "phaseBy": "terv",
+          "referenceRatedW": null,
+          "referenceSizingApproved": false
+        },
+        "feed": null,
+        "pos": 6
+      },
+      {
+        "id": "my9yjlm1ojo4e",
+        "type": "mcb",
+        "params": {
+          "char": "B",
+          "In": 16,
+          "poles": "1P",
+          "kA": 6
+        },
+        "circuit": {
+          "name": "K14 · Konyhai munkapult B",
+          "ctype": "dugalj",
+          "phase": "L3",
+          "cable": "NYM-J",
+          "cs": 2.5,
+          "length": 0,
+          "power": null,
+          "rcd": "auto",
+          "ev6": false,
+          "phaseBy": "terv",
+          "referenceRatedW": null,
+          "referenceSizingApproved": false
+        },
+        "feed": null,
+        "pos": 7
+      },
+      {
+        "id": "my9yjlm1n91fb",
+        "type": "mcb",
+        "params": {
+          "char": "B",
+          "In": 16,
+          "poles": "1P",
+          "kA": 6
+        },
+        "circuit": {
+          "name": "K15 · Hűtő",
+          "ctype": "dugalj",
+          "phase": "L1",
+          "cable": "NYM-J",
+          "cs": 2.5,
+          "length": 0,
+          "power": null,
+          "rcd": "auto",
+          "ev6": false,
+          "phaseBy": "terv",
+          "referenceRatedW": null,
+          "referenceSizingApproved": false
+        },
+        "feed": null,
+        "pos": 8
+      },
+      {
+        "id": "my9yjlm1e2f2j",
+        "type": "mcb",
+        "params": {
+          "char": "B",
+          "In": 16,
+          "poles": "1P",
+          "kA": 6
+        },
+        "circuit": {
+          "name": "K16 · Mosogatógép",
+          "ctype": "dugalj",
+          "phase": "L2",
+          "cable": "NYM-J",
+          "cs": 2.5,
+          "length": 0,
+          "power": null,
+          "rcd": "auto",
+          "ev6": false,
+          "phaseBy": "terv",
+          "referenceRatedW": null,
+          "referenceSizingApproved": false
+        },
+        "feed": null,
+        "pos": 9
+      },
+      {
+        "id": "my9yjlm1gs95z",
+        "type": "mcb",
+        "params": {
+          "char": "B",
+          "In": 16,
+          "poles": "1P",
+          "kA": 6
+        },
+        "circuit": {
+          "name": "K17 · Sütő",
+          "ctype": "dugalj",
+          "phase": "L3",
+          "cable": "NYM-J",
+          "cs": 2.5,
+          "length": 0,
+          "power": null,
+          "rcd": "auto",
+          "ev6": false,
+          "phaseBy": "terv",
+          "referenceRatedW": null,
+          "referenceSizingApproved": false
+        },
+        "feed": null,
+        "pos": 10
+      },
+      {
+        "id": "my9yjlm1bd6k6",
+        "type": "mcb",
+        "params": {
+          "char": "B",
+          "In": 16,
+          "poles": "1P",
+          "kA": 6
+        },
+        "circuit": {
+          "name": "K19 · Mosógép",
+          "ctype": "dugalj",
+          "phase": "L1",
+          "cable": "NYM-J",
+          "cs": 2.5,
+          "length": 0,
+          "power": null,
+          "rcd": "auto",
+          "ev6": false,
+          "phaseBy": "terv",
+          "referenceRatedW": null,
+          "referenceSizingApproved": false
+        },
+        "feed": null,
+        "pos": 11
+      }
+    ],
+    [
+      {
+        "id": "my9yjlm1gfzom",
+        "type": "mcb",
+        "params": {
+          "char": "B",
+          "In": 16,
+          "poles": "3P",
+          "kA": 6
+        },
+        "circuit": {
+          "name": "K18 · Főzőlap",
+          "ctype": "tuzhely",
+          "phase": "3F",
+          "cable": "NYM-J",
+          "cs": 2.5,
+          "length": 0,
+          "power": null,
+          "rcd": "auto",
+          "ev6": false,
+          "referenceRatedW": null,
+          "referenceSizingApproved": false
+        },
+        "feed": null,
+        "pos": 0
+      },
+      {
+        "id": "my9yjlm1miv9k",
+        "type": "mcb",
+        "params": {
+          "char": "B",
+          "In": 16,
+          "poles": "1P",
+          "kA": 6
+        },
+        "circuit": {
+          "name": "K20 · Szárítógép",
+          "ctype": "dugalj",
+          "phase": "L2",
+          "cable": "NYM-J",
+          "cs": 2.5,
+          "length": 0,
+          "power": null,
+          "rcd": "auto",
+          "ev6": false,
+          "phaseBy": "terv",
+          "referenceRatedW": null,
+          "referenceSizingApproved": false
+        },
+        "feed": null,
+        "pos": 3
+      },
+      {
+        "id": "my9yjlm186czu",
+        "type": "mcb",
+        "params": {
+          "char": "B",
+          "In": 16,
+          "poles": "1P",
+          "kA": 6
+        },
+        "circuit": {
+          "name": "K21 · Fürdő dugaljak",
+          "ctype": "furdo",
+          "phase": "L3",
+          "cable": "NYM-J",
+          "cs": 2.5,
+          "length": 0,
+          "power": null,
+          "rcd": "auto",
+          "ev6": false,
+          "phaseBy": "terv",
+          "referenceRatedW": null,
+          "referenceSizingApproved": false
+        },
+        "feed": null,
+        "pos": 4
+      },
+      {
+        "id": "my9yjlm14pq81",
+        "type": "mcb",
+        "params": {
+          "char": "B",
+          "In": 16,
+          "poles": "1P",
+          "kA": 6
+        },
+        "circuit": {
+          "name": "K22 · Kamra és háztartási dugalj",
+          "ctype": "dugalj",
+          "phase": "L1",
+          "cable": "NYM-J",
+          "cs": 2.5,
+          "length": 0,
+          "power": null,
+          "rcd": "auto",
+          "ev6": false,
+          "phaseBy": "terv",
+          "referenceRatedW": null,
+          "referenceSizingApproved": false
+        },
+        "feed": null,
+        "pos": 5
+      },
+      {
+        "id": "my9yjlm1bglar",
+        "type": "mcb",
+        "params": {
+          "char": "C",
+          "In": 16,
+          "poles": "1P",
+          "kA": 6
+        },
+        "circuit": {
+          "name": "K23 · Klíma 1",
+          "ctype": "klima",
+          "phase": "L1",
+          "cable": "NYM-J",
+          "cs": 2.5,
+          "length": 0,
+          "power": null,
+          "rcd": "auto",
+          "ev6": false,
+          "phaseBy": "terv",
+          "referenceRatedW": null,
+          "referenceSizingApproved": false
+        },
+        "feed": null,
+        "pos": 6
+      },
+      {
+        "id": "my9yjlm131s75",
+        "type": "mcb",
+        "params": {
+          "char": "C",
+          "In": 16,
+          "poles": "1P",
+          "kA": 6
+        },
+        "circuit": {
+          "name": "K24 · Klíma 2",
+          "ctype": "klima",
+          "phase": "L2",
+          "cable": "NYM-J",
+          "cs": 2.5,
+          "length": 0,
+          "power": null,
+          "rcd": "auto",
+          "ev6": false,
+          "phaseBy": "terv",
+          "referenceRatedW": null,
+          "referenceSizingApproved": false
+        },
+        "feed": null,
+        "pos": 7
+      },
+      {
+        "id": "my9yjlm1ayd59",
+        "type": "mcb",
+        "params": {
+          "char": "C",
+          "In": 16,
+          "poles": "1P",
+          "kA": 6
+        },
+        "circuit": {
+          "name": "K25 · Klíma 3",
+          "ctype": "klima",
+          "phase": "L3",
+          "cable": "NYM-J",
+          "cs": 2.5,
+          "length": 0,
+          "power": null,
+          "rcd": "auto",
+          "ev6": false,
+          "phaseBy": "terv",
+          "referenceRatedW": null,
+          "referenceSizingApproved": false
+        },
+        "feed": null,
+        "pos": 8
+      },
+      {
+        "id": "my9yjlm1xuv0r",
+        "type": "mcb",
+        "params": {
+          "char": "B",
+          "In": 10,
+          "poles": "3P",
+          "kA": 6
+        },
+        "circuit": {
+          "name": "K26 · Hőszivattyú (háromfázisú bemutató kiállás)",
+          "ctype": "egyeb",
+          "phase": "3F",
+          "cable": "NYM-J",
+          "cs": 1.5,
+          "length": 0,
+          "power": null,
+          "rcd": "auto",
+          "ev6": false,
+          "referenceRatedW": null,
+          "referenceSizingApproved": false
+        },
+        "feed": null,
+        "pos": 9
+      }
+    ],
+    [
+      {
+        "id": "my9yjlm1aiz7k",
+        "type": "mcb",
+        "params": {
+          "char": "B",
+          "In": 16,
+          "poles": "1P",
+          "kA": 6
+        },
+        "circuit": {
+          "name": "K27 · Garázs dugaljak",
+          "ctype": "dugalj",
+          "phase": "L2",
+          "cable": "NYM-J",
+          "cs": 2.5,
+          "length": 0,
+          "power": null,
+          "rcd": "auto",
+          "ev6": false,
+          "phaseBy": "terv",
+          "referenceRatedW": null,
+          "referenceSizingApproved": false
+        },
+        "feed": null,
+        "pos": 0
+      },
+      {
+        "id": "my9yjlm16y93i",
+        "type": "mcb",
+        "params": {
+          "char": "B",
+          "In": 10,
+          "poles": "3P",
+          "kA": 6
+        },
+        "circuit": {
+          "name": "K28 · CEE háromfázisú dugalj",
+          "ctype": "egyeb",
+          "phase": "3F",
+          "cable": "NYM-J",
+          "cs": 1.5,
+          "length": 0,
+          "power": null,
+          "rcd": "auto",
+          "ev6": false,
+          "referenceRatedW": null,
+          "referenceSizingApproved": false
+        },
+        "feed": null,
+        "pos": 1
+      },
+      {
+        "id": "my9yjlm14j2h1",
+        "type": "mcb",
+        "params": {
+          "char": "C",
+          "In": 32,
+          "poles": "3P",
+          "kA": 6
+        },
+        "circuit": {
+          "name": "K29 · EV autótöltő kiállás",
+          "ctype": "ev",
+          "phase": "3F",
+          "cable": "NYY-J",
+          "cs": 6,
+          "length": 0,
+          "power": null,
+          "rcd": "auto",
+          "ev6": false,
+          "referenceRatedW": null,
+          "referenceSizingApproved": false
+        },
+        "feed": null,
+        "pos": 4
+      },
+      {
+        "id": "my9yjlm14dlwl",
+        "type": "mcb",
+        "params": {
+          "char": "B",
+          "In": 16,
+          "poles": "1P",
+          "kA": 6
+        },
+        "circuit": {
+          "name": "K30 · Kültéri dugaljak (homlokzati pont)",
+          "ctype": "dugalj",
+          "phase": "L3",
+          "cable": "NYM-J",
+          "cs": 2.5,
+          "length": 0,
+          "power": null,
+          "rcd": "auto",
+          "ev6": false,
+          "phaseBy": "terv",
+          "referenceRatedW": null,
+          "referenceSizingApproved": false
+        },
+        "feed": null,
+        "pos": 7
+      }
+    ]
+  ],
+  "labor": [
+    {
+      "id": "my9yjllv62osc",
+      "name": "Elosztószekrény szerelése",
+      "unit": "db",
+      "price": 0,
+      "qty": 1,
+      "auto": "one"
+    },
+    {
+      "id": "my9yjllvwpsi1",
+      "name": "Áramkör bekötése",
+      "unit": "kör",
+      "price": 0,
+      "qty": 1,
+      "auto": "circuits"
+    }
+  ],
+  "wires": [],
+  "reference": {
+    "id": "vill-bim-001",
+    "synthetic": true,
+    "constructionApproved": false,
+    "wallMaterial": "tégla",
+    "interiorAreaM2": 130,
+    "garageAreaM2": 24,
+    "plannedCircuits": 30,
+    "technicalInputs": {
+      "earthingSystem": null,
+      "faultLoopImpedance": null,
+      "prospectiveShortCircuitCurrent": null,
+      "installationMethod": null,
+      "ambientTemperature": null,
+      "applianceRatedWatts": null,
+      "diversityFactor": null,
+      "protectiveDeviceSelection": null,
+      "externalPenetration": null
+    },
+    "geometryOnlyHeights": true,
+    "demoBox": {
+      "id": "my9yjmtswcfix",
+      "circuit": "my9yjlm112ii9",
+      "confirmedEnds": [
+        "my9yjmtudoeok|my9yjlm112ii9.N",
+        "my9yjmtzrsc43|my9yjlm112ii9.N",
+        "my9yjmu0oy90q|my9yjlm112ii9.N"
+      ],
+      "synthetic": true
+    },
+    "routeGeneration": {
+      "source": "ET.autoHome",
+      "strategy": "ring/star/szoba/aljzat/fodem",
+      "notes": [
+        {
+          "level": "warn",
+          "text": "Konyha: minden vezeték nem fér egy csőbe, ezért a saját körű kiállás külön csövet kap az elosztótól.",
+          "room": "kitchen",
+          "fitting": null,
+          "focus": null
+        }
+      ],
+      "generatedBranches": 58,
+      "generatedSpines": 10
+    }
+  },
+  "home": {
+    "rooms": [
+      {
+        "id": "hall",
+        "name": "Közlekedő",
+        "height": 2700,
+        "level": 0,
+        "at": {
+          "x": 0,
+          "y": 0,
+          "rot": 0
+        },
+        "walls": [
+          {
+            "id": "hall-w0",
+            "len": 9000,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "hall-w1",
+            "len": 1000,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "hall-w2",
+            "len": 9000,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "hall-w3",
+            "len": 1000,
+            "turn": "jobb",
+            "material": "tégla"
+          }
+        ],
+        "openings": [
+          {
+            "id": "opening-1",
+            "wall": "hall-w3",
+            "left": 50,
+            "type": "ajto",
+            "width": 900,
+            "height": 2100,
+            "hinge": "bal",
+            "swing": "be"
+          },
+          {
+            "id": "opening-3",
+            "wall": "hall-w0",
+            "left": 1300,
+            "type": "ajto",
+            "width": 800,
+            "height": 2100,
+            "hinge": "bal",
+            "swing": "be"
+          },
+          {
+            "id": "opening-5",
+            "wall": "hall-w0",
+            "left": 4300,
+            "type": "ajto",
+            "width": 800,
+            "height": 2100,
+            "hinge": "bal",
+            "swing": "be"
+          },
+          {
+            "id": "opening-7",
+            "wall": "hall-w0",
+            "left": 6900,
+            "type": "ajto",
+            "width": 800,
+            "height": 2100,
+            "hinge": "bal",
+            "swing": "be"
+          },
+          {
+            "id": "opening-9",
+            "wall": "hall-w2",
+            "left": 7400,
+            "type": "ajto",
+            "width": 800,
+            "height": 2100,
+            "hinge": "bal",
+            "swing": "be"
+          },
+          {
+            "id": "opening-11",
+            "wall": "hall-w2",
+            "left": 4800,
+            "type": "ajto",
+            "width": 800,
+            "height": 2100,
+            "hinge": "bal",
+            "swing": "be"
+          },
+          {
+            "id": "opening-13",
+            "wall": "hall-w2",
+            "left": 2400,
+            "type": "ajto",
+            "width": 800,
+            "height": 2100,
+            "hinge": "bal",
+            "swing": "be"
+          },
+          {
+            "id": "opening-15",
+            "wall": "hall-w2",
+            "left": 850,
+            "type": "ajto",
+            "width": 750,
+            "height": 2100,
+            "hinge": "bal",
+            "swing": "be"
+          },
+          {
+            "id": "opening-24",
+            "wall": "hall-w1",
+            "left": 100,
+            "type": "ajto",
+            "width": 800,
+            "height": 2100,
+            "hinge": "bal",
+            "swing": "ki"
+          }
+        ]
+      },
+      {
+        "id": "living",
+        "name": "Nappali",
+        "height": 2700,
+        "level": 0,
+        "at": {
+          "x": -6350,
+          "y": -3000,
+          "rot": 0
+        },
+        "walls": [
+          {
+            "id": "living-w0",
+            "len": 6250,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "living-w1",
+            "len": 8000,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "living-w2",
+            "len": 6250,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "living-w3",
+            "len": 8000,
+            "turn": "jobb",
+            "material": "tégla"
+          }
+        ],
+        "openings": [
+          {
+            "id": "opening-2",
+            "wall": "living-w1",
+            "left": 3050,
+            "type": "ajto",
+            "width": 900,
+            "height": 2100,
+            "hinge": "jobb",
+            "swing": "ki"
+          },
+          {
+            "id": "opening-17",
+            "wall": "living-w2",
+            "left": 5000,
+            "type": "ajto",
+            "width": 800,
+            "height": 2100,
+            "hinge": "bal",
+            "swing": "be"
+          },
+          {
+            "id": "opening-19",
+            "wall": "living-w2",
+            "left": 3000,
+            "type": "ajto",
+            "width": 800,
+            "height": 2100,
+            "hinge": "bal",
+            "swing": "be"
+          },
+          {
+            "id": "opening-21",
+            "wall": "living-w3",
+            "left": 6100,
+            "type": "ajto",
+            "width": 900,
+            "height": 2100,
+            "hinge": "bal",
+            "swing": "be"
+          }
+        ]
+      },
+      {
+        "id": "bed1",
+        "name": "Háló 1",
+        "height": 2700,
+        "level": 0,
+        "at": {
+          "x": 0,
+          "y": -4100,
+          "rot": 0
+        },
+        "walls": [
+          {
+            "id": "bed1-w0",
+            "len": 3500,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "bed1-w1",
+            "len": 4000,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "bed1-w2",
+            "len": 3500,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "bed1-w3",
+            "len": 4000,
+            "turn": "jobb",
+            "material": "tégla"
+          }
+        ],
+        "openings": [
+          {
+            "id": "opening-4",
+            "wall": "bed1-w2",
+            "left": 1400,
+            "type": "ajto",
+            "width": 800,
+            "height": 2100,
+            "hinge": "jobb",
+            "swing": "ki"
+          }
+        ]
+      },
+      {
+        "id": "bed2",
+        "name": "Háló 2",
+        "height": 2700,
+        "level": 0,
+        "at": {
+          "x": 3600,
+          "y": -4100,
+          "rot": 0
+        },
+        "walls": [
+          {
+            "id": "bed2-w0",
+            "len": 2500,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "bed2-w1",
+            "len": 4000,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "bed2-w2",
+            "len": 2500,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "bed2-w3",
+            "len": 4000,
+            "turn": "jobb",
+            "material": "tégla"
+          }
+        ],
+        "openings": [
+          {
+            "id": "opening-6",
+            "wall": "bed2-w2",
+            "left": 1000,
+            "type": "ajto",
+            "width": 800,
+            "height": 2100,
+            "hinge": "jobb",
+            "swing": "ki"
+          }
+        ]
+      },
+      {
+        "id": "bed3",
+        "name": "Háló 3",
+        "height": 2700,
+        "level": 0,
+        "at": {
+          "x": 6200,
+          "y": -4100,
+          "rot": 0
+        },
+        "walls": [
+          {
+            "id": "bed3-w0",
+            "len": 2500,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "bed3-w1",
+            "len": 4000,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "bed3-w2",
+            "len": 2500,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "bed3-w3",
+            "len": 4000,
+            "turn": "jobb",
+            "material": "tégla"
+          }
+        ],
+        "openings": [
+          {
+            "id": "opening-8",
+            "wall": "bed3-w2",
+            "left": 1000,
+            "type": "ajto",
+            "width": 800,
+            "height": 2100,
+            "hinge": "jobb",
+            "swing": "ki"
+          }
+        ]
+      },
+      {
+        "id": "kitchen",
+        "name": "Konyha",
+        "height": 2700,
+        "level": 0,
+        "at": {
+          "x": 0,
+          "y": 1100,
+          "rot": 0
+        },
+        "walls": [
+          {
+            "id": "kitchen-w0",
+            "len": 2500,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "kitchen-w1",
+            "len": 4000,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "kitchen-w2",
+            "len": 2500,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "kitchen-w3",
+            "len": 4000,
+            "turn": "jobb",
+            "material": "tégla"
+          }
+        ],
+        "openings": [
+          {
+            "id": "opening-10",
+            "wall": "kitchen-w0",
+            "left": 800,
+            "type": "ajto",
+            "width": 800,
+            "height": 2100,
+            "hinge": "jobb",
+            "swing": "ki"
+          }
+        ]
+      },
+      {
+        "id": "study",
+        "name": "Dolgozó",
+        "height": 2700,
+        "level": 0,
+        "at": {
+          "x": 2600,
+          "y": 1100,
+          "rot": 0
+        },
+        "walls": [
+          {
+            "id": "study-w0",
+            "len": 2500,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "study-w1",
+            "len": 4000,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "study-w2",
+            "len": 2500,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "study-w3",
+            "len": 4000,
+            "turn": "jobb",
+            "material": "tégla"
+          }
+        ],
+        "openings": [
+          {
+            "id": "opening-12",
+            "wall": "study-w0",
+            "left": 800,
+            "type": "ajto",
+            "width": 800,
+            "height": 2100,
+            "hinge": "jobb",
+            "swing": "ki"
+          }
+        ]
+      },
+      {
+        "id": "bath",
+        "name": "Fürdő",
+        "height": 2700,
+        "level": 0,
+        "at": {
+          "x": 5200,
+          "y": 1100,
+          "rot": 0
+        },
+        "walls": [
+          {
+            "id": "bath-w0",
+            "len": 2000,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "bath-w1",
+            "len": 3500,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "bath-w2",
+            "len": 2000,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "bath-w3",
+            "len": 3500,
+            "turn": "jobb",
+            "material": "tégla"
+          }
+        ],
+        "openings": [
+          {
+            "id": "opening-14",
+            "wall": "bath-w0",
+            "left": 600,
+            "type": "ajto",
+            "width": 800,
+            "height": 2100,
+            "hinge": "jobb",
+            "swing": "ki"
+          }
+        ]
+      },
+      {
+        "id": "wc",
+        "name": "WC",
+        "height": 2700,
+        "level": 0,
+        "at": {
+          "x": 7300,
+          "y": 1100,
+          "rot": 0
+        },
+        "walls": [
+          {
+            "id": "wc-w0",
+            "len": 1000,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "wc-w1",
+            "len": 2000,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "wc-w2",
+            "len": 1000,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "wc-w3",
+            "len": 2000,
+            "turn": "jobb",
+            "material": "tégla"
+          }
+        ],
+        "openings": [
+          {
+            "id": "opening-16",
+            "wall": "wc-w0",
+            "left": 100,
+            "type": "ajto",
+            "width": 750,
+            "height": 2100,
+            "hinge": "jobb",
+            "swing": "ki"
+          }
+        ]
+      },
+      {
+        "id": "utility",
+        "name": "Háztartási helyiség",
+        "height": 2700,
+        "level": 0,
+        "at": {
+          "x": -6350,
+          "y": 5100,
+          "rot": 0
+        },
+        "walls": [
+          {
+            "id": "utility-w0",
+            "len": 2000,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "utility-w1",
+            "len": 2500,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "utility-w2",
+            "len": 2000,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "utility-w3",
+            "len": 2500,
+            "turn": "jobb",
+            "material": "tégla"
+          }
+        ],
+        "openings": [
+          {
+            "id": "opening-18",
+            "wall": "utility-w0",
+            "left": 450,
+            "type": "ajto",
+            "width": 800,
+            "height": 2100,
+            "hinge": "jobb",
+            "swing": "ki"
+          }
+        ]
+      },
+      {
+        "id": "pantry",
+        "name": "Kamra",
+        "height": 2700,
+        "level": 0,
+        "at": {
+          "x": -4250,
+          "y": 5100,
+          "rot": 0
+        },
+        "walls": [
+          {
+            "id": "pantry-w0",
+            "len": 1500,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "pantry-w1",
+            "len": 2000,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "pantry-w2",
+            "len": 1500,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "pantry-w3",
+            "len": 2000,
+            "turn": "jobb",
+            "material": "tégla"
+          }
+        ],
+        "openings": [
+          {
+            "id": "opening-20",
+            "wall": "pantry-w0",
+            "left": 350,
+            "type": "ajto",
+            "width": 800,
+            "height": 2100,
+            "hinge": "jobb",
+            "swing": "ki"
+          }
+        ]
+      },
+      {
+        "id": "garage",
+        "name": "Garázs",
+        "height": 2700,
+        "level": 0,
+        "at": {
+          "x": -12450,
+          "y": -3000,
+          "rot": 0
+        },
+        "walls": [
+          {
+            "id": "garage-w0",
+            "len": 6000,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "garage-w1",
+            "len": 4000,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "garage-w2",
+            "len": 6000,
+            "turn": "jobb",
+            "material": "tégla"
+          },
+          {
+            "id": "garage-w3",
+            "len": 4000,
+            "turn": "jobb",
+            "material": "tégla"
+          }
+        ],
+        "openings": [
+          {
+            "id": "opening-22",
+            "wall": "garage-w1",
+            "left": 1000,
+            "type": "ajto",
+            "width": 900,
+            "height": 2100,
+            "hinge": "jobb",
+            "swing": "ki"
+          },
+          {
+            "id": "opening-23",
+            "wall": "garage-w3",
+            "left": 800,
+            "type": "atjaro",
+            "width": 2800,
+            "height": 2100
+          }
+        ]
+      }
+    ],
+    "links": [
+      {
+        "type": "ajto",
+        "a": "opening-1",
+        "b": "opening-2",
+        "thick": 100,
+        "id": "my9yjllycffnd"
+      },
+      {
+        "type": "ajto",
+        "a": "opening-3",
+        "b": "opening-4",
+        "thick": 100,
+        "id": "my9yjllyncsb5"
+      },
+      {
+        "type": "ajto",
+        "a": "opening-5",
+        "b": "opening-6",
+        "thick": 100,
+        "id": "my9yjllyloe87"
+      },
+      {
+        "type": "ajto",
+        "a": "opening-7",
+        "b": "opening-8",
+        "thick": 100,
+        "id": "my9yjllyvhr70"
+      },
+      {
+        "type": "ajto",
+        "a": "opening-9",
+        "b": "opening-10",
+        "thick": 100,
+        "id": "my9yjllz58c0k"
+      },
+      {
+        "type": "ajto",
+        "a": "opening-11",
+        "b": "opening-12",
+        "thick": 100,
+        "id": "my9yjllzqlqje"
+      },
+      {
+        "type": "ajto",
+        "a": "opening-13",
+        "b": "opening-14",
+        "thick": 100,
+        "id": "my9yjllzj1kaq"
+      },
+      {
+        "type": "ajto",
+        "a": "opening-15",
+        "b": "opening-16",
+        "thick": 100,
+        "id": "my9yjllzkcd2u"
+      },
+      {
+        "type": "ajto",
+        "a": "opening-17",
+        "b": "opening-18",
+        "thick": 100,
+        "id": "my9yjllztxv3p"
+      },
+      {
+        "type": "ajto",
+        "a": "opening-19",
+        "b": "opening-20",
+        "thick": 100,
+        "id": "my9yjllz7vr92"
+      },
+      {
+        "type": "ajto",
+        "a": "opening-21",
+        "b": "opening-22",
+        "thick": 100,
+        "id": "my9yjllzavfih"
+      }
+    ],
+    "thick": 100,
+    "fittings": [
+      {
+        "id": "f-1",
+        "kind": "eloszto",
+        "room": "hall",
+        "on": "fal",
+        "wall": "hall-w2",
+        "at": 4750,
+        "height": 1500,
+        "name": "",
+        "circuit": null
+      },
+      {
+        "id": "f-2",
+        "kind": "lampa",
+        "room": "living",
+        "on": "mennyezet",
+        "x": 3125,
+        "y": 4000,
+        "name": "",
+        "circuit": "my9yjlm1iem9w",
+        "pair": 1
+      },
+      {
+        "id": "f-3",
+        "kind": "kapcsolo",
+        "room": "living",
+        "on": "fal",
+        "wall": "living-w0",
+        "at": 600,
+        "height": 1100,
+        "name": "",
+        "circuit": "my9yjlm1iem9w",
+        "pair": 1
+      },
+      {
+        "id": "f-4",
+        "kind": "lampa",
+        "room": "bed1",
+        "on": "mennyezet",
+        "x": 1750,
+        "y": 2000,
+        "name": "",
+        "circuit": "my9yjlm1h7kim",
+        "pair": 2
+      },
+      {
+        "id": "f-5",
+        "kind": "kapcsolo",
+        "room": "bed1",
+        "on": "fal",
+        "wall": "bed1-w1",
+        "at": 500,
+        "height": 1100,
+        "name": "",
+        "circuit": "my9yjlm1h7kim",
+        "pair": 2
+      },
+      {
+        "id": "f-6",
+        "kind": "lampa",
+        "room": "bed2",
+        "on": "mennyezet",
+        "x": 1250,
+        "y": 2000,
+        "name": "",
+        "circuit": "my9yjlm1h7kim",
+        "pair": 3
+      },
+      {
+        "id": "f-7",
+        "kind": "kapcsolo",
+        "room": "bed2",
+        "on": "fal",
+        "wall": "bed2-w1",
+        "at": 500,
+        "height": 1100,
+        "name": "",
+        "circuit": "my9yjlm1h7kim",
+        "pair": 3
+      },
+      {
+        "id": "f-8",
+        "kind": "lampa",
+        "room": "bed3",
+        "on": "mennyezet",
+        "x": 1250,
+        "y": 2000,
+        "name": "",
+        "circuit": "my9yjlm1h7kim",
+        "pair": 4
+      },
+      {
+        "id": "f-9",
+        "kind": "kapcsolo",
+        "room": "bed3",
+        "on": "fal",
+        "wall": "bed3-w1",
+        "at": 500,
+        "height": 1100,
+        "name": "",
+        "circuit": "my9yjlm1h7kim",
+        "pair": 4
+      },
+      {
+        "id": "f-10",
+        "kind": "lampa",
+        "room": "study",
+        "on": "mennyezet",
+        "x": 1250,
+        "y": 2000,
+        "name": "",
+        "circuit": "my9yjlm1h7kim",
+        "pair": 5
+      },
+      {
+        "id": "f-11",
+        "kind": "kapcsolo",
+        "room": "study",
+        "on": "fal",
+        "wall": "study-w1",
+        "at": 500,
+        "height": 1100,
+        "name": "",
+        "circuit": "my9yjlm1h7kim",
+        "pair": 5
+      },
+      {
+        "id": "f-12",
+        "kind": "lampa",
+        "room": "bath",
+        "on": "mennyezet",
+        "x": 1000,
+        "y": 1750,
+        "name": "",
+        "circuit": "my9yjlm1uhz7r",
+        "pair": 6
+      },
+      {
+        "id": "f-13",
+        "kind": "kapcsolo",
+        "room": "bath",
+        "on": "fal",
+        "wall": "bath-w1",
+        "at": 500,
+        "height": 1100,
+        "name": "",
+        "circuit": "my9yjlm1uhz7r",
+        "pair": 6
+      },
+      {
+        "id": "f-14",
+        "kind": "lampa",
+        "room": "wc",
+        "on": "mennyezet",
+        "x": 500,
+        "y": 1000,
+        "name": "",
+        "circuit": "my9yjlm1uhz7r",
+        "pair": 7
+      },
+      {
+        "id": "f-15",
+        "kind": "kapcsolo",
+        "room": "wc",
+        "on": "fal",
+        "wall": "wc-w1",
+        "at": 500,
+        "height": 1100,
+        "name": "",
+        "circuit": "my9yjlm1uhz7r",
+        "pair": 7
+      },
+      {
+        "id": "f-16",
+        "kind": "lampa",
+        "room": "utility",
+        "on": "mennyezet",
+        "x": 1000,
+        "y": 1250,
+        "name": "",
+        "circuit": "my9yjlm1uhz7r",
+        "pair": 8
+      },
+      {
+        "id": "f-17",
+        "kind": "kapcsolo",
+        "room": "utility",
+        "on": "fal",
+        "wall": "utility-w1",
+        "at": 500,
+        "height": 1100,
+        "name": "",
+        "circuit": "my9yjlm1uhz7r",
+        "pair": 8
+      },
+      {
+        "id": "f-18",
+        "kind": "lampa",
+        "room": "pantry",
+        "on": "mennyezet",
+        "x": 750,
+        "y": 1000,
+        "name": "",
+        "circuit": "my9yjlm1uhz7r",
+        "pair": 9
+      },
+      {
+        "id": "f-19",
+        "kind": "kapcsolo",
+        "room": "pantry",
+        "on": "fal",
+        "wall": "pantry-w1",
+        "at": 500,
+        "height": 1100,
+        "name": "",
+        "circuit": "my9yjlm1uhz7r",
+        "pair": 9
+      },
+      {
+        "id": "f-20",
+        "kind": "lampa",
+        "room": "hall",
+        "on": "mennyezet",
+        "x": 4500,
+        "y": 500,
+        "name": "",
+        "circuit": "my9yjlm1uhz7r",
+        "pair": 10
+      },
+      {
+        "id": "f-21",
+        "kind": "kapcsolo",
+        "room": "hall",
+        "on": "fal",
+        "wall": "hall-w0",
+        "at": 400,
+        "height": 1100,
+        "name": "",
+        "circuit": "my9yjlm1uhz7r",
+        "pair": 10
+      },
+      {
+        "id": "f-22",
+        "kind": "lampa",
+        "room": "garage",
+        "on": "mennyezet",
+        "x": 3000,
+        "y": 2000,
+        "name": "",
+        "circuit": "my9yjlm1w8l0i",
+        "pair": 11
+      },
+      {
+        "id": "f-23",
+        "kind": "kapcsolo",
+        "room": "garage",
+        "on": "fal",
+        "wall": "garage-w0",
+        "at": 500,
+        "height": 1100,
+        "name": "",
+        "circuit": "my9yjlm1w8l0i",
+        "pair": 11
+      },
+      {
+        "id": "f-24",
+        "kind": "lampa",
+        "room": "living",
+        "on": "fal",
+        "wall": "living-w0",
+        "at": 2000,
+        "height": 2100,
+        "name": "Kültéri lámpa – belső fali vetület",
+        "circuit": "my9yjlm17hj0l",
+        "pair": 12
+      },
+      {
+        "id": "f-25",
+        "kind": "kapcsolo",
+        "room": "living",
+        "on": "fal",
+        "wall": "living-w0",
+        "at": 2300,
+        "height": 1100,
+        "name": "",
+        "circuit": "my9yjlm17hj0l",
+        "pair": 12
+      },
+      {
+        "id": "f-26",
+        "kind": "dugalj",
+        "count": 1,
+        "room": "living",
+        "on": "fal",
+        "wall": "living-w0",
+        "at": 3000,
+        "height": 300,
+        "name": "",
+        "circuit": "my9yjlm1kz3ie"
+      },
+      {
+        "id": "f-27",
+        "kind": "dugalj",
+        "count": 1,
+        "room": "living",
+        "on": "fal",
+        "wall": "living-w0",
+        "at": 5000,
+        "height": 300,
+        "name": "",
+        "circuit": "my9yjlm1kz3ie"
+      },
+      {
+        "id": "f-28",
+        "kind": "dugalj",
+        "count": 1,
+        "room": "living",
+        "on": "fal",
+        "wall": "living-w2",
+        "at": 2000,
+        "height": 300,
+        "name": "",
+        "circuit": "my9yjlm1nnujs"
+      },
+      {
+        "id": "f-29",
+        "kind": "dugalj",
+        "count": 1,
+        "room": "living",
+        "on": "fal",
+        "wall": "living-w2",
+        "at": 4500,
+        "height": 300,
+        "name": "",
+        "circuit": "my9yjlm1nnujs"
+      },
+      {
+        "id": "f-30",
+        "kind": "dugalj",
+        "count": 1,
+        "room": "bed1",
+        "on": "fal",
+        "wall": "bed1-w0",
+        "at": 700,
+        "height": 300,
+        "name": "",
+        "circuit": "my9yjlm1e3i3p"
+      },
+      {
+        "id": "f-31",
+        "kind": "dugalj",
+        "count": 1,
+        "room": "bed1",
+        "on": "fal",
+        "wall": "bed1-w0",
+        "at": 2500,
+        "height": 300,
+        "name": "",
+        "circuit": "my9yjlm1e3i3p"
+      },
+      {
+        "id": "f-32",
+        "kind": "dugalj",
+        "count": 1,
+        "room": "bed2",
+        "on": "fal",
+        "wall": "bed2-w0",
+        "at": 300,
+        "height": 300,
+        "name": "",
+        "circuit": "my9yjlm1zobws"
+      },
+      {
+        "id": "f-33",
+        "kind": "dugalj",
+        "count": 1,
+        "room": "bed2",
+        "on": "fal",
+        "wall": "bed2-w0",
+        "at": 1700,
+        "height": 300,
+        "name": "",
+        "circuit": "my9yjlm1zobws"
+      },
+      {
+        "id": "f-34",
+        "kind": "dugalj",
+        "count": 1,
+        "room": "bed3",
+        "on": "fal",
+        "wall": "bed3-w0",
+        "at": 300,
+        "height": 300,
+        "name": "",
+        "circuit": "my9yjlm15lo7x"
+      },
+      {
+        "id": "f-35",
+        "kind": "dugalj",
+        "count": 1,
+        "room": "bed3",
+        "on": "fal",
+        "wall": "bed3-w0",
+        "at": 1700,
+        "height": 300,
+        "name": "",
+        "circuit": "my9yjlm15lo7x"
+      },
+      {
+        "id": "f-36",
+        "kind": "dugalj",
+        "count": 1,
+        "room": "study",
+        "on": "fal",
+        "wall": "study-w2",
+        "at": 500,
+        "height": 300,
+        "name": "",
+        "circuit": "my9yjlm112ii9"
+      },
+      {
+        "id": "f-37",
+        "kind": "dugalj",
+        "count": 1,
+        "room": "study",
+        "on": "fal",
+        "wall": "study-w2",
+        "at": 1800,
+        "height": 300,
+        "name": "",
+        "circuit": "my9yjlm112ii9"
+      },
+      {
+        "id": "f-38",
+        "kind": "dugalj",
+        "count": 1,
+        "room": "study",
+        "on": "fal",
+        "wall": "study-w1",
+        "at": 1800,
+        "height": 300,
+        "name": "",
+        "circuit": "my9yjlm105oci"
+      },
+      {
+        "id": "f-39",
+        "kind": "dugalj",
+        "count": 1,
+        "room": "study",
+        "on": "fal",
+        "wall": "study-w1",
+        "at": 3200,
+        "height": 300,
+        "name": "",
+        "circuit": "my9yjlm105oci"
+      },
+      {
+        "id": "f-40",
+        "kind": "dugalj",
+        "count": 1,
+        "room": "kitchen",
+        "on": "fal",
+        "wall": "kitchen-w1",
+        "at": 900,
+        "height": 300,
+        "name": "",
+        "circuit": "my9yjlm11o54q"
+      },
+      {
+        "id": "f-41",
+        "kind": "dugalj",
+        "count": 1,
+        "room": "kitchen",
+        "on": "fal",
+        "wall": "kitchen-w1",
+        "at": 1700,
+        "height": 300,
+        "name": "",
+        "circuit": "my9yjlm11o54q"
+      },
+      {
+        "id": "f-42",
+        "kind": "dugalj",
+        "count": 1,
+        "room": "kitchen",
+        "on": "fal",
+        "wall": "kitchen-w3",
+        "at": 900,
+        "height": 300,
+        "name": "",
+        "circuit": "my9yjlm1ojo4e"
+      },
+      {
+        "id": "f-43",
+        "kind": "dugalj",
+        "count": 1,
+        "room": "kitchen",
+        "on": "fal",
+        "wall": "kitchen-w3",
+        "at": 1700,
+        "height": 300,
+        "name": "",
+        "circuit": "my9yjlm1ojo4e"
+      },
+      {
+        "id": "f-44",
+        "kind": "dugalj",
+        "count": 1,
+        "room": "kitchen",
+        "on": "fal",
+        "wall": "kitchen-w2",
+        "at": 300,
+        "height": 300,
+        "name": "Hűtő",
+        "circuit": "my9yjlm1n91fb"
+      },
+      {
+        "id": "f-45",
+        "kind": "dugalj",
+        "count": 1,
+        "room": "kitchen",
+        "on": "fal",
+        "wall": "kitchen-w2",
+        "at": 800,
+        "height": 300,
+        "name": "Mosogatógép",
+        "circuit": "my9yjlm1e2f2j"
+      },
+      {
+        "id": "f-46",
+        "kind": "suto",
+        "room": "kitchen",
+        "on": "fal",
+        "wall": "kitchen-w2",
+        "at": 1350,
+        "height": 500,
+        "name": "Sütő",
+        "circuit": "my9yjlm1gs95z"
+      },
+      {
+        "id": "f-47",
+        "kind": "fozolap3",
+        "room": "kitchen",
+        "on": "fal",
+        "wall": "kitchen-w2",
+        "at": 1900,
+        "height": 500,
+        "name": "Főzőlap",
+        "circuit": "my9yjlm1gfzom"
+      },
+      {
+        "id": "f-48",
+        "kind": "dugalj",
+        "count": 1,
+        "room": "utility",
+        "on": "fal",
+        "wall": "utility-w2",
+        "at": 500,
+        "height": 300,
+        "name": "Mosógép",
+        "circuit": "my9yjlm1bd6k6"
+      },
+      {
+        "id": "f-49",
+        "kind": "dugalj",
+        "count": 1,
+        "room": "utility",
+        "on": "fal",
+        "wall": "utility-w2",
+        "at": 1400,
+        "height": 300,
+        "name": "Szárítógép",
+        "circuit": "my9yjlm1miv9k"
+      },
+      {
+        "id": "f-50",
+        "kind": "dugalj",
+        "count": 1,
+        "room": "bath",
+        "on": "fal",
+        "wall": "bath-w1",
+        "at": 2700,
+        "height": 300,
+        "name": "",
+        "circuit": "my9yjlm186czu"
+      },
+      {
+        "id": "f-51",
+        "kind": "dugalj",
+        "count": 1,
+        "room": "utility",
+        "on": "fal",
+        "wall": "utility-w1",
+        "at": 1600,
+        "height": 300,
+        "name": "",
+        "circuit": "my9yjlm14pq81"
+      },
+      {
+        "id": "f-52",
+        "kind": "dugalj",
+        "count": 1,
+        "room": "pantry",
+        "on": "fal",
+        "wall": "pantry-w2",
+        "at": 500,
+        "height": 300,
+        "name": "",
+        "circuit": "my9yjlm14pq81"
+      },
+      {
+        "id": "f-53",
+        "kind": "klima",
+        "room": "living",
+        "on": "fal",
+        "wall": "living-w1",
+        "at": 1800,
+        "height": 2300,
+        "name": "Klíma 1",
+        "circuit": "my9yjlm1bglar"
+      },
+      {
+        "id": "f-54",
+        "kind": "klima",
+        "room": "bed1",
+        "on": "fal",
+        "wall": "bed1-w1",
+        "at": 1500,
+        "height": 2300,
+        "name": "Klíma 2",
+        "circuit": "my9yjlm131s75"
+      },
+      {
+        "id": "f-55",
+        "kind": "klima",
+        "room": "bed2",
+        "on": "fal",
+        "wall": "bed2-w1",
+        "at": 1500,
+        "height": 2300,
+        "name": "Klíma 3",
+        "circuit": "my9yjlm1ayd59"
+      },
+      {
+        "id": "f-56",
+        "kind": "kiallas3",
+        "room": "utility",
+        "on": "fal",
+        "wall": "utility-w3",
+        "at": 1300,
+        "height": 700,
+        "name": "Hőszivattyú (háromfázisú bemutató kiállás)",
+        "circuit": "my9yjlm1xuv0r"
+      },
+      {
+        "id": "f-57",
+        "kind": "dugalj",
+        "count": 1,
+        "room": "garage",
+        "on": "fal",
+        "wall": "garage-w0",
+        "at": 1600,
+        "height": 300,
+        "name": "",
+        "circuit": "my9yjlm1aiz7k"
+      },
+      {
+        "id": "f-58",
+        "kind": "dugalj",
+        "count": 1,
+        "room": "garage",
+        "on": "fal",
+        "wall": "garage-w0",
+        "at": 4200,
+        "height": 300,
+        "name": "",
+        "circuit": "my9yjlm1aiz7k"
+      },
+      {
+        "id": "f-59",
+        "kind": "kiallas3",
+        "room": "garage",
+        "on": "fal",
+        "wall": "garage-w2",
+        "at": 1800,
+        "height": 1100,
+        "name": "CEE háromfázisú dugalj",
+        "circuit": "my9yjlm16y93i"
+      },
+      {
+        "id": "f-60",
+        "kind": "kiallas3",
+        "room": "garage",
+        "on": "fal",
+        "wall": "garage-w2",
+        "at": 3900,
+        "height": 1300,
+        "name": "EV autótöltő kiállás",
+        "circuit": "my9yjlm14j2h1"
+      },
+      {
+        "id": "f-61",
+        "kind": "dugalj",
+        "count": 1,
+        "room": "living",
+        "on": "fal",
+        "wall": "living-w0",
+        "at": 5400,
+        "height": 500,
+        "name": "Kültéri dugalj – belső fali vetület",
+        "circuit": "my9yjlm14dlwl"
+      },
+      {
+        "id": "my9yjmtswcfix",
+        "kind": "doboz",
+        "room": "study",
+        "on": "fal",
+        "wall": "study-w1",
+        "at": 3200,
+        "height": 2400,
+        "name": "Mintakötődoboz · egy rögzített N-kötés",
+        "circuit": null,
+        "joins": [
+          [
+            "my9yjmtudoeok|my9yjlm112ii9.N",
+            "my9yjmtzrsc43|my9yjlm112ii9.N",
+            "my9yjmu0oy90q|my9yjlm112ii9.N"
+          ]
+        ]
+      },
+      {
+        "id": "my9yjmtsxvwr9",
+        "kind": "doboz",
+        "room": "kitchen",
+        "on": "fal",
+        "wall": "kitchen-w2",
+        "at": 300,
+        "height": 2400,
+        "name": "",
+        "circuit": null
+      },
+      {
+        "id": "my9yjmtsb25zo",
+        "kind": "doboz",
+        "room": "living",
+        "on": "fal",
+        "wall": "living-w0",
+        "at": 5400,
+        "height": 2400,
+        "name": "",
+        "circuit": null
+      },
+      {
+        "id": "my9yjmtsfskcu",
+        "kind": "doboz",
+        "room": "utility",
+        "on": "fal",
+        "wall": "utility-w2",
+        "at": 500,
+        "height": 2400,
+        "name": "",
+        "circuit": null
+      },
+      {
+        "id": "my9yjmtsoxwp7",
+        "kind": "doboz",
+        "room": "bed1",
+        "on": "fal",
+        "wall": "bed1-w0",
+        "at": 700,
+        "height": 2400,
+        "name": "",
+        "circuit": null
+      },
+      {
+        "id": "my9yjmtsp6swz",
+        "kind": "doboz",
+        "room": "bed2",
+        "on": "fal",
+        "wall": "bed2-w0",
+        "at": 300,
+        "height": 2400,
+        "name": "",
+        "circuit": null
+      },
+      {
+        "id": "my9yjmtsaf6sh",
+        "kind": "doboz",
+        "room": "bed3",
+        "on": "fal",
+        "wall": "bed3-w0",
+        "at": 300,
+        "height": 2400,
+        "name": "",
+        "circuit": null
+      },
+      {
+        "id": "my9yjmts5mptv",
+        "kind": "doboz",
+        "room": "garage",
+        "on": "fal",
+        "wall": "garage-w0",
+        "at": 4200,
+        "height": 2400,
+        "name": "",
+        "circuit": null
+      }
+    ],
+    "zones": [
+      {
+        "id": "zone-shower",
+        "kind": "zuhany",
+        "name": "Zuhany bemutató tiltott aljzati hely",
+        "room": "bath",
+        "x": 0,
+        "y": 2300,
+        "w": 1000,
+        "d": 1000
+      },
+      {
+        "id": "zone-wc",
+        "kind": "wc",
+        "name": "WC bemutató tiltott aljzati hely",
+        "room": "wc",
+        "x": 200,
+        "y": 1200,
+        "w": 600,
+        "d": 700
+      }
+    ],
+    "heights": {
+      "dugalj": 300,
+      "kapcsolo": 1100,
+      "eloszto": 1500
+    },
+    "colors": {
+      "my9yjlm1iem9w": 0,
+      "my9yjlm1h7kim": 1,
+      "my9yjlm1uhz7r": 2,
+      "my9yjlm1w8l0i": 3,
+      "my9yjlm17hj0l": 4,
+      "my9yjlm1kz3ie": 5,
+      "my9yjlm1nnujs": 6,
+      "my9yjlm1e3i3p": 7,
+      "my9yjlm1zobws": 8,
+      "my9yjlm15lo7x": 9,
+      "my9yjlm112ii9": 0,
+      "my9yjlm105oci": 1,
+      "my9yjlm11o54q": 2,
+      "my9yjlm1ojo4e": 3,
+      "my9yjlm1n91fb": 4,
+      "my9yjlm1e2f2j": 5,
+      "my9yjlm1gs95z": 6,
+      "my9yjlm1bd6k6": 7,
+      "my9yjlm1gfzom": 8,
+      "my9yjlm1miv9k": 9,
+      "my9yjlm186czu": 0,
+      "my9yjlm14pq81": 1,
+      "my9yjlm1bglar": 2,
+      "my9yjlm131s75": 3,
+      "my9yjlm1ayd59": 4,
+      "my9yjlm1xuv0r": 5,
+      "my9yjlm1aiz7k": 6,
+      "my9yjlm16y93i": 7,
+      "my9yjlm14j2h1": 8,
+      "my9yjlm14dlwl": 9
+    },
+    "pipes": [
+      {
+        "a": "f-1",
+        "b": "f-20",
+        "runs": [
+          {
+            "on": "fodem",
+            "pts": [
+              {
+                "room": "hall",
+                "x": 4250,
+                "y": 800,
+                "id": "my9yjmhbmitt8"
+              },
+              {
+                "room": "hall",
+                "x": 4500,
+                "y": 800,
+                "id": "my9yjmhb7kij2"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmhb8tkro",
+        "wires": [
+          {
+            "n": 15,
+            "cs": 1.5
+          }
+        ],
+        "size": 32,
+        "follow": true,
+        "offer": [
+          {
+            "n": 15,
+            "cs": 1.5
+          }
+        ]
+      },
+      {
+        "a": "f-20",
+        "b": "f-21",
+        "runs": [
+          {
+            "on": "fodem",
+            "pts": []
+          },
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "hall",
+                "wall": "hall-w0",
+                "at": 4500,
+                "height": 2400,
+                "id": "my9yjmhc87z03"
+              },
+              {
+                "room": "hall",
+                "wall": "hall-w0",
+                "at": 400,
+                "height": 2400,
+                "id": "my9yjmhcnywva"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmhccxwpz",
+        "wires": [
+          {
+            "n": 2,
+            "cs": 1.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 2,
+            "cs": 1.5
+          }
+        ]
+      },
+      {
+        "a": "f-1",
+        "b": "f-10",
+        "runs": [
+          {
+            "on": "fodem",
+            "pts": [
+              {
+                "room": "hall",
+                "x": 4250,
+                "y": 800,
+                "id": "my9yjmhduho6y"
+              },
+              {
+                "room": "hall",
+                "x": 3850,
+                "y": 800,
+                "id": "my9yjmhd1y7fx"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmhdb8u34",
+        "wires": [
+          {
+            "n": 6,
+            "cs": 1.5
+          }
+        ],
+        "size": 20,
+        "follow": true,
+        "offer": [
+          {
+            "n": 6,
+            "cs": 1.5
+          }
+        ]
+      },
+      {
+        "a": "f-10",
+        "b": "f-11",
+        "runs": [
+          {
+            "on": "fodem",
+            "pts": []
+          },
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "study",
+                "wall": "study-w1",
+                "at": 2000,
+                "height": 2400,
+                "id": "my9yjmhdmruj2"
+              },
+              {
+                "room": "study",
+                "wall": "study-w1",
+                "at": 500,
+                "height": 2400,
+                "id": "my9yjmhdor8kb"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmhdr3t5z",
+        "wires": [
+          {
+            "n": 2,
+            "cs": 1.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 2,
+            "cs": 1.5
+          }
+        ]
+      },
+      {
+        "a": "f-10",
+        "b": "f-12",
+        "runs": [
+          {
+            "on": "fodem",
+            "pts": [
+              {
+                "room": "bath",
+                "x": 1000,
+                "y": 2000,
+                "id": "my9yjmhecynzz"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmheugdky",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 1.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 1.5
+          }
+        ]
+      },
+      {
+        "a": "f-12",
+        "b": "f-13",
+        "runs": [
+          {
+            "on": "fodem",
+            "pts": []
+          },
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "bath",
+                "wall": "bath-w1",
+                "at": 1750,
+                "height": 2400,
+                "id": "my9yjmhfn66f8"
+              },
+              {
+                "room": "bath",
+                "wall": "bath-w1",
+                "at": 500,
+                "height": 2400,
+                "id": "my9yjmhfm4mul"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmhfl449i",
+        "wires": [
+          {
+            "n": 2,
+            "cs": 1.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 2,
+            "cs": 1.5
+          }
+        ]
+      },
+      {
+        "a": "f-12",
+        "b": "f-14",
+        "runs": [
+          {
+            "on": "fodem",
+            "pts": [
+              {
+                "room": "wc",
+                "x": 500,
+                "y": 1750,
+                "id": "my9yjmhhvvag1"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmhhdmtpq",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 1.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 1.5
+          }
+        ]
+      },
+      {
+        "a": "f-14",
+        "b": "f-15",
+        "runs": [
+          {
+            "on": "fodem",
+            "pts": []
+          },
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "wc",
+                "wall": "wc-w1",
+                "at": 1000,
+                "height": 2400,
+                "id": "my9yjmhhkj6sz"
+              },
+              {
+                "room": "wc",
+                "wall": "wc-w1",
+                "at": 500,
+                "height": 2400,
+                "id": "my9yjmhhsqmu8"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmhh0lh8a",
+        "wires": [
+          {
+            "n": 2,
+            "cs": 1.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 2,
+            "cs": 1.5
+          }
+        ]
+      },
+      {
+        "a": "f-20",
+        "b": "f-6",
+        "runs": [
+          {
+            "on": "fodem",
+            "pts": [
+              {
+                "room": "bed2",
+                "x": 900,
+                "y": 2000,
+                "id": "my9yjmhia9xwh"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmhi74jka",
+        "wires": [
+          {
+            "n": 15,
+            "cs": 1.5
+          }
+        ],
+        "size": 32,
+        "follow": true,
+        "offer": [
+          {
+            "n": 15,
+            "cs": 1.5
+          }
+        ]
+      },
+      {
+        "a": "f-6",
+        "b": "f-7",
+        "runs": [
+          {
+            "on": "fodem",
+            "pts": []
+          },
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "bed2",
+                "wall": "bed2-w1",
+                "at": 2000,
+                "height": 2400,
+                "id": "my9yjmhje3qr8"
+              },
+              {
+                "room": "bed2",
+                "wall": "bed2-w1",
+                "at": 500,
+                "height": 2400,
+                "id": "my9yjmhjxynyw"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmhj3b1io",
+        "wires": [
+          {
+            "n": 2,
+            "cs": 1.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 2,
+            "cs": 1.5
+          }
+        ]
+      },
+      {
+        "a": "f-6",
+        "b": "f-8",
+        "runs": [
+          {
+            "on": "fodem",
+            "pts": []
+          }
+        ],
+        "id": "my9yjmhkbjw19",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 1.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 1.5
+          }
+        ]
+      },
+      {
+        "a": "f-8",
+        "b": "f-9",
+        "runs": [
+          {
+            "on": "fodem",
+            "pts": []
+          },
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "bed3",
+                "wall": "bed3-w1",
+                "at": 2000,
+                "height": 2400,
+                "id": "my9yjmhkt9zwe"
+              },
+              {
+                "room": "bed3",
+                "wall": "bed3-w1",
+                "at": 500,
+                "height": 2400,
+                "id": "my9yjmhkw8agx"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmhkablwr",
+        "wires": [
+          {
+            "n": 2,
+            "cs": 1.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 2,
+            "cs": 1.5
+          }
+        ]
+      },
+      {
+        "a": "f-6",
+        "b": "f-4",
+        "runs": [
+          {
+            "on": "fodem",
+            "pts": []
+          }
+        ],
+        "id": "my9yjmhlmmpm7",
+        "wires": [
+          {
+            "n": 15,
+            "cs": 1.5
+          }
+        ],
+        "size": 32,
+        "follow": true,
+        "offer": [
+          {
+            "n": 15,
+            "cs": 1.5
+          }
+        ]
+      },
+      {
+        "a": "f-4",
+        "b": "f-5",
+        "runs": [
+          {
+            "on": "fodem",
+            "pts": []
+          },
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "bed1",
+                "wall": "bed1-w1",
+                "at": 2000,
+                "height": 2400,
+                "id": "my9yjmhlciwyo"
+              },
+              {
+                "room": "bed1",
+                "wall": "bed1-w1",
+                "at": 500,
+                "height": 2400,
+                "id": "my9yjmhl811m5"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmhl5aunn",
+        "wires": [
+          {
+            "n": 2,
+            "cs": 1.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 2,
+            "cs": 1.5
+          }
+        ]
+      },
+      {
+        "a": "f-4",
+        "b": "f-24",
+        "runs": [
+          {
+            "on": "fodem",
+            "pts": [
+              {
+                "room": "bed1",
+                "x": 1750,
+                "y": 1300,
+                "id": "my9yjmhmhahr0"
+              },
+              {
+                "room": "living",
+                "x": 2000,
+                "y": 200,
+                "id": "my9yjmhmip3if"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmhm83ik6",
+        "wires": [
+          {
+            "n": 12,
+            "cs": 1.5
+          }
+        ],
+        "size": 25,
+        "follow": true,
+        "offer": [
+          {
+            "n": 12,
+            "cs": 1.5
+          }
+        ]
+      },
+      {
+        "a": "f-24",
+        "b": "f-25",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "living",
+                "wall": "living-w0",
+                "at": 2000,
+                "height": 1100,
+                "id": "my9yjmhn7fhdv"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmhntf0p1",
+        "wires": [
+          {
+            "n": 2,
+            "cs": 1.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 2,
+            "cs": 1.5
+          }
+        ]
+      },
+      {
+        "a": "f-24",
+        "b": "f-2",
+        "runs": [
+          {
+            "on": "fodem",
+            "pts": [
+              {
+                "room": "living",
+                "x": 2000,
+                "y": 200,
+                "id": "my9yjmhot9k6o"
+              },
+              {
+                "room": "living",
+                "x": 3125,
+                "y": 200,
+                "id": "my9yjmhopailh"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmhopubyy",
+        "wires": [
+          {
+            "n": 6,
+            "cs": 1.5
+          }
+        ],
+        "size": 20,
+        "follow": true,
+        "offer": [
+          {
+            "n": 6,
+            "cs": 1.5
+          }
+        ]
+      },
+      {
+        "a": "f-2",
+        "b": "f-3",
+        "runs": [
+          {
+            "on": "fodem",
+            "pts": []
+          },
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "living",
+                "wall": "living-w0",
+                "at": 3125,
+                "height": 2400,
+                "id": "my9yjmhprag2x"
+              },
+              {
+                "room": "living",
+                "wall": "living-w0",
+                "at": 600,
+                "height": 2400,
+                "id": "my9yjmhpdvkjx"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmhp5ib8b",
+        "wires": [
+          {
+            "n": 2,
+            "cs": 1.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 2,
+            "cs": 1.5
+          }
+        ]
+      },
+      {
+        "a": "f-2",
+        "b": "f-18",
+        "runs": [
+          {
+            "on": "fodem",
+            "pts": [
+              {
+                "room": "pantry",
+                "x": 1025,
+                "y": 1000,
+                "id": "my9yjmhqeyrqb"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmhqtl2rq",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 1.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 1.5
+          }
+        ]
+      },
+      {
+        "a": "f-18",
+        "b": "f-19",
+        "runs": [
+          {
+            "on": "fodem",
+            "pts": []
+          },
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "pantry",
+                "wall": "pantry-w1",
+                "at": 1000,
+                "height": 2400,
+                "id": "my9yjmhrjdll6"
+              },
+              {
+                "room": "pantry",
+                "wall": "pantry-w1",
+                "at": 500,
+                "height": 2400,
+                "id": "my9yjmhrw6vqr"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmhriwolf",
+        "wires": [
+          {
+            "n": 2,
+            "cs": 1.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 2,
+            "cs": 1.5
+          }
+        ]
+      },
+      {
+        "a": "f-18",
+        "b": "f-16",
+        "runs": [
+          {
+            "on": "fodem",
+            "pts": [
+              {
+                "room": "pantry",
+                "x": 750,
+                "y": 1250,
+                "id": "my9yjmhsjyi7l"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmhsysr6i",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 1.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 1.5
+          }
+        ]
+      },
+      {
+        "a": "f-16",
+        "b": "f-17",
+        "runs": [
+          {
+            "on": "fodem",
+            "pts": []
+          },
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "utility",
+                "wall": "utility-w1",
+                "at": 1250,
+                "height": 2400,
+                "id": "my9yjmhuvae1d"
+              },
+              {
+                "room": "utility",
+                "wall": "utility-w1",
+                "at": 500,
+                "height": 2400,
+                "id": "my9yjmhu8sa19"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmhu6qm1p",
+        "wires": [
+          {
+            "n": 2,
+            "cs": 1.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 2,
+            "cs": 1.5
+          }
+        ]
+      },
+      {
+        "a": "f-24",
+        "b": "f-22",
+        "runs": [
+          {
+            "on": "fodem",
+            "pts": [
+              {
+                "room": "living",
+                "x": 2000,
+                "y": 200,
+                "id": "my9yjmhzw8j6w"
+              },
+              {
+                "room": "garage",
+                "x": 3000,
+                "y": 200,
+                "id": "my9yjmhzt0jxc"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmhzd1s9g",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 1.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 1.5
+          }
+        ]
+      },
+      {
+        "a": "f-22",
+        "b": "f-23",
+        "runs": [
+          {
+            "on": "fodem",
+            "pts": []
+          },
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "garage",
+                "wall": "garage-w0",
+                "at": 3000,
+                "height": 2400,
+                "id": "my9yjmi0ruifx"
+              },
+              {
+                "room": "garage",
+                "wall": "garage-w0",
+                "at": 500,
+                "height": 2400,
+                "id": "my9yjmi0drxnc"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmi0irity",
+        "wires": [
+          {
+            "n": 2,
+            "cs": 1.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 2,
+            "cs": 1.5
+          }
+        ]
+      },
+      {
+        "a": "f-1",
+        "b": "my9yjmtswcfix",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "study",
+                "wall": "study-w0",
+                "at": 1650,
+                "height": 2400,
+                "id": "my9yjmtujvfrq"
+              },
+              {
+                "room": "study",
+                "wall": "study-w1",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmtujb2q3"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmtudoeok",
+        "wires": [
+          {
+            "n": 9,
+            "cs": 2.5
+          }
+        ],
+        "size": 32,
+        "follow": true,
+        "offer": [
+          {
+            "n": 9,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmtswcfix",
+        "b": "f-39",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": []
+          }
+        ],
+        "id": "my9yjmtwxs4n8",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmtswcfix",
+        "b": "f-38",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "study",
+                "wall": "study-w1",
+                "at": 1800,
+                "height": 2400,
+                "id": "my9yjmtx82nvc"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmtxn3j51",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmtswcfix",
+        "b": "f-36",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "study",
+                "wall": "study-w2",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmtzrjjgm"
+              },
+              {
+                "room": "study",
+                "wall": "study-w2",
+                "at": 500,
+                "height": 2400,
+                "id": "my9yjmtzthuv4"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmtzrsc43",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmtswcfix",
+        "b": "f-37",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "study",
+                "wall": "study-w2",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmu07aum2"
+              },
+              {
+                "room": "study",
+                "wall": "study-w2",
+                "at": 1800,
+                "height": 2400,
+                "id": "my9yjmu0g68b1"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmu0oy90q",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmtswcfix",
+        "b": "f-50",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "bath",
+                "wall": "bath-w3",
+                "at": 300,
+                "height": 2400,
+                "id": "my9yjmu345tcu"
+              },
+              {
+                "room": "bath",
+                "wall": "bath-w2",
+                "at": 2000,
+                "height": 2400,
+                "id": "my9yjmu308p8k"
+              },
+              {
+                "room": "bath",
+                "wall": "bath-w1",
+                "at": 3500,
+                "height": 2400,
+                "id": "my9yjmu3aq20z"
+              },
+              {
+                "room": "bath",
+                "wall": "bath-w1",
+                "at": 2700,
+                "height": 2400,
+                "id": "my9yjmu3t0a0j"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmu34jz5d",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "f-1",
+        "b": "my9yjmtsxvwr9",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "study",
+                "wall": "study-w0",
+                "at": 1650,
+                "height": 2400,
+                "id": "my9yjmu7bk8uq"
+              },
+              {
+                "room": "study",
+                "wall": "study-w3",
+                "at": 4000,
+                "height": 2400,
+                "id": "my9yjmu7mbhew"
+              },
+              {
+                "room": "kitchen",
+                "wall": "kitchen-w1",
+                "at": 900,
+                "height": 2400,
+                "id": "my9yjmu7wq7in"
+              },
+              {
+                "room": "kitchen",
+                "wall": "kitchen-w2",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmu7drmpp"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmu7w7wmj",
+        "wires": [
+          {
+            "n": 12,
+            "cs": 2.5
+          }
+        ],
+        "size": 32,
+        "follow": true,
+        "offer": [
+          {
+            "n": 12,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmtsxvwr9",
+        "b": "f-44",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": []
+          }
+        ],
+        "id": "my9yjmu8cd4yn",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmtsxvwr9",
+        "b": "f-45",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "kitchen",
+                "wall": "kitchen-w2",
+                "at": 800,
+                "height": 2400,
+                "id": "my9yjmu9urncy"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmu9zg4qb",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmtsxvwr9",
+        "b": "f-41",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "kitchen",
+                "wall": "kitchen-w1",
+                "at": 4000,
+                "height": 2400,
+                "id": "my9yjmubmh3ry"
+              },
+              {
+                "room": "kitchen",
+                "wall": "kitchen-w1",
+                "at": 1700,
+                "height": 2400,
+                "id": "my9yjmub1wz4q"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmub26afo",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmtsxvwr9",
+        "b": "f-40",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "kitchen",
+                "wall": "kitchen-w1",
+                "at": 4000,
+                "height": 2400,
+                "id": "my9yjmucp0qhs"
+              },
+              {
+                "room": "kitchen",
+                "wall": "kitchen-w1",
+                "at": 900,
+                "height": 2400,
+                "id": "my9yjmuc605ly"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmucgkhfa",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmtsxvwr9",
+        "b": "f-42",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "kitchen",
+                "wall": "kitchen-w3",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmuedcql8"
+              },
+              {
+                "room": "kitchen",
+                "wall": "kitchen-w3",
+                "at": 900,
+                "height": 2400,
+                "id": "my9yjmueh0pm7"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmuetortw",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmtsxvwr9",
+        "b": "f-43",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "kitchen",
+                "wall": "kitchen-w3",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmuf3enr6"
+              },
+              {
+                "room": "kitchen",
+                "wall": "kitchen-w3",
+                "at": 1700,
+                "height": 2400,
+                "id": "my9yjmuf2cykl"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmuf03bqo",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "f-1",
+        "b": "my9yjmtsb25zo",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "study",
+                "wall": "study-w0",
+                "at": 1650,
+                "height": 2400,
+                "id": "my9yjmunzdgjd"
+              },
+              {
+                "room": "study",
+                "wall": "study-w3",
+                "at": 4000,
+                "height": 2400,
+                "id": "my9yjmun7aeyx"
+              },
+              {
+                "room": "kitchen",
+                "wall": "kitchen-w1",
+                "at": 900,
+                "height": 2400,
+                "id": "my9yjmuncm6se"
+              },
+              {
+                "room": "kitchen",
+                "wall": "kitchen-w2",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmunjtd9j"
+              },
+              {
+                "room": "kitchen",
+                "wall": "kitchen-w3",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmunypa0x"
+              },
+              {
+                "room": "living",
+                "wall": "living-w1",
+                "at": 7200,
+                "height": 2400,
+                "id": "my9yjmun3p8ou"
+              },
+              {
+                "room": "living",
+                "wall": "living-w0",
+                "at": 6250,
+                "height": 2400,
+                "id": "my9yjmun0xhj4"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmungjidr",
+        "wires": [
+          {
+            "n": 12,
+            "cs": 2.5
+          }
+        ],
+        "size": 32,
+        "follow": true,
+        "offer": [
+          {
+            "n": 12,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmtsb25zo",
+        "b": "f-61",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": []
+          }
+        ],
+        "id": "my9yjmurmiq6e",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmtsb25zo",
+        "b": "f-27",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "living",
+                "wall": "living-w0",
+                "at": 5000,
+                "height": 2400,
+                "id": "my9yjmuslyq7j"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmusp4drz",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmtsb25zo",
+        "b": "f-26",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "living",
+                "wall": "living-w0",
+                "at": 3000,
+                "height": 2400,
+                "id": "my9yjmut49m4v"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmut6bdzz",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmtsb25zo",
+        "b": "f-53",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "living",
+                "wall": "living-w1",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmuui5fe6"
+              },
+              {
+                "room": "living",
+                "wall": "living-w1",
+                "at": 1800,
+                "height": 2400,
+                "id": "my9yjmuukp5i5"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmuumn723",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmtsb25zo",
+        "b": "f-28",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "living",
+                "wall": "living-w1",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmuwplgw5"
+              },
+              {
+                "room": "living",
+                "wall": "living-w2",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmuwno643"
+              },
+              {
+                "room": "living",
+                "wall": "living-w2",
+                "at": 2000,
+                "height": 2400,
+                "id": "my9yjmuwpo07z"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmuw6ytt9",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmtsb25zo",
+        "b": "f-29",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "living",
+                "wall": "living-w1",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmuybfe7b"
+              },
+              {
+                "room": "living",
+                "wall": "living-w2",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmuyq6n92"
+              },
+              {
+                "room": "living",
+                "wall": "living-w2",
+                "at": 4500,
+                "height": 2400,
+                "id": "my9yjmuynf80m"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmuy7xlqp",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "f-1",
+        "b": "my9yjmtsfskcu",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "study",
+                "wall": "study-w0",
+                "at": 1650,
+                "height": 2400,
+                "id": "my9yjmvgwpw13"
+              },
+              {
+                "room": "study",
+                "wall": "study-w3",
+                "at": 4000,
+                "height": 2400,
+                "id": "my9yjmvg1j2ep"
+              },
+              {
+                "room": "kitchen",
+                "wall": "kitchen-w1",
+                "at": 900,
+                "height": 2400,
+                "id": "my9yjmvg1h214"
+              },
+              {
+                "room": "kitchen",
+                "wall": "kitchen-w2",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmvg645j8"
+              },
+              {
+                "room": "kitchen",
+                "wall": "kitchen-w3",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmvg8lme0"
+              },
+              {
+                "room": "living",
+                "wall": "living-w1",
+                "at": 7200,
+                "height": 2400,
+                "id": "my9yjmvggr0x4"
+              },
+              {
+                "room": "living",
+                "wall": "living-w2",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmvgkhkww"
+              },
+              {
+                "room": "pantry",
+                "wall": "pantry-w0",
+                "at": 200,
+                "height": 2400,
+                "id": "my9yjmvg9jbhd"
+              },
+              {
+                "room": "pantry",
+                "wall": "pantry-w3",
+                "at": 2000,
+                "height": 2400,
+                "id": "my9yjmvgqou66"
+              },
+              {
+                "room": "utility",
+                "wall": "utility-w1",
+                "at": 1600,
+                "height": 2400,
+                "id": "my9yjmvge306f"
+              },
+              {
+                "room": "utility",
+                "wall": "utility-w2",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmvgbizvx"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmvgw57pq",
+        "wires": [
+          {
+            "n": 5,
+            "cs": 1.5
+          },
+          {
+            "n": 9,
+            "cs": 2.5
+          }
+        ],
+        "size": 32,
+        "follow": true,
+        "offer": [
+          {
+            "n": 5,
+            "cs": 1.5
+          },
+          {
+            "n": 9,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmtsfskcu",
+        "b": "f-48",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": []
+          }
+        ],
+        "id": "my9yjmvh8s9nw",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmtsfskcu",
+        "b": "f-49",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "utility",
+                "wall": "utility-w2",
+                "at": 1400,
+                "height": 2400,
+                "id": "my9yjmvicvm5l"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmvixspyf",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmtsfskcu",
+        "b": "f-51",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "utility",
+                "wall": "utility-w1",
+                "at": 2500,
+                "height": 2400,
+                "id": "my9yjmvjs3dp7"
+              },
+              {
+                "room": "utility",
+                "wall": "utility-w1",
+                "at": 1600,
+                "height": 2400,
+                "id": "my9yjmvj9jfb8"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmvjpifyc",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmtsfskcu",
+        "b": "f-56",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "utility",
+                "wall": "utility-w3",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmvk0zqwe"
+              },
+              {
+                "room": "utility",
+                "wall": "utility-w3",
+                "at": 1300,
+                "height": 2400,
+                "id": "my9yjmvktepxs"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmvkxtxad",
+        "wires": [
+          {
+            "n": 5,
+            "cs": 1.5
+          }
+        ],
+        "size": 20,
+        "follow": true,
+        "offer": [
+          {
+            "n": 5,
+            "cs": 1.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmtsfskcu",
+        "b": "f-52",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "utility",
+                "wall": "utility-w1",
+                "at": 2500,
+                "height": 2400,
+                "id": "my9yjmvmzvevz"
+              },
+              {
+                "room": "pantry",
+                "wall": "pantry-w3",
+                "at": 400,
+                "height": 2400,
+                "id": "my9yjmvm6flsg"
+              },
+              {
+                "room": "pantry",
+                "wall": "pantry-w2",
+                "at": 1500,
+                "height": 2400,
+                "id": "my9yjmvm8sgxd"
+              },
+              {
+                "room": "pantry",
+                "wall": "pantry-w2",
+                "at": 500,
+                "height": 2400,
+                "id": "my9yjmvmjpwv0"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmvmbkoks",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "f-1",
+        "b": "my9yjmtsoxwp7",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "study",
+                "wall": "study-w0",
+                "at": 1650,
+                "height": 2400,
+                "id": "my9yjmvu85rdc"
+              },
+              {
+                "room": "study",
+                "wall": "study-w3",
+                "at": 4000,
+                "height": 2400,
+                "id": "my9yjmvujzzcc"
+              },
+              {
+                "room": "kitchen",
+                "wall": "kitchen-w1",
+                "at": 900,
+                "height": 2400,
+                "id": "my9yjmvuieah4"
+              },
+              {
+                "room": "kitchen",
+                "wall": "kitchen-w2",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmvuwt4qo"
+              },
+              {
+                "room": "kitchen",
+                "wall": "kitchen-w3",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmvuw4uqi"
+              },
+              {
+                "room": "living",
+                "wall": "living-w1",
+                "at": 7200,
+                "height": 2400,
+                "id": "my9yjmvu235xh"
+              },
+              {
+                "room": "bed1",
+                "wall": "bed1-w3",
+                "at": 1100,
+                "height": 2400,
+                "id": "my9yjmvuc59qb"
+              },
+              {
+                "room": "bed1",
+                "wall": "bed1-w0",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmvu46kl5"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmvu3mqru",
+        "wires": [
+          {
+            "n": 15,
+            "cs": 2.5
+          }
+        ],
+        "size": 32,
+        "follow": true,
+        "offer": [
+          {
+            "n": 15,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmtsoxwp7",
+        "b": "f-30",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": []
+          }
+        ],
+        "id": "my9yjmvv649nu",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmtsoxwp7",
+        "b": "f-31",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "bed1",
+                "wall": "bed1-w0",
+                "at": 2500,
+                "height": 2400,
+                "id": "my9yjmvwgqwtm"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmvwrlbwd",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmtsoxwp7",
+        "b": "f-54",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "bed1",
+                "wall": "bed1-w1",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmvx7wqcg"
+              },
+              {
+                "room": "bed1",
+                "wall": "bed1-w1",
+                "at": 1500,
+                "height": 2400,
+                "id": "my9yjmvx4gmff"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmvx1s6z6",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmtsoxwp7",
+        "b": "my9yjmtsp6swz",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "bed1",
+                "wall": "bed1-w1",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmvyc6d1j"
+              },
+              {
+                "room": "bed2",
+                "wall": "bed2-w3",
+                "at": 2500,
+                "height": 2400,
+                "id": "my9yjmvyeb5lq"
+              },
+              {
+                "room": "bed2",
+                "wall": "bed2-w0",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmvywybiu"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmvymn7fw",
+        "wires": [
+          {
+            "n": 9,
+            "cs": 2.5
+          }
+        ],
+        "size": 32,
+        "follow": true,
+        "offer": [
+          {
+            "n": 9,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmtsp6swz",
+        "b": "f-32",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": []
+          }
+        ],
+        "id": "my9yjmvztqyu4",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmtsp6swz",
+        "b": "f-33",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "bed2",
+                "wall": "bed2-w0",
+                "at": 1700,
+                "height": 2400,
+                "id": "my9yjmw0m7kzl"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmw0eiyna",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmtsp6swz",
+        "b": "f-55",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "bed2",
+                "wall": "bed2-w1",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmw1ib8fx"
+              },
+              {
+                "room": "bed2",
+                "wall": "bed2-w1",
+                "at": 1500,
+                "height": 2400,
+                "id": "my9yjmw1e1qsr"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmw1lahb2",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmtsp6swz",
+        "b": "my9yjmtsaf6sh",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "bed2",
+                "wall": "bed2-w1",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmw367v8u"
+              },
+              {
+                "room": "bed3",
+                "wall": "bed3-w3",
+                "at": 2500,
+                "height": 2400,
+                "id": "my9yjmw3usd6g"
+              },
+              {
+                "room": "bed3",
+                "wall": "bed3-w0",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmw3tp3ik"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmw3de6ud",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmtsaf6sh",
+        "b": "f-34",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": []
+          }
+        ],
+        "id": "my9yjmw4zhr5x",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmtsaf6sh",
+        "b": "f-35",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "bed3",
+                "wall": "bed3-w0",
+                "at": 1700,
+                "height": 2400,
+                "id": "my9yjmw5uvfo3"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmw5jxl8g",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "f-1",
+        "b": "my9yjmts5mptv",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "study",
+                "wall": "study-w0",
+                "at": 1650,
+                "height": 2400,
+                "id": "my9yjmwifdl9n"
+              },
+              {
+                "room": "study",
+                "wall": "study-w3",
+                "at": 4000,
+                "height": 2400,
+                "id": "my9yjmwie70ov"
+              },
+              {
+                "room": "kitchen",
+                "wall": "kitchen-w1",
+                "at": 900,
+                "height": 2400,
+                "id": "my9yjmwibtmq8"
+              },
+              {
+                "room": "kitchen",
+                "wall": "kitchen-w2",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmwiurcdf"
+              },
+              {
+                "room": "kitchen",
+                "wall": "kitchen-w3",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmwidn3o1"
+              },
+              {
+                "room": "living",
+                "wall": "living-w1",
+                "at": 7200,
+                "height": 2400,
+                "id": "my9yjmwismp3a"
+              },
+              {
+                "room": "living",
+                "wall": "living-w0",
+                "at": 6250,
+                "height": 2400,
+                "id": "my9yjmwi8gydo"
+              },
+              {
+                "room": "living",
+                "wall": "living-w3",
+                "at": 8000,
+                "height": 2400,
+                "id": "my9yjmwi5k4fo"
+              },
+              {
+                "room": "garage",
+                "wall": "garage-w1",
+                "at": 850,
+                "height": 2400,
+                "id": "my9yjmwi1qhqd"
+              },
+              {
+                "room": "garage",
+                "wall": "garage-w0",
+                "at": 6000,
+                "height": 2400,
+                "id": "my9yjmwiyi3qz"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmwii7f0i",
+        "wires": [
+          {
+            "n": 5,
+            "cs": 1.5
+          },
+          {
+            "n": 3,
+            "cs": 2.5
+          },
+          {
+            "n": 5,
+            "cs": 6
+          }
+        ],
+        "size": 32,
+        "follow": true,
+        "offer": [
+          {
+            "n": 5,
+            "cs": 1.5
+          },
+          {
+            "n": 3,
+            "cs": 2.5
+          },
+          {
+            "n": 5,
+            "cs": 6
+          }
+        ]
+      },
+      {
+        "a": "my9yjmts5mptv",
+        "b": "f-58",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": []
+          }
+        ],
+        "id": "my9yjmwjhm12h",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmts5mptv",
+        "b": "f-57",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "garage",
+                "wall": "garage-w0",
+                "at": 1600,
+                "height": 2400,
+                "id": "my9yjmwkmtmt7"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmwkuoopm",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmts5mptv",
+        "b": "f-59",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "garage",
+                "wall": "garage-w1",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmwlxqlqq"
+              },
+              {
+                "room": "garage",
+                "wall": "garage-w2",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmwl2524a"
+              },
+              {
+                "room": "garage",
+                "wall": "garage-w2",
+                "at": 1800,
+                "height": 2400,
+                "id": "my9yjmwlh275p"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmwluuray",
+        "wires": [
+          {
+            "n": 5,
+            "cs": 1.5
+          }
+        ],
+        "size": 20,
+        "follow": true,
+        "offer": [
+          {
+            "n": 5,
+            "cs": 1.5
+          }
+        ]
+      },
+      {
+        "a": "my9yjmts5mptv",
+        "b": "f-60",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "garage",
+                "wall": "garage-w1",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmwnu1ni8"
+              },
+              {
+                "room": "garage",
+                "wall": "garage-w2",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmwnsjudx"
+              },
+              {
+                "room": "garage",
+                "wall": "garage-w2",
+                "at": 3900,
+                "height": 2400,
+                "id": "my9yjmwn9lxnc"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmwneja6i",
+        "wires": [
+          {
+            "n": 5,
+            "cs": 6
+          }
+        ],
+        "size": 25,
+        "follow": true,
+        "offer": [
+          {
+            "n": 5,
+            "cs": 6
+          }
+        ]
+      },
+      {
+        "a": "f-1",
+        "b": "f-46",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "study",
+                "wall": "study-w0",
+                "at": 1650,
+                "height": 2400,
+                "id": "my9yjmwq6m8gx"
+              },
+              {
+                "room": "study",
+                "wall": "study-w3",
+                "at": 4000,
+                "height": 2400,
+                "id": "my9yjmwqor8k1"
+              },
+              {
+                "room": "kitchen",
+                "wall": "kitchen-w1",
+                "at": 900,
+                "height": 2400,
+                "id": "my9yjmwqpnda5"
+              },
+              {
+                "room": "kitchen",
+                "wall": "kitchen-w2",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmwqen8td"
+              },
+              {
+                "room": "kitchen",
+                "wall": "kitchen-w2",
+                "at": 1350,
+                "height": 2400,
+                "id": "my9yjmwqi36vx"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmwqxbi6f",
+        "wires": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ],
+        "size": 16,
+        "follow": true,
+        "offer": [
+          {
+            "n": 3,
+            "cs": 2.5
+          }
+        ]
+      },
+      {
+        "a": "f-1",
+        "b": "f-47",
+        "runs": [
+          {
+            "on": "fal",
+            "pts": [
+              {
+                "room": "study",
+                "wall": "study-w0",
+                "at": 1650,
+                "height": 2400,
+                "id": "my9yjmwtwrbk0"
+              },
+              {
+                "room": "study",
+                "wall": "study-w3",
+                "at": 4000,
+                "height": 2400,
+                "id": "my9yjmwtcnpm4"
+              },
+              {
+                "room": "kitchen",
+                "wall": "kitchen-w1",
+                "at": 900,
+                "height": 2400,
+                "id": "my9yjmwtkci6j"
+              },
+              {
+                "room": "kitchen",
+                "wall": "kitchen-w2",
+                "at": 0,
+                "height": 2400,
+                "id": "my9yjmwtngvto"
+              },
+              {
+                "room": "kitchen",
+                "wall": "kitchen-w2",
+                "at": 1900,
+                "height": 2400,
+                "id": "my9yjmwtieaif"
+              }
+            ]
+          }
+        ],
+        "id": "my9yjmwtqeql6",
+        "wires": [
+          {
+            "n": 5,
+            "cs": 2.5
+          }
+        ],
+        "size": 20,
+        "follow": true,
+        "offer": [
+          {
+            "n": 5,
+            "cs": 2.5
+          }
+        ]
+      }
+    ]
+  }
+}

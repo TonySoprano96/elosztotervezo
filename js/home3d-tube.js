@@ -74,6 +74,30 @@
     return out;
   };
 
+  // Egy ér kötésekkel követett útja ugyanazt a görbített, szétterített geometriát kapja, mint a rendes csőrajz.
+  // A biztos és a javasolt szakasz szétválik; a nem ábrázolható cső nem kap kitalált geometriát.
+  ET.home3dTraceParts = function (model, trace) {
+    var by = new Map(), found = new Set(), out = { parts: [], missing: [] };
+    (trace.segments || []).forEach(function (s) { by.set(s.pipe, !!(by.get(s.pipe) || s.proposed || s.guess)); });
+    ET.tubePath(model.pipes, model.lanes).forEach(function (d) {
+      var g = model.pipes[d.i]; if (!by.has(g.pipe)) return;
+      found.add(g.pipe); out.parts.push({ pipe: g.pipe, on: g.on, proposed: by.get(g.pipe), a: d.a, b: d.b });
+    });
+    by.forEach(function (_, id) { if (!found.has(id)) out.missing.push(id); });
+    return out;
+  };
+
+  // Képernyő koordinátái a pillanatnyi kamerával; a szűrt felületek továbbra sem jelennek meg.
+  ET.home3dTraceProjection = function (parts, cam, hidden) {
+    var k = ET.tubeScale(cam), out = { solid: '', proposed: '' }, last = {};
+    function spot(e) { return ET.home3dSpot(cam, e.p.map(function (n, j) { return n + e.v[j] * k; })); }
+    parts.forEach(function (d) {
+      if (hidden && hidden[d.on]) return; var a = spot(d.a), b = spot(d.b); if (!a || !b) return;
+      var kind = d.proposed ? 'proposed' : 'solid', start = a.map(function (n) { return n.toFixed(1); }).join(' '), end = b.map(function (n) { return n.toFixed(1); }).join(' ');
+      out[kind] += (last[kind] && last[kind].pipe === d.pipe && last[kind].end === start ? '' : 'M' + start) + 'L' + end; last[kind] = { pipe: d.pipe, end: end };
+    }); return out;
+  };
+
   // Ahol a falban egy vízszintes és egy függőleges cső keresztezi egymást, tehát mélyebb horony kell: [{ a, b: a két cső, x, y, z }]. Egymás mellé rendezett csövek vége nem számít annak
   ET.pipeCrossings = function (parts) {
     var out = [], up = [], flat = [], seen = {}, NEAR = 60; parts.forEach(function (g) { var d = g.on === 'fal' && dirOf(g); if (d) (d.i === 2 ? up : flat).push({ g: g, k: d.i }); });

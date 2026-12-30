@@ -2073,6 +2073,7 @@
   // A 3D szerkesztés (js/home3d-edit.js) ugyanazt a kijelölést, adatlapot, kis menüt és mentést használja
   function init3d() {
     root.Home3DEdit.init({
+      plan: function () { return ui.plan(); },
       home: function () { return ui.plan().home; }, snap: function (flip) { if (flip) flipSnap(); return snapOn; }, step: function (back) { ui.release(); ui.step(back); }, besides: besides, refresh: function () { ui.render(); }, door: doorAt, mates: function (id) { return underOn() ? ET.matesOf(ui.plan().home, ET.fittingById(ui.plan().home, id)).map(function (x) { return x.id; }) : []; }, menu: function () { return menuHTML(ui.plan()); },
       picked: function () { var s = picked(ui.plan()); return s && s.kind === 'fitting' ? s.ft : s && s.kind === 'opening' && s.op || s && s.kind === 'pipe' && s.pipe || s && s.kind === 'zone' && s.zn || null; },
       floor: floor, addPipe: function (data) { // a szálak a körökből, a méret a szálakhoz
