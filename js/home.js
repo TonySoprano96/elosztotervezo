@@ -2,6 +2,7 @@
 
    p.home = { rooms: [szoba], links: [kötés], thick: a legutóbb megadott falvastagság, csak ajánlat }
             – csak akkor van a tervben, ha a felhasználó vett fel lakást; a links és a thick csak az első kötéstől
+            routingReview: 'pending' – az új optimalizáló által adott, még villamosan nem igazolt javaslat; régi tervnél hiányzik
             sizes: { fajta: { width, height, sill } } a legutóbb berajzolt nyílás mérete, csak ajánlat
             colors: { kör: a színe sorszáma } az első hozzárendeléstől (js/home-circuit.js)
             spare: a tervben átírt ráhagyás, % (ET.HOME_SPARE), wtype: a lakás vezetékeinek közös fajtája, az ET.WIRE_TYPES egyike; a vezetéktétel saját t-je ezt felülírja – mindkettő csak akkor van, ha a felhasználó megadta

@@ -1733,6 +1733,7 @@
     var supply = p.meta.supply, devs = ET.allDevices(p), circs = ET.circuits(p);
     function add(level, title, text, id) { issues.push({ level: level, title: title, text: text, id: id || null }); }
     function cname(c) { return c.no + '. kör' + (c.dev.circuit.name ? ' · ' + c.dev.circuit.name : ''); }
+    if (p.home && p.home.routingReview === 'pending') add('warn', 'Optimalizált nyomvonal: ellenőrzés szükséges', 'A közös csövek csoportosítási, hőterhelési, gyártói, behúzhatósági és védelmi ellenőrzése nincs igazolva. Ez nem kivitelezésre jóváhagyott terv.');
 
     // Helyfoglalás
     var M = p.cabinet.modules, total = M * p.cabinet.rows, free = 0, over = false;

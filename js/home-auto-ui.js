@@ -16,11 +16,11 @@
   // Az eredmény a mostani választással; addig nem számol újra, amíg a terv és a választás ugyanaz
   function calc(p) {
     var R = H.calc(p), rooms = ET.autoRooms(p.home), key = JSON.stringify([opt, off, count, wires, redo, under(), ui.settings().circuitDefaults, ui.settings().rules]), all, res, lay; if (last.R === R && last.key === key) return last;
-    all = ET.autoHome(redo ? ET.withoutPipes(p) : p, { rooms: rooms.filter(function (r) { return !off[r.id]; }).map(function (r) { return r.id; }), star: opt.star, ring: ring(), boxes: 'szoba', count: count, via: opt.via, light: opt.light, way: opt.way, spine: opt.star ? opt.branch : opt.spine, branch: opt.branch, each: opt.each, shared: opt.shared, link: opt.link, chain: !ring() ? opt.chain : opt.fork === 'mind' ? 'doboz' : opt.line, fork: opt.fork === 'kulon' ? 'kulon' : 'doboz', join: opt.join, pass: opt.pass, lamp: opt.lamp, wires: wires, under: under(), door: door() }, ui.settings()); res = all.res;
-    lay = ET.homeLayout(res.home.rooms, res.home.links); last = { R: R, key: key, rooms: rooms, all: all, res: res, lay: lay, fresh: res.spines.concat(res.branches) };
+    all = (opt.optimize && !redo && wires ? ET.optimizeHome : ET.autoHome)(redo ? ET.withoutPipes(p) : p, { rooms: rooms.filter(function (r) { return !off[r.id]; }).map(function (r) { return r.id; }), star: opt.star, ring: ring(), boxes: 'szoba', count: count, via: opt.via, light: opt.light, way: opt.way, spine: opt.star ? opt.branch : opt.spine, branch: opt.branch, each: opt.each, shared: opt.shared, link: opt.link, chain: !ring() ? opt.chain : opt.fork === 'mind' ? 'doboz' : opt.line, fork: opt.fork === 'kulon' ? 'kulon' : 'doboz', join: opt.join, pass: opt.pass, lamp: opt.lamp, wires: wires, under: under(), door: door() }, ui.settings()); res = all.res;
+    lay = ET.homeLayout(res.home.rooms, res.home.links); last = { R: R, key: key, rooms: rooms, all: all, res: res, lay: lay, fresh: all.optimization && all.optimization.blocked ? [] : res.spines.concat(res.branches) };
     last.work = ET.pipeWork(res.home, last.fresh, lay); last.tips = ET.routeSummary(res.home, last.fresh, lay, ui.settings().rules);
     last.shapes = (res.home.pipes || []).filter(function (c) { return last.fresh.indexOf(c.id) >= 0; }).map(function (c) { return { c: c, shape: ET.pipeShape(res.home, c, lay) }; });
-    last.fits = res.boxes.concat(all.under).map(function (id) { var f = ET.fittingById(res.home, id), it = lay.rooms.filter(function (x) { return x.room.id === f.room; })[0]; return { f: f, p: ET.fittingPlace(it, f) }; }); return last;
+    last.fits = (all.optimization && all.optimization.blocked ? [] : res.boxes.concat(all.under)).map(function (id) { var f = ET.fittingById(res.home, id), it = lay.rooms.filter(function (x) { return x.room.id === f.room; })[0]; return { f: f, p: ET.fittingPlace(it, f) }; }); return last;
   }
 
   function under() { return ui.settings().rules.underSwitch !== 'nem'; } // a Beállításokkal közös kapcsoló
@@ -94,7 +94,9 @@
     return {
       head: H.head(wires ? 'Egész lakás elkészítése' : 'Automatikus csövezés', ''),
       // Elöl csak az út és a dobozok (Szilveszter, 2026-12-28: „túl komplikált”), minden más a Részletekben
-      body: (opt.star ? H.segR('Dugaljak csöve', 'room:ha:via', opt.via, WAYS) + H.segR('Lámpák csöve', 'room:ha:light', opt.light, WAYS) +
+      body: H.row('Kivitelezésoptimalizálás (próba)', '<button type="button" class="toggle ha-toggle" role="switch" data-act="haoptimize" data-key="act:haoptimize" aria-checked="' + !!opt.optimize + '" aria-label="Kivitelezésoptimalizálás"><i aria-hidden="true"></i></button>', { sub: 'Minimális marás, doboz, kötés; meglévő terv megőrzése' }) +
+        (k.all.optimization ? '<div class="ha-sum"><b>' + esc(k.all.optimization.selected || 'Nincs elfogadható változat') + '</b>' + k.all.optimization.alternatives.map(function(c) { var m=c.metrics; return '<span>' + esc(c.name) + ': ' + (c.errors.length ? 'kizárva – ' + esc(c.errors[0]) : c.score.toFixed(2) + ' pont') + ' · ' + H.about(m.chase) + ' marás · ' + m.boxes + ' doboz · ' + m.splices + ' kötés</span>'; }).join('') + '<span>Nem igazolt villamos méretezés; csak tervezési javaslat.</span></div>' : '') +
+        (opt.star ? H.segR('Dugaljak csöve', 'room:ha:via', opt.via, WAYS) + H.segR('Lámpák csöve', 'room:ha:light', opt.light, WAYS) +
         (ring() ? H.segR('Kötődoboz egy szobában', 'room:ha:fork', opt.fork, [{ v: 'mind', t: 'Dugaljnál' }, { v: 'doboz', t: 'Kevesebb' }, { v: 'kulon', t: 'Egy' }]) : '') : '') +
         ((p.home.pipes || []).length ? H.row('Meglévő csövek újrahúzása', '<button type="button" class="toggle ha-toggle" role="switch" data-act="haredo" data-key="act:haredo" aria-checked="' + redo + '" aria-label="Meglévő csövek újrahúzása"><i aria-hidden="true"></i></button>', { sub: redo ? 'a régi csövek és kötődobozok helyett, a kézzel rajzoltaké is' : 'a mostani ' + p.home.pipes.length + ' cső marad, csak a hiányzó készül' }) : '') +
         '<div class="ha-sum" role="status">' + (some ? '<b>' + (opt.star && !r.boxes.length ? '' : r.boxes.length + ' új kötődoboz · ') + k.fresh.length + ' cső · ' + (r.unsure ? 'legalább ' : '') + H.about(r.len) + '</b><span>Halvány előnézet, a terv csak a gombra változik.</span>'
@@ -146,8 +148,9 @@
   }
   function click(act, el) {
     var id = el.getAttribute('data-id'), v = Number(el.getAttribute('data-v')), e;
-    if (act === 'haopen') { H.leave(); off = {}; wires = true; redo = false; redo = again(ui.plan()); ui.openSheet({ kind: 'auto' }); return; } if (!open()) return;
+    if (act === 'haopen') { H.leave(); off = {}; wires = true; redo = false; redo = !opt.optimize && again(ui.plan()); ui.openSheet({ kind: 'auto' }); return; } if (!open()) return;
     switch (act) {
+      case 'haoptimize': redo = false; set('optimize', !opt.optimize); break;
       case 'haroom': if (off[id]) delete off[id]; else off[id] = 1; ui.render(); break;
       case 'haspine': sizeTo('spine', opt.spine === v ? null : v); break;
       case 'halink': sizeTo('link', opt.link === v ? null : v); break;
@@ -156,7 +159,7 @@
       case 'hacount': count[id] = v; ui.render(); break;
       case 'hatips': ui.sheet().tips = !ui.sheet().tips; ui.render(); break;
       case 'hamore': ui.sheet().more = !ui.sheet().more; ui.render(); break;
-      case 'haredo': redo = !redo; off = {}; ui.render(); break;
+      case 'haredo': if (opt.optimize) { ui.toast('Optimalizálási módban a meglévő nyomvonal megmarad.'); break; } redo = !redo; off = {}; ui.render(); break;
       case 'haunder': ui.settings().rules.underSwitch = under() ? 'nem' : 'igen'; ui.saveSettings(); ui.render(); break;
       case 'hadoor': ui.settings().rules.doorSwitch = door() ? 0 : ET.DEFAULT_SETTINGS.rules.doorSwitch; ui.saveSettings(); ui.render(); break;
       case 'hawires': wires = !wires; ui.render(); break;
@@ -173,7 +176,7 @@
     init: function (kit) {
       H = kit; ui = kit.ui; var o = ui.store.get('et.auto') || {}, v = o.v || 0; if (v < 4) o.via = null; if (v < 2) o.spine = o.link = o.branch = null; // a 2. változat óta a program választ méretet; a 4. óta a lámpák és a dugaljak útja külön választható
       if (v < 8) { if (v < 5 || o.ring !== false) { o.via = o.light = 'fal'; o.star = true; } o.fork = 'mind'; } // a 8. változat óta nincs külön Új és Felújítás, az út dönt; a dobozok Szilveszter szabálya szerint (2026-12-28)
-      opt = { star: o.star !== false, via: way(o.via, 'aljzat'), light: way(o.light, 'fodem'), way: o.way === 'derek' && v >= 7 ? 'derek' : 'egyenes', // a 7. változat óta az aljzatban átlósan is mehet a cső (Szilveszter, 2026-12-28)
+      opt = { optimize: o.optimize === true, star: o.star !== false, via: way(o.via, 'aljzat'), light: way(o.light, 'fodem'), way: o.way === 'derek' && v >= 7 ? 'derek' : 'egyenes', // a 7. változat óta az aljzatban átlósan is mehet a cső (Szilveszter, 2026-12-28)
         fork: o.fork === 'doboz' || o.fork === 'kulon' ? o.fork : 'mind', line: o.line === 'lanc' ? 'lanc' : 'kulon', pass: o.pass !== false, join: o.join !== false,
         spine: ET.pipeSizeOf(o.spine), branch: ET.pipeSizeOf(o.branch), each: o.each === true, shared: o.shared === true, link: ET.pipeSizeOf(o.link), chain: o.chain === true, lamp: o.lamp === 'fal' ? 'fal' : 'fodem' };
     },
