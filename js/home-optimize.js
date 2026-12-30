@@ -41,6 +41,43 @@
   ET.routingScore = function(m, scale) {
     return Object.keys(WEIGHTS).reduce(function(s,k){return s+WEIGHTS[k]*m[k]/Math.max(1,scale[k]);},0);
   };
+  // Egy szerelvény alsó leágazása nem lehet másik helyiség gerince.
+  // A saját kapcsolópár és a lefelé egy függőlegesbe eső szerelvények maradhatnak láncban.
+  ET.routingLowDetours = function(p, R, ids) {
+    var h=p.home, lay=ET.homeLayout(h.rooms,h.links), out=[]; R=R||ET.homeCircuits(p,lay);
+    (h.pipes||[]).forEach(function(c){
+      if(ids&&!ids.includes(c.id))return;
+      var from=R.ups[c.id], a=ET.fittingById(h,from), b=ET.fittingById(h,from===c.a?c.b:c.a);
+      if(!a||!b||ET.isBoard(a)||a.kind==='doboz')return;
+      var sh=ET.pipeShape(h,c,lay), paired=a.pair&&a.pair===b.pair&&a.circuit&&a.circuit===b.circuit&&ET.pairable(a)&&ET.pairable(b)&&R.pipes[c.id].every(function(k){return k===a.circuit;});
+      var down=a.on==='fal'&&b.on==='fal'&&a.wall===b.wall&&a.room===b.room&&a.at===b.at&&a.height>b.height&&sh.legs.every(function(g){return g.from.x===g.to.x&&g.from.y===g.to.y;});
+      if(!paired&&!down)out.push(c.id);
+    });
+    return out;
+  };
+  // A kapcsolt ér ténylegesen követhető: közvetlenül vagy a felső doboz(ok) átmenő/kötött K erein.
+  // A lámpa oldalán K, N és PE; a kapcsoló oldalán L és K szükséges a javaslat ellenőrzéséhez.
+  ET.routingLightPath = function(p, sw, lamp, R) {
+    var h=p.home, circuit=lamp.circuit, ends={}, next={}, start=[], goal=new Set();
+    if(!circuit||sw.circuit!==circuit)return false;
+    function link(a,b){(next[a]=next[a]||[]).push(b);(next[b]=next[b]||[]).push(a);}
+    (h.pipes||[]).forEach(function(c){
+      var cores=ET.pipeCores(p,c,R).list.filter(function(x){return x.circuit===circuit;}), roles=cores.map(function(x){return x.role;});
+      cores.filter(function(x){return x.role==='K';}).forEach(function(x){
+        var e=c.id+'|'+x.key, ea=c.a+'|'+e, eb=c.b+'|'+e; link(ea,eb); ends[ea]=ends[eb]=true;
+        if(c.a===sw.id||c.b===sw.id)start.push(sw.id+'|'+e);
+        if((c.a===lamp.id||c.b===lamp.id)&&roles.includes('N')&&roles.includes('PE'))goal.add(lamp.id+'|'+e);
+      });
+    });
+    var live=(h.pipes||[]).some(function(c){return (c.a===sw.id||c.b===sw.id)&&ET.pipeCores(p,c,R).list.some(function(x){return x.circuit===circuit&&x.role==='L';});});
+    if(!live)return false;
+    ET.fittings(h).filter(function(f){return f.kind==='doboz';}).forEach(function(f){
+      var v=ET.boxView(p,f.id,R);
+      v.pipes.forEach(function(c){c.cores.filter(function(x){return x.circuit===circuit&&x.role==='K'&&x.thru;}).forEach(function(x){if(ends[f.id+'|'+x.thru])link(f.id+'|'+x.end,f.id+'|'+x.thru);});});
+      v.joins.forEach(function(j){if(j.issues.some(function(e){return e.level==='error';})||!j.ends.every(function(x){return x.circuit===circuit&&x.role==='K';}))return;j.ends.slice(1).forEach(function(x){link(f.id+'|'+j.ends[0].end,f.id+'|'+x.end);});});
+    });
+    var seen=new Set(), todo=start.slice();while(todo.length){var e=todo.pop();if(goal.has(e))return true;if(seen.has(e))continue;seen.add(e);(next[e]||[]).forEach(function(x){todo.push(x);});}return false;
+  };
   function audit(p, a, o, settings) {
     var h=a.plan.home, lay=ET.homeLayout(h.rooms,h.links), R=ET.homeCircuits(a.plan,lay), old={}, fresh={}, errors=[], warnings=[];
     (p.home.pipes||[]).forEach(function(c){old[c.id]=c;});
@@ -75,16 +112,12 @@
       if((R.pipes[c.id]||[]).length>1)warnings.push(c.id);
       if(ET.pipeCores(a.plan,c,R).list.some(function(x){return !x.circuit||!x.role;}))errors.push('Azonosítatlan ér: '+c.id);
     });
-    // A jóváhagyott egyszerű kapcsoló–lámpa párok bekötése a kapcsolón át, nem a dobozból közvetlenül.
+    ET.routingLowDetours(a.plan,R,Object.keys(fresh)).forEach(function(id){errors.push('Felesleges alsó szerelvényen átmenő gerinc: '+id);});
     ET.pairs(h).forEach(function(pair){
       if(pair.switches.length!==1||!pair.lamps.length)return;
       var sw=pair.switches[0];
       if(o.rooms&&!pair.lamps.some(function(f){return o.rooms.indexOf(f.room)>=0;}))return;
-      if(!pair.lamps.some(function(l){return (h.pipes||[]).some(function(c){
-        if(!((c.a===sw.id&&c.b===l.id)||(c.b===sw.id&&c.a===l.id)))return false;
-        var roles=ET.pipeCores(a.plan,c,R).list.filter(function(x){return x.circuit===l.circuit;}).map(function(x){return x.role;});
-        return ['K','N','PE'].every(function(k){return roles.includes(k);});
-      });}))errors.push('A világítás nem a kapcsolón keresztül kapja a vezetékeit: '+ET.roomLabel(h.rooms,h.rooms.find(function(r){return r.id===sw.room;})));
+      if(!pair.lamps.every(function(l){return ET.routingLightPath(a.plan,sw,l,R);}))errors.push('Nem követhető a kapcsolt ér a lámpáig: '+ET.roomLabel(h.rooms,h.rooms.find(function(r){return r.id===sw.room;})));
     });
     ET.zoneIssues(h,lay).forEach(function(z){if(fresh[z.pipe])errors.push(z.text);});
     // Ismert terhelés vagy a meglévő beállítások alapján ellentmondó védelem ne nyerhessen.
@@ -109,9 +142,9 @@
     return {errors:errors, grouped:warnings, electricalVerified:false};
   }
   ET.optimizeHome = function(p,o,settings) {
-    o=Object.assign({},o,{under:false,door:0,star:true,via:'fal',light:'fal',pass:false,upperOnly:true,roomCircuits:true,below:[400,500,600].includes(Number(o.below))?Number(o.below):[400,500,600].includes(p.home.below)?p.home.below:500}); // kézi szerelvények helyét ne változtassa
+    o=Object.assign({},o,{under:false,door:0,star:true,via:'fal',light:'fal',pass:false,upperOnly:true,upperTrunk:true,ring:true,roomCircuits:true,below:[400,500,600].includes(Number(o.below))?Number(o.below):[400,500,600].includes(p.home.below)?p.home.below:500}); // kézi szerelvények helyét ne változtassa
     if(!o.wires) return ET.autoHome(p,o,settings);
-    var opts=[{name:'Beállított',patch:{}},{name:'Közös, kevesebb doboz',patch:{star:true,join:true,shared:true,each:false,fork:'doboz',chain:'lanc'}},{name:'Közös, egy doboz',patch:{star:true,join:true,shared:true,each:false,fork:'kulon',chain:'lanc'}},{name:'Közös, szerelvénylánc',patch:{star:true,ring:false,join:true,shared:true,each:false,chain:true}}];
+    var opts=[{name:'Felső gerinc, leágazási pontok',patch:{chain:'doboz',fork:'doboz'}},{name:'Felső gerinc, optimalizált dobozok',patch:{fork:'doboz',chain:'kulon'}},{name:'Felső gerinc, egy doboz szobánként',patch:{fork:'kulon',chain:'kulon'}},{name:'Külön felső csövek',patch:{ring:false,join:false,chain:false}}];
     // Kézzel megadott dobozszám mellett csak az explicit változat vizsgálható.
     if(o.count && Object.keys(o.count).length) opts=opts.slice(0,1);
     // Csőméret-választást átveszi, a kiválasztott felületet nem módosítja.

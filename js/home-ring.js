@@ -167,13 +167,20 @@
           best = null; cand.forEach(function (c) { if (has(on, c)) return; var d = length(on.concat(c)); if (!best || d < best.d) best = { c: c, d: d }; }); if (!best || want === 'ag' && now - best.d < FORK) break; on.push(best.c);
         }
         on.sort(function (a, c) { return a.w.length - c.w.length; }).forEach(function (c) { var q = G.N[c.v], a = from(c.w.slice(0, -1), on); boxes.push({ key: c.id, room: q.s.room.id, wall: q.s.id, at: Math.round((q.u - q.s.start) * q.s.step), height: q.z }); pipe(a.id, c.id, walk(a.v, c.v)); });
-        main.forEach(function (x) { var a = from(x.w, on); pipe(a.id, x.f.id, walk(a.v, G.T[x.f.id])); });
+        main.forEach(function (x) {
+          var a = from(x.w, on);
+          if(K.o.upperTrunk && x.f.kind==='lampa' && x.f.pair){
+            var sw=main.filter(function(y){return ET.isSwitch(y.f)&&y.f.pair===x.f.pair&&y.f.circuit===x.f.circuit;});
+            if(sw.length===1)a=from(sw[0].w,on);
+          }
+          pipe(a.id, x.f.id, walk(a.v, G.T[x.f.id]));
+        });
         // Nincs-e ott már másik doboz vagy szerelvény
         function clear(v) { var q = G.N[v], at = (q.u - q.s.start) * q.s.step; return !cand.concat(b).some(function (o) { var y = G.N[o.v]; return y.s === q.s && Math.abs(y.u - q.u) < NEAR; }) && !ET.fittings(K.home).some(function (f) { return f.wall === q.s.id && typeof f.at === 'number' && Math.abs(f.at - at) < NEAR && Math.abs(f.height - q.z) < NEAR; }); }
       }
       // Egymás után (K.o.chain 'lanc'): a dugalj csöve az útjába eső utolsó, azonos körű dugalj fölött halad el, ezért onnan megy tovább; így egy irányba egy cső fut
       function chained(b, l, x, i) {
-        if (K.o.chain !== 'lanc' || x.f.kind !== 'dugalj') return null; return l.slice(0, i).filter(function (y) { var t; return y.f.kind === 'dugalj' && (y.f.circuit || null) === (x.f.circuit || null) && (t = top(y.f)) >= 0 && t !== b.v && has(x.w, t); }).pop() || null;
+        if (K.o.upperTrunk || K.o.chain !== 'lanc' || x.f.kind !== 'dugalj') return null; return l.slice(0, i).filter(function (y) { var t; return y.f.kind === 'dugalj' && (y.f.circuit || null) === (x.f.circuit || null) && (t = top(y.f)) >= 0 && t !== b.v && has(x.w, t); }).pop() || null;
       }
     }
   };

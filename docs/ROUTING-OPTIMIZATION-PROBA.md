@@ -32,3 +32,9 @@ Nincs élesítés, nincs main merge. A próba nem kész kivitelezési terv.
 - Egyszerű kapcsoló–lámpa párnál a kapcsoló és a lámpa közti K/N/PE út kötelező, a jelöltek értékelésében is. Az áramkörök neve és sorszáma a megrajzolás előtti panelen látható.
 - 17/18 eredeti elfogadási ellenőrzés, 4/4 új regresszió (40/50/60 cm geometria, korábbi hibás körhozzárendelés blokkolása). A 10. villamos ellenőrzés továbbra sem igazolt.
 - A privát próba új, külön próbaházat nyit, az eredeti próbaház mentése változatlan. A korábban rajzolt csöveket az új magasság nem módosítja automatikusan.
+
+## v3 – folytonos felső gerinc
+- Új automatikus jelöltek: felső gerinc elágazási pontokkal vagy kevesebb dobozzal. Idegen áramkör miatt szerelvényhez le, majd újra fel menni tilos; saját kapcsolópár és azonos oszlopban való lefelé továbbvezetés megmaradhat.
+- Egyszerű kapcsoló–lámpa pár esetén a K ér útja közvetlenül vagy a felső doboz tényleges átmenő/kötött erein követhető, a lámpa N és PE ereivel. A meglevő tervet nem írja át.
+- Azonos próbaházon régi szerelvénylánc vs. v3: marás 114,65 → 120,65 m; cső 243,30 → 149,75 m; vezeték 1036,05 → 716,05 m; doboz 0 → 13; modellezett dobozkötési csoport 0 → 44. A korábbi nulla nem bizonyít fizikai kötésmentességet. A 10 dobozos, 35 kötési csoportos változat 168,65 m csövet igényel; a súlyozott optimum a 13 dobozos jelölt.
+- 17/18 elfogadási és 5/5 további regresszió sikeres. A 10. továbbra is meghiúsul a gyártói/csoportosítási adatok hiányában. Az eredmény csak tervezési javaslat.
