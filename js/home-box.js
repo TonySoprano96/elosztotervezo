@@ -56,6 +56,16 @@
     Object.keys(same).forEach(function (k) {
       var l = same[k]; if (l.length < 2 || l.some(function (x) { return x.join >= 0 || x.role !== l[0].role || x.cs !== l[0].cs; })) return; if (l.length === 2) { l[0].thru = l[1].end; l[1].thru = l[0].end; }
     });
+    // Egyetlen egyértelmű egypólusú pár kapcsolt ere átmehet egy közbenső
+    // dobozon is: a régi, helyi érkulcs eltérhet (L/K), a tényleges szerep K.
+    // Több párnál, kézi kötésnél vagy kézi bontásnál nem következtetünk.
+    var kk={};out.pipes.forEach(function(q){q.cores.forEach(function(x){if(x.circuit&&x.role==='K')(kk[x.circuit]=kk[x.circuit]||[]).push(x);});});
+    Object.keys(kk).forEach(function(id){
+      var l=kk[id], fs=R.by[id]&&R.by[id].fits.map(function(n){return ET.fittingById(home,n);}).filter(ET.pairable)||[];
+      if(fs.length!==2||fs.filter(function(x){return x.kind==='kapcsolo';}).length!==1||fs.filter(function(x){return x.kind==='lampa';}).length!==1||!fs[0].pair||fs[0].pair!==fs[1].pair)return;
+      if(l.length!==2||l[0].pipe===l[1].pipe||l[0].cs!==l[1].cs||!l.some(function(x){return x.mate&&x.mate.kind==='doboz';})||l.some(function(x){var c=pipeAt(home,x.pipe);return x.join>=0||x.thru||(f.loose||[]).includes(x.end)||c.pulled||c.cores;}))return;
+      l[0].thru=l[1].end;l[1].thru=l[0].end;
+    });
     autoJoin(out, f.loose || [], home); out.joins.forEach(function (j) { j.issues = joinIssues(j.ends, R); });
     Object.keys(same).forEach(function (k) {
       var l = same[k]; if (l.length < 3 || l.some(function (x) { return x.join >= 0 || x.role !== l[0].role || x.cs !== l[0].cs; })) return; if (!l.every(function (x) { var c = pipeAt(home, x.pipe); return c.pulled && c.pulled[k]; })) return; l.forEach(function (x) { x.wait = l.map(function (y) { return y.end; }); });

@@ -289,7 +289,7 @@
       };
       if (o.upperOnly) K.o.high = true;
       if (o.ring) { K.o.via = 'fal'; K.o.light = o.boxes !== 'kor' && o.light || 'fal'; K.o.high = true; }
-      if (o.ring && o.boxes !== 'kor') { var up = K.o.light === 'fal' ? [] : todo.filter(function (f) { return ET.pairable(f) || f.on !== 'fal'; }); if (up.length) ET.starPipes(K, up); up = todo.filter(function (f) { return up.indexOf(f) < 0; }); if (up.length) ET.ringPipes(K, up); } else ET.starPipes(K, todo); // felújítás: js/home-ring.js
+      if (o.ring && o.boxes !== 'kor') { var up = K.o.light === 'fal' ? [] : todo.filter(function (f) { return ET.pairable(f) || f.on !== 'fal'; }); if (up.length) ET.starPipes(K, up); up = todo.filter(function (f) { return up.indexOf(f) < 0; }); if (up.length) { if(K.o.physicalTrunk) { out.physicalTrunk=ET.trunkPipes(K,up); if(!out.physicalTrunk) note('error','A közös fizikai főgerinc ezen a terven nem képezhető biztonságosan a modellben.'); } else ET.ringPipes(K, up); } } else ET.starPipes(K, todo); // felújítás: js/home-ring.js
       if (night.length && stop(W, kis) && usable(kis.room, ' Itt van a kis elosztó.')) ET.starPipes(Object.assign({}, K, { board: kis }), night); // olcsó áram: külön cső a kis elosztóból (js/home-night.js)
       Object.keys(lost).forEach(function (id) { if (lost[id].length === todo.concat(night).filter(function (f) { return f.room === id; }).length) { why({ id: id }); return; } lost[id].forEach(function (f) { note('error', name(id) + ': ' + ET.fittingName(f).toLowerCase() + ': csak ajtón vagy ablakon át lehetne odavezetni. Rajzold be kézzel.', { room: id, fitting: f.id }); }); });
     }
@@ -417,7 +417,7 @@
       out.split = Object.keys(big).length; if (out.split) out.res = ET.autoPipe(q, Object.assign({}, o, { each: big }));
     }
     // Szobánként egy cső: ahol a MAX_SPINE-ban, illetve a választott méretben nem fér el minden, ott a saját körű kiállás külön csövet kap
-    if (o.wires && o.ring && o.boxes === 'szoba') {
+    if (o.wires && o.ring && o.boxes === 'szoba' && !o.physicalTrunk) {
       // Ahol a szomszédból továbbmenő körök miatt egy cső megtelne, ott ezek a szobák együtt nem mehetnek egy csövön, és új elosztást keres; ha néhány próba után sincs jó, az utoljára ráfűzött szoba külön csövet kap az elosztótól
       var solo = {}, crowd = [], last; while ((last = full32(out.res))) { if (crowd.length < CROWDS) crowd.push(last.rooms); else solo[last.last] = true; o = Object.assign({}, o, { solo: solo, crowd: crowd }); out.res = ET.autoPipe(q, o); }
       out.res.spines.forEach(function (id) { var c = by(out.res.home.pipes, id), box = ET.fittingById(out.res.home, c.b); if (box.kind === 'doboz' && (c.size > MAX_SPINE || out.res.over.indexOf(id) >= 0)) big[box.room] = true; });

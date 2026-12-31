@@ -26,6 +26,78 @@
   function has(l, x) { return l.indexOf(x) >= 0; }
 
   /* K, todo: mint az ET.starPipes-nál (js/home-star.js); K.pipe(a, b, futások, kör): cső akkor is, ha a két vége már össze van kötve */
+  // Közös fizikai gerinc: egy falgráf élein futó fa, nem szobánkénti dobozok
+  // közötti út. A fokszám 2 pont csak töréspont, nem doboz; a valódi elágazás
+  // hozzáférhető doboz. Ha az erek nem férnek egybe, külön gyökércsoport.
+  ET.trunkPipes = function(K,todo) {
+    if ((K.home.pipes||[]).length || ET.fittings(K.home).some(function(f){return f.kind==='doboz';})) return false;
+    var S=ET.starNet,G=S.graph(K,[K.board].concat(todo)),B=G.T[K.board.id], reach=S.spread(G,[B],1).D;
+    if(todo.some(function(f){return !f.circuit||!Number.isFinite(reach[G.T[f.id]]);}))return false;
+    var terms=Array.from(new Set(todo.map(function(f){return G.T[f.id];}))), dev={}, seed=7,best=null;
+    ET.homeRings(K.p).forEach(function(c){dev[c.dev.id]=c.dev;});
+    function rnd(){seed=seed*16807%2147483647;return seed/2147483647;}
+    function fits(group){
+      var list=group.map(function(id){var d=dev[id];return {n:ET.is3P(d)?5:3,cs:Number(d.circuit.cs)};});
+      return ET.pipeFill(K.o.branch||K.o.trunkLimit||50,ET.wireList(list)).state==='elfer';
+    }
+    for(var i=0;i<12;i++) {
+      var tr=S.tree(G,terms,B,rnd,[0,.1,.3,.8][i%4]),up=new Map([[B,-1]]),order=[],stack=[B],at=new Map();
+      todo.forEach(function(f){var v=G.T[f.id];if(!at.has(v))at.set(v,[]);at.get(v).push(f);});
+      while(stack.length){var v=stack.pop();order.push(v);(tr.get(v)||[]).forEach(function(x){if(!up.has(x)){up.set(x,v);stack.push(x);}});}
+      var cs=Array.from(new Set(order.flatMap(function(v){return (at.get(v)||[]).map(function(f){return f.circuit;});})));
+      if(cs.some(function(id){return !dev[id]||!fits([id]);}))continue;
+      // A fa menti sorrendben legnagyobb megengedett csoport; külön cső csak kapacitáshiánynál.
+      var groups=[],group=[];
+      cs.forEach(function(id){if(group.length&&!fits(group.concat(id))){groups.push(group);group=[];}group.push(id);});if(group.length)groups.push(group);
+      var boxes=[],pipes=[],occupied=new Set(),edgeUses=new Map(),cost=0,valid=true;
+      groups.forEach(function(group,gi){
+        var fs=todo.filter(function(f){return group.includes(f.circuit);}), required=new Set(), nodes=new Map([[B,K.board.id]]), used=new Set([B]),children=new Map();
+        fs.forEach(function(f){var v=G.T[f.id];if(nodes.has(v)&&nodes.get(v)!==f.id){valid=false;return;}nodes.set(v,f.id);while(v!==B&&!used.has(v)){used.add(v);v=up.get(v);}});
+        // A kapcsolópár első közös felső elágazása nem hagyható el.
+        ET.pairs(K.home).forEach(function(pair){
+          var pf=pair.switches.concat(pair.lamps).filter(function(f){return fs.includes(f);});
+          if(pf.length<2)return;
+          var common=new Set(),v=G.T[pf[0].id];while(v>=0){common.add(v);v=up.get(v);}
+          pf.slice(1).forEach(function(f){var a=new Set(),u=G.T[f.id];while(u>=0){if(common.has(u))a.add(u);u=up.get(u);}common=a;});
+          var z=order.filter(function(v){return common.has(v);}).pop();if(z!==undefined)required.add(z);
+        });
+        used.forEach(function(v){if(v===B)return;var u=up.get(v);if(!children.has(u))children.set(u,[]);children.get(u).push(v);});
+        used.forEach(function(v){
+          if(v===B||(children.get(v)||[]).length<2)return;
+          // Az elosztótól az első elágazásig mindig egyetlen közös cső
+          // csoportonként, akkor is, ha a közös szakasz rövid.
+          var u=up.get(v);while(u!==B&&(children.get(u)||[]).length===1&&!nodes.has(u))u=up.get(u);
+          if(u===B)required.add(v);
+        });
+        used.forEach(function(v){
+          if(v===B||nodes.has(v)||(children.get(v)||[]).length<2)return;
+          // A rövid közös átmenethez egy további doboz nem feltétlenül éri meg.
+          var span=0,t=v;while(t!==B&&!nodes.has(t)){var prev=up.get(t);span+=S.edge(G,t,prev).len;t=prev;if((children.get(t)||[]).length>1)break;}
+          if(K.o.trunkSkip&&span<K.o.trunkSkip&&!required.has(v))return;
+          var q=G.N[v];if(!q.s||q.z<K.W.H[q.s.room.id]||occupied.has(v)){valid=false;return;}
+          var b={key:'trunk_'+gi+'_'+v,room:q.s.room.id,wall:q.s.id,at:Math.round((q.u-q.s.start)*q.s.step),height:q.z};
+          var f={kind:'doboz',room:b.room,on:'fal',wall:b.wall,at:b.at,height:b.height};
+          if(ET.fittingIssues(K.home,f).some(function(e){return e.level==='error';})||boxes.some(function(x){return x.room===b.room&&x.wall===b.wall&&Math.abs(x.at-b.at)<100&&Math.abs(x.height-b.height)<100;})){valid=false;return;}
+          occupied.add(v);nodes.set(v,b.key);boxes.push(b);
+        });
+        if(!valid)return;
+        function walk(a,b){var w=[b],u=up.get(b);while(u!==a){w.push(u);u=up.get(u);}w.push(a);return w.reverse();}
+        var links=[];
+        order.forEach(function(v){if(v===B||!nodes.has(v))return;var u=up.get(v);while(u!==undefined&&!nodes.has(u))u=up.get(u);if(u===undefined){valid=false;return;}links.push({a:u,b:v});});
+        links.forEach(function(c){if(c.b===B){var t=c.a;c.a=B;c.b=t;}var w=walk(c.a,c.b);
+          for(var j=1;j<w.length;j++){var e=S.edge(G,w[j-1],w[j]),k=S.key(w[j-1],w[j]);cost+=e.len*.8;if(!edgeUses.has(k))cost+=e.c;else cost+=e.len;edgeUses.set(k,(edgeUses.get(k)||0)+1);}
+          pipes.push({a:nodes.get(c.a),b:nodes.get(c.b),w:w});
+        });
+      });
+      cost+=boxes.length*1200;
+      if(valid&&(!best||cost<best.cost))best={cost:cost,boxes:boxes,pipes:pipes};
+    }
+    if(!best)return false;
+    best.boxes.forEach(K.box);
+    best.pipes.forEach(function(c){K.pipe(c.a,c.b,S.runs(G,c.w));});
+    return true;
+  };
+
   ET.ringPipes = function (K, todo) {
     var S = ET.starNet, ONE = K.o.boxes === 'szoba', LEN = K.o.join ? SIDE : TUBE, G, B, seed = 7, best = null, reach, terms = [], hubs = ET.fittings(K.home).filter(function (f) { return f.kind === 'doboz' && f.on === 'fal' && K.J.same(f.id, K.board.id) && K.knows(f); }), rooms = [], i;
     G = S.graph(K, [K.board].concat(hubs, todo)); B = G.T[K.board.id]; reach = S.spread(G, [B], 1).D;

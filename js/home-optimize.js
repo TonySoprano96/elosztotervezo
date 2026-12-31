@@ -147,9 +147,11 @@
     var opts=[{name:'Felső gerinc, leágazási pontok',patch:{chain:'doboz',fork:'doboz'}},{name:'Felső gerinc, optimalizált dobozok',patch:{fork:'doboz',chain:'kulon'}},{name:'Felső gerinc, egy doboz szobánként',patch:{fork:'kulon',chain:'kulon'}},{name:'Külön felső csövek',patch:{ring:false,join:false,chain:false}}];
     // Kézzel megadott dobozszám mellett csak az explicit változat vizsgálható.
     if(o.count && Object.keys(o.count).length) opts=opts.slice(0,1);
+    else opts=opts.concat([{name:'Közös fizikai főgerinc (50 mm-ig)',patch:{physicalTrunk:true,trunkLimit:50,join:true}},{name:'Közös fizikai főgerinc (40 mm-ig)',patch:{physicalTrunk:true,trunkLimit:40,join:true}},{name:'Közös főgerinc, súlyozott elágazás',patch:{physicalTrunk:true,trunkLimit:50,trunkSkip:1500,join:true}},{name:'Közös főgerinc, ritkább dobozok',patch:{physicalTrunk:true,trunkLimit:50,trunkSkip:3000,join:true}},{name:'Közös főgerinc, köztes változat',patch:{physicalTrunk:true,trunkLimit:50,trunkSkip:2500,join:true}}]);
     // Csőméret-választást átveszi, a kiválasztott felületet nem módosítja.
     var candidates=opts.map(function(v){
       var a=ET.autoHome(p,Object.assign({},o,v.patch),settings), check=audit(p,a,o,settings);
+      if(v.patch.physicalTrunk && a.res.spines.concat(a.res.branches).some(function(id){var c=a.plan.home.pipes.find(function(x){return x.id===id;});return c&&c.size>(o.branch||v.patch.trunkLimit);}))check.errors.push('A megengedett csőméretet meghaladja.');
       return {name:v.name,result:a,metrics:ET.routingMetrics(a.plan),audit:check};
     });
     var valid=candidates.filter(function(c){return !c.audit.errors.length;}), scale={};
